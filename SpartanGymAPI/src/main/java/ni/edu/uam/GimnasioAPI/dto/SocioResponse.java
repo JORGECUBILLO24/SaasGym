@@ -18,6 +18,7 @@ public class SocioResponse {
     private String apellidos;
     private String email;
     private String telefono;
+    private String cedula;
     private UUID sucursalId;
     private String sucursal;
     private String estadoAcceso;

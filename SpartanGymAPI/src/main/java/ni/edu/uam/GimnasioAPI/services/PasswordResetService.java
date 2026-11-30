@@ -87,6 +87,8 @@ public class PasswordResetService {
 
         Usuario usuario = token.getUsuario();
         usuario.setPasswordHash(passwordEncoder.encode(nuevaPassword));
+        // La eligió el propio usuario con el enlace de su correo: ya no es temporal.
+        usuario.setDebeCambiarPassword(false);
         usuario.cerrarSesionesAbiertas();
         usuarioRepository.save(usuario);
         token.setUsado(true);
@@ -114,6 +116,8 @@ public class PasswordResetService {
         validarPermisoGestion(actor, usuario);
 
         usuario.setPasswordHash(passwordEncoder.encode(nuevaPassword));
+        // La conoce quien la puso: el usuario debe cambiarla al entrar.
+        usuario.setDebeCambiarPassword(true);
         usuario.cerrarSesionesAbiertas();
         usuarioRepository.save(usuario);
         invalidarTokensActivos(usuario.getId());

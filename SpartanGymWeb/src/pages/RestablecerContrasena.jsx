@@ -108,7 +108,7 @@ const RestablecerContrasena = () => {
   );
 };
 
-const CampoPassword = ({ label, value, onChange, placeholder }) => {
+export const CampoPassword = ({ id, label, value, onChange, placeholder, minLength = 8 }) => {
   const [mostrar, setMostrar] = useState(false);
 
   return (
@@ -117,8 +117,9 @@ const CampoPassword = ({ label, value, onChange, placeholder }) => {
       <span className="group relative mt-2 block">
         <Lock className="absolute left-3 top-3.5 h-4 w-4 text-gray-600 transition-colors group-focus-within:text-red-500" />
         <input
+          id={id}
           type={mostrar ? 'text' : 'password'}
-          minLength={8}
+          minLength={minLength}
           required
           value={value}
           onChange={(e) => onChange(e.target.value)}

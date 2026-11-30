@@ -9,6 +9,7 @@ import ni.edu.uam.GimnasioAPI.models.Rol;
 import ni.edu.uam.GimnasioAPI.models.Socio;
 import ni.edu.uam.GimnasioAPI.models.Sucursal;
 import ni.edu.uam.GimnasioAPI.models.Usuario;
+import ni.edu.uam.GimnasioAPI.repositories.PersonalRepository;
 import ni.edu.uam.GimnasioAPI.repositories.RolRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SocioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SucursalRepository;
@@ -37,6 +38,7 @@ public class AuthService {
 
     private final NotificacionService notificacionService;
     private final TenantLookupService tenantLookupService;
+    private final PersonalRepository personalRepository;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -44,6 +46,10 @@ public class AuthService {
         String password = ValidacionCuenta.password(request.getPassword());
         String nombres = ValidacionCuenta.requerido(request.getNombres(), "nombres");
         String apellidos = ValidacionCuenta.requerido(request.getApellidos(), "apellidos");
+        String cedula = ValidacionCuenta.cedula(request.getCedula());
+        if (cedula != null && socioRepository.existsByCedula(cedula)) {
+            throw new CedulaDuplicadaException();
+        }
         if (tenantLookupService.correoUsuarioEnUso(email)) {
             throw new ConflictoException("No pudimos crear la cuenta con esos datos. Si ya tienes una cuenta, inicia sesión o recupera tu contraseña.");
         }
@@ -67,6 +73,7 @@ public class AuthService {
         socio.setNombres(nombres);
         socio.setApellidos(apellidos);
         socio.setTelefono(request.getTelefono());
+        socio.setCedula(cedula);
         socio.setEstadoAcceso("Inactivo");
         if (request.getSucursalId() != null) {
             Sucursal sucursal = sucursalRepository.findById(request.getSucursalId())
@@ -106,13 +113,43 @@ public class AuthService {
 
     AuthResponse iniciarSesion(Usuario usuario) {
         UserDetailsImpl userDetails = new UserDetailsImpl(usuario);
-        String token = jwtService.generateToken(userDetails);
+        String token = jwtService.generateToken(userDetails, sucursalDe(usuario.getId()));
 
         return AuthResponse.builder()
                 .id(usuario.getId().toString())
                 .token(token)
                 .email(usuario.getEmail())
                 .rol(usuario.getRol().getNombre())
+                .debeCambiarPassword(Boolean.TRUE.equals(usuario.getDebeCambiarPassword()))
                 .build();
+    }
+
+    private java.util.UUID sucursalDe(java.util.UUID usuarioId) {
+        return personalRepository.findById(usuarioId)
+                .map(personal -> personal.getSucursal())
+                .or(() -> socioRepository.findById(usuarioId).map(Socio::getSucursal))
+                .map(Sucursal::getId)
+                .orElse(null);
+    }
+
+    /**
+     * El usuario cambia su propia contraseña (obligatorio si era temporal). Pide la actual,
+     * cierra las demás sesiones y devuelve una sesión nueva con la clave ya definitiva.
+     */
+    @Transactional
+    public AuthResponse cambiarPasswordPropia(String email, String passwordActual, String passwordNueva) {
+        Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new NoAutenticadoException("Inicia sesión de nuevo."));
+        if (passwordActual == null || !passwordEncoder.matches(passwordActual, usuario.getPasswordHash())) {
+            throw new ReglaNegocioException("La contraseña actual no es correcta.");
+        }
+        String nueva = ValidacionCuenta.password(passwordNueva);
+        if (passwordEncoder.matches(nueva, usuario.getPasswordHash())) {
+            throw new ReglaNegocioException("La nueva contraseña debe ser distinta de la actual.");
+        }
+        usuario.setPasswordHash(passwordEncoder.encode(nueva));
+        usuario.setDebeCambiarPassword(false);
+        usuario.cerrarSesionesAbiertas();
+        return iniciarSesion(usuarioRepository.save(usuario));
     }
 }
