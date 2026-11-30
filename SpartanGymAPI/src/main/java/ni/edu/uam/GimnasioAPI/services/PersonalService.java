@@ -15,8 +15,7 @@ import ni.edu.uam.GimnasioAPI.repositories.RolRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SucursalRepository;
 import ni.edu.uam.GimnasioAPI.repositories.UsuarioRepository;
 import ni.edu.uam.GimnasioAPI.security.AlcanceSucursal;
-import ni.edu.uam.GimnasioAPI.security.JwtService;
-import ni.edu.uam.GimnasioAPI.security.UserDetailsImpl;
+import ni.edu.uam.GimnasioAPI.security.TenantContext;
 import ni.edu.uam.GimnasioAPI.util.ValidacionCuenta;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -42,7 +41,6 @@ public class PersonalService {
     private final SucursalRepository sucursalRepository;
     private final RolRepository rolRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtService jwtService;
     private final TenantLookupService tenantLookupService;
 
     @Transactional(readOnly = true)
@@ -105,6 +103,9 @@ public class PersonalService {
         usuario.setPasswordHash(passwordEncoder.encode(password));
         usuario.setRol(rol);
         usuario.setActivo(true);
+        // Hibernate asigna @TenantId recién en el INSERT; se fija ya para que el objeto
+        // en memoria tenga su gimnasio desde el primer momento.
+        usuario.setGimnasioId(TenantContext.requireTenantId());
         usuario = usuarioRepository.save(usuario);
 
         Personal personal = new Personal();
@@ -117,12 +118,9 @@ public class PersonalService {
 
         personalRepository.save(personal);
 
-        UserDetailsImpl userDetails = new UserDetailsImpl(usuario);
-        String token = jwtService.generateToken(userDetails);
-
+        // Sin token: quien registra es el administrador, no debe recibir una sesión del empleado.
         return AuthResponse.builder()
                 .id(usuario.getId().toString())
-                .token(token)
                 .email(usuario.getEmail())
                 .rol(rol.getNombre())
                 .build();
