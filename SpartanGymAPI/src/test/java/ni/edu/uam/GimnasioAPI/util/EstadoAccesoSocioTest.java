@@ -1,0 +1,41 @@
+package ni.edu.uam.GimnasioAPI.util;
+
+import ni.edu.uam.GimnasioAPI.models.MembresiaSocio;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class EstadoAccesoSocioTest {
+
+    private static MembresiaSocio membresiaQueVence(LocalDate fecha) {
+        MembresiaSocio membresia = new MembresiaSocio();
+        membresia.setEstado("Activa");
+        membresia.setFechaVencimiento(fecha);
+        return membresia;
+    }
+
+    @Test
+    void sinMembresiaNoSeMuestraActivoAunqueLaColumnaDigaActivo() {
+        assertThat(EstadoAccesoSocio.visible("Activo", null)).isEqualTo("Inactivo");
+    }
+
+    @Test
+    void membresiaVencidaQueElProcesoNocturnoAunNoCerroSeMuestraInactivo() {
+        assertThat(EstadoAccesoSocio.visible("Activo", membresiaQueVence(LocalDate.now().minusDays(1))))
+                .isEqualTo("Inactivo");
+    }
+
+    @Test
+    void membresiaVigenteSeMuestraActivoAunqueLaColumnaEsteDesfasada() {
+        assertThat(EstadoAccesoSocio.visible("Inactivo", membresiaQueVence(LocalDate.now())))
+                .isEqualTo("Activo");
+    }
+
+    @Test
+    void laSuspensionAdministrativaSiempreSeRespeta() {
+        assertThat(EstadoAccesoSocio.visible("Suspendido", membresiaQueVence(LocalDate.now().plusDays(10))))
+                .isEqualTo("Suspendido");
+    }
+}

@@ -1,5 +1,7 @@
 package ni.edu.uam.GimnasioAPI.services;
 
+import ni.edu.uam.GimnasioAPI.util.EstadoAccesoSocio;
+
 import ni.edu.uam.GimnasioAPI.exceptions.*;
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.DashboardResponse;
@@ -35,10 +37,10 @@ public class DashboardService {
         Socio socio = socioRepository.findById(socioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Socio no encontrado"));
         response.setNombreCompleto(socio.getNombres() + " " + socio.getApellidos());
-        response.setEstadoAcceso(socio.getEstadoAcceso());
 
         // 2. Estado de Membresía
         Optional<MembresiaSocio> membresiaActiva = membresiaRepository.findBySocioUsuarioIdAndEstado(socioId, "Activa");
+        response.setEstadoAcceso(EstadoAccesoSocio.visible(socio.getEstadoAcceso(), membresiaActiva.orElse(null)));
         if (membresiaActiva.isPresent()) {
             response.setTipoMembresia(membresiaActiva.get().getTipoMembresia().getNombre());
             response.setFechaVencimiento(membresiaActiva.get().getFechaVencimiento());
