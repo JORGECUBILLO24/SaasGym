@@ -8,4 +8,6 @@ import java.util.UUID;
 
 @Repository
 public interface SocioRepository extends JpaRepository<Socio, UUID> {
+    boolean existsByCedula(String cedula);
+
 }

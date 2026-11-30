@@ -164,6 +164,24 @@ const Usuarios = () => {
     }
   };
 
+  // HU-04 CA3: solo administración llega a esta pantalla; la API además lo exige (403).
+  const actualizarSucursalUsuario = async (persona, sucursalId) => {
+    try {
+      await personalApi.actualizarSucursal(persona.id, sucursalId || null);
+      await cargarPersonal();
+      const destino = sucursales.find((sucursal) => sucursal.id === sucursalId)?.nombre || 'Sin sucursal';
+      setMensajeGestion({
+        tipo: 'exito',
+        texto: `${obtenerNombrePersonal(persona)} ahora pertenece a ${destino}. Deberá iniciar sesión de nuevo.`,
+      });
+    } catch (error) {
+      setMensajeGestion({
+        tipo: 'error',
+        texto: error.message || 'No se pudo cambiar la sucursal.',
+      });
+    }
+  };
+
   const enviarEnlacePassword = async (persona) => {
     try {
       await usuariosApi.enviarEnlacePassword(persona.id);
@@ -477,7 +495,20 @@ const Usuarios = () => {
                       <p className="text-[10px] text-gray-500">{persona.correo || persona.telefono || 'Sin contacto'}</p>
                     </td>
                     <td className="py-3 pr-4 text-gray-400">{persona.rol}</td>
-                    <td className="py-3 pr-4 text-gray-400">{persona.sucursal}</td>
+                    <td className="py-3 pr-4">
+                      <select
+                        value={persona.sucursalId}
+                        disabled={!persona.activo}
+                        onChange={(e) => actualizarSucursalUsuario(persona, e.target.value)}
+                        className="select-legible min-w-[140px] rounded-lg border border-white/10 bg-[#111] px-3 py-2 text-[10px] font-black uppercase text-white outline-none transition-all focus:border-red-600 disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-500"
+                        aria-label={`Cambiar sucursal de ${obtenerNombrePersonal(persona)}`}
+                      >
+                        <option value="">Sin sucursal</option>
+                        {sucursales.map((sucursal) => (
+                          <option key={sucursal.id} value={sucursal.id}>{sucursal.nombre}</option>
+                        ))}
+                      </select>
+                    </td>
                     <td className="py-3 pr-4 text-gray-400">{persona.creadoPor}</td>
                     <td className="py-3 pr-4">
                       <span className={`rounded-full border px-2 py-1 text-[10px] font-black uppercase ${

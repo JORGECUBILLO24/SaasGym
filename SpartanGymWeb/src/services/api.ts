@@ -139,6 +139,10 @@ export async function apiRequest<T = unknown>(path: string, options: ApiRequestO
     const tipoError = response.headers.get('content-type') || '';
     if (tipoError.includes('application/problem+json')) {
       const problema = (await response.json().catch(() => null)) as ProblemaRespuesta | null;
+      // Contraseña temporal sin cambiar: la API bloquea todo hasta que se cambie.
+      if (problema?.codigo === 'CAMBIO_PASSWORD_REQUERIDO' && window.location.pathname !== '/cambiar-contrasena') {
+        window.location.href = '/cambiar-contrasena';
+      }
       throw new ApiError(
         problema?.detail || `Error ${response.status} al conectar con la API`,
         response.status,
@@ -170,6 +174,8 @@ export interface RegistroSocioRequest {
   password: string;
   telefono?: string;
   sucursalId?: string;
+  /** Solo socios: única por gimnasio, opcional. */
+  cedula?: string;
 }
 
 export interface RegistroPersonalRequest extends RegistroSocioRequest {
@@ -225,11 +231,17 @@ export const authApi = {
     body: JSON.stringify({ token, password }),
   }),
   logout: () => apiRequest('/auth/logout', { method: 'POST', skipAuth: true }),
-  registerSocio: ({ nombres, apellidos, email, password, telefono, sucursalId }: RegistroSocioRequest) => apiRequest('/auth/register', {
+  registerSocio: ({ nombres, apellidos, email, password, telefono, sucursalId, cedula }: RegistroSocioRequest) => apiRequest('/auth/register', {
     method: 'POST',
     skipAuth: true,
-    body: JSON.stringify({ nombres, apellidos, email, password, telefono, sucursalId }),
+    body: JSON.stringify({ nombres, apellidos, email, password, telefono, sucursalId, cedula }),
   }),
+  /** Cambio de la propia contraseña; obligatorio en el primer inicio con clave temporal. */
+  cambiarPassword: ({ passwordActual, passwordNueva }: { passwordActual: string; passwordNueva: string }) =>
+    apiRequest<SesionUsuario>('/auth/cambiar-password', {
+      method: 'POST',
+      body: JSON.stringify({ passwordActual, passwordNueva }),
+    }),
 };
 
 export const usuariosApi = {
@@ -256,19 +268,24 @@ export const personalApi = {
     method: 'PATCH',
     body: JSON.stringify({ rol }),
   }),
+  actualizarSucursal: (usuarioId: string, sucursalId: string | null) => apiRequest(`/personal/${usuarioId}/sucursal`, {
+    method: 'PATCH',
+    body: JSON.stringify({ sucursalId }),
+  }),
   eliminar: (usuarioId: string) => apiRequest(`/personal/${usuarioId}`, { method: 'DELETE' }),
 };
 
 export const sociosApi = {
   listar: (options: ApiRequestOptions = {}) => apiRequest('/socios', options),
   estado: (socioId: string) => apiRequest(`/socios/estado/${socioId}`),
-  registrar: ({ nombres, apellidos, email, password, telefono, sucursalId }: RegistroSocioRequest) => authApi.registerSocio({
+  registrar: ({ nombres, apellidos, email, password, telefono, sucursalId, cedula }: RegistroSocioRequest) => authApi.registerSocio({
     nombres,
     apellidos,
     email,
     password,
     telefono,
     sucursalId,
+    cedula,
   }),
 };
 

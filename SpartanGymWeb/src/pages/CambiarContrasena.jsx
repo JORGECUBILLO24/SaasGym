@@ -1,0 +1,126 @@
+import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { AlertCircle, KeyRound } from 'lucide-react';
+import { authApi, authStorage } from '../services/api';
+import { useLogosApp } from '../utils/logosApp';
+import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuracionApp';
+import { CampoPassword } from './RestablecerContrasena.jsx';
+
+const destinoPorRol = {
+  ROLE_SUPERADMIN: '/admin',
+  ROLE_ADMIN: '/admin',
+  ROLE_RECEPCIONISTA: '/recepcion',
+};
+
+/**
+ * Primer inicio con la contraseña temporal que puso administración (HU-05). La API bloquea
+ * todo lo demás con 403 CAMBIO_PASSWORD_REQUERIDO hasta que se cambie aquí.
+ */
+const CambiarContrasena = () => {
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  const logos = useLogosApp();
+  const configuracion = useConfiguracionApp();
+  const nombreGimnasio = obtenerNombreGimnasio(configuracion);
+  const logoAcceso = logos.acceso || logos.principal;
+
+  const [actual, setActual] = useState('');
+  const [nueva, setNueva] = useState('');
+  const [confirmacion, setConfirmacion] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const guardar = async (evento) => {
+    evento.preventDefault();
+    setError('');
+    if (nueva !== confirmacion) {
+      setError('Las contraseñas nuevas no coinciden.');
+      return;
+    }
+    if (nueva === actual) {
+      setError('La nueva contraseña debe ser distinta de la temporal.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const sesion = await authApi.cambiarPassword({ passwordActual: actual, passwordNueva: nueva });
+      authStorage.setSession(sesion);
+      const destino = state?.destino || destinoPorRol[sesion?.rol?.toUpperCase()] || '/login';
+      navigate(destino, { replace: true });
+    } catch (errorApi) {
+      setError(errorApi.message || 'No se pudo cambiar la contraseña.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="auth-screen relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-black p-4">
+      <div
+        className="auth-photograph absolute inset-0 bg-cover bg-center opacity-20"
+        style={{ backgroundImage: `url(${logos.fondoLogin})` }}
+      />
+      <div className="auth-scrim absolute inset-0 bg-gradient-to-b from-black/55 via-black/80 to-black" />
+
+      <div className="relative z-10 mb-10">
+        {logoAcceso ? (
+          <img src={logoAcceso} alt={nombreGimnasio} width="512" height="512" decoding="async" className="h-auto w-32 object-contain sm:w-36" />
+        ) : <span className="text-lg font-black uppercase tracking-wide text-white">{nombreGimnasio}</span>}
+      </div>
+
+      <section className="auth-panel relative z-10 w-full max-w-sm rounded-2xl border border-white/10 bg-[#0c0c0d] p-6 sm:p-8">
+        <div className="mb-6 text-center">
+          <p className="text-[10px] font-black uppercase tracking-[0.25em] text-red-500">Primer inicio</p>
+          <h1 className="mt-2 text-2xl font-black text-white">Crea tu contraseña</h1>
+          <p className="mt-2 text-xs text-gray-400">
+            Entraste con una contraseña temporal. Elige una nueva para continuar.
+          </p>
+        </div>
+
+        <form onSubmit={guardar} className="space-y-5">
+          <CampoPassword
+            id="cambio-actual"
+            label="Contraseña temporal"
+            value={actual}
+            onChange={setActual}
+            placeholder="La que te dio administración"
+            minLength={1}
+          />
+          <CampoPassword
+            id="cambio-nueva"
+            label="Nueva contraseña"
+            value={nueva}
+            onChange={setNueva}
+            placeholder="Minimo 8 caracteres"
+          />
+          <CampoPassword
+            id="cambio-confirmacion"
+            label="Confirmar contraseña"
+            value={confirmacion}
+            onChange={setConfirmacion}
+            placeholder="Repite la nueva contraseña"
+          />
+
+          {error && (
+            <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 py-3.5 font-bold text-white shadow-lg shadow-red-900/20 transition-all hover:bg-red-700 active:scale-[0.98] disabled:cursor-wait disabled:bg-red-900"
+          >
+            <KeyRound size={17} />
+            {loading ? 'Guardando...' : 'Guardar y continuar'}
+          </button>
+        </form>
+      </section>
+    </div>
+  );
+};
+
+export default CambiarContrasena;

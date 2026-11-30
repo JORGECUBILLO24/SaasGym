@@ -3,6 +3,7 @@ import {
   AlertCircle,
   CheckCircle2,
   CreditCard,
+  IdCard,
   Lock,
   Mail,
   Phone,
@@ -20,6 +21,7 @@ const formularioInicial = {
   apellidos: '',
   email: '',
   telefono: '',
+  cedula: '',
   password: '',
   sucursalId: '',
   tipoMembresiaId: '',
@@ -192,6 +194,7 @@ const RegistroSocioCompartido = ({
             <CampoRegistro icono={User} etiqueta="Apellidos" nombre="apellidos" valor={formulario.apellidos} placeholder="Ej. Perez Silva" onChange={actualizarCampo} requerido />
             <CampoRegistro icono={Mail} etiqueta="Correo electronico" nombre="email" type="email" valor={formulario.email} placeholder="correo@ejemplo.com" onChange={actualizarCampo} requerido />
             <CampoRegistro icono={Phone} etiqueta="Telefono" nombre="telefono" type="tel" valor={formulario.telefono} placeholder="+505 0000 0000" onChange={actualizarCampo} />
+            <CampoRegistro icono={IdCard} etiqueta="Cédula" nombre="cedula" valor={formulario.cedula} placeholder="001-010190-0001A" onChange={actualizarCampo} requerido />
             <CampoRegistro icono={Lock} etiqueta="Contraseña inicial" nombre="password" type="text" valor={formulario.password} placeholder="Mínimo 8 caracteres" onChange={actualizarCampo} minLength={8} requerido />
             <label className="block">
               <span className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">Sucursal</span>
@@ -308,6 +311,7 @@ const RegistroSocioCompartido = ({
                       <div>
                         <p className="font-black text-white">{socio.nombres} {socio.apellidos}</p>
                         <p className="text-[10px] text-gray-500">{socio.email || socio.telefono || 'Sin contacto'}</p>
+                        {socio.cedula && <p className="text-[10px] text-gray-600">Cédula {socio.cedula}</p>}
                       </div>
                     </div>
                   </td>

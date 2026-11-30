@@ -11,5 +11,6 @@ public class RegisterRequest {
     private String email;
     private String password;
     private String telefono;
+    private String cedula;
     private UUID sucursalId;
 }
