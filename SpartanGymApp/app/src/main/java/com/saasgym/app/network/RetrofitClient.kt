@@ -7,6 +7,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
     private var authToken: String? = null
@@ -46,6 +47,12 @@ object RetrofitClient {
                 }
                 response
             })
+            // OkHttp corta a los 10 s por defecto. En el plan gratis de Render la API se duerme
+            // y el primer pedido espera a que arranque (2-3 min): con 10 s el primer login
+            // siempre fallaba por timeout aunque la API respondiera bien un rato después.
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(180, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
             .build()
     }
 
