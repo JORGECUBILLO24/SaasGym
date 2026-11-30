@@ -68,7 +68,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                     errorMessage = "Credenciales incorrectas."
                 }
             } catch (e: Exception) {
-                errorMessage = "No se pudo conectar con la API: ${e.message}"
+                errorMessage = mensajeSinConexion(e)
             } finally {
                 isLoading = false
             }
@@ -93,7 +93,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                     errorMessage = "No se pudo solicitar la recuperacion."
                 }
             } catch (e: Exception) {
-                errorMessage = "No se pudo conectar con la API: ${e.message}"
+                errorMessage = mensajeSinConexion(e)
             } finally {
                 isLoading = false
             }
@@ -106,3 +106,12 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
         recoveryMessage = null
     }
 }
+
+private fun mensajeSinConexion(e: Exception): String =
+    when (e) {
+        is java.net.SocketTimeoutException ->
+            "El servidor está tardando en responder (puede estar iniciando). Espera un momento e inténtalo de nuevo."
+        is java.io.IOException ->
+            "No se pudo conectar con el servidor. Revisa tu conexión a internet."
+        else -> "Ocurrió un error inesperado. Inténtalo de nuevo."
+    }
