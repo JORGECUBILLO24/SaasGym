@@ -30,6 +30,13 @@ public class PersonalController {
         return ResponseEntity.ok(personalService.actualizarRol(usuarioId, request.getRol()));
     }
 
+    @PatchMapping("/{usuarioId}/sucursal")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    public ResponseEntity<PersonalResponse> actualizarSucursal(@PathVariable UUID usuarioId,
+                                                               @RequestBody ActualizarSucursalRequest request) {
+        return ResponseEntity.ok(personalService.actualizarSucursal(usuarioId, request.getSucursalId()));
+    }
+
     @DeleteMapping("/{usuarioId}")
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
     public ResponseEntity<PersonalResponse> desactivar(@PathVariable UUID usuarioId) {

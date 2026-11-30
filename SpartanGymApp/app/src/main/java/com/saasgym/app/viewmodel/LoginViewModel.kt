@@ -4,11 +4,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
+import com.saasgym.app.network.CambiarPasswordRequest
 import com.saasgym.app.network.LoginRequest
 import com.saasgym.app.network.PasswordRecoveryRequest
 import com.saasgym.app.network.RetrofitClient
 import com.saasgym.app.network.SessionStore
 import com.saasgym.app.network.SesionGuardada
+import com.saasgym.app.network.mensajeDeError
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import kotlinx.coroutines.launch
@@ -17,6 +19,11 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
 
     var isLoading by mutableStateOf(false)
     var errorMessage by mutableStateOf<String?>(null)
+
+    /** El usuario entró con una contraseña temporal: la pantalla debe pedir la nueva. */
+    var requiereCambioClave by mutableStateOf(false)
+        private set
+    private var claveTemporal: String = ""
     var loginSuccess by mutableStateOf(false)
     var recoveryMessage by mutableStateOf<String?>(null)
 
@@ -53,6 +60,12 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                     userRole = authResponse.rol.orEmpty()
                     userId = authResponse.id.orEmpty()
                     RetrofitClient.setAuthToken(authResponse.token)
+                    if (authResponse.debeCambiarPassword == true) {
+                        // No se guarda la sesión: la API bloquea todo hasta cambiar la clave.
+                        claveTemporal = pass
+                        requiereCambioClave = true
+                        return@launch
+                    }
                     SessionStore.guardar(
                         getApplication(),
                         SesionGuardada(
@@ -73,6 +86,48 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                 isLoading = false
             }
         }
+    }
+
+    fun cambiarClaveTemporal(nueva: String, onExito: () -> Unit) {
+        viewModelScope.launch {
+            isLoading = true
+            errorMessage = null
+            try {
+                val response = RetrofitClient.apiService.cambiarPassword(
+                    CambiarPasswordRequest(passwordActual = claveTemporal, passwordNueva = nueva)
+                )
+                val sesion = response.body()
+                if (response.isSuccessful && sesion != null) {
+                    RetrofitClient.setAuthToken(sesion.token)
+                    SessionStore.guardar(
+                        getApplication(),
+                        SesionGuardada(
+                            token = sesion.token.orEmpty(),
+                            email = userEmail,
+                            role = userRole,
+                            userId = userId
+                        )
+                    )
+                    claveTemporal = ""
+                    requiereCambioClave = false
+                    onExito()
+                    loginSuccess = true
+                } else {
+                    errorMessage = mensajeDeError(response.errorBody()?.string())
+                        ?: "No se pudo cambiar la contraseña."
+                }
+            } catch (e: Exception) {
+                errorMessage = "No se pudo conectar con el servidor. Inténtalo de nuevo."
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    fun cancelarCambioClave() {
+        claveTemporal = ""
+        requiereCambioClave = false
+        RetrofitClient.setAuthToken(null)
     }
 
     fun solicitarRecuperacion(email: String, gimnasioSlug: String) {

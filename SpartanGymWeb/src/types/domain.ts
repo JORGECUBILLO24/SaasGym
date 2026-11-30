@@ -18,6 +18,8 @@ export interface SesionUsuario {
   rol: Rol;
   /** El web ya no lo recibe (va en una cookie HttpOnly); la app Android sí. */
   token?: string | null;
+  /** true: entró con la contraseña temporal y debe cambiarla antes de seguir. */
+  debeCambiarPassword?: boolean | null;
 }
 
 /** Usuario que el cliente deja en localStorage ("saasgym_user"): la sesión sin el token. */

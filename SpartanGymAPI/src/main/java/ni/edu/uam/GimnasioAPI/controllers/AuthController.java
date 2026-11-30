@@ -6,6 +6,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.*;
 import ni.edu.uam.GimnasioAPI.exceptions.DemasiadosIntentosException;
+import ni.edu.uam.GimnasioAPI.exceptions.NoAutenticadoException;
+import ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException;
 import ni.edu.uam.GimnasioAPI.security.CookieSesion;
 import ni.edu.uam.GimnasioAPI.security.LimitadorIntentos;
 import ni.edu.uam.GimnasioAPI.security.LimitadorIntentos.Regla;
@@ -90,6 +92,27 @@ public class AuthController {
         return actual != null && actual.isAuthenticated() && !(actual instanceof AnonymousAuthenticationToken);
     }
 
+    /** Cambio de la propia contraseña; es el único camino si la actual es temporal. */
+    @PostMapping("/cambiar-password")
+    public ResponseEntity<AuthResponse> cambiarPassword(@RequestBody CambiarPasswordPropiaRequest request,
+                                                        HttpServletRequest http, HttpServletResponse respuesta) {
+        if (!haySesionAbierta()) {
+            throw new NoAutenticadoException("Inicia sesión para cambiar tu contraseña.");
+        }
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        String claveCuenta = "cambiar-password:" + LimitadorIntentos.normalizarEmail(email);
+        limitador.verificar(claveCuenta, LOGIN_CUENTA);
+        AuthResponse sesion;
+        try {
+            sesion = authService.cambiarPasswordPropia(email, request.passwordActual(), request.passwordNueva());
+        } catch (ReglaNegocioException e) {
+            contarFallo(claveCuenta, LOGIN_CUENTA);
+            throw e;
+        }
+        limitador.reiniciar(claveCuenta);
+        return ResponseEntity.ok(entregarSesion(sesion, http, respuesta));
+    }
+
     /** Cierra la sesión del panel web: borra la cookie. La app solo descarta su token. */
     @PostMapping("/logout")
     public ResponseEntity<MensajeResponse> logout(HttpServletResponse respuesta) {
@@ -128,6 +151,7 @@ public class AuthController {
                 .id(sesion.getId())
                 .email(sesion.getEmail())
                 .rol(sesion.getRol())
+                .debeCambiarPassword(sesion.getDebeCambiarPassword())
                 .build();
     }
 

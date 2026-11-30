@@ -76,6 +76,11 @@ const Login = () => {
       role: roleLabels[apiRole] || apiRole,
       loggedAt: new Date().toISOString(),
     });
+    // Contraseña temporal (la puso administración): primero hay que cambiarla.
+    if (session.debeCambiarPassword) {
+      navigate('/cambiar-contrasena', { state: { destino: destination } });
+      return;
+    }
     navigate(destination);
   };
 

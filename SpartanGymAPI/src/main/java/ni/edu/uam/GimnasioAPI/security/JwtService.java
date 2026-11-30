@@ -53,10 +53,23 @@ public class JwtService {
     /** Claim con la versión de credenciales del usuario (ver Usuario.authVersion). */
     static final String CLAIM_VERSION = "av";
     static final String CLAIM_GYM_ID = "gimnasioId";
+    static final String CLAIM_ROL = "rol";
+    static final String CLAIM_SUCURSAL = "sucursalId";
 
     // Genera el token a partir de los datos del usuario
     public String generateToken(UserDetails userDetails) {
+        return generateToken(userDetails, null);
+    }
+
+    /**
+     * El rol y la sucursal viajan en el token para que el cliente los conozca (HU-05), pero la
+     * API no autoriza con ellos: en cada petición los vuelve a leer de la base.
+     */
+    public String generateToken(UserDetails userDetails, UUID sucursalId) {
         Map<String, Object> claims = new HashMap<>();
+        if (sucursalId != null) {
+            claims.put(CLAIM_SUCURSAL, sucursalId.toString());
+        }
         if (userDetails instanceof UserDetailsImpl detalles && detalles.getUsuario() != null) {
             claims.put(CLAIM_VERSION, versionDe(detalles));
             UUID gimnasioId = detalles.getUsuario().getGimnasioId();
@@ -64,6 +77,9 @@ public class JwtService {
                 throw new IllegalStateException("El usuario no tiene un gimnasio asignado.");
             }
             claims.put(CLAIM_GYM_ID, gimnasioId.toString());
+            if (detalles.getUsuario().getRol() != null) {
+                claims.put(CLAIM_ROL, detalles.getUsuario().getRol().getNombre());
+            }
         }
         return generateToken(claims, userDetails);
     }

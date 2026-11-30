@@ -7,6 +7,7 @@ import { obtenerNombreGimnasio, sincronizarConfiguracionRemota, useConfiguracion
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Registro = lazy(() => import('./pages/Registro.jsx'));
 const RestablecerContrasena = lazy(() => import('./pages/RestablecerContrasena.jsx'));
+const CambiarContrasena = lazy(() => import('./pages/CambiarContrasena.jsx'));
 const DetalleBeneficio = lazy(() => import('./pages/DetalleBeneficio.jsx'));
 
 const AdminLayout = lazy(() => import('./pages/Admin/AdminLayout.jsx'));
@@ -101,6 +102,7 @@ function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/registro" element={<Registro />} />
             <Route path="/restablecer-contrasena" element={<RestablecerContrasena />} />
+            <Route path="/cambiar-contrasena" element={<CambiarContrasena />} />
             <Route path="/beneficios/:slug" element={<DetalleBeneficio />} />
 
             <Route

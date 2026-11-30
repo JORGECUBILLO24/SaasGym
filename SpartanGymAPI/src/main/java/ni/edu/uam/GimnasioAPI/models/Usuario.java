@@ -53,6 +53,11 @@ public class Usuario {
         authVersion = (authVersion == null ? 0 : authVersion) + 1;
     }
 
+    /** La contraseña la puso otra persona (administración): se exige cambiarla al entrar. */
+    @JsonIgnore
+    @Column(name = "debe_cambiar_password", nullable = false)
+    private Boolean debeCambiarPassword = false;
+
     @Column(name = "fecha_creacion", updatable = false)
     private LocalDateTime fechaCreacion = LocalDateTime.now();
 }

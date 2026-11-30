@@ -19,7 +19,14 @@ data class AuthResponse(
     val token: String? = null,
     val email: String? = null,
     val rol: String? = null,
-    val message: String? = null
+    val message: String? = null,
+    /** true: la contraseña la puso administración y hay que cambiarla antes de entrar. */
+    val debeCambiarPassword: Boolean? = null
+)
+
+data class CambiarPasswordRequest(
+    val passwordActual: String,
+    val passwordNueva: String
 )
 
 data class DashboardResponse(

@@ -36,4 +36,20 @@ public final class ValidacionCuenta {
         }
         return normalizado;
     }
+
+    /**
+     * Cédula opcional: se guarda sin espacios ni guiones y en mayúsculas, para que
+     * "001-010190-0001a" y "0010101900001A" cuenten como la misma. null si viene vacía.
+     */
+    public static String cedula(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String normalizada = valor.replaceAll("[\\s-]", "").toUpperCase(java.util.Locale.ROOT);
+        if (!normalizada.matches("[0-9A-Z]{5,20}")) {
+            throw new ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException(
+                    "La cédula solo puede tener números, letras y guiones.");
+        }
+        return normalizada;
+    }
 }

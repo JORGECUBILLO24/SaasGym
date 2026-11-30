@@ -15,6 +15,11 @@ interface SaasGymApi {
         @Body request: LoginRequest
     ): Response<AuthResponse>
 
+    @POST("api/auth/cambiar-password")
+    suspend fun cambiarPassword(
+        @Body request: CambiarPasswordRequest
+    ): Response<AuthResponse>
+
     @POST("api/auth/forgot-password")
     suspend fun solicitarRestablecimiento(
         @Body request: PasswordRecoveryRequest
