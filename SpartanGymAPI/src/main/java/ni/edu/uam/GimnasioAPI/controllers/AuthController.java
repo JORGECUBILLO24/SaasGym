@@ -12,6 +12,9 @@ import ni.edu.uam.GimnasioAPI.security.LimitadorIntentos.Regla;
 import ni.edu.uam.GimnasioAPI.services.AuthService;
 import ni.edu.uam.GimnasioAPI.services.GoogleLoginService;
 import ni.edu.uam.GimnasioAPI.services.PasswordResetService;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.*;
@@ -68,7 +71,23 @@ public class AuthController {
     public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest request,
                                                  HttpServletRequest http, HttpServletResponse respuesta) {
         limitador.registrar("registro-ip:" + LimitadorIntentos.ipCliente(http), REGISTRO_IP);
-        return ResponseEntity.ok(entregarSesion(authService.register(request), http, respuesta));
+        AuthResponse creado = authService.register(request);
+        // Recepción y administración registran socios desde el panel con este mismo endpoint.
+        // Si ya hay una sesión abierta, NO se reemplaza por la del socio nuevo: antes la cookie
+        // del empleado quedaba pisada y el panel pasaba a operar como el socio.
+        if (haySesionAbierta()) {
+            return ResponseEntity.ok(AuthResponse.builder()
+                    .id(creado.getId())
+                    .email(creado.getEmail())
+                    .rol(creado.getRol())
+                    .build());
+        }
+        return ResponseEntity.ok(entregarSesion(creado, http, respuesta));
+    }
+
+    private static boolean haySesionAbierta() {
+        Authentication actual = SecurityContextHolder.getContext().getAuthentication();
+        return actual != null && actual.isAuthenticated() && !(actual instanceof AnonymousAuthenticationToken);
     }
 
     /** Cierra la sesión del panel web: borra la cookie. La app solo descarta su token. */
