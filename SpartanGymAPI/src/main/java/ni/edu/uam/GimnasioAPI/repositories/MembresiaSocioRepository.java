@@ -20,6 +20,8 @@ public interface MembresiaSocioRepository extends JpaRepository<MembresiaSocio, 
 
     long countByEstado(String estado);
 
+    boolean existsBySocioUsuarioId(UUID socioId);
+
     List<MembresiaSocio> findAllByOrderByFechaVencimientoAsc();
 
     List<MembresiaSocio> findBySocioUsuarioIdOrderByFechaInicioDesc(UUID socioId);

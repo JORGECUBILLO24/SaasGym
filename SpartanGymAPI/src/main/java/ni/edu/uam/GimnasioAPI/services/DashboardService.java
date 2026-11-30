@@ -40,7 +40,8 @@ public class DashboardService {
 
         // 2. Estado de Membresía
         Optional<MembresiaSocio> membresiaActiva = membresiaRepository.findBySocioUsuarioIdAndEstado(socioId, "Activa");
-        response.setEstadoAcceso(EstadoAccesoSocio.visible(socio.getEstadoAcceso(), membresiaActiva.orElse(null)));
+        response.setEstadoAcceso(EstadoAccesoSocio.visible(socio.getEstadoAcceso(), membresiaActiva.orElse(null),
+                membresiaActiva.isPresent() || membresiaRepository.existsBySocioUsuarioId(socioId)));
         if (membresiaActiva.isPresent()) {
             response.setTipoMembresia(membresiaActiva.get().getTipoMembresia().getNombre());
             response.setFechaVencimiento(membresiaActiva.get().getFechaVencimiento());

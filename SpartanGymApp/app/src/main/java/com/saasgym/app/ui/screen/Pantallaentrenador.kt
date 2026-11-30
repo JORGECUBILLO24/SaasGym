@@ -373,7 +373,7 @@ private fun TabClientes(clientes: List<EntrenadorClienteResponse>, ap: EntAp, ap
             LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(clientes) { c ->
                     val ini = "${c.nombres?.firstOrNull() ?: ""}${c.apellidos?.firstOrNull() ?: ""}".uppercase().ifBlank { "?" }
-                    val activo = c.estadoAcceso?.lowercase()?.contains("activ") == true
+                    val activo = c.estadoAcceso.equals("Activo", ignoreCase = true)
                     Surface(Modifier.fillMaxWidth().clickable { elegido = c }.heightIn(min = 48.dp), RoundedCornerShape(16.dp), color = ENT_CARD, border = BorderStroke(1.dp, ENT_BORDE)) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(44.dp).background(ap.soft, CircleShape), contentAlignment = Alignment.Center) {

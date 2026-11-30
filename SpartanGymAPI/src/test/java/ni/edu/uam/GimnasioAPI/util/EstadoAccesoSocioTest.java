@@ -17,25 +17,35 @@ class EstadoAccesoSocioTest {
     }
 
     @Test
-    void sinMembresiaNoSeMuestraActivoAunqueLaColumnaDigaActivo() {
-        assertThat(EstadoAccesoSocio.visible("Activo", null)).isEqualTo("Inactivo");
+    void sinMembresiaVigenteNoSeMuestraActivoAunqueLaColumnaDigaActivo() {
+        assertThat(EstadoAccesoSocio.visible("Activo", null, true)).isEqualTo("Inactivo");
     }
 
     @Test
     void membresiaVencidaQueElProcesoNocturnoAunNoCerroSeMuestraInactivo() {
-        assertThat(EstadoAccesoSocio.visible("Activo", membresiaQueVence(LocalDate.now().minusDays(1))))
+        assertThat(EstadoAccesoSocio.visible("Activo", membresiaQueVence(LocalDate.now().minusDays(1)), true))
                 .isEqualTo("Inactivo");
     }
 
     @Test
     void membresiaVigenteSeMuestraActivoAunqueLaColumnaEsteDesfasada() {
-        assertThat(EstadoAccesoSocio.visible("Inactivo", membresiaQueVence(LocalDate.now())))
+        assertThat(EstadoAccesoSocio.visible("Inactivo", membresiaQueVence(LocalDate.now()), true))
                 .isEqualTo("Activo");
     }
 
     @Test
     void laSuspensionAdministrativaSiempreSeRespeta() {
-        assertThat(EstadoAccesoSocio.visible("Suspendido", membresiaQueVence(LocalDate.now().plusDays(10))))
+        assertThat(EstadoAccesoSocio.visible("Suspendido", membresiaQueVence(LocalDate.now().plusDays(10)), true))
                 .isEqualTo("Suspendido");
+    }
+
+    @Test
+    void elSocioQueNuncaPagoQuedaPendienteDeSuPrimerPago() {
+        assertThat(EstadoAccesoSocio.visible("Inactivo", null, false)).isEqualTo("Pendiente de primer pago");
+    }
+
+    @Test
+    void laSuspensionTambienAplicaAQuienNuncaPago() {
+        assertThat(EstadoAccesoSocio.visible("Suspendido", null, false)).isEqualTo("Suspendido");
     }
 }

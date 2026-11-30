@@ -86,7 +86,8 @@ public class SocioService {
                 .cedula(socio.getCedula())
                 .sucursalId(socio.getSucursal() != null ? socio.getSucursal().getId() : null)
                 .sucursal(socio.getSucursal() != null ? socio.getSucursal().getNombre() : null)
-                .estadoAcceso(EstadoAccesoSocio.visible(socio.getEstadoAcceso(), membresiaActiva.orElse(null)))
+                .estadoAcceso(EstadoAccesoSocio.visible(socio.getEstadoAcceso(), membresiaActiva.orElse(null),
+                        membresiaActiva.isPresent() || membresiaRepository.existsBySocioUsuarioId(socio.getUsuarioId())))
                 .fotoUrl(socio.getUsuario().getFotoUrl())
                 .tipoMembresia(membresiaActiva.map(m -> m.getTipoMembresia().getNombre()).orElse("Sin membresia"))
                 .estadoMembresia(membresiaActiva.map(MembresiaSocio::getEstado).orElse("Inactiva"))
