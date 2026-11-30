@@ -14,6 +14,7 @@ import ni.edu.uam.GimnasioAPI.repositories.SocioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SucursalRepository;
 import ni.edu.uam.GimnasioAPI.repositories.UsuarioRepository;
 import ni.edu.uam.GimnasioAPI.security.JwtService;
+import ni.edu.uam.GimnasioAPI.security.TenantContext;
 import ni.edu.uam.GimnasioAPI.security.UserDetailsImpl;
 import ni.edu.uam.GimnasioAPI.util.ValidacionCuenta;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -55,6 +56,9 @@ public class AuthService {
         usuario.setPasswordHash(passwordEncoder.encode(password));
         usuario.setRol(rolSocio);
         usuario.setActivo(true);
+        // Hibernate asigna @TenantId recién en el INSERT; sin esto el JWT y el correo de
+        // bienvenida veían el usuario sin gimnasio.
+        usuario.setGimnasioId(TenantContext.requireTenantId());
 
         usuario = usuarioRepository.save(usuario);
 
