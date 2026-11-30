@@ -61,12 +61,29 @@ public class PersonalService {
         protegerSuperadmin(usuario);
 
         usuario.setRol(nuevoRol);
+        // El JWT lleva el rol: se cierran sus sesiones para que el próximo token sea el correcto.
+        usuario.cerrarSesionesAbiertas();
         usuarioRepository.save(usuario);
 
         Personal personal = personalRepository.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Personal no encontrado"));
 
         return toResponse(personal);
+    }
+
+    @Transactional
+    public PersonalResponse actualizarSucursal(UUID usuarioId, UUID sucursalId) {
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
+        protegerSuperadmin(usuario);
+        Personal personal = personalRepository.findById(usuarioId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Personal no encontrado"));
+
+        personal.setSucursal(obtenerSucursalOpcional(sucursalId));
+        // El JWT lleva la sucursal: igual que con el rol, el próximo inicio trae la nueva.
+        usuario.cerrarSesionesAbiertas();
+        usuarioRepository.save(usuario);
+        return toResponse(personalRepository.save(personal));
     }
 
     @Transactional
@@ -106,6 +123,8 @@ public class PersonalService {
         // Hibernate asigna @TenantId recién en el INSERT; se fija ya para que el objeto
         // en memoria tenga su gimnasio desde el primer momento.
         usuario.setGimnasioId(TenantContext.requireTenantId());
+        // La contraseña la eligió administración: el empleado debe cambiarla al primer inicio.
+        usuario.setDebeCambiarPassword(true);
         usuario = usuarioRepository.save(usuario);
 
         Personal personal = new Personal();

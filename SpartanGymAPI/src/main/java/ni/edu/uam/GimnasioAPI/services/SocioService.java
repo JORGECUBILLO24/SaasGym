@@ -83,6 +83,7 @@ public class SocioService {
                 .apellidos(socio.getApellidos())
                 .email(socio.getUsuario().getEmail())
                 .telefono(socio.getTelefono())
+                .cedula(socio.getCedula())
                 .sucursalId(socio.getSucursal() != null ? socio.getSucursal().getId() : null)
                 .sucursal(socio.getSucursal() != null ? socio.getSucursal().getNombre() : null)
                 .estadoAcceso(EstadoAccesoSocio.visible(socio.getEstadoAcceso(), membresiaActiva.orElse(null)))

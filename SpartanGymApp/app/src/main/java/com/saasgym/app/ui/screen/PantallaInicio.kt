@@ -152,6 +152,15 @@ fun PantallaInicio(
         }
     }
 
+    if (loginViewModel.requiereCambioClave) {
+        DialogoClaveTemporal(
+            cargando = loginViewModel.isLoading,
+            errorServidor = loginViewModel.errorMessage,
+            onConfirmar = { nueva -> loginViewModel.cambiarClaveTemporal(nueva) { contrasena = nueva } },
+            onCancelar = { loginViewModel.cancelarCambioClave() }
+        )
+    }
+
     LaunchedEffect(loginViewModel.loginSuccess) {
         if (loginViewModel.loginSuccess) {
             val correoAutenticado = loginViewModel.userEmail.ifBlank { correo }
@@ -655,4 +664,62 @@ private fun CampoInicio(
             singleLine = true
         )
     }
+}
+
+/** Primer inicio con la contraseña temporal que puso administración (HU-05). */
+@Composable
+private fun DialogoClaveTemporal(
+    cargando: Boolean,
+    errorServidor: String?,
+    onConfirmar: (String) -> Unit,
+    onCancelar: () -> Unit
+) {
+    var nueva by remember { mutableStateOf("") }
+    var confirmacion by remember { mutableStateOf("") }
+    var errorLocal by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = { if (!cargando) onCancelar() },
+        title = { Text("Crea tu contraseña") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Entraste con una contraseña temporal. Elige una nueva para continuar.")
+                OutlinedTextField(
+                    value = nueva,
+                    onValueChange = { nueva = it; errorLocal = null },
+                    label = { Text("Nueva contraseña") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
+                OutlinedTextField(
+                    value = confirmacion,
+                    onValueChange = { confirmacion = it; errorLocal = null },
+                    label = { Text("Confirmar contraseña") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
+                (errorLocal ?: errorServidor)?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !cargando,
+                onClick = {
+                    errorLocal = when {
+                        nueva.length < 8 -> "Usa al menos 8 caracteres."
+                        nueva != confirmacion -> "Las contraseñas no coinciden."
+                        else -> null
+                    }
+                    if (errorLocal == null) onConfirmar(nueva)
+                }
+            ) { Text(if (cargando) "Guardando..." else "Guardar") }
+        },
+        dismissButton = {
+            TextButton(enabled = !cargando, onClick = onCancelar) { Text("Cancelar") }
+        }
+    )
 }

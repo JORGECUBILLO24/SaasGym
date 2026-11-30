@@ -6,12 +6,17 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.*;
 import ni.edu.uam.GimnasioAPI.exceptions.DemasiadosIntentosException;
+import ni.edu.uam.GimnasioAPI.exceptions.NoAutenticadoException;
+import ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException;
 import ni.edu.uam.GimnasioAPI.security.CookieSesion;
 import ni.edu.uam.GimnasioAPI.security.LimitadorIntentos;
 import ni.edu.uam.GimnasioAPI.security.LimitadorIntentos.Regla;
 import ni.edu.uam.GimnasioAPI.services.AuthService;
 import ni.edu.uam.GimnasioAPI.services.GoogleLoginService;
 import ni.edu.uam.GimnasioAPI.services.PasswordResetService;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.*;
@@ -68,7 +73,44 @@ public class AuthController {
     public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest request,
                                                  HttpServletRequest http, HttpServletResponse respuesta) {
         limitador.registrar("registro-ip:" + LimitadorIntentos.ipCliente(http), REGISTRO_IP);
-        return ResponseEntity.ok(entregarSesion(authService.register(request), http, respuesta));
+        AuthResponse creado = authService.register(request);
+        // Recepción y administración registran socios desde el panel con este mismo endpoint.
+        // Si ya hay una sesión abierta, NO se reemplaza por la del socio nuevo: antes la cookie
+        // del empleado quedaba pisada y el panel pasaba a operar como el socio.
+        if (haySesionAbierta()) {
+            return ResponseEntity.ok(AuthResponse.builder()
+                    .id(creado.getId())
+                    .email(creado.getEmail())
+                    .rol(creado.getRol())
+                    .build());
+        }
+        return ResponseEntity.ok(entregarSesion(creado, http, respuesta));
+    }
+
+    private static boolean haySesionAbierta() {
+        Authentication actual = SecurityContextHolder.getContext().getAuthentication();
+        return actual != null && actual.isAuthenticated() && !(actual instanceof AnonymousAuthenticationToken);
+    }
+
+    /** Cambio de la propia contraseña; es el único camino si la actual es temporal. */
+    @PostMapping("/cambiar-password")
+    public ResponseEntity<AuthResponse> cambiarPassword(@RequestBody CambiarPasswordPropiaRequest request,
+                                                        HttpServletRequest http, HttpServletResponse respuesta) {
+        if (!haySesionAbierta()) {
+            throw new NoAutenticadoException("Inicia sesión para cambiar tu contraseña.");
+        }
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        String claveCuenta = "cambiar-password:" + LimitadorIntentos.normalizarEmail(email);
+        limitador.verificar(claveCuenta, LOGIN_CUENTA);
+        AuthResponse sesion;
+        try {
+            sesion = authService.cambiarPasswordPropia(email, request.passwordActual(), request.passwordNueva());
+        } catch (ReglaNegocioException e) {
+            contarFallo(claveCuenta, LOGIN_CUENTA);
+            throw e;
+        }
+        limitador.reiniciar(claveCuenta);
+        return ResponseEntity.ok(entregarSesion(sesion, http, respuesta));
     }
 
     /** Cierra la sesión del panel web: borra la cookie. La app solo descarta su token. */
@@ -109,6 +151,7 @@ public class AuthController {
                 .id(sesion.getId())
                 .email(sesion.getEmail())
                 .rol(sesion.getRol())
+                .debeCambiarPassword(sesion.getDebeCambiarPassword())
                 .build();
     }
 

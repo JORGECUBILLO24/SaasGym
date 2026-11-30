@@ -1,0 +1,65 @@
+name: Criterios de aceptación
+
+# Corre en cada pull request las pruebas del backend que verifican los criterios de
+# aceptación de seguridad (roles, sucursal, login, JWT y aislamiento entre gimnasios).
+# A diferencia de ci.yml, no filtra por carpeta: estas pruebas corren siempre.
+# Solo usa datos de prueba: una base PostgreSQL vacía y desechable, sin credenciales reales.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: criterios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  criterios:
+    name: Pruebas de criterios de aceptación
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: saasgym_it
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d saasgym_it"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Base de pruebas efímera del propio job (no es producción).
+      SAASGYM_IT_DB_URL: jdbc:postgresql://localhost:5432/saasgym_it
+      SAASGYM_IT_DB_USER: postgres
+      SAASGYM_IT_DB_PASSWORD: postgres
+    defaults:
+      run:
+        working-directory: SpartanGymAPI
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Pruebas de criterios de aceptación
+        # CriteriosSprint2Test: HU-04 CA3 (rol y sucursal), HU-05 CA1/CA2/CA3 (login, JWT, mensaje genérico, token vencido), HU-06 CA3 (cédula)
+        # SocioSucursalTest: HU-04 CA2 (la recepción solo ve socios de su sucursal)
+        # AuthRegistroPrivacidadTest: HU-06 CA3 (correo repetido)
+        # AislamientoGimnasiosIntegracionTest: HU-01 CA2 (un gimnasio no accede a datos de otro)
+        # PersonalYSocioSprint2IntegracionTest: HU-04 CA3 (sucursal), HU-05 (JWT, clave temporal), HU-06 CA3 (cédula)
+        # RegistroConGimnasioIntegracionTest: altas de personal y socios dentro de su gimnasio
+        # ClaveTemporalInterceptorTest: con clave temporal la API solo deja cambiarla
+        run: >-
+          ./mvnw -B --no-transfer-progress test
+          -Dtest='CriteriosSprint2Test,SocioSucursalTest,AuthRegistroPrivacidadTest,AislamientoGimnasiosIntegracionTest,PersonalYSocioSprint2IntegracionTest,RegistroConGimnasioIntegracionTest,ClaveTemporalInterceptorTest'
+          -Dsurefire.failIfNoSpecifiedTests=false

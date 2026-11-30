@@ -30,6 +30,10 @@ public class Socio {
     @Column(length = 20)
     private String telefono;
 
+    /** Única por gimnasio (índice ux_socios_gimnasio_cedula). Se guarda normalizada. */
+    @Column(length = 20)
+    private String cedula;
+
     @Column(name = "estado_acceso", length = 20)
     private String estadoAcceso = "Inactivo";
 
