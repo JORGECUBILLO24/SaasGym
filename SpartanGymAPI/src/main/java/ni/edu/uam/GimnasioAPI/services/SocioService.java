@@ -1,5 +1,7 @@
 package ni.edu.uam.GimnasioAPI.services;
 
+import ni.edu.uam.GimnasioAPI.util.EstadoAccesoSocio;
+
 import ni.edu.uam.GimnasioAPI.exceptions.*;
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.EstadoSocioResponse;
@@ -83,7 +85,7 @@ public class SocioService {
                 .telefono(socio.getTelefono())
                 .sucursalId(socio.getSucursal() != null ? socio.getSucursal().getId() : null)
                 .sucursal(socio.getSucursal() != null ? socio.getSucursal().getNombre() : null)
-                .estadoAcceso(socio.getEstadoAcceso())
+                .estadoAcceso(EstadoAccesoSocio.visible(socio.getEstadoAcceso(), membresiaActiva.orElse(null)))
                 .fotoUrl(socio.getUsuario().getFotoUrl())
                 .tipoMembresia(membresiaActiva.map(m -> m.getTipoMembresia().getNombre()).orElse("Sin membresia"))
                 .estadoMembresia(membresiaActiva.map(MembresiaSocio::getEstado).orElse("Inactiva"))
