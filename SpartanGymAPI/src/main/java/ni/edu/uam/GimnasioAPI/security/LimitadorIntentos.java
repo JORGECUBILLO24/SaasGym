@@ -5,17 +5,16 @@ import ni.edu.uam.GimnasioAPI.exceptions.DemasiadosIntentosException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import java.time.Clock;
-import java.util.ArrayDeque;
-import java.util.Deque;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Límite de intentos por ventana deslizante, en memoria (la API corre en una sola instancia).
- * Protege login, registro, login con Google y recuperación de contraseña de la fuerza bruta y
- * del envío masivo de correos.
+ * Límite de intentos por ventana deslizante. Los contadores se guardan en PostgreSQL para
+ * sobrevivir reinicios y compartirse entre instancias. Las claves se guardan como hashes, no
+ * como correos o direcciones IP en texto claro.
  *
  * Nunca bloquea una cuenta para siempre: solo hace esperar unos minutos, así un atacante no
  * puede dejar fuera a un socio a propósito por más que eso.
@@ -30,20 +29,13 @@ public class LimitadorIntentos {
 
     public record Regla(int maximo, long ventanaSegundos) {}
 
-    private final Map<String, Deque<Long>> intentos = new ConcurrentHashMap<>();
-    private final Clock reloj;
+    private final AlmacenIntentosRateLimit almacen;
 
     @Value("${app.rate-limit.habilitado:true}")
     private boolean habilitado = true;
 
-    private long ultimaLimpieza;
-
-    public LimitadorIntentos() {
-        this(Clock.systemUTC());
-    }
-
-    LimitadorIntentos(Clock reloj) {
-        this.reloj = reloj;
+    public LimitadorIntentos(AlmacenIntentosRateLimit almacen) {
+        this.almacen = almacen;
     }
 
     void setHabilitado(boolean habilitado) {
@@ -55,17 +47,7 @@ public class LimitadorIntentos {
         if (!habilitado || clave == null) {
             return;
         }
-        long ahora = reloj.millis();
-        limpiarDeVezEnCuando(ahora);
-        Deque<Long> marcas = intentos.computeIfAbsent(clave, k -> new ArrayDeque<>());
-        synchronized (marcas) {
-            descartarViejas(marcas, ahora, regla.ventanaSegundos());
-            if (marcas.size() >= regla.maximo()) {
-                long esperaMs = marcas.peekFirst() + regla.ventanaSegundos() * 1000 - ahora;
-                throw new DemasiadosIntentosException((esperaMs + 999) / 1000);
-            }
-            marcas.addLast(ahora);
-        }
+        almacen.registrar(hashClave(clave), regla);
     }
 
     /** Falla si la clave ya agotó sus intentos, sin contar uno nuevo. */
@@ -73,24 +55,13 @@ public class LimitadorIntentos {
         if (!habilitado || clave == null) {
             return;
         }
-        Deque<Long> marcas = intentos.get(clave);
-        if (marcas == null) {
-            return;
-        }
-        long ahora = reloj.millis();
-        synchronized (marcas) {
-            descartarViejas(marcas, ahora, regla.ventanaSegundos());
-            if (marcas.size() >= regla.maximo()) {
-                long esperaMs = marcas.peekFirst() + regla.ventanaSegundos() * 1000 - ahora;
-                throw new DemasiadosIntentosException((esperaMs + 999) / 1000);
-            }
-        }
+        almacen.verificar(hashClave(clave), regla);
     }
 
     /** Un login correcto borra los fallos acumulados de esa cuenta. */
     public void reiniciar(String clave) {
         if (clave != null) {
-            intentos.remove(clave);
+            almacen.reiniciar(hashClave(clave));
         }
     }
 
@@ -113,25 +84,13 @@ public class LimitadorIntentos {
         return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     }
 
-    private static void descartarViejas(Deque<Long> marcas, long ahora, long ventanaSegundos) {
-        long limite = ahora - ventanaSegundos * 1000;
-        while (!marcas.isEmpty() && marcas.peekFirst() <= limite) {
-            marcas.pollFirst();
+    private static String hashClave(String clave) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256")
+                    .digest(clave.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 no está disponible", e);
         }
-    }
-
-    // Evita que el mapa crezca sin límite con claves que ya no se usan.
-    private void limpiarDeVezEnCuando(long ahora) {
-        if (ahora - ultimaLimpieza < 10 * 60_000L) {
-            return;
-        }
-        ultimaLimpieza = ahora;
-        long limite = ahora - 2 * 60 * 60_000L;
-        intentos.entrySet().removeIf(entrada -> {
-            Deque<Long> marcas = entrada.getValue();
-            synchronized (marcas) {
-                return marcas.isEmpty() || marcas.peekLast() < limite;
-            }
-        });
     }
 }
