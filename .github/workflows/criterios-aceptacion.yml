@@ -59,7 +59,9 @@ jobs:
         # PersonalYSocioSprint2IntegracionTest: HU-04 CA3 (sucursal), HU-05 (JWT, clave temporal), HU-06 CA3 (cédula)
         # RegistroConGimnasioIntegracionTest: altas de personal y socios dentro de su gimnasio
         # ClaveTemporalInterceptorTest: con clave temporal la API solo deja cambiarla
+        # EdicionSocioServiceTest, EdicionSocioIntegracionTest: HU-08 CA1/CA2/CA3 (editar contacto, correo único, quién y cuándo)
+        # AutorizacionPorObjetoTest: HU-08 (solo recepción de la sucursal y administración editan socios)
         run: >-
           ./mvnw -B --no-transfer-progress test
-          -Dtest='CriteriosSprint2Test,SocioSucursalTest,AuthRegistroPrivacidadTest,AislamientoGimnasiosIntegracionTest,PersonalYSocioSprint2IntegracionTest,RegistroConGimnasioIntegracionTest,ClaveTemporalInterceptorTest'
+          -Dtest='CriteriosSprint2Test,SocioSucursalTest,AuthRegistroPrivacidadTest,AislamientoGimnasiosIntegracionTest,PersonalYSocioSprint2IntegracionTest,RegistroConGimnasioIntegracionTest,ClaveTemporalInterceptorTest,EdicionSocioServiceTest,EdicionSocioIntegracionTest,AutorizacionPorObjetoTest'
           -Dsurefire.failIfNoSpecifiedTests=false

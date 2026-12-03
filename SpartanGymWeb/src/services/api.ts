@@ -178,6 +178,23 @@ export interface RegistroSocioRequest {
   cedula?: string;
 }
 
+/** HU-08: datos que recepción puede corregir de un socio ya registrado. */
+export interface ActualizarSocioRequest {
+  nombres: string;
+  apellidos: string;
+  email: string;
+  telefono?: string | null;
+  direccion?: string | null;
+  cedula?: string | null;
+}
+
+/** HU-08 CA3: quién editó al socio, cuándo y qué campos. */
+export interface CambioSocio {
+  fecha: string;
+  actorEmail: string;
+  campos: string[];
+}
+
 export interface RegistroPersonalRequest extends RegistroSocioRequest {
   rol: string;
   especialidad?: string;
@@ -279,6 +296,11 @@ export const personalApi = {
 export const sociosApi = {
   listar: (options: ApiRequestOptions = {}) => apiRequest('/socios', options),
   estado: (socioId: string) => apiRequest(`/socios/estado/${socioId}`),
+  actualizar: (socioId: string, { nombres, apellidos, email, telefono, direccion, cedula }: ActualizarSocioRequest) => apiRequest(`/socios/${socioId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ nombres, apellidos, email, telefono, direccion, cedula }),
+  }),
+  cambios: (socioId: string) => apiRequest<CambioSocio[]>(`/socios/${socioId}/cambios`),
   registrar: ({ nombres, apellidos, email, password, telefono, sucursalId, cedula }: RegistroSocioRequest) => authApi.registerSocio({
     nombres,
     apellidos,

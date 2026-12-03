@@ -1,11 +1,15 @@
 package ni.edu.uam.GimnasioAPI.controllers;
 
 import lombok.RequiredArgsConstructor;
+import ni.edu.uam.GimnasioAPI.dto.ActualizarSocioRequest;
 import ni.edu.uam.GimnasioAPI.dto.EstadoSocioResponse;
+import ni.edu.uam.GimnasioAPI.dto.SocioCambioResponse;
 import ni.edu.uam.GimnasioAPI.dto.SocioResponse;
+import ni.edu.uam.GimnasioAPI.services.EdicionSocioService;
 import ni.edu.uam.GimnasioAPI.services.SocioService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -17,11 +21,29 @@ import java.util.UUID;
 public class SocioController {
 
     private final SocioService socioService;
+    private final EdicionSocioService edicionSocioService;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA', 'ENTRENADOR')")
-    public ResponseEntity<List<SocioResponse>> listar(org.springframework.security.core.Authentication auth) {
+    public ResponseEntity<List<SocioResponse>> listar(Authentication auth) {
         return ResponseEntity.ok(socioService.listarSocios(auth));
+    }
+
+    // HU-08: recepción solo edita a los socios de su sucursal; administración, a todos.
+    @PutMapping("/{socioId}")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA') "
+            + "and @alcanceSucursal.puedeAtenderSocio(authentication, #socioId)")
+    public ResponseEntity<SocioResponse> actualizar(@PathVariable UUID socioId,
+                                                    @RequestBody ActualizarSocioRequest request,
+                                                    Authentication auth) {
+        return ResponseEntity.ok(edicionSocioService.actualizar(socioId, request, auth));
+    }
+
+    @GetMapping("/{socioId}/cambios")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA') "
+            + "and @alcanceSucursal.puedeAtenderSocio(authentication, #socioId)")
+    public ResponseEntity<List<SocioCambioResponse>> cambios(@PathVariable UUID socioId) {
+        return ResponseEntity.ok(edicionSocioService.historial(socioId));
     }
 
     // Mismo criterio que el resto de endpoints con socioId: el personal ve a cualquier socio,

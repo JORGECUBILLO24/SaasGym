@@ -6,6 +6,7 @@ import {
   IdCard,
   Lock,
   Mail,
+  Pencil,
   Phone,
   Save,
   Send,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { membresiasApi, pagosApi, sociosApi, sucursalesApi, usuariosApi } from '../services/api';
 import Avatar from './Avatar';
+import EditarSocioModal from './EditarSocioModal';
 
 const formularioInicial = {
   nombres: '',
@@ -43,6 +45,7 @@ const RegistroSocioCompartido = ({
   const [mensajeGestion, setMensajeGestion] = useState(null);
   const [socioPassword, setSocioPassword] = useState(null);
   const [passwordTemporal, setPasswordTemporal] = useState('');
+  const [socioEditar, setSocioEditar] = useState(null);
 
   const cargarDatos = async () => {
     const [planes, sociosApiData, sucursalesApiData] = await Promise.all([
@@ -171,6 +174,17 @@ const RegistroSocioCompartido = ({
     }
   };
 
+  const socioEditado = (actualizado, { cambiaCorreo }) => {
+    setSocios((actuales) => actuales.map((socio) => (socio.id === actualizado.id ? actualizado : socio)));
+    setSocioEditar(null);
+    setMensajeGestion({
+      tipo: 'exito',
+      texto: cambiaCorreo
+        ? `Datos de ${nombreSocio(actualizado)} actualizados. Deberá iniciar sesión con ${actualizado.email}.`
+        : `Datos de ${nombreSocio(actualizado)} actualizados.`,
+    });
+  };
+
   return (
     <div className="workspace-page workspace-registration-layout">
       <section className="tarjeta-sistema relative overflow-hidden rounded-2xl border border-white/10 bg-[#111111] p-4 shadow-2xl sm:p-5 lg:p-6">
@@ -293,7 +307,7 @@ const RegistroSocioCompartido = ({
                 <th className="pb-3 pr-4 font-bold">Sucursal</th>
                 <th className="pb-3 pr-4 font-bold">Vencimiento</th>
                 <th className="pb-3 font-bold">Estado</th>
-                <th className="pb-3 font-bold">Acceso</th>
+                <th className="pb-3 font-bold">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
@@ -327,6 +341,18 @@ const RegistroSocioCompartido = ({
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <button
                         type="button"
+                        onClick={() => {
+                          setSocioEditar(socio);
+                          setMensajeGestion(null);
+                        }}
+                        aria-label={`Editar datos de ${nombreSocio(socio)}`}
+                        className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-[10px] font-black uppercase text-gray-200 transition-all hover:bg-white hover:text-black"
+                      >
+                        <Pencil size={13} />
+                        Editar
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => enviarEnlacePassword(socio)}
                         className="inline-flex items-center gap-2 rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-[10px] font-black uppercase text-blue-300 transition-all hover:bg-blue-600 hover:text-white"
                       >
@@ -353,6 +379,14 @@ const RegistroSocioCompartido = ({
           </table>
         </div>
       </section>
+
+      {socioEditar && (
+        <EditarSocioModal
+          socio={socioEditar}
+          onCerrar={() => setSocioEditar(null)}
+          onGuardado={socioEditado}
+        />
+      )}
 
       {socioPassword && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm">
