@@ -37,6 +37,30 @@ public final class ValidacionCuenta {
         return normalizado;
     }
 
+    /** Teléfono opcional: dígitos, espacios, +, guiones y paréntesis. null si viene vacío. */
+    public static String telefono(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String normalizado = valor.trim().replaceAll("\\s+", " ");
+        if (!normalizado.matches("[0-9+()\\- ]{7,20}") || normalizado.replaceAll("\\D", "").length() < 7) {
+            throw new ReglaNegocioException("Ingresa un teléfono válido (mínimo 7 dígitos).");
+        }
+        return normalizado;
+    }
+
+    /** Texto libre opcional con largo máximo. null si viene vacío. */
+    public static String opcional(String valor, String campo, int maximo) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String normalizado = valor.trim();
+        if (normalizado.length() > maximo) {
+            throw new ReglaNegocioException("El campo " + campo + " admite hasta " + maximo + " caracteres.");
+        }
+        return normalizado;
+    }
+
     /**
      * Cédula opcional: se guarda sin espacios ni guiones y en mayúsculas, para que
      * "001-010190-0001a" y "0010101900001A" cuenten como la misma. null si viene vacía.
