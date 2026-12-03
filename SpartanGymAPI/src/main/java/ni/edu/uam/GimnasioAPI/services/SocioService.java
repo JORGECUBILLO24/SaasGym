@@ -73,6 +73,14 @@ public class SocioService {
         return response;
     }
 
+    /** Ficha de un socio con el mismo formato que el listado. */
+    @Transactional(readOnly = true)
+    public SocioResponse detalle(UUID socioId) {
+        return socioRepository.findById(socioId)
+                .map(this::mapearSocio)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Socio no encontrado"));
+    }
+
     private SocioResponse mapearSocio(Socio socio) {
         Optional<MembresiaSocio> membresiaActiva = membresiaRepository
                 .findBySocioUsuarioIdAndEstado(socio.getUsuarioId(), "Activa");
@@ -84,6 +92,7 @@ public class SocioService {
                 .email(socio.getUsuario().getEmail())
                 .telefono(socio.getTelefono())
                 .cedula(socio.getCedula())
+                .direccion(socio.getDireccion())
                 .sucursalId(socio.getSucursal() != null ? socio.getSucursal().getId() : null)
                 .sucursal(socio.getSucursal() != null ? socio.getSucursal().getNombre() : null)
                 .estadoAcceso(EstadoAccesoSocio.visible(socio.getEstadoAcceso(), membresiaActiva.orElse(null)))

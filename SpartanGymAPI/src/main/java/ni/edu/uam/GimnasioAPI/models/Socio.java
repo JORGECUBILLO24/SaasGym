@@ -34,6 +34,9 @@ public class Socio {
     @Column(length = 20)
     private String cedula;
 
+    @Column(length = 200)
+    private String direccion;
+
     @Column(name = "estado_acceso", length = 20)
     private String estadoAcceso = "Inactivo";
 
