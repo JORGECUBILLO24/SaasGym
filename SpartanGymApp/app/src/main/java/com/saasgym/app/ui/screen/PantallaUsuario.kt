@@ -2047,7 +2047,8 @@ private fun BotonVolver(onVolver: () -> Unit) {
 
 @Composable
 private fun EstadoBadge(texto: String) {
-    val esActivo = texto.lowercase().contains("activ") || texto.lowercase().contains("access")
+    // "Inactivo" también contiene "activ": se compara el estado exacto.
+    val esActivo = texto.equals("Activo", ignoreCase = true) || texto.lowercase().contains("access")
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = if (esActivo) Color(0xFF0D2B18) else Color(0xFF1A0608)
