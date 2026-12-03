@@ -2,6 +2,7 @@ package ni.edu.uam.GimnasioAPI.controllers;
 
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.MensajeGlobalRequest;
+import ni.edu.uam.GimnasioAPI.dto.NotificacionGlobalResponse;
 import ni.edu.uam.GimnasioAPI.models.Notificacion;
 import ni.edu.uam.GimnasioAPI.repositories.NotificacionRepository;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
@@ -26,13 +27,15 @@ public class NotificacionController {
 
     @GetMapping("/globales")
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
-    public ResponseEntity<List<Notificacion>> listarGlobales() {
-        return ResponseEntity.ok(notificacionRepository.findByUsuarioIsNullOrderByFechaCreacionDesc());
+    public ResponseEntity<List<NotificacionGlobalResponse>> listarGlobales() {
+        return ResponseEntity.ok(notificacionRepository.findByUsuarioIsNullOrderByFechaCreacionDesc().stream()
+                .map(NotificacionGlobalResponse::desde)
+                .toList());
     }
 
     @PostMapping("/globales")
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
-    public ResponseEntity<Notificacion> crearGlobal(@RequestBody MensajeGlobalRequest request) {
+    public ResponseEntity<NotificacionGlobalResponse> crearGlobal(@RequestBody MensajeGlobalRequest request) {
         String tipo = request.getTipo() == null || request.getTipo().isBlank() ? "General" : request.getTipo().trim();
         String titulo = request.getTitulo() == null || request.getTitulo().isBlank()
                 ? "Aviso global"
@@ -46,6 +49,6 @@ public class NotificacionController {
                 mensaje
         );
         notificacionService.enviarCorreoGlobal(TenantContext.requireTenantId(), tipo, titulo, mensaje);
-        return ResponseEntity.ok(notificacion);
+        return ResponseEntity.ok(NotificacionGlobalResponse.desde(notificacion));
     }
 }

@@ -14,6 +14,9 @@ import java.time.LocalDate;
 import java.util.*;
 import ni.edu.uam.GimnasioAPI.dto.ProgresoSemana;
 import ni.edu.uam.GimnasioAPI.dto.ActualizarFotoRequest;
+import ni.edu.uam.GimnasioAPI.dto.MembresiaOperacionResponse;
+import ni.edu.uam.GimnasioAPI.dto.NotificacionOperacionResponse;
+import ni.edu.uam.GimnasioAPI.dto.PagoOperacionResponse;
 import ni.edu.uam.GimnasioAPI.util.FotoPerfilValidator;
 import ni.edu.uam.GimnasioAPI.services.EjercicioCompletadoService;
 import ni.edu.uam.GimnasioAPI.services.RutinaResponseMapper;
@@ -87,8 +90,9 @@ public class OperacionController {
         data.put("sociosActivos", activas);
         data.put("membresiasActivas", activas);
         data.put("pagosRecientes", pagoRepository.findAllByOrderByFechaTransaccionDesc().stream()
-                .filter(p -> visible(actor, p.getSocio())).limit(8).map(this::pagoMap).toList());
-        data.put("proximosVencimientos", vencimientos.stream().limit(8).map(this::membresiaMap).toList());
+                .filter(p -> visible(actor, p.getSocio())).limit(8).map(PagoOperacionResponse::desde).toList());
+        data.put("proximosVencimientos", vencimientos.stream().limit(8)
+                .map(MembresiaOperacionResponse::desde).toList());
         return ResponseEntity.ok(data);
     }
 
@@ -108,10 +112,10 @@ public class OperacionController {
     @GetMapping("/pagos")
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
     @Transactional(readOnly = true)
-    public ResponseEntity<List<Map<String, Object>>> pagos(Authentication auth) {
+    public ResponseEntity<List<PagoOperacionResponse>> pagos(Authentication auth) {
         Usuario actor = usuarioAutenticado(auth);
         return ResponseEntity.ok(pagoRepository.findAllByOrderByFechaTransaccionDesc().stream()
-                .filter(p -> visible(actor, p.getSocio())).map(this::pagoMap).toList());
+                .filter(p -> visible(actor, p.getSocio())).map(PagoOperacionResponse::desde).toList());
     }
 
     // Historial de pagos de un socio: el personal ve el de cualquiera, el socio solo el suyo.
@@ -119,32 +123,33 @@ public class OperacionController {
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA') "
             + "or @accesoSocio.esElMismo(authentication, #socioId)")
     @Transactional(readOnly = true)
-    public ResponseEntity<List<Map<String, Object>>> pagosSocio(@PathVariable UUID socioId, Authentication auth) {
+    public ResponseEntity<List<PagoOperacionResponse>> pagosSocio(@PathVariable UUID socioId, Authentication auth) {
         exigirSocioVisible(usuarioAutenticado(auth), socioId);
-        return ResponseEntity.ok(pagoRepository.findBySocioUsuarioIdOrderByFechaTransaccionDesc(socioId).stream().map(this::pagoMap).toList());
+        return ResponseEntity.ok(pagoRepository.findBySocioUsuarioIdOrderByFechaTransaccionDesc(socioId).stream()
+                .map(PagoOperacionResponse::desde).toList());
     }
 
     @GetMapping("/membresias")
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
     @Transactional(readOnly = true)
-    public ResponseEntity<List<Map<String, Object>>> membresias(Authentication auth) {
+    public ResponseEntity<List<MembresiaOperacionResponse>> membresias(Authentication auth) {
         Usuario actor = usuarioAutenticado(auth);
         return ResponseEntity.ok(membresiaRepository.findAllByOrderByFechaVencimientoAsc().stream()
-                .filter(m -> visible(actor, m.getSocio())).map(this::membresiaMap).toList());
+                .filter(m -> visible(actor, m.getSocio())).map(MembresiaOperacionResponse::desde).toList());
     }
 
     @GetMapping("/notificaciones")
     @Transactional(readOnly = true)
-    public ResponseEntity<List<Map<String, Object>>> notificaciones(Authentication auth) {
+    public ResponseEntity<List<NotificacionOperacionResponse>> notificaciones(Authentication auth) {
         Usuario usuario = usuarioAutenticado(auth);
         return ResponseEntity.ok(notificacionRepository.findByUsuarioIdOrUsuarioIsNullOrderByFechaCreacionDesc(usuario.getId()).stream()
-                .map(this::notificacionMap)
+                .map(NotificacionOperacionResponse::desde)
                 .toList());
     }
 
     @PatchMapping("/notificaciones/{id}/leer")
     @Transactional
-    public ResponseEntity<Map<String, Object>> marcarLeida(@PathVariable UUID id, Authentication auth) {
+    public ResponseEntity<NotificacionOperacionResponse> marcarLeida(@PathVariable UUID id, Authentication auth) {
         Usuario usuario = usuarioAutenticado(auth);
         Notificacion notificacion = notificacionRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Notificación no encontrada"));
@@ -154,7 +159,7 @@ public class OperacionController {
             throw new RecursoNoEncontradoException("Notificación no encontrada");
         }
         notificacion.setLeida(true);
-        return ResponseEntity.ok(notificacionMap(notificacionRepository.save(notificacion)));
+        return ResponseEntity.ok(NotificacionOperacionResponse.desde(notificacionRepository.save(notificacion)));
     }
 
     // El entrenador solo consulta rutinas de socios de su sucursal.
@@ -272,31 +277,6 @@ public class OperacionController {
         return data;
     }
 
-    private Map<String, Object> pagoMap(Pago pago) {
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("id", pago.getId());
-        data.put("socioId", pago.getSocio().getUsuarioId());
-        data.put("socio", pago.getSocio().getNombres() + " " + pago.getSocio().getApellidos());
-        data.put("monto", pago.getMonto());
-        data.put("metodoPago", pago.getMetodoPago());
-        data.put("estado", pago.getEstado());
-        data.put("fechaTransaccion", pago.getFechaTransaccion());
-        return data;
-    }
-
-    private Map<String, Object> membresiaMap(MembresiaSocio membresia) {
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("id", membresia.getId());
-        data.put("socioId", membresia.getSocio().getUsuarioId());
-        data.put("socio", membresia.getSocio().getNombres() + " " + membresia.getSocio().getApellidos());
-        data.put("tipoMembresia", membresia.getTipoMembresia().getNombre());
-        data.put("fechaInicio", membresia.getFechaInicio());
-        data.put("fechaVencimiento", membresia.getFechaVencimiento());
-        data.put("estado", membresia.getEstado());
-        data.put("pagoId", membresia.getPago() != null ? membresia.getPago().getId() : null);
-        return data;
-    }
-
     private Map<String, Object> asistenciaMap(Asistencia asistencia) {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("id", asistencia.getId());
@@ -311,14 +291,4 @@ public class OperacionController {
         return rutinaResponseMapper.mapear(rutina, progresoSemana);
     }
 
-    private Map<String, Object> notificacionMap(Notificacion notificacion) {
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("id", notificacion.getId());
-        data.put("tipo", notificacion.getTipo());
-        data.put("titulo", notificacion.getTitulo());
-        data.put("mensaje", notificacion.getMensaje());
-        data.put("leida", notificacion.getLeida());
-        data.put("fechaCreacion", notificacion.getFechaCreacion());
-        return data;
-    }
 }
