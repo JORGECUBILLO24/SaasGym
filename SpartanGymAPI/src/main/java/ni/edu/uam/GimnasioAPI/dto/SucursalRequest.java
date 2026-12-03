@@ -11,4 +11,5 @@ public class SucursalRequest {
     private String horarioApertura;
     private String horarioCierre;
     private String estado;
+    private Boolean principal;
 }

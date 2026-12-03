@@ -111,6 +111,7 @@ public class RegistroGimnasioService {
         sucursal.setCapacidad(request.capacidad());
         sucursal.setHorarioApertura(request.horarioApertura());
         sucursal.setHorarioCierre(request.horarioCierre());
+        sucursal.setPrincipal(true);
         return sucursal;
     }
 
