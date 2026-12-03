@@ -1,10 +1,10 @@
 package ni.edu.uam.GimnasioAPI.security;
 
 import ni.edu.uam.GimnasioAPI.models.Usuario;
-import ni.edu.uam.GimnasioAPI.repositories.SucursalRepository;
 import ni.edu.uam.GimnasioAPI.repositories.UsuarioRepository;
 import ni.edu.uam.GimnasioAPI.services.DashboardService;
 import ni.edu.uam.GimnasioAPI.services.ReporteService;
+import ni.edu.uam.GimnasioAPI.services.SucursalService;
 import ni.edu.uam.GimnasioAPI.services.TenantLookupService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,7 +42,7 @@ class AutorizacionEndpointsTest {
 
     @MockitoBean private ReporteService reporteService;
     @MockitoBean private DashboardService dashboardService;
-    @MockitoBean private SucursalRepository sucursalRepository;
+    @MockitoBean private SucursalService sucursalService;
     @MockitoBean private UsuarioRepository usuarioRepository;
     @MockitoBean private TenantLookupService tenantLookupService;
 
@@ -54,7 +54,7 @@ class AutorizacionEndpointsTest {
                 .apply(springSecurity())
                 .build();
 
-        org.mockito.Mockito.when(sucursalRepository.findByEstadoIgnoreCase("Operativa")).thenReturn(List.of());
+        org.mockito.Mockito.when(sucursalService.listarDisponibles()).thenReturn(List.of());
         org.mockito.Mockito.when(tenantLookupService.buscarGimnasioActivoPorSlug("spartan-gym"))
                 .thenReturn(Optional.of(UUID.fromString("00000000-0000-0000-0000-000000000001")));
 
@@ -88,7 +88,7 @@ class AutorizacionEndpointsTest {
 
     @Test
     void usuarioAutenticado_puedeConsultarElListadoAdministrativoDeSucursales() throws Exception {
-        org.mockito.Mockito.when(sucursalRepository.findAll()).thenReturn(List.of());
+        org.mockito.Mockito.when(sucursalService.listar()).thenReturn(List.of());
         mockMvc.perform(get("/api/sucursales").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("admin").roles("ADMIN")))
                 .andExpect(status().isOk());
     }

@@ -45,6 +45,7 @@ export interface Sucursal {
   horarioApertura: string;
   horarioCierre: string;
   estado: string;
+  principal: boolean;
   fechaCreacion?: string;
 }
 
