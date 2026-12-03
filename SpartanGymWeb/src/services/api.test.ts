@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiRequest, authApi, authStorage } from './api';
+import { ApiError, apiRequest, authApi, authStorage, personalApi } from './api';
 import { CLAVE_CUENTA_ACTUAL, CLAVE_ULTIMO_CIERRE } from '../utils/cuentaActual';
 
 const fetchMock = vi.fn();
@@ -201,6 +201,24 @@ describe('apiRequest: fallos de conexión', () => {
     expect(error).toBeInstanceOf(TypeError);
     expect(error).not.toBeInstanceOf(ApiError);
     expect((error as { status?: number }).status).toBeUndefined();
+  });
+});
+
+describe('personalApi.registrar', () => {
+  it('envía la fotoUrl preparada en el cuerpo del registro', async () => {
+    fetchMock.mockResolvedValue(respuesta('{"id":"personal-1"}', 200, 'application/json'));
+    const fotoUrl = 'data:image/webp;base64,AA==';
+
+    await personalApi.registrar({
+      nombres: 'Ana',
+      apellidos: 'Prueba',
+      email: 'ana@ejemplo.com',
+      password: 'Temporal123!',
+      rol: 'ROLE_ENTRENADOR',
+      fotoUrl,
+    });
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toMatchObject({ fotoUrl });
   });
 });
 
