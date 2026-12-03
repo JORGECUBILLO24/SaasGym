@@ -7,6 +7,10 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,7 +29,7 @@ class LimitadorIntentosTest {
 
     @Test
     void alSuperarElMaximoPideEsperar_yAlPasarLaVentanaVuelveAPermitir() {
-        LimitadorIntentos limitador = new LimitadorIntentos(reloj);
+        LimitadorIntentos limitador = nuevoLimitador();
         limitador.registrar("login:a", regla);
         limitador.registrar("login:a", regla);
         limitador.registrar("login:a", regla);
@@ -40,7 +44,7 @@ class LimitadorIntentosTest {
 
     @Test
     void cadaClaveCuentaPorSeparado_yReiniciarBorraLosFallos() {
-        LimitadorIntentos limitador = new LimitadorIntentos(reloj);
+        LimitadorIntentos limitador = nuevoLimitador();
         for (int i = 0; i < 3; i++) {
             limitador.registrar("login:a", regla);
         }
@@ -53,10 +57,79 @@ class LimitadorIntentosTest {
 
     @Test
     void deshabilitadoNoLimita() {
-        LimitadorIntentos limitador = new LimitadorIntentos(reloj);
+        LimitadorIntentos limitador = nuevoLimitador();
         limitador.setHabilitado(false);
         for (int i = 0; i < 10; i++) {
             limitador.registrar("x", regla);
+        }
+    }
+
+    private LimitadorIntentos nuevoLimitador() {
+        return new LimitadorIntentos(new AlmacenMemoria(reloj));
+    }
+
+    private static class AlmacenMemoria implements AlmacenIntentosRateLimit {
+        private final Clock reloj;
+        private final Map<String, Deque<Long>> intentos = new ConcurrentHashMap<>();
+
+        private AlmacenMemoria(Clock reloj) {
+            this.reloj = reloj;
+        }
+
+        @Override
+        public void registrar(String claveHash, LimitadorIntentos.Regla regla) {
+            long ahoraMs = reloj.millis();
+            Deque<Long> marcas = intentos.computeIfAbsent(claveHash, clave -> new ArrayDeque<>());
+            synchronized (marcas) {
+                descartarViejas(marcas, ahoraMs, regla.ventanaSegundos());
+                if (marcas.size() >= regla.maximo()) {
+                    throw new DemasiadosIntentosException(segundosRestantes(marcas, ahoraMs, regla.ventanaSegundos()));
+                }
+                marcas.addLast(ahoraMs);
+            }
+        }
+
+        @Override
+        public void verificar(String claveHash, LimitadorIntentos.Regla regla) {
+            Deque<Long> marcas = intentos.get(claveHash);
+            if (marcas == null) {
+                return;
+            }
+            long ahoraMs = reloj.millis();
+            synchronized (marcas) {
+                descartarViejas(marcas, ahoraMs, regla.ventanaSegundos());
+                if (marcas.size() >= regla.maximo()) {
+                    throw new DemasiadosIntentosException(segundosRestantes(marcas, ahoraMs, regla.ventanaSegundos()));
+                }
+            }
+        }
+
+        @Override
+        public void reiniciar(String claveHash) {
+            intentos.remove(claveHash);
+        }
+
+        @Override
+        public void limpiarAntiguos() {
+            long limite = reloj.millis() - 2 * 60 * 60_000L;
+            intentos.entrySet().removeIf(entrada -> {
+                Deque<Long> marcas = entrada.getValue();
+                synchronized (marcas) {
+                    return marcas.isEmpty() || marcas.peekLast() < limite;
+                }
+            });
+        }
+
+        private static void descartarViejas(Deque<Long> marcas, long ahoraMs, long ventanaSegundos) {
+            long limite = ahoraMs - ventanaSegundos * 1000L;
+            while (!marcas.isEmpty() && marcas.peekFirst() <= limite) {
+                marcas.pollFirst();
+            }
+        }
+
+        private static long segundosRestantes(Deque<Long> marcas, long ahoraMs, long ventanaSegundos) {
+            long esperaMs = marcas.peekFirst() + ventanaSegundos * 1000L - ahoraMs;
+            return (esperaMs + 999) / 1000;
         }
     }
 

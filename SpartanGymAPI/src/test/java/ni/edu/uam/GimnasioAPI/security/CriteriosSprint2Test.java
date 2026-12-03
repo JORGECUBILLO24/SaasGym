@@ -58,6 +58,7 @@ class CriteriosSprint2Test {
     @MockitoBean private UsuarioRepository usuarioRepository;
     @MockitoBean private TenantLookupService tenantLookupService;
     @MockitoBean private PersonalService personalService;
+    @MockitoBean private AlmacenIntentosRateLimit almacenIntentosRateLimit;
     // Sin base de datos: el login busca la sucursal del usuario para ponerla en el JWT.
     @MockitoBean private PersonalRepository personalRepository;
     @MockitoBean private SocioRepository socioRepository;
