@@ -38,6 +38,9 @@ public class Sucursal {
     @Column(nullable = false, length = 30)
     private String estado = "Operativa";
 
+    @Column(nullable = false)
+    private boolean principal = false;
+
     @Column(name = "fecha_creacion", updatable = false)
     private LocalDateTime fechaCreacion = LocalDateTime.now();
 }
