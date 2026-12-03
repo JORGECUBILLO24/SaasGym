@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { 
   Building2, MapPin, Clock, Users2, Phone, 
-  Save, CheckCircle2, Activity, ShieldCheck, Dumbbell, AlertCircle, Trash2
+  Save, CheckCircle2, Activity, ShieldCheck, Dumbbell, AlertCircle, Trash2, Star
 } from 'lucide-react';
 import { sucursalesApi } from '../../../services/api';
 
@@ -16,7 +16,8 @@ const Sucursales = () => {
     capacidad: '',
     horarioApertura: '05:00 AM',
     horarioCierre: '10:00 PM',
-    estado: 'Operativa'
+    estado: 'Operativa',
+    principal: false
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -35,7 +36,8 @@ const Sucursales = () => {
   }, []);
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, type, value, checked } = e.target;
+    setFormData((current) => ({ ...current, [name]: type === 'checkbox' ? checked : value }));
     setErrorApi('');
   };
 
@@ -53,6 +55,7 @@ const Sucursales = () => {
         horarioApertura: formData.horarioApertura,
         horarioCierre: formData.horarioCierre,
         estado: formData.estado,
+        principal: formData.principal,
       });
       await cargarSucursales();
       setIsSaved(true);
@@ -64,7 +67,8 @@ const Sucursales = () => {
           capacidad: '',
           horarioApertura: '05:00 AM',
           horarioCierre: '10:00 PM',
-          estado: 'Operativa'
+          estado: 'Operativa',
+          principal: false
         });
         setIsSaved(false);
       }, 3000);
@@ -207,6 +211,22 @@ const Sucursales = () => {
             </div>
 
             {/* BOTÓN GUARDAR */}
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-amber-400/40 bg-amber-400/10 p-4">
+              <input
+                type="checkbox"
+                name="principal"
+                checked={formData.principal}
+                onChange={handleChange}
+                className="mt-1 h-4 w-4 accent-amber-400"
+              />
+              <span>
+                <span className="block text-sm font-black text-white">Marcar como sucursal principal</span>
+                <span className="mt-1 block text-xs text-gray-400">
+                  Aparecerá primero en las opciones disponibles. Solo puede haber una por gimnasio.
+                </span>
+              </span>
+            </label>
+
             <div className="pt-4 flex justify-end">
               <button 
                 type="submit" disabled={isSubmitting || isSaved}
@@ -240,7 +260,7 @@ const Sucursales = () => {
             <div className="flex justify-between items-start w-full gap-4 mb-4 relative z-10">
               <div className="overflow-hidden flex-1">
                 <p className="text-[9px] uppercase font-black text-red-500 tracking-widest mb-1 flex items-center gap-1">
-                  <Dumbbell size={10} /> Sede principal
+                  <Dumbbell size={10} /> {formData.principal ? 'Sede principal' : 'Sucursal'}
                 </p>
                 <h4 className="text-lg font-black text-white tracking-tight leading-tight break-words w-full">
                   {formData.nombreSucursal || 'NOMBRE DE SUCURSAL'}
@@ -314,7 +334,15 @@ const Sucursales = () => {
             <article key={sucursal.id} className="rounded-2xl border border-white/10 bg-[#111]/60 p-4 transition-all hover:border-white/20">
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h4 className="break-words text-sm font-black text-white">{sucursal.nombre}</h4>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="break-words text-sm font-black text-white">{sucursal.nombre}</h4>
+                    {sucursal.principal && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-400/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-amber-300">
+                        <Star size={10} fill="currentColor" aria-hidden="true" />
+                        Principal
+                      </span>
+                    )}
+                  </div>
                   <p className="mt-1 flex items-center gap-1 text-[10px] font-bold text-gray-500">
                     <MapPin size={11} />
                     <span className="truncate">{sucursal.ubicacion}</span>
