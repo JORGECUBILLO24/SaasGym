@@ -1,6 +1,7 @@
 package ni.edu.uam.GimnasioAPI.security;
 
 import ni.edu.uam.GimnasioAPI.dto.EstadoSocioResponse;
+import ni.edu.uam.GimnasioAPI.dto.SocioCambioResponse;
 import ni.edu.uam.GimnasioAPI.models.Notificacion;
 import ni.edu.uam.GimnasioAPI.models.Personal;
 import ni.edu.uam.GimnasioAPI.models.Socio;
@@ -13,6 +14,7 @@ import ni.edu.uam.GimnasioAPI.repositories.SocioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.UsuarioRepository;
 import ni.edu.uam.GimnasioAPI.services.AsistenciaService;
 import ni.edu.uam.GimnasioAPI.services.CatalogoService;
+import ni.edu.uam.GimnasioAPI.services.EdicionSocioService;
 import ni.edu.uam.GimnasioAPI.services.SocioService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +37,8 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -60,6 +64,7 @@ class AutorizacionPorObjetoTest {
     @MockitoBean private CatalogoService catalogoService;
     @MockitoBean private PersonalRepository personalRepository;
     @MockitoBean private SocioRepository socioRepository;
+    @MockitoBean private EdicionSocioService edicionSocioService;
     // marcarLeida es @Transactional: sin esto la prueba abriría una conexión real a PostgreSQL y
     // fallaría con 500 en cualquier entorno sin esa base (como la CI). Acá solo importa la autorización.
     @MockitoBean private PlatformTransactionManager transactionManager;
@@ -264,5 +269,59 @@ class AutorizacionPorObjetoTest {
     @WithMockUser(username = "socio@ejemplo.com", roles = "SOCIO")
     void socio_siPuedeConsultarElCatalogo() throws Exception {
         mockMvc.perform(get("/api/catalogo/ejercicios")).andExpect(status().isOk());
+    }
+    // ---------------- HU-08: editar los datos de un socio ----------------
+
+    private org.springframework.test.web.servlet.ResultActions editarOtroSocio() throws Exception {
+        return mockMvc.perform(put("/api/socios/" + ID_OTRO_SOCIO).contentType("application/json")
+                .content("{\"nombres\":\"Ana\",\"apellidos\":\"López\",\"email\":\"ana@ejemplo.com\"}"));
+    }
+
+    @Test
+    @WithMockUser(username = "recepcion@ejemplo.com", roles = "RECEPCIONISTA")
+    void recepcion_editaAUnSocioDeSuSucursal() throws Exception {
+        personal("recepcion@ejemplo.com", "ROLE_RECEPCIONISTA", SUCURSAL_A);
+        socioEnSucursal(ID_OTRO_SOCIO, SUCURSAL_A);
+        editarOtroSocio().andExpect(status().isOk());
+        // La fecha sale como instante ISO con zona (Z): la web la muestra en hora local.
+        when(edicionSocioService.historial(ID_OTRO_SOCIO)).thenReturn(List.of(new SocioCambioResponse(
+                java.time.Instant.parse("2026-12-03T22:30:00Z"), "recepcion@ejemplo.com", List.of("teléfono"))));
+        mockMvc.perform(get("/api/socios/" + ID_OTRO_SOCIO + "/cambios"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].fecha").value("2026-12-03T22:30:00Z"))
+                .andExpect(jsonPath("$[0].campos[0]").value("teléfono"));
+    }
+
+    @Test
+    @WithMockUser(username = "recepcion@ejemplo.com", roles = "RECEPCIONISTA")
+    void recepcion_noEditaAUnSocioDeOtraSucursal() throws Exception {
+        personal("recepcion@ejemplo.com", "ROLE_RECEPCIONISTA", SUCURSAL_A);
+        socioEnSucursal(ID_OTRO_SOCIO, SUCURSAL_B);
+        editarOtroSocio().andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/socios/" + ID_OTRO_SOCIO + "/cambios")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "admin@ejemplo.com", roles = "ADMIN")
+    void admin_editaACualquierSocio() throws Exception {
+        personal("admin@ejemplo.com", "ROLE_ADMIN", null);
+        socioEnSucursal(ID_OTRO_SOCIO, SUCURSAL_B);
+        editarOtroSocio().andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(username = "entrenador@ejemplo.com", roles = "ENTRENADOR")
+    void entrenador_noEditaDatosDeSocios() throws Exception {
+        personal("entrenador@ejemplo.com", "ROLE_ENTRENADOR", SUCURSAL_A);
+        socioEnSucursal(ID_OTRO_SOCIO, SUCURSAL_A);
+        editarOtroSocio().andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "socio@ejemplo.com", roles = "SOCIO")
+    void socio_noUsaElEditorDeRecepcion() throws Exception {
+        editarOtroSocio().andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/socios/" + ID_SOCIO).contentType("application/json").content("{}"))
+                .andExpect(status().isForbidden());
     }
 }
