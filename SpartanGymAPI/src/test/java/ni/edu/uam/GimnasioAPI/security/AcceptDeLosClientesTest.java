@@ -45,6 +45,7 @@ class AcceptDeLosClientesTest {
     @MockitoBean private TenantLookupService tenantLookupService;
     @MockitoBean private ConfiguracionAppService configuracionAppService;
     @MockitoBean private JwtService jwtService;
+    @MockitoBean private AlmacenIntentosRateLimit almacenIntentosRateLimit;
     private static final UUID GIMNASIO_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID OTRO_GIMNASIO_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
 
