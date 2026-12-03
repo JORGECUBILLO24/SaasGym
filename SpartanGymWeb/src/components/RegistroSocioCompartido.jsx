@@ -319,7 +319,7 @@ const RegistroSocioCompartido = ({
                   <td className="py-3 pr-4 text-gray-400">{socio.sucursal || 'Sin sucursal'}</td>
                   <td className="py-3 pr-4 text-gray-400">{socio.fechaVencimiento || 'N/A'}</td>
                   <td className="py-3">
-                    <span className="rounded-full border border-green-500/20 bg-green-500/10 px-2 py-1 text-[10px] font-black uppercase text-green-500">
+                    <span className={`rounded-full border px-2 py-1 text-[10px] font-black uppercase ${claseEstadoAcceso(socio.estadoAcceso)}`}>
                       {socio.estadoAcceso}
                     </span>
                   </td>
@@ -429,6 +429,13 @@ const Mensaje = ({ tipo, texto }) => (
     {texto}
   </div>
 );
+
+// Verde solo si puede entrar; ámbar si nunca pagó; rojo si está inactivo o suspendido.
+const claseEstadoAcceso = (estado) => {
+  if (estado === 'Activo') return 'border-green-500/20 bg-green-500/10 text-green-500';
+  if (estado === 'Pendiente de primer pago') return 'border-amber-500/20 bg-amber-500/10 text-amber-400';
+  return 'border-red-500/20 bg-red-500/10 text-red-400';
+};
 
 const CampoRegistro = ({
   icono: Icono,
