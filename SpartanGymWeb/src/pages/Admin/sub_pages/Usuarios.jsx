@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { 
   User, Mail, Phone, Save, CheckCircle2, 
   Camera, ShieldAlert, Key, Briefcase, 
   Dumbbell, Headset, Lock, Building2, AlertCircle, Trash2, Send, KeyRound, X
 } from 'lucide-react';
 import { personalApi, sucursalesApi, usuariosApi } from '../../../services/api';
+import { prepararImagen } from '../../../utils/imagen';
 
 const crearFormularioInicial = (sucursalId = '') => ({
   nombre: '',
@@ -14,6 +15,7 @@ const crearFormularioInicial = (sucursalId = '') => ({
   rol: '',
   password: '',
   sucursalId,
+  fotoUrl: '',
 });
 
 const ROL_API_POR_UI = {
@@ -52,6 +54,7 @@ const mapearPersonalApi = (persona) => ({
 const Usuarios = () => {
   const [formData, setFormData] = useState(crearFormularioInicial);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [preparandoFoto, setPreparandoFoto] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [errorRegistro, setErrorRegistro] = useState('');
   const [mensajeGestion, setMensajeGestion] = useState(null);
@@ -59,6 +62,7 @@ const Usuarios = () => {
   const [passwordTemporal, setPasswordTemporal] = useState('');
   const [personalRegistrado, setPersonalRegistrado] = useState([]);
   const [sucursales, setSucursales] = useState([]);
+  const selectorFotoRef = useRef(null);
 
   const cargarPersonal = useCallback(async () => {
     const [personal, sucursalesApiData] = await Promise.all([
@@ -96,8 +100,30 @@ const Usuarios = () => {
     setFormData({ ...formData, password: randomPass });
   };
 
+  const cambiarFoto = async (evento) => {
+    const archivo = evento.target.files?.[0];
+    evento.target.value = '';
+    if (!archivo || preparandoFoto || isSubmitting) return;
+
+    setPreparandoFoto(true);
+    setErrorRegistro('');
+    try {
+      const fotoUrl = await prepararImagen(archivo, {
+        maxLado: 512,
+        calidad: 0.8,
+        maxBytesEntrada: 5 * 1024 * 1024,
+      });
+      setFormData((actual) => ({ ...actual, fotoUrl }));
+    } catch (error) {
+      setErrorRegistro(error.message || 'No se pudo preparar la foto.');
+    } finally {
+      setPreparandoFoto(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (preparandoFoto) return;
     setIsSubmitting(true);
     setErrorRegistro('');
     
@@ -111,6 +137,7 @@ const Usuarios = () => {
         rol: ROL_API_POR_UI[formData.rol],
         especialidad: formData.rol,
         sucursalId: formData.sucursalId,
+        fotoUrl: formData.fotoUrl,
       });
       await cargarPersonal();
       setIsSubmitting(false);
@@ -361,7 +388,7 @@ const Usuarios = () => {
 
             <div className="flex justify-stretch pt-6 sm:justify-end">
               <button 
-                type="submit" disabled={isSubmitting || isSaved}
+                type="submit" disabled={isSubmitting || isSaved || preparandoFoto}
                 className={`flex w-full items-center justify-center gap-2 rounded-xl px-8 py-3 text-sm font-bold shadow-lg transition-all sm:w-auto
                   ${isSaved ? 'bg-green-600 text-white shadow-green-900/20' : 'bg-red-600 hover:bg-red-700 text-white shadow-red-900/20'} 
                   ${isSubmitting ? 'opacity-70 cursor-wait' : ''}
@@ -390,11 +417,29 @@ const Usuarios = () => {
             
             {/* Contenedor del texto forzado a w-full para que respete el padding */}
             <div className="mt-4 flex flex-col items-center w-full">
-              <div className="w-24 h-24 bg-[#111] rounded-2xl border-2 border-white/5 shadow-inner flex items-center justify-center mb-4 relative overflow-hidden cursor-pointer hover:border-red-500/50 transition-colors rotate-3 hover:rotate-0 duration-300 shrink-0">
-                <Camera size={32} className="text-gray-700" />
-                <div className="absolute inset-0 bg-black/60 opacity-0 hover:opacity-100 flex items-center justify-center transition-opacity">
-                  <span className="text-[10px] font-bold text-white">SUBIR FOTO</span>
-                </div>
+              <div className="mb-4">
+                <input
+                  ref={selectorFotoRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  className="sr-only"
+                  aria-label="Seleccionar foto del personal"
+                  onChange={cambiarFoto}
+                />
+                <button
+                  type="button"
+                  onClick={() => selectorFotoRef.current?.click()}
+                  disabled={isSubmitting || preparandoFoto}
+                  aria-label={formData.fotoUrl ? 'Cambiar foto del personal' : 'Subir foto del personal'}
+                  className="group relative flex h-24 w-24 shrink-0 rotate-3 items-center justify-center overflow-hidden rounded-2xl border-2 border-white/5 bg-[#111] shadow-inner transition-colors duration-300 hover:rotate-0 hover:border-red-500/50 disabled:cursor-wait"
+                >
+                  {formData.fotoUrl
+                    ? <img src={formData.fotoUrl} alt="" className="h-full w-full object-cover" />
+                    : <Camera size={32} className="text-gray-700" />}
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/60 text-[10px] font-bold text-white opacity-0 transition-opacity group-hover:opacity-100">
+                    {preparandoFoto ? 'PREPARANDO...' : formData.fotoUrl ? 'CAMBIAR FOTO' : 'SUBIR FOTO'}
+                  </span>
+                </button>
               </div>
 
               {/* Nombre con break-words para que baje a la siguiente línea si es muy largo */}

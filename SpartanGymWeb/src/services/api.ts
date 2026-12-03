@@ -181,6 +181,7 @@ export interface RegistroSocioRequest {
 export interface RegistroPersonalRequest extends RegistroSocioRequest {
   rol: string;
   especialidad?: string;
+  fotoUrl?: string | null;
 }
 
 export interface TipoMembresiaRequest {
@@ -256,9 +257,9 @@ export const usuariosApi = {
 
 export const personalApi = {
   listar: () => apiRequest('/personal'),
-  registrar: ({ nombres, apellidos, email, password, telefono, rol, especialidad, sucursalId }: RegistroPersonalRequest) => apiRequest('/personal/registrar', {
+  registrar: ({ nombres, apellidos, email, password, telefono, rol, especialidad, sucursalId, fotoUrl }: RegistroPersonalRequest) => apiRequest('/personal/registrar', {
     method: 'POST',
-    body: JSON.stringify({ nombres, apellidos, email, password, telefono, rol, especialidad, sucursalId }),
+    body: JSON.stringify({ nombres, apellidos, email, password, telefono, rol, especialidad, sucursalId, fotoUrl }),
   }),
   actualizarPerfil: (perfil: Record<string, unknown>) => apiRequest('/personal/me', {
     method: 'PUT',
