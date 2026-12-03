@@ -14,4 +14,5 @@ public class RegisterPersonalRequest {
     private String rol;
     private String especialidad;
     private UUID sucursalId;
+    private String fotoUrl;
 }

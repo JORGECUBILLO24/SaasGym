@@ -16,6 +16,7 @@ import ni.edu.uam.GimnasioAPI.repositories.SucursalRepository;
 import ni.edu.uam.GimnasioAPI.repositories.UsuarioRepository;
 import ni.edu.uam.GimnasioAPI.security.AlcanceSucursal;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
+import ni.edu.uam.GimnasioAPI.util.FotoPerfilValidator;
 import ni.edu.uam.GimnasioAPI.util.ValidacionCuenta;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -107,6 +108,7 @@ public class PersonalService {
         String password = ValidacionCuenta.password(request.getPassword());
         String nombres = ValidacionCuenta.requerido(request.getNombres(), "nombres");
         String apellidos = ValidacionCuenta.requerido(request.getApellidos(), "apellidos");
+        String fotoUrl = FotoPerfilValidator.validar(request.getFotoUrl());
         if (tenantLookupService.correoUsuarioEnUso(email)) {
             throw new ConflictoException("El correo ya está en uso.");
         }
@@ -120,6 +122,7 @@ public class PersonalService {
         usuario.setPasswordHash(passwordEncoder.encode(password));
         usuario.setRol(rol);
         usuario.setActivo(true);
+        usuario.setFotoUrl(fotoUrl);
         // Hibernate asigna @TenantId recién en el INSERT; se fija ya para que el objeto
         // en memoria tenga su gimnasio desde el primer momento.
         usuario.setGimnasioId(TenantContext.requireTenantId());
