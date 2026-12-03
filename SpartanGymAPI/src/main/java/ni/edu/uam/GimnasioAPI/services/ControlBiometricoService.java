@@ -53,7 +53,11 @@ public class ControlBiometricoService {
             return;
         }
         var usuario = usuarioRepository.findByEmailIgnoreCase(auth.getName()).orElse(null);
-        if (usuario == null || !"ROLE_ENTRENADOR".equals(usuario.getRol().getNombre())) {
+        if (usuario == null || usuario.getRol() == null) {
+            return;
+        }
+        String rol = usuario.getRol().getNombre();
+        if (!"ROLE_ENTRENADOR".equals(rol) && !"ROLE_RECEPCIONISTA".equals(rol)) {
             return;
         }
         var personal = personalRepository.findById(usuario.getId()).orElse(null);
