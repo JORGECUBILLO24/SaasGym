@@ -82,6 +82,9 @@ const Pagos = () => {
     () => historialPagos.reduce((suma, pago) => suma + Number(pago.monto || 0), 0),
     [historialPagos]
   );
+  const socioSeleccionado = socios.find((socio) => String(socio.id) === datosPago.idSocio);
+  const nombrePlanSiguiente = socioSeleccionado?.tipoMembresiaSiguiente
+    || tiposMembresia.find((tipo) => String(tipo.id) === String(socioSeleccionado?.tipoMembresiaSiguienteId))?.nombre;
 
   return (
     <div className="workspace-page">
@@ -194,7 +197,16 @@ const Pagos = () => {
               <select
                 required
                 value={datosPago.idSocio}
-                onChange={(evento) => setDatosPago({ ...datosPago, idSocio: evento.target.value })}
+                onChange={(evento) => {
+                  const socio = socios.find((item) => String(item.id) === evento.target.value);
+                  const planSiguienteId = socio?.tipoMembresiaSiguienteId;
+                  const planDisponible = tiposMembresia.some((tipo) => String(tipo.id) === String(planSiguienteId));
+                  setDatosPago({
+                    ...datosPago,
+                    idSocio: evento.target.value,
+                    idTipoMembresia: planDisponible ? String(planSiguienteId) : '',
+                  });
+                }}
                 className="w-full rounded-xl border border-white/10 bg-[#050505] px-4 py-3 text-sm text-white outline-none focus:border-red-600"
               >
                 <option value="">Selecciona socio</option>
@@ -203,6 +215,12 @@ const Pagos = () => {
                 ))}
               </select>
             </label>
+
+            {nombrePlanSiguiente && (
+              <p role="status" className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-300">
+                El socio pidió cambiar a {nombrePlanSiguiente}
+              </p>
+            )}
 
             <label className="block">
               <span className="mb-2 block text-xs font-bold uppercase text-gray-500">Membresia</span>

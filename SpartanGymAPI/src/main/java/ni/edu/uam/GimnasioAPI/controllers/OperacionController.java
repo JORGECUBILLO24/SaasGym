@@ -29,11 +29,13 @@ public class OperacionController {
     private final UsuarioRepository usuarioRepository;
     private final SocioRepository socioRepository;
     private final PersonalRepository personalRepository;
+    private final GimnasioRepository gimnasioRepository;
     private final PagoRepository pagoRepository;
     private final MembresiaSocioRepository membresiaRepository;
     private final AsistenciaRepository asistenciaRepository;
     private final RutinaRepository rutinaRepository;
     private final NotificacionRepository notificacionRepository;
+    private final NotificacionLecturaRepository notificacionLecturaRepository;
     private final EjercicioCompletadoService ejercicioCompletadoService;
     private final RutinaResponseMapper rutinaResponseMapper;
     private final AlcanceSucursal alcanceSucursal;
@@ -49,8 +51,14 @@ public class OperacionController {
             data.put("telefono", socio.getTelefono());
             data.put("direccion", socio.getDireccion());
             data.put("estadoAcceso", socio.getEstadoAcceso());
+            data.put("tipoMembresiaSiguienteId", socio.getTipoMembresiaSiguiente() != null
+                    ? socio.getTipoMembresiaSiguiente().getId() : null);
+            data.put("tipoMembresiaSiguiente", socio.getTipoMembresiaSiguiente() != null
+                    ? socio.getTipoMembresiaSiguiente().getNombre() : null);
             data.put("sucursalId", socio.getSucursal() != null ? socio.getSucursal().getId() : null);
             data.put("sucursal", socio.getSucursal() != null ? socio.getSucursal().getNombre() : null);
+            gimnasioRepository.findById(socio.getGimnasioId())
+                    .ifPresent(gimnasio -> data.put("gimnasio", gimnasio.getNombreComercial()));
             data.put("tipo", "socio");
         });
         personalRepository.findById(usuario.getId()).ifPresent(personal -> {
@@ -60,6 +68,8 @@ public class OperacionController {
             data.put("especialidad", personal.getEspecialidad());
             data.put("sucursalId", personal.getSucursal() != null ? personal.getSucursal().getId() : null);
             data.put("sucursal", personal.getSucursal() != null ? personal.getSucursal().getNombre() : null);
+            gimnasioRepository.findById(personal.getGimnasioId())
+                    .ifPresent(gimnasio -> data.put("gimnasio", gimnasio.getNombreComercial()));
             data.put("tipo", "personal");
         });
         return ResponseEntity.ok(data);
@@ -143,8 +153,14 @@ public class OperacionController {
     @Transactional(readOnly = true)
     public ResponseEntity<List<NotificacionOperacionResponse>> notificaciones(Authentication auth) {
         Usuario usuario = usuarioAutenticado(auth);
+        Set<UUID> leidasPorUsuario = notificacionLecturaRepository.findLeidasPorUsuario(
+                usuario.getId(), usuario.getGimnasioId());
         return ResponseEntity.ok(notificacionRepository.findByUsuarioIdOrUsuarioIsNullOrderByFechaCreacionDesc(usuario.getId()).stream()
-                .map(NotificacionOperacionResponse::desde)
+                .map(notificacion -> NotificacionOperacionResponse.desde(
+                        notificacion,
+                        notificacion.getUsuario() == null
+                                ? leidasPorUsuario.contains(notificacion.getId())
+                                : Boolean.TRUE.equals(notificacion.getLeida())))
                 .toList());
     }
 
@@ -158,6 +174,11 @@ public class OperacionController {
         // 404 y no 403: confirmar que el id existe ya filtraria informacion de otra persona.
         if (notificacion.getUsuario() != null && !notificacion.getUsuario().getId().equals(usuario.getId())) {
             throw new RecursoNoEncontradoException("Notificación no encontrada");
+        }
+        if (notificacion.getUsuario() == null) {
+            notificacionLecturaRepository.marcarLeida(
+                    notificacion.getId(), usuario.getId(), notificacion.getGimnasioId());
+            return ResponseEntity.ok(NotificacionOperacionResponse.desde(notificacion, true));
         }
         notificacion.setLeida(true);
         return ResponseEntity.ok(NotificacionOperacionResponse.desde(notificacionRepository.save(notificacion)));

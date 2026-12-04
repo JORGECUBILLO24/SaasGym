@@ -101,6 +101,10 @@ public class SocioService {
                 .tipoMembresia(membresiaActiva.map(m -> m.getTipoMembresia().getNombre()).orElse("Sin membresia"))
                 .estadoMembresia(membresiaActiva.map(MembresiaSocio::getEstado).orElse("Inactiva"))
                 .fechaVencimiento(membresiaActiva.map(MembresiaSocio::getFechaVencimiento).orElse(null))
+                .tipoMembresiaSiguienteId(socio.getTipoMembresiaSiguiente() != null
+                        ? socio.getTipoMembresiaSiguiente().getId() : null)
+                .tipoMembresiaSiguiente(socio.getTipoMembresiaSiguiente() != null
+                        ? socio.getTipoMembresiaSiguiente().getNombre() : null)
                 .build();
     }
 }

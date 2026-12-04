@@ -55,6 +55,8 @@ data class PerfilActualResponse(
     val especialidad: String? = null,
     val sucursalId: String? = null,
     val sucursal: String? = null,
+    val tipoMembresiaSiguienteId: Int? = null,
+    val tipoMembresiaSiguiente: String? = null,
     val fotoUrl: String? = null
 )
 
@@ -149,6 +151,15 @@ data class TipoMembresiaResponse(
     val precio: Double? = null,
     val imagenUrl: String? = null,
     val beneficios: String? = null
+)
+
+data class PlanSiguienteRequest(
+    val tipoMembresiaId: Int
+)
+
+data class PlanSiguienteResponse(
+    val tipoMembresiaId: Int? = null,
+    val tipoMembresia: String? = null
 )
 
 data class ProductoCatalogoResponse(

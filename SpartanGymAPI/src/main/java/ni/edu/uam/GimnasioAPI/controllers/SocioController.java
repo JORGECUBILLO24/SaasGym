@@ -5,10 +5,13 @@ import ni.edu.uam.GimnasioAPI.dto.ActualizarSocioRequest;
 import ni.edu.uam.GimnasioAPI.dto.ContactoSocioRequest;
 import ni.edu.uam.GimnasioAPI.dto.EstadoSocioResponse;
 import ni.edu.uam.GimnasioAPI.dto.FichaSocioResponse;
+import ni.edu.uam.GimnasioAPI.dto.PlanSiguienteRequest;
+import ni.edu.uam.GimnasioAPI.dto.PlanSiguienteResponse;
 import ni.edu.uam.GimnasioAPI.dto.SocioCambioResponse;
 import ni.edu.uam.GimnasioAPI.dto.SocioResponse;
 import ni.edu.uam.GimnasioAPI.services.EdicionSocioService;
 import ni.edu.uam.GimnasioAPI.services.FichaSocioService;
+import ni.edu.uam.GimnasioAPI.services.PlanSiguienteService;
 import ni.edu.uam.GimnasioAPI.services.SocioService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -26,6 +29,7 @@ public class SocioController {
     private final SocioService socioService;
     private final EdicionSocioService edicionSocioService;
     private final FichaSocioService fichaSocioService;
+    private final PlanSiguienteService planSiguienteService;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA', 'ENTRENADOR')")
@@ -49,6 +53,20 @@ public class SocioController {
     public ResponseEntity<SocioResponse> actualizarContactoPropio(@RequestBody ContactoSocioRequest request,
                                                                   Authentication auth) {
         return ResponseEntity.ok(edicionSocioService.actualizarContactoPropio(request, auth));
+    }
+
+    @PutMapping("/me/plan-siguiente")
+    @PreAuthorize("hasRole('SOCIO') and (#request.socioId == null "
+            + "or @accesoSocio.esElMismo(authentication, #request.socioId))")
+    public ResponseEntity<PlanSiguienteResponse> elegirPlanSiguiente(
+            @RequestBody PlanSiguienteRequest request, Authentication auth) {
+        return ResponseEntity.ok(planSiguienteService.elegir(auth.getName(), request.getTipoMembresiaId()));
+    }
+
+    @DeleteMapping("/me/plan-siguiente")
+    @PreAuthorize("hasRole('SOCIO')")
+    public ResponseEntity<PlanSiguienteResponse> cancelarPlanSiguiente(Authentication auth) {
+        return ResponseEntity.ok(planSiguienteService.cancelar(auth.getName()));
     }
 
     // HU-07: datos, membresía y últimas asistencias. Recepción solo ve socios de su sucursal.

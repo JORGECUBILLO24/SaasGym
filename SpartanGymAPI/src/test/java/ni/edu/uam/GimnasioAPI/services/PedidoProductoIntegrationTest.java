@@ -5,15 +5,18 @@ import ni.edu.uam.GimnasioAPI.dto.PedidoSocioRequest;
 import ni.edu.uam.GimnasioAPI.dto.ProductoComponenteRequest;
 import ni.edu.uam.GimnasioAPI.dto.ProductoInventarioRequest;
 import ni.edu.uam.GimnasioAPI.dto.VentaProductoDetalleRequest;
+import ni.edu.uam.GimnasioAPI.dto.VentaProductoRequest;
 import ni.edu.uam.GimnasioAPI.dto.VentaProductoResponse;
 import ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException;
 import ni.edu.uam.GimnasioAPI.integracion.IntegracionPostgresBase;
+import ni.edu.uam.GimnasioAPI.models.Personal;
 import ni.edu.uam.GimnasioAPI.models.ProductoInventario;
 import ni.edu.uam.GimnasioAPI.models.Rol;
 import ni.edu.uam.GimnasioAPI.models.Socio;
 import ni.edu.uam.GimnasioAPI.models.Sucursal;
 import ni.edu.uam.GimnasioAPI.models.Usuario;
 import ni.edu.uam.GimnasioAPI.repositories.ProductoInventarioRepository;
+import ni.edu.uam.GimnasioAPI.repositories.PersonalRepository;
 import ni.edu.uam.GimnasioAPI.repositories.RolRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SocioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SucursalRepository;
@@ -28,6 +31,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -44,6 +48,7 @@ class PedidoProductoIntegrationTest extends IntegracionPostgresBase {
     @Autowired private VentaProductoService ventaService;
     @Autowired private InventarioService inventarioService;
     @Autowired private ProductoInventarioRepository productoRepository;
+    @Autowired private PersonalRepository personalRepository;
     @Autowired private SucursalRepository sucursalRepository;
     @Autowired private RolRepository rolRepository;
     @Autowired private UsuarioRepository usuarioRepository;
@@ -57,6 +62,8 @@ class PedidoProductoIntegrationTest extends IntegracionPostgresBase {
     private ProductoInventario agua;
     private ProductoInventario leche;
     private ProductoInventario batido;
+    private final List<UUID> personalExtraIds = new ArrayList<>();
+    private final List<UUID> sucursalesExtraIds = new ArrayList<>();
 
     @BeforeEach
     void preparar() {
@@ -98,10 +105,16 @@ class PedidoProductoIntegrationTest extends IntegracionPostgresBase {
         jdbc.update("DELETE FROM movimientos_financieros WHERE sucursal_id = ?", sucursal.getId());
         jdbc.update("DELETE FROM detalle_ventas_productos WHERE venta_id IN (SELECT id FROM ventas_productos WHERE sucursal_id = ?)", sucursal.getId());
         jdbc.update("DELETE FROM ventas_productos WHERE sucursal_id = ?", sucursal.getId());
+        personalExtraIds.forEach(id -> {
+            jdbc.update("DELETE FROM notificaciones WHERE usuario_id = ?", id);
+            jdbc.update("DELETE FROM personal WHERE usuario_id = ?", id);
+            jdbc.update("DELETE FROM usuarios WHERE id = ?", id);
+        });
         jdbc.update("DELETE FROM producto_componentes WHERE producto_id IN (SELECT id FROM productos_inventario WHERE sucursal_id = ?)", sucursal.getId());
         jdbc.update("DELETE FROM productos_inventario WHERE sucursal_id = ?", sucursal.getId());
         jdbc.update("DELETE FROM socios WHERE usuario_id = ?", socioId);
         jdbc.update("DELETE FROM usuarios WHERE id = ?", socioId);
+        sucursalesExtraIds.forEach(id -> jdbc.update("DELETE FROM sucursales WHERE id = ?", id));
         jdbc.update("DELETE FROM sucursales WHERE id = ?", sucursal.getId());
     }
 
@@ -140,6 +153,83 @@ class PedidoProductoIntegrationTest extends IntegracionPostgresBase {
     private int movimientos() {
         Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM movimientos_financieros WHERE sucursal_id = ?", Integer.class, sucursal.getId());
         return n == null ? 0 : n;
+    }
+
+    private Usuario recepcionista(UUID sucursalId, boolean activo) {
+        Rol rol = rolRepository.findByNombre("ROLE_RECEPCIONISTA").orElseGet(() -> {
+            Rol nuevo = new Rol();
+            nuevo.setNombre("ROLE_RECEPCIONISTA");
+            return rolRepository.save(nuevo);
+        });
+        Usuario usuario = new Usuario();
+        usuario.setEmail("recepcion-pedido-" + UUID.randomUUID().toString().substring(0, 8) + "@ejemplo.com");
+        usuario.setPasswordHash("$2a$10$hash-de-prueba");
+        usuario.setRol(rol);
+        usuario.setActivo(activo);
+        usuario = usuarioRepository.save(usuario);
+
+        Personal personal = new Personal();
+        personal.setUsuario(usuario);
+        personal.setNombres("Recepción");
+        personal.setApellidos("Pedido");
+        personal.setSucursal(sucursalRepository.findById(sucursalId).orElseThrow());
+        personalRepository.save(personal);
+        personalExtraIds.add(usuario.getId());
+        return usuario;
+    }
+
+    private List<String> avisosPedido(UUID usuarioId) {
+        return jdbc.queryForList(
+                "SELECT mensaje FROM notificaciones WHERE usuario_id = ? AND tipo = 'PEDIDO' ORDER BY fecha_creacion",
+                String.class, usuarioId);
+    }
+
+    private Sucursal otraSucursal() {
+        Sucursal nueva = new Sucursal();
+        nueva.setNombre("Otra sucursal pedidos " + UUID.randomUUID().toString().substring(0, 8));
+        nueva.setUbicacion("Prueba");
+        nueva.setCapacidad(50);
+        nueva.setHorarioApertura("06:00");
+        nueva.setHorarioCierre("22:00");
+        nueva = sucursalRepository.save(nueva);
+        sucursalesExtraIds.add(nueva.getId());
+        return nueva;
+    }
+
+    @Test
+    void pedidoNotificaSoloALaRecepcionActivaDeLaSucursal_yLaVentaEnMostradorNoNotifica() {
+        Usuario recepcionSucursal = recepcionista(sucursal.getId(), true);
+        Usuario recepcionOtraSucursal = recepcionista(otraSucursal().getId(), true);
+        Usuario recepcionInactiva = recepcionista(sucursal.getId(), false);
+
+        VentaProductoResponse pedidoCreado = ventaService.crearPedidoSocio(
+                pedido("Efectivo", agua, 2, batido, 1), socio);
+
+        assertThat(pedidoCreado.getEstado()).isEqualTo("Pendiente");
+        assertThat(avisosPedido(recepcionSucursal.getId()))
+                .containsExactly("Nuevo pedido " + pedidoCreado.getCodigoPedido() + ": 3 productos, total C$"
+                        + pedidoCreado.getTotal().setScale(2).toPlainString());
+        assertThat(avisosPedido(recepcionOtraSucursal.getId())).isEmpty();
+        assertThat(avisosPedido(recepcionInactiva.getId())).isEmpty();
+
+        VentaProductoDetalleRequest detalle = new VentaProductoDetalleRequest();
+        detalle.setProductoId(agua.getId());
+        detalle.setCantidad(1);
+        VentaProductoRequest ventaMostrador = new VentaProductoRequest();
+        ventaMostrador.setClienteEventual(false);
+        ventaMostrador.setSocioId(socioId);
+        ventaMostrador.setSucursalId(sucursal.getId());
+        ventaMostrador.setMetodoPago("Efectivo");
+        ventaMostrador.setMontoRecibido(new BigDecimal("100.00"));
+        ventaMostrador.setDetalles(List.of(detalle));
+        Authentication authRecepcion = new UsernamePasswordAuthenticationToken(
+                recepcionSucursal.getEmail(), null, List.of());
+
+        ventaService.vender(ventaMostrador, authRecepcion);
+
+        assertThat(avisosPedido(recepcionSucursal.getId())).hasSize(1);
+        assertThat(avisosPedido(recepcionOtraSucursal.getId())).isEmpty();
+        assertThat(avisosPedido(recepcionInactiva.getId())).isEmpty();
     }
 
     @Test
