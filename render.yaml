@@ -38,13 +38,19 @@ services:
       #   https://spartangym.vercel.app,http://localhost:5173
       - key: APP_CORS_ORIGINS
         sync: false
-      # Opcionales para que funcionen los correos:
+      # Opcionales para que funcionen los correos.
+      # Render bloquea SMTP: usar MAIL_PROVIDER=brevo o resend con MAIL_API_KEY y MAIL_FROM.
+      # Con smtp se usan MAIL_HOST/MAIL_USERNAME/MAIL_PASSWORD (solo sirve fuera de Render).
+      - key: MAIL_PROVIDER
+        sync: false
+      - key: MAIL_API_KEY
+        sync: false
       - key: MAIL_HOST
         value: smtp-relay.brevo.com
       - key: MAIL_USERNAME
         sync: false
       - key: MAIL_PASSWORD
         sync: false
-      # Correo remitente verificado en Brevo (no el usuario SMTP xxx@smtp-brevo.com).
+      # Correo remitente verificado en el proveedor (en Brevo, no el usuario SMTP xxx@smtp-brevo.com).
       - key: MAIL_FROM
         sync: false
