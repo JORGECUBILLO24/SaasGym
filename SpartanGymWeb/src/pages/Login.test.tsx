@@ -158,3 +158,19 @@ describe('Login: inicio de sesión correcto', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Iniciar sesión' })).toBeEnabled());
   });
 });
+
+describe('Login: API en arranque en frío', () => {
+  it('si el ingreso tarda, explica que el servidor se está activando', async () => {
+    let responder: (respuesta: Response) => void = () => {};
+    fetchMock.mockReturnValue(new Promise<Response>((resolver) => { responder = resolver; }));
+
+    renderizar();
+    await completarYEnviar();
+    expect(screen.queryByText(/servidor se está activando/)).not.toBeInTheDocument();
+
+    expect(await screen.findByText(/servidor se está activando/, {}, { timeout: 8000 })).toBeInTheDocument();
+
+    responder(problema('Correo o contraseña incorrectos.', 400, 'CREDENCIALES_INVALIDAS'));
+    await waitFor(() => expect(screen.queryByText(/servidor se está activando/)).not.toBeInTheDocument());
+  }, 15000);
+});
