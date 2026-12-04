@@ -374,4 +374,24 @@ class AutorizacionPorObjetoTest {
         mockMvc.perform(put("/api/socios/" + ID_SOCIO).contentType("application/json").content("{}"))
                 .andExpect(status().isForbidden());
     }
+
+    // ---------------- HU-37: el socio cambia su propio contacto ----------------
+
+    private org.springframework.test.web.servlet.ResultActions cambiarMiContacto() throws Exception {
+        return mockMvc.perform(put("/api/socios/me/contacto").contentType("application/json")
+                .content("{\"email\":\"socio@ejemplo.com\",\"telefono\":\"+505 8888 1111\"}"));
+    }
+
+    @Test
+    @WithMockUser(username = "socio@ejemplo.com", roles = "SOCIO")
+    void socio_cambiaSuPropioContacto() throws Exception {
+        cambiarMiContacto().andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(username = "recepcion@ejemplo.com", roles = "RECEPCIONISTA")
+    void personal_noUsaElEndpointDelSocio() throws Exception {
+        personal("recepcion@ejemplo.com", "ROLE_RECEPCIONISTA", SUCURSAL_A);
+        cambiarMiContacto().andExpect(status().isForbidden());
+    }
 }
