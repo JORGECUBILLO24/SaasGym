@@ -79,6 +79,16 @@ const Sucursales = () => {
     }
   };
 
+  const marcarPrincipal = async (id) => {
+    setErrorApi('');
+    try {
+      await sucursalesApi.marcarPrincipal(id);
+      await cargarSucursales();
+    } catch (error) {
+      setErrorApi(error.message || 'No se pudo marcar la sucursal como principal.');
+    }
+  };
+
   const eliminarSucursal = async (id) => {
     setErrorApi('');
     try {
@@ -348,14 +358,28 @@ const Sucursales = () => {
                     <span className="truncate">{sucursal.ubicacion}</span>
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => eliminarSucursal(sucursal.id)}
-                  className="shrink-0 rounded-lg border border-red-500/20 bg-red-500/10 p-2 text-red-500 transition-colors hover:bg-red-600 hover:text-white"
-                  aria-label={`Eliminar ${sucursal.nombre}`}
-                >
-                  <Trash2 size={14} />
-                </button>
+                {/* La principal no se borra: primero hay que marcar otra (la API también lo impide). */}
+                {!sucursal.principal && (
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => marcarPrincipal(sucursal.id)}
+                      className="rounded-lg border border-amber-400/30 bg-amber-400/10 p-2 text-amber-300 transition-colors hover:bg-amber-400 hover:text-black"
+                      aria-label={`Hacer principal ${sucursal.nombre}`}
+                      title="Hacer principal"
+                    >
+                      <Star size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => eliminarSucursal(sucursal.id)}
+                      className="rounded-lg border border-red-500/20 bg-red-500/10 p-2 text-red-500 transition-colors hover:bg-red-600 hover:text-white"
+                      aria-label={`Eliminar ${sucursal.nombre}`}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <DatoSucursal etiqueta="Capacidad" valor={`${sucursal.capacidad} socios`} />

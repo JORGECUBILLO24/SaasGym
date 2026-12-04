@@ -55,13 +55,15 @@ jobs:
         # CriteriosSprint2Test: HU-04 CA3 (rol y sucursal), HU-05 CA1/CA2/CA3 (login, JWT, mensaje genérico, token vencido), HU-06 CA3 (cédula)
         # SocioSucursalTest: HU-04 CA2 (la recepción solo ve socios de su sucursal)
         # AuthRegistroPrivacidadTest: HU-06 CA3 (correo repetido)
-        # AislamientoGimnasiosIntegracionTest: HU-01 CA2 (un gimnasio no accede a datos de otro)
+        # AislamientoGimnasiosIntegracionTest: HU-01 CA1/CA2 (solo el superadmin registra gimnasios; un gimnasio no accede a datos de otro)
         # PersonalYSocioSprint2IntegracionTest: HU-04 CA3 (sucursal), HU-05 (JWT, clave temporal), HU-06 CA3 (cédula)
         # RegistroConGimnasioIntegracionTest: altas de personal y socios dentro de su gimnasio
         # ClaveTemporalInterceptorTest: con clave temporal la API solo deja cambiarla
         # EdicionSocioServiceTest, EdicionSocioIntegracionTest: HU-08 CA1/CA2/CA3 (editar contacto, correo único, quién y cuándo)
         # AutorizacionPorObjetoTest: HU-08 (solo recepción de la sucursal y administración editan socios)
+        # AvisoCredencialesTest, NotificacionServiceTokenLogTest: HU-03 (credenciales por correo tras el alta, sin la clave en el log)
+        # SucursalServiceTest: siempre hay una sucursal principal y no se puede borrar
         run: >-
           ./mvnw -B --no-transfer-progress test
-          -Dtest='CriteriosSprint2Test,SocioSucursalTest,AuthRegistroPrivacidadTest,AislamientoGimnasiosIntegracionTest,PersonalYSocioSprint2IntegracionTest,RegistroConGimnasioIntegracionTest,ClaveTemporalInterceptorTest,EdicionSocioServiceTest,EdicionSocioIntegracionTest,AutorizacionPorObjetoTest'
+          -Dtest='CriteriosSprint2Test,SocioSucursalTest,AuthRegistroPrivacidadTest,AislamientoGimnasiosIntegracionTest,PersonalYSocioSprint2IntegracionTest,RegistroConGimnasioIntegracionTest,ClaveTemporalInterceptorTest,EdicionSocioServiceTest,EdicionSocioIntegracionTest,AutorizacionPorObjetoTest,AvisoCredencialesTest,NotificacionServiceTokenLogTest,SucursalServiceTest'
           -Dsurefire.failIfNoSpecifiedTests=false

@@ -41,6 +41,7 @@ public class RegistroGimnasioService {
     private final TenantLookupService tenantLookupService;
     private final PasswordEncoder passwordEncoder;
     private final ObjectMapper objectMapper;
+    private final AvisoCredenciales avisoCredenciales;
 
     @Transactional
     public RegistroGimnasioResponse registrar(RegistroGimnasioRequest request) {
@@ -81,6 +82,9 @@ public class RegistroGimnasioService {
         ));
         administrador.setRol(rolAdministrador);
         administrador.setActivo(true);
+        administrador.setGimnasioId(gimnasioId);
+        // La contraseña la eligió el superadministrador: el dueño la cambia en su primer inicio.
+        administrador.setDebeCambiarPassword(true);
         administrador = usuarioRepository.save(administrador);
 
         Personal personal = new Personal();
@@ -92,6 +96,9 @@ public class RegistroGimnasioService {
         personalRepository.save(personal);
 
         crearConfiguracionInicial(gimnasio);
+
+        avisoCredenciales.enviarAlConfirmar(gimnasioId, administrador.getEmail(), personal.getNombres(),
+                rolAdministrador.getNombre(), request.administrador().password());
 
         return new RegistroGimnasioResponse(
                 gimnasio.getId(),
