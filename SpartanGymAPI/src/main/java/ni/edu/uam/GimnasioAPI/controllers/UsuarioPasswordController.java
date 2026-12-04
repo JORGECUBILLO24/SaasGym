@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.CambiarPasswordRequest;
 import ni.edu.uam.GimnasioAPI.dto.MensajeResponse;
+import ni.edu.uam.GimnasioAPI.services.DesbloqueoCuentaService;
 import ni.edu.uam.GimnasioAPI.services.PasswordResetService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,6 +19,7 @@ import java.util.UUID;
 public class UsuarioPasswordController {
 
     private final PasswordResetService passwordResetService;
+    private final DesbloqueoCuentaService desbloqueoCuentaService;
 
     @PostMapping("/{usuarioId}/password-reset-link")
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
@@ -35,5 +37,13 @@ public class UsuarioPasswordController {
     ) {
         passwordResetService.cambiarPasswordGestionado(usuarioId, request.getPassword(), auth);
         return ResponseEntity.ok(new MensajeResponse("Contraseña actualizada correctamente."));
+    }
+
+    // HU-74 CA3: solo administración levanta la espera por intentos fallidos.
+    @PostMapping("/{usuarioId}/desbloquear")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    public ResponseEntity<MensajeResponse> desbloquear(@PathVariable UUID usuarioId, Authentication auth) {
+        desbloqueoCuentaService.desbloquear(usuarioId, auth);
+        return ResponseEntity.ok(new MensajeResponse("Cuenta desbloqueada: ya puede volver a iniciar sesión."));
     }
 }

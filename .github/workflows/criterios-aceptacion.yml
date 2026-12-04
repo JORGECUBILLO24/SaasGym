@@ -64,7 +64,8 @@ jobs:
         # AvisoCredencialesTest, NotificacionServiceTokenLogTest: HU-03 (credenciales por correo tras el alta, sin la clave en el log)
         # SucursalServiceTest: siempre hay una sucursal principal y no se puede borrar
         # FichaSocioServiceTest, AutorizacionPorObjetoTest: HU-07 CA1/CA2 (ficha con datos, membresía y asistencias; solo su sucursal)
+        # DesbloqueoCuentaServiceTest, DesbloqueoCuentaIntegracionTest: HU-74 CA3 (administración desbloquea una cuenta bloqueada por intentos fallidos)
         run: >-
           ./mvnw -B --no-transfer-progress test
-          -Dtest='CriteriosSprint2Test,SocioSucursalTest,AuthRegistroPrivacidadTest,AislamientoGimnasiosIntegracionTest,PersonalYSocioSprint2IntegracionTest,RegistroConGimnasioIntegracionTest,ClaveTemporalInterceptorTest,EdicionSocioServiceTest,EdicionSocioIntegracionTest,AutorizacionPorObjetoTest,AvisoCredencialesTest,NotificacionServiceTokenLogTest,SucursalServiceTest,FichaSocioServiceTest'
+          -Dtest='CriteriosSprint2Test,SocioSucursalTest,AuthRegistroPrivacidadTest,AislamientoGimnasiosIntegracionTest,PersonalYSocioSprint2IntegracionTest,RegistroConGimnasioIntegracionTest,ClaveTemporalInterceptorTest,EdicionSocioServiceTest,EdicionSocioIntegracionTest,AutorizacionPorObjetoTest,AvisoCredencialesTest,NotificacionServiceTokenLogTest,SucursalServiceTest,FichaSocioServiceTest,DesbloqueoCuentaServiceTest,DesbloqueoCuentaIntegracionTest'
           -Dsurefire.failIfNoSpecifiedTests=false
