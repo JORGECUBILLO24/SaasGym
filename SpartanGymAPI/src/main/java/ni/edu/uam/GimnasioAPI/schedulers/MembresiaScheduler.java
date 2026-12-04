@@ -4,7 +4,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ni.edu.uam.GimnasioAPI.models.MembresiaSocio;
 import ni.edu.uam.GimnasioAPI.models.Socio;
+import ni.edu.uam.GimnasioAPI.models.Usuario;
 import ni.edu.uam.GimnasioAPI.repositories.MembresiaSocioRepository;
+import ni.edu.uam.GimnasioAPI.repositories.NotificacionRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SocioRepository;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
 import ni.edu.uam.GimnasioAPI.services.NotificacionService;
@@ -15,6 +17,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
 
@@ -23,7 +26,12 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class MembresiaScheduler {
 
+    private static final String TIPO_AVISO_VENCIMIENTO = "VENCIMIENTO";
+    private static final String TITULO_AVISO_VENCIMIENTO = "Membresía próxima a vencer";
+    private static final DateTimeFormatter FORMATO_FECHA_AVISO = DateTimeFormatter.ofPattern("dd/MM");
+
     private final MembresiaSocioRepository membresiaRepository;
+    private final NotificacionRepository notificacionRepository;
     private final SocioRepository socioRepository;
     private final NotificacionService notificacionService;
     private final TenantLookupService tenantLookupService;
@@ -44,6 +52,55 @@ public class MembresiaScheduler {
                         gimnasioId, e.getMessage(), e);
             } finally {
                 TenantContext.clear();
+            }
+        }
+    }
+
+    @Scheduled(cron = "0 0 8 * * *")
+    public void notificarMembresiasPorVencer() {
+        for (UUID gimnasioId : tenantLookupService.listarGimnasiosActivos()) {
+            TenantContext.setTenant(gimnasioId);
+            try {
+                new TransactionTemplate(transactionManager).executeWithoutResult(
+                        status -> notificarMembresiasPorVencerDelGimnasio(gimnasioId)
+                );
+            } catch (RuntimeException e) {
+                log.error("No se pudieron revisar las membresías próximas a vencer del gimnasio {}: {}",
+                        gimnasioId, e.getMessage(), e);
+            } finally {
+                TenantContext.clear();
+            }
+        }
+    }
+
+    private void notificarMembresiasPorVencerDelGimnasio(UUID gimnasioId) {
+        LocalDate fechaVencimiento = LocalDate.now().plusDays(3);
+        List<MembresiaSocio> porVencer = membresiaRepository
+                .findByEstadoAndFechaVencimientoOrderByFechaVencimientoAsc("Activa", fechaVencimiento);
+
+        for (MembresiaSocio membresia : porVencer) {
+            try {
+                Socio socio = membresia.getSocio();
+                Usuario usuario = socio.getUsuario();
+                String mensaje = "Tu membresía vence el "
+                        + membresia.getFechaVencimiento().format(FORMATO_FECHA_AVISO)
+                        + ". Renuévala en recepción";
+                if (notificacionRepository.existsByUsuarioIdAndTipoAndMensaje(
+                        usuario.getId(), TIPO_AVISO_VENCIMIENTO, mensaje)) {
+                    continue;
+                }
+
+                notificacionService.registrarNotificacion(
+                        usuario, TIPO_AVISO_VENCIMIENTO, TITULO_AVISO_VENCIMIENTO, mensaje
+                );
+                notificacionService.enviarCorreoProximoVencimiento(
+                        gimnasioId, usuario.getEmail(), socio.getNombres(), membresia.getFechaVencimiento()
+                );
+            } catch (Exception e) {
+                log.error("No se pudo notificar el próximo vencimiento de la membresía {} (socio {})",
+                        membresia.getId(),
+                        membresia.getSocio() != null ? membresia.getSocio().getUsuarioId() : null,
+                        e);
             }
         }
     }
