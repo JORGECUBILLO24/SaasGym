@@ -27,4 +27,6 @@ public class SocioResponse {
     private String tipoMembresia;
     private String estadoMembresia;
     private LocalDate fechaVencimiento;
+    private Integer tipoMembresiaSiguienteId;
+    private String tipoMembresiaSiguiente;
 }

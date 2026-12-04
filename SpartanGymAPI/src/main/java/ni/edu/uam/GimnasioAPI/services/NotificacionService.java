@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -74,6 +76,28 @@ public class NotificacionService {
             log.info("Correo de vencimiento enviado a: {}", correoDestino);
         } catch (Exception e) {
             log.error("Error al enviar el correo de vencimiento a {}: {}", correoDestino, e.getMessage(), e);
+        }
+    }
+
+    @Async
+    public void enviarCorreoProximoVencimiento(
+            UUID gimnasioId, String correoDestino, String nombreSocio, LocalDate fechaVencimiento
+    ) {
+        if (!correoDisponible(correoDestino)) {
+            return;
+        }
+
+        try {
+            String fecha = fechaVencimiento.format(DateTimeFormatter.ofPattern("dd/MM"));
+            EmailBrand marca = obtenerMarcaCorreo(gimnasioId, null);
+            enviar(marca, correoDestino,
+                    "Tu membresía vence pronto en " + marca.nombreGimnasio(),
+                    "Hola " + textoPlano(nombreSocio, "Atleta") + ", tu membresía vence el " + fecha + ". "
+                            + "Renuévala en recepción para seguir entrenando sin interrupciones.",
+                    construirCorreoProximoVencimientoHtml(nombreSocio, fecha, marca));
+            log.info("Correo de próximo vencimiento enviado a: {}", correoDestino);
+        } catch (Exception e) {
+            log.error("Error al enviar el correo de próximo vencimiento a {}: {}", correoDestino, e.getMessage(), e);
         }
     }
 
@@ -365,6 +389,25 @@ public class NotificacionService {
                 """.replace("%NOMBRE%", escapeHtml(marca.nombreGimnasio()));
 
         return construirTarjetaCorreoHtml("Membresía vencida", intro, contenido, marca);
+    }
+
+    private String construirCorreoProximoVencimientoHtml(String nombreSocio, String fecha, EmailBrand marca) {
+        String nombreSeguro = escapeHtml(nombreSocio == null || nombreSocio.isBlank() ? "Atleta" : nombreSocio);
+        String intro = "Hola <strong style=\"color:#ffffff;\">" + nombreSeguro
+                + "</strong>, tu membresía vence el " + escapeHtml(fecha) + ".";
+        String contenido = """
+                <tr>
+                  <td class="email-content-padding" style="padding:26px 30px;">
+                    <div style="padding:16px;background:#141416;border:1px solid rgba(255,255,255,.08);border-radius:16px;">
+                      <p style="margin:0 0 10px;color:#fff;font-size:16px;font-weight:800;">Renueva tu membresía</p>
+                      <p style="margin:0;color:#a1a1aa;font-size:14px;line-height:1.6;">Acércate a recepción para renovarla y seguir entrenando sin interrupciones.</p>
+                    </div>
+                    <p style="margin:24px 0 0;color:#fff;font-size:15px;font-weight:800;">El equipo de %NOMBRE%</p>
+                  </td>
+                </tr>
+                """.replace("%NOMBRE%", escapeHtml(marca.nombreGimnasio()));
+
+        return construirTarjetaCorreoHtml("Tu membresía vence pronto", intro, contenido, marca);
     }
 
     private String construirCorreoRecuperacionPasswordHtml(String nombreUsuario, String enlace, long minutosValidez, EmailBrand marca) {
