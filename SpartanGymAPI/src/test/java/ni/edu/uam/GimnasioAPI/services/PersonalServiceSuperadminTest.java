@@ -38,6 +38,7 @@ class PersonalServiceSuperadminTest {
     @Mock private UsuarioRepository usuarioRepository;
     @Mock private PersonalRepository personalRepository;
     @Mock private RolRepository rolRepository;
+    @Mock private AvisoCredenciales avisoCredenciales;
 
     @InjectMocks private PersonalService servicio;
 

@@ -28,7 +28,6 @@ import java.util.UUID;
 public class TenantContextFilter extends OncePerRequestFilter {
 
     static final String SLUG_HEADER = "X-Gimnasio-Slug";
-    public static final String PROVISIONING_ID_ATTRIBUTE = "tenantProvisioningId";
     private static final String PREFIJO_BEARER = "Bearer ";
 
     private final JwtService jwtService;
@@ -64,13 +63,6 @@ public class TenantContextFilter extends OncePerRequestFilter {
 
     private HttpServletRequest resolverTenant(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
-        if (esRegistroGimnasio(request)) {
-            UUID provisionalId = UUID.randomUUID();
-            request.setAttribute(PROVISIONING_ID_ATTRIBUTE, provisionalId);
-            TenantContext.setTenant(provisionalId);
-            return request;
-        }
-
         if (esLogin(request)) {
             CachedBodyRequest cachedRequest = new CachedBodyRequest(request);
             String slug = slugEnBody(cachedRequest);
@@ -150,11 +142,6 @@ public class TenantContextFilter extends OncePerRequestFilter {
         } catch (JacksonException e) {
             return null;
         }
-    }
-
-    private static boolean esRegistroGimnasio(HttpServletRequest request) {
-        return HttpMethod.POST.matches(request.getMethod())
-                && "/api/gimnasios/registro".equals(request.getRequestURI());
     }
 
     private static boolean esLogin(HttpServletRequest request) {

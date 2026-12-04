@@ -7,7 +7,6 @@ import ni.edu.uam.GimnasioAPI.exceptions.ConflictoException;
 import ni.edu.uam.GimnasioAPI.models.Gimnasio;
 import ni.edu.uam.GimnasioAPI.repositories.GimnasioRepository;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
-import ni.edu.uam.GimnasioAPI.security.TenantContextFilter;
 import ni.edu.uam.GimnasioAPI.services.RegistroGimnasioService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -16,7 +15,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -31,13 +29,17 @@ public class GimnasioController {
     private final GimnasioRepository gimnasioRepository;
     private final RegistroGimnasioService registroGimnasioService;
 
+    /**
+     * HU-01: solo el superadministrador de la plataforma da de alta gimnasios. La sesión es la
+     * de su propio gimnasio; recién después de autorizar se cambia al id del gimnasio nuevo,
+     * para que todo lo que se crea (administrador, sucursal, configuración) quede en él.
+     */
     @PostMapping("/registro")
+    @PreAuthorize("hasRole('SUPERADMIN')")
     public ResponseEntity<RegistroGimnasioResponse> registrar(
-            @RequestBody @jakarta.validation.Valid RegistroGimnasioRequest request,
-            @RequestAttribute(TenantContextFilter.PROVISIONING_ID_ATTRIBUTE) UUID provisioningId) {
-        if (!provisioningId.equals(TenantContext.requireTenantId())) {
-            throw new IllegalStateException("El contexto de registro del gimnasio no coincide.");
-        }
+            @RequestBody @jakarta.validation.Valid RegistroGimnasioRequest request) {
+        UUID gimnasioDelSuperadmin = TenantContext.requireTenantId();
+        TenantContext.setTenant(UUID.randomUUID());
         try {
             return ResponseEntity.status(HttpStatus.CREATED).body(registroGimnasioService.registrar(request));
         } catch (DataIntegrityViolationException e) {
@@ -47,6 +49,8 @@ public class GimnasioController {
                 throw new ConflictoException("El nombre comercial o slug ya está registrado.");
             }
             throw e;
+        } finally {
+            TenantContext.setTenant(gimnasioDelSuperadmin);
         }
     }
 

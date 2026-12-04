@@ -43,6 +43,7 @@ public class PersonalService {
     private final RolRepository rolRepository;
     private final PasswordEncoder passwordEncoder;
     private final TenantLookupService tenantLookupService;
+    private final AvisoCredenciales avisoCredenciales;
 
     @Transactional(readOnly = true)
     public List<PersonalResponse> listarPersonal() {
@@ -139,6 +140,10 @@ public class PersonalService {
         personal.setSucursal(obtenerSucursalOpcional(request.getSucursalId()));
 
         personalRepository.save(personal);
+
+        // HU-03: el empleado recibe por correo su usuario y la contraseña temporal.
+        avisoCredenciales.enviarAlConfirmar(usuario.getGimnasioId(), usuario.getEmail(),
+                nombres, rol.getNombre(), password);
 
         // Sin token: quien registra es el administrador, no debe recibir una sesión del empleado.
         return AuthResponse.builder()
