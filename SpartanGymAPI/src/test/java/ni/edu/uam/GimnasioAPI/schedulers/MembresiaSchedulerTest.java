@@ -3,6 +3,7 @@ package ni.edu.uam.GimnasioAPI.schedulers;
 import ni.edu.uam.GimnasioAPI.models.MembresiaSocio;
 import ni.edu.uam.GimnasioAPI.models.Notificacion;
 import ni.edu.uam.GimnasioAPI.models.Socio;
+import ni.edu.uam.GimnasioAPI.models.TipoMembresia;
 import ni.edu.uam.GimnasioAPI.models.Usuario;
 import ni.edu.uam.GimnasioAPI.repositories.MembresiaSocioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.NotificacionRepository;
@@ -151,6 +152,51 @@ class MembresiaSchedulerTest {
         verify(notificacionService).enviarCorreoProximoVencimiento(
                 gimnasioId, socio.getUsuario().getEmail(), "Ana", fechaVencimiento
         );
+    }
+
+    @Test
+    void avisoDeVencimiento_mencionaElPlanSiguienteElegido() {
+        LocalDate fechaVencimiento = LocalDate.now().plusDays(3);
+        Socio socio = socioValido("Ana");
+        TipoMembresia plan = new TipoMembresia();
+        plan.setNombre("Plan Plus");
+        socio.setTipoMembresiaSiguiente(plan);
+        MembresiaSocio membresia = membresiaCon(socio, fechaVencimiento);
+        String mensaje = "Tu membresía vence el "
+                + fechaVencimiento.format(DateTimeFormatter.ofPattern("dd/MM"))
+                + ". El plan elegido para el próximo período es Plan Plus. Renuévala en recepción";
+        when(membresiaRepository.findByEstadoAndFechaVencimientoOrderByFechaVencimientoAsc(
+                "Activa", fechaVencimiento
+        )).thenReturn(List.of(membresia));
+
+        scheduler.notificarMembresiasPorVencer();
+
+        verify(notificacionService).registrarNotificacion(
+                socio.getUsuario(), "VENCIMIENTO", "Membresía próxima a vencer", mensaje
+        );
+    }
+
+    @Test
+    void vencimientoActivaElPlanProgramado_sinInterrumpirElAcceso() {
+        Socio socio = socioValido("Ana");
+        socio.setEstadoAcceso("Activo");
+        MembresiaSocio actual = membresiaCon(socio, LocalDate.now().minusDays(1));
+        MembresiaSocio programada = membresiaCon(socio, LocalDate.now().plusDays(30));
+        programada.setFechaInicio(LocalDate.now());
+        programada.setEstado("Programada");
+        when(membresiaRepository.findByEstadoAndFechaVencimientoBefore(
+                "Activa", LocalDate.now()
+        )).thenReturn(List.of(actual));
+        when(membresiaRepository.findFirstBySocioUsuarioIdAndEstadoAndFechaInicioLessThanEqual(
+                socio.getUsuarioId(), "Programada", LocalDate.now()
+        )).thenReturn(java.util.Optional.of(programada));
+
+        scheduler.verificarMembresiasVencidas();
+
+        assertEquals("Vencida", actual.getEstado());
+        assertEquals("Activa", programada.getEstado());
+        assertEquals("Activo", socio.getEstadoAcceso());
+        verify(notificacionService, never()).enviarCorreoVencimiento(any(), any(), any());
     }
 
     @Test

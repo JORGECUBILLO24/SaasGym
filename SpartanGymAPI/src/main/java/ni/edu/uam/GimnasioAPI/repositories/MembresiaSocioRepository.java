@@ -32,5 +32,8 @@ public interface MembresiaSocioRepository extends JpaRepository<MembresiaSocio, 
 
     Optional<MembresiaSocio> findFirstBySocioUsuarioIdAndEstado(UUID socioId, String estado);
 
+    Optional<MembresiaSocio> findFirstBySocioUsuarioIdAndEstadoAndFechaInicioLessThanEqual(
+            UUID socioId, String estado, LocalDate fecha);
+
     List<MembresiaSocio> findByEstadoAndFechaVencimientoBetweenOrderByFechaVencimientoAsc(String estado, LocalDate inicio, LocalDate fin);
 }

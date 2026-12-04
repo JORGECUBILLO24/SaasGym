@@ -84,6 +84,8 @@ public class MembresiaScheduler {
                 Usuario usuario = socio.getUsuario();
                 String mensaje = "Tu membresía vence el "
                         + membresia.getFechaVencimiento().format(FORMATO_FECHA_AVISO)
+                        + (socio.getTipoMembresiaSiguiente() == null ? "" : ". El plan elegido para el próximo período es "
+                        + socio.getTipoMembresiaSiguiente().getNombre())
                         + ". Renuévala en recepción";
                 if (notificacionRepository.existsByUsuarioIdAndTipoAndMensaje(
                         usuario.getId(), TIPO_AVISO_VENCIMIENTO, mensaje)) {
@@ -125,6 +127,23 @@ public class MembresiaScheduler {
 
                 // 2. Le bloqueamos el torniquete al socio
                 Socio socio = membresia.getSocio();
+                MembresiaSocio programada = membresiaRepository
+                        .findFirstBySocioUsuarioIdAndEstadoAndFechaInicioLessThanEqual(
+                                socio.getUsuarioId(), "Programada", LocalDate.now())
+                        .orElse(null);
+                if (programada != null) {
+                    membresiaRepository.saveAndFlush(membresia);
+                    programada.setEstado("Activa");
+                    membresiaRepository.saveAndFlush(programada);
+                    if (!"Suspendido".equalsIgnoreCase(socio.getEstadoAcceso())) {
+                        socio.setEstadoAcceso("Activo");
+                        socioRepository.save(socio);
+                    }
+                    contador++;
+                    log.info("Membresía programada activada para el socio: {} {}", socio.getNombres(), socio.getApellidos());
+                    continue;
+                }
+
                 // Una suspensión administrativa se mantiene aunque la membresía venza.
                 if (!"Suspendido".equalsIgnoreCase(socio.getEstadoAcceso())) {
                     socio.setEstadoAcceso("Inactivo");
