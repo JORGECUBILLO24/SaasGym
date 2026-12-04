@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Users, CreditCard, DollarSign, Box,
   BarChart3, Settings, Bell, UserPlus, ShoppingCart,
-  Key, Sliders, Menu, X, Building2, UserCircle, LogOut, Dumbbell,
-  PanelLeftClose, PanelLeftOpen, Landmark, IdCard,
+  Menu, X, Building2, UserCircle, LogOut, Dumbbell,
+  PanelLeftClose, PanelLeftOpen, Landmark, IdCard, QrCode,
 } from 'lucide-react';
 
 import ControlSesion from '../../components/ControlSesion';
@@ -66,7 +66,8 @@ const AdminLayout = () => {
   const obtenerTituloPagina = () => {
     switch (ubicacionActual.pathname) {
       case '/admin': return 'Panel de administrador';
-      case '/admin/usuarios': return 'Gestión de Usuarios';
+      case '/admin/usuarios': return 'Personal';
+      case '/admin/check-in': return 'Validación QR';
       case '/admin/finanzas': return 'Reportes Financieros';
       case '/admin/inventario': return 'Control de Inventario';
       case '/admin/reportes': return 'Reportes Estadísticos';
@@ -129,30 +130,36 @@ const AdminLayout = () => {
           }}
         >
           <ElementoNavegacion compacto={menuCompacto} to="/admin" icono={<LayoutDashboard size={18} />} etiqueta="Inicio" exact />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/usuarios" icono={<Users size={18} />} etiqueta="Usuarios" />
+
+          <GrupoNavegacion compacto={menuCompacto} titulo="Socios" />
+          <ElementoNavegacion compacto={menuCompacto} to="/admin/registrar-socio" icono={<UserPlus size={18} />} etiqueta="Registrar socio" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/socios" icono={<IdCard size={18} />} etiqueta="Fichas de socios" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/rutinas" icono={<Dumbbell size={18} />} etiqueta="Rutinas" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/finanzas" icono={<DollarSign size={18} />} etiqueta="Finanzas" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/inventario" icono={<Box size={18} />} etiqueta="Inventario" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/ventas" icono={<ShoppingCart size={18} />} etiqueta="Ventas" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/reportes" icono={<BarChart3 size={18} />} etiqueta="Reportes" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/sucursales" icono={<Building2 size={18} />} etiqueta="Sucursales" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/membresias" icono={<CreditCard size={18} />} etiqueta="Membresías" />
+          <ElementoNavegacion compacto={menuCompacto} to="/admin/check-in" icono={<QrCode size={18} />} etiqueta="Validación QR" />
+
+          <GrupoNavegacion compacto={menuCompacto} titulo="Equipo" />
+          <ElementoNavegacion compacto={menuCompacto} to="/admin/usuarios" icono={<Users size={18} />} etiqueta="Personal" />
+          <ElementoNavegacion compacto={menuCompacto} to="/admin/rutinas" icono={<Dumbbell size={18} />} etiqueta="Rutinas" />
+          <ElementoNavegacion compacto={menuCompacto} to="/admin/sucursales" icono={<Building2 size={18} />} etiqueta="Sucursales" />
+
+          <GrupoNavegacion compacto={menuCompacto} titulo="Tienda" />
+          <ElementoNavegacion compacto={menuCompacto} to="/admin/ventas" icono={<ShoppingCart size={18} />} etiqueta="Ventas" />
+          <ElementoNavegacion compacto={menuCompacto} to="/admin/inventario" icono={<Box size={18} />} etiqueta="Inventario" />
+
+          <GrupoNavegacion compacto={menuCompacto} titulo="Dinero" />
+          <ElementoNavegacion compacto={menuCompacto} to="/admin/finanzas" icono={<DollarSign size={18} />} etiqueta="Finanzas" />
+          <ElementoNavegacion compacto={menuCompacto} to="/admin/reportes" icono={<BarChart3 size={18} />} etiqueta="Reportes" />
+
+          <GrupoNavegacion compacto={menuCompacto} titulo="Comunicación" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/mensajes" icono={<Bell size={18} />} etiqueta="Mensajes" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/perfil" icono={<UserCircle size={18} />} etiqueta="Mi perfil" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/configuracion" icono={<Settings size={18} />} etiqueta="Configuración" />
+
           {esSuperAdmin && (
-            <ElementoNavegacion compacto={menuCompacto} to="/admin/gimnasios" icono={<Landmark size={18} />} etiqueta="Gimnasios" />
+            <>
+              <GrupoNavegacion compacto={menuCompacto} titulo="Plataforma" />
+              <ElementoNavegacion compacto={menuCompacto} to="/admin/gimnasios" icono={<Landmark size={18} />} etiqueta="Gimnasios" />
+            </>
           )}
 
-          <div className={`mb-2 mt-8 px-3 ${menuCompacto ? 'lg:hidden' : ''}`}>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">Accesos rápidos</p>
-          </div>
-          <AccesoRapido compacto={menuCompacto} to="/admin/registrar-socio" icono={<UserPlus size={18} />} etiqueta="Registrar socio" />
-          <AccesoRapido compacto={menuCompacto} to="/admin/ventas" icono={<ShoppingCart size={18} />} etiqueta="Nueva venta" />
-          <AccesoRapido compacto={menuCompacto} to="/admin/membresias" icono={<Key size={18} />} etiqueta="Crear membresía" />
-          <AccesoRapido compacto={menuCompacto} to="/admin/mensajes" icono={<Bell size={18} />} etiqueta="Mensaje global" />
-          <AccesoRapido compacto={menuCompacto} to="/admin/configuracion" icono={<Sliders size={18} />} etiqueta="Ajustes del sistema" />
           <div className="mt-4 border-t border-white/5 pt-4">
             <BotonCerrarSesion compacto={menuCompacto} onClick={cerrarSesion} />
           </div>
@@ -179,20 +186,7 @@ const AdminLayout = () => {
             <Link to="/admin/mensajes" aria-label="Ver mensajes" className="rounded-lg p-2 text-gray-400 transition-all hover:bg-white/5 hover:text-white">
               <Bell size={20} />
             </Link>
-            <Link
-              to="/admin/perfil"
-              className="flex h-9 w-9 items-center justify-center rounded-xl shadow-lg transition duration-300 hover:-translate-y-0.5 hover:scale-105"
-              title={cuentaActual.name || cuentaActual.username || 'Perfil administrador'}
-              aria-label="Editar perfil de administrador"
-            >
-              <Avatar
-                fotoUrl={cuentaActual.fotoUrl}
-                nombre={cuentaActual.name || cuentaActual.username}
-                email={cuentaActual.email}
-                tamano={36}
-                respaldo="AD"
-              />
-            </Link>
+            <MenuCuenta cuenta={cuentaActual} onCerrarSesion={cerrarSesion} />
           </div>
         </header>
 
@@ -220,17 +214,70 @@ const ElementoNavegacion = ({ icono, etiqueta, to, exact, compacto }) => (
   </NavLink>
 );
 
-const AccesoRapido = ({ icono, etiqueta, to, compacto }) => (
-  <NavLink
-    to={to}
-    aria-label={etiqueta}
-    title={compacto ? etiqueta : undefined}
-    className={`group flex w-full items-center gap-3 rounded-lg p-2.5 text-sm text-gray-500 transition-colors duration-150 hover:bg-white/[0.03] hover:text-white sm:p-3 ${compacto ? 'lg:justify-center lg:px-0' : ''}`}
-  >
-    <span className="rounded-lg p-1.5 transition-colors group-hover:bg-white/5">{icono}</span>
-    <span className={compacto ? 'lg:sr-only' : ''}>{etiqueta}</span>
-  </NavLink>
+// Título de sección del menú. Con el menú compacto queda una línea divisoria en su lugar.
+const GrupoNavegacion = ({ titulo, compacto }) => (
+  <div className="px-3 pb-1 pt-5">
+    <p className={`text-[10px] font-bold uppercase tracking-widest text-gray-500 ${compacto ? 'lg:sr-only' : ''}`}>{titulo}</p>
+    {compacto && <div className="hidden border-t border-white/10 lg:block" aria-hidden="true" />}
+  </div>
 );
+
+// Menú del avatar: lo personal de la cuenta (perfil, ajustes y salir) fuera del menú lateral.
+const MenuCuenta = ({ cuenta, onCerrarSesion }) => {
+  const [abierto, setAbierto] = useState(false);
+  const contenedor = useRef(null);
+  const cerrar = () => setAbierto(false);
+
+  useEffect(() => {
+    if (!abierto) return undefined;
+    const alClicFuera = (evento) => {
+      if (contenedor.current && !contenedor.current.contains(evento.target)) setAbierto(false);
+    };
+    const alTeclear = (evento) => {
+      if (evento.key === 'Escape') setAbierto(false);
+    };
+    document.addEventListener('mousedown', alClicFuera);
+    document.addEventListener('keydown', alTeclear);
+    return () => {
+      document.removeEventListener('mousedown', alClicFuera);
+      document.removeEventListener('keydown', alTeclear);
+    };
+  }, [abierto]);
+
+  const nombre = cuenta.name || cuenta.username || 'Administrador';
+  const opcion = 'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-gray-300 transition-colors hover:bg-white/5 hover:text-white';
+
+  return (
+    <div className="relative" ref={contenedor}>
+      <button
+        type="button"
+        onClick={() => setAbierto((actual) => !actual)}
+        className="flex h-9 w-9 items-center justify-center rounded-xl shadow-lg transition duration-300 hover:-translate-y-0.5 hover:scale-105"
+        title={nombre}
+        aria-label="Menú de la cuenta"
+        aria-haspopup="menu"
+        aria-expanded={abierto}
+      >
+        <Avatar fotoUrl={cuenta.fotoUrl} nombre={cuenta.name || cuenta.username} email={cuenta.email} tamano={36} respaldo="AD" />
+      </button>
+      {abierto && (
+        <div role="menu" aria-label="Cuenta" className="absolute right-0 top-12 z-50 w-60 rounded-xl border border-white/10 bg-[#0d0d0d] p-2 shadow-2xl shadow-black/60">
+          <div className="border-b border-white/5 px-3 pb-2.5 pt-1.5">
+            <p className="truncate text-sm font-bold text-white">{nombre}</p>
+            {cuenta.email && <p className="truncate text-xs text-gray-500">{cuenta.email}</p>}
+          </div>
+          <div className="pt-1.5">
+            <Link role="menuitem" to="/admin/perfil" onClick={cerrar} className={opcion}><UserCircle size={16} /> Mi perfil</Link>
+            <Link role="menuitem" to="/admin/configuracion" onClick={cerrar} className={opcion}><Settings size={16} /> Configuración</Link>
+            <button role="menuitem" type="button" onClick={onCerrarSesion} className={`${opcion} text-red-400 hover:text-red-300`}>
+              <LogOut size={16} /> Cerrar sesión
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const BotonCerrarSesion = ({ onClick, compacto }) => (
   <button
