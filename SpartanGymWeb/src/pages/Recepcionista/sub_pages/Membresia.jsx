@@ -59,9 +59,6 @@ const Membresias = () => {
               <Zap className="text-red-500" /> Planes de membresia
             </h2>
           </div>
-          <span className="w-fit rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-black uppercase text-gray-400">
-            Base de datos
-          </span>
         </div>
 
         <div className="workspace-grid--cards">
