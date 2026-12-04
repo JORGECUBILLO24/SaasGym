@@ -68,6 +68,7 @@ public class VentaProductoService {
     private final ConfiguracionAppService configuracionAppService;
     private final AlcanceSucursal alcanceSucursal;
     private final NotificacionService notificacionService;
+    private final AvisoPedido avisoPedido;
     private final EntityManager entityManager;
 
     private static final Map<String, Object> ESPERA_BLOQUEO = Map.of("jakarta.persistence.lock.timeout", 5000);
@@ -318,7 +319,9 @@ public class VentaProductoService {
         request.setReferenciaPago(pedido.getReferenciaPago());
         request.setObservaciones("Pedido desde la app - paga y retira en recepción");
         request.setDetalles(pedido.getDetalles());
-        return toResponse(registrar(request, auth, true));
+        VentaProducto venta = registrar(request, auth, true);
+        avisoPedido.enviarAlConfirmar(venta);
+        return toResponse(venta);
     }
 
     @Transactional(readOnly = true)

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, CreditCard, DollarSign, Bell,
@@ -7,18 +7,41 @@ import {
 
 import ControlSesion from '../../components/ControlSesion';
 import { cerrarSesionActual } from '../../utils/cuentaActual';
-import { cerrarSesionServidor } from '../../services/api';
+import { cerrarSesionServidor, operacionApi } from '../../services/api';
 import { useLogosApp } from '../../utils/logosApp';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../../utils/configuracionApp';
 
 const RecepcionistaLayout = () => {
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const [notificacionesSinLeer, setNotificacionesSinLeer] = useState(0);
   const ubicacionActual = useLocation();
   const navigate = useNavigate();
   const logos = useLogosApp();
   const configuracion = useConfiguracionApp();
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
   const mostrarLogoPrincipal = Boolean(logos.principal);
+
+  useEffect(() => {
+    let activo = true;
+    const actualizarContador = () => {
+      operacionApi.notificaciones()
+        .then((notificaciones) => {
+          if (activo) {
+            setNotificacionesSinLeer(notificaciones.filter((notificacion) => !notificacion.leida).length);
+          }
+        })
+        .catch((error) => {
+          console.error('Error al actualizar el contador de notificaciones:', error);
+        });
+    };
+
+    actualizarContador();
+    const intervalo = window.setInterval(actualizarContador, 60_000);
+    return () => {
+      activo = false;
+      window.clearInterval(intervalo);
+    };
+  }, []);
 
   const cerrarSesion = () => {
     cerrarSesionServidor();
@@ -83,7 +106,12 @@ const RecepcionistaLayout = () => {
           <ElementoNavegacion to="/recepcion/ventas" icono={<ShoppingCart size={18} />} etiqueta="Ventas" />
           <ElementoNavegacion to="/recepcion/membresias" icono={<CreditCard size={18} />} etiqueta="Membresías" />
           <ElementoNavegacion to="/recepcion/asistencias" icono={<ClipboardList size={18} />} etiqueta="Asistencias" />
-          <ElementoNavegacion to="/recepcion/notificaciones" icono={<Bell size={18} />} etiqueta="Notificaciones" />
+          <ElementoNavegacion
+            to="/recepcion/notificaciones"
+            icono={<Bell size={18} />}
+            etiqueta="Notificaciones"
+            contadorNoLeidas={notificacionesSinLeer}
+          />
           <ElementoNavegacion to="/recepcion/perfil" icono={<User size={18} />} etiqueta="Perfil" />
 
           <div className="mt-4 border-t border-white/5 pt-4">
@@ -137,7 +165,7 @@ const RecepcionistaLayout = () => {
   );
 };
 
-const ElementoNavegacion = ({ icono, etiqueta, to, exact }) => (
+const ElementoNavegacion = ({ icono, etiqueta, to, exact, contadorNoLeidas = 0 }) => (
   <NavLink
     to={to}
     end={exact}
@@ -150,6 +178,14 @@ const ElementoNavegacion = ({ icono, etiqueta, to, exact }) => (
     }
   >
     {icono} <span>{etiqueta}</span>
+    {contadorNoLeidas > 0 && (
+      <span
+        aria-label={`${contadorNoLeidas} notificaciones sin leer`}
+        className="ml-auto shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-center text-[10px] font-bold leading-none text-white"
+      >
+        {contadorNoLeidas > 99 ? '99+' : contadorNoLeidas}
+      </span>
+    )}
   </NavLink>
 );
 

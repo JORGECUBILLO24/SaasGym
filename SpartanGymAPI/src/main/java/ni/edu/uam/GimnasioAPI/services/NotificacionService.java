@@ -13,6 +13,8 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Base64;
@@ -49,6 +51,11 @@ public class NotificacionService {
         notificacion.setTitulo(titulo);
         notificacion.setMensaje(mensaje);
         return notificacionRepository.save(notificacion);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void registrarAvisosPedido(List<Usuario> destinatarios, String titulo, String mensaje) {
+        destinatarios.forEach(usuario -> registrarNotificacion(usuario, "PEDIDO", titulo, mensaje));
     }
 
     @Async
