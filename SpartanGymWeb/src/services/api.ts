@@ -292,6 +292,8 @@ export const usuariosApi = {
     method: 'PUT',
     body: JSON.stringify({ password }),
   }),
+  /** HU-74: levanta la espera por intentos fallidos (solo administración). */
+  desbloquear: (usuarioId: string) => apiRequest(`/usuarios/${usuarioId}/desbloquear`, { method: 'POST' }),
 };
 
 export const personalApi = {

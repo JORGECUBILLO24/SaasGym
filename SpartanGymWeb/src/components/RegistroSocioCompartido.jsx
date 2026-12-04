@@ -12,6 +12,7 @@ import {
   Send,
   User,
   KeyRound,
+  Unlock,
   X,
 } from 'lucide-react';
 import { membresiasApi, pagosApi, sociosApi, sucursalesApi, usuariosApi } from '../services/api';
@@ -34,6 +35,8 @@ const RegistroSocioCompartido = ({
   subtitulo = 'Registro de socios',
   titulo = 'Datos del Nuevo Socio',
   descripcion = 'Ingresa la informacion personal y selecciona el plan para completar el registro.',
+  // HU-74 CA3: solo administración levanta la espera por intentos fallidos.
+  puedeDesbloquear = false,
 }) => {
   const [formulario, setFormulario] = useState(formularioInicial);
   const [planesMembresia, setPlanesMembresia] = useState([]);
@@ -151,6 +154,15 @@ const RegistroSocioCompartido = ({
         tipo: 'error',
         texto: error.message || 'No se pudo enviar el enlace de restablecimiento.',
       });
+    }
+  };
+
+  const desbloquearSocio = async (socio) => {
+    try {
+      await usuariosApi.desbloquear(socio.usuarioId || socio.id);
+      setMensajeGestion({ tipo: 'exito', texto: `${nombreSocio(socio)} ya puede volver a iniciar sesión.` });
+    } catch (error) {
+      setMensajeGestion({ tipo: 'error', texto: error.message || 'No se pudo desbloquear la cuenta.' });
     }
   };
 
@@ -371,6 +383,18 @@ const RegistroSocioCompartido = ({
                         <KeyRound size={13} />
                         Cambiar
                       </button>
+                      {puedeDesbloquear && (
+                        <button
+                          type="button"
+                          onClick={() => desbloquearSocio(socio)}
+                          title="Quitar la espera por intentos fallidos de inicio de sesión"
+                          aria-label={`Desbloquear la cuenta de ${nombreSocio(socio)}`}
+                          className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-[10px] font-black uppercase text-emerald-300 transition-all hover:bg-emerald-600 hover:text-white"
+                        >
+                          <Unlock size={13} />
+                          Desbloquear
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
