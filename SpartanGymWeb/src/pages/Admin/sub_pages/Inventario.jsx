@@ -12,6 +12,7 @@ import {
 import { ajusteStockApi, inventarioApi, sucursalesApi } from '../../../services/api';
 import { prepararImagen } from '../../../utils/imagen';
 import { normalizar, terminos } from '../../../utils/busquedaEjercicios';
+import { enAlerta, existenciaDe } from '../../../utils/alertaStock';
 
 const crearProductoInicial = (sucursalId = '') => ({
   nombre: '', categoria: 'Suplementos', precio: '', stock: '', sucursalId, imagenUrl: '',
@@ -26,9 +27,6 @@ const UNIDADES = [
 ];
 
 const abreviarUnidad = (unidad) => (!unidad || unidad === 'unidad' ? 'unid.' : unidad);
-
-// Existencia que se puede vender: en un preparado la calcula la API según sus insumos.
-const existenciaDe = (producto) => Number(producto?.disponible ?? producto?.stock ?? 0);
 
 const resumenReceta = (producto) => (producto?.componentes || [])
   .map((componente) => `${componente.cantidad} ${abreviarUnidad(componente.insumo?.unidad)} ${componente.insumo?.nombre || ''}`.trim())
@@ -236,12 +234,6 @@ const Inventario = () => {
     } catch (error) {
       setErrorApi(error?.message || 'No se pudo eliminar el producto.');
     }
-  };
-
-  // Un insumo en gramos o mililitros no está "bajo" con 5: se avisa cuando queda poco en su unidad.
-  const enAlerta = (producto) => {
-    const umbral = producto.unidad === 'g' || producto.unidad === 'ml' ? 500 : 5;
-    return existenciaDe(producto) <= umbral;
   };
 
   const listando = Boolean(busqueda.trim()) || Boolean(filtro);

@@ -1,141 +1,57 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowUpRight,
-  BarChart3,
-  Bell,
   Building2,
   Calendar,
   ChevronRight,
-  Contact,
   CreditCard,
   DollarSign,
-  Dumbbell,
-  Gauge,
   Package,
-  QrCode,
-  ShieldCheck,
   Sparkles,
   UserCheck,
-  UserRoundCog,
   Users,
-  Zap,
 } from 'lucide-react';
 
-import imgLaptop from '../../../assets/Computadora.webp';
-import imgEstadisticas from '../../../assets/Estadisticas.webp';
-import imgMembresia from '../../../assets/gym-aesthetic-coach.webp';
-import imgSuplementos from '../../../assets/gym-machine-studio.png';
-import imgSucursales from '../../../assets/gym-strength-floor.webp';
 import { formatearMoneda, obtenerNombreGimnasio, useConfiguracionApp } from '../../../utils/configuracionApp';
-import { finanzasApi, inventarioApi, membresiasApi, operacionApi, personalApi, reportesApi, sucursalesApi } from '../../../services/api';
+import { existenciaDe, productosEnAlerta } from '../../../utils/alertaStock';
+import { inventarioApi, membresiasApi, operacionApi, personalApi, reportesApi, sucursalesApi } from '../../../services/api';
 
-const modulosAdministracion = [
-  {
-    titulo: 'Gestion de usuarios',
-    descripcion: 'Socios, entrenadores, recepcion y permisos del sistema.',
-    boton: 'Ver usuarios',
-    imagen: imgLaptop,
-    icono: UserRoundCog,
-    ruta: '/admin/usuarios',
-    metrica: '...',
-    estado: 'Activo',
-  },
-  {
-    titulo: 'Validacion QR de socios',
-    descripcion: 'QR temporal en web para que el socio lo escanee desde la app movil.',
-    boton: 'Mostrar QR',
-    imagen: imgLaptop,
-    icono: QrCode,
-    ruta: '/admin/check-in',
-    metrica: '...',
-    estado: 'Seguro',
-  },
-  {
-    titulo: 'Tipos de membresia',
-    descripcion: 'Planes diarios, quincenales, mensuales y anuales.',
-    boton: 'Configurar',
-    imagen: imgMembresia,
-    icono: CreditCard,
-    ruta: '/admin/membresias',
-    metrica: '...',
-    estado: 'Actualizado',
-  },
-  {
-    titulo: 'Reportes financieros',
-    descripcion: 'Ingresos, pagos, categorias, exportes PDF y Excel.',
-    boton: 'Ver reportes',
-    imagen: imgEstadisticas,
-    icono: BarChart3,
-    ruta: '/admin/finanzas',
-    metricaMonto: 0,
-    estado: 'En linea',
-  },
-  {
-    titulo: 'Inventario',
-    descripcion: 'Productos, stock, categorias y alertas de bajo inventario.',
-    boton: 'Ver inventario',
-    imagen: imgSuplementos,
-    icono: Package,
-    ruta: '/admin/inventario',
-    metrica: '...',
-    estado: 'Revision',
-  },
-  {
-    titulo: 'Sucursales y gimnasios',
-    descripcion: 'Ubicaciones, horarios, capacidad y conteo operativo.',
-    boton: 'Agregar gimnasio',
-    imagen: imgSucursales,
-    icono: Building2,
-    ruta: '/admin/sucursales',
-    metrica: '...',
-    estado: 'Creciendo',
-  },
-  {
-    titulo: 'Personal de entrenamiento',
-    descripcion: 'Entrenadores, especialidades, turnos y asignaciones.',
-    boton: 'Agregar entrenador',
-    imagen: imgSuplementos,
-    icono: Dumbbell,
-    ruta: '/admin/usuarios',
-    metrica: '...',
-    estado: 'Cubierto',
-  },
-  {
-    titulo: 'Area de recepcion',
-    descripcion: 'Recepcionistas, accesos, caja y control de turnos.',
-    boton: 'Agregar recepcionista',
-    imagen: imgLaptop,
-    icono: Contact,
-    ruta: '/admin/usuarios',
-    metrica: '...',
-    estado: 'Operando',
-  },
-  {
-    titulo: 'Mensajes globales',
-    descripcion: 'Comunicados por correo o SMS a todos los usuarios.',
-    boton: 'Crear mensaje',
-    imagen: imgEstadisticas,
-    icono: Bell,
-    ruta: '/admin/mensajes',
-    metrica: '...',
-    estado: 'Listo',
-  },
-];
+// La API devuelve hasta 8 vencimientos de los próximos 15 días.
+const MAXIMO_VENCIMIENTOS = 8;
+const MAXIMO_STOCK_BAJO = 8;
+
+// "YYYY-MM-DD" con new Date() se interpreta como medianoche UTC y en Managua
+// se muestra un día antes; se construye la fecha en hora local.
+const fechaLocal = (fecha) => {
+  const coincidencia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fecha));
+  if (!coincidencia) return new Date(fecha);
+  const [, anio, mes, dia] = coincidencia;
+  return new Date(Number(anio), Number(mes) - 1, Number(dia));
+};
+
+const diasRestantes = (fecha) => {
+  if (!fecha) return '';
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  const dias = Math.ceil((fechaLocal(fecha).getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24));
+  if (dias <= 0) return 'Vence hoy';
+  return dias === 1 ? 'Mañana' : `En ${dias} días`;
+};
 
 const estadoInicialAdmin = {
   sociosActivos: 0,
   ingresosMes: 0,
   margenNeto: 0,
-  porVencer: 0,
   personalActivo: 0,
-  alertasInventario: 0,
   tiposMembresia: 0,
-  movimientosFinancieros: 0,
   sucursales: 0,
+  vencimientos: [],
+  stockBajo: [],
+  nombresSucursal: {},
 };
 
 const Inicio = () => {
+  const navegar = useNavigate();
   const configuracion = useConfiguracionApp();
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
@@ -148,54 +64,49 @@ const Inicio = () => {
       inventarioApi.listar(),
       operacionApi.inicioRecepcion(),
       membresiasApi.tipos(),
-      finanzasApi.listar(),
       sucursalesApi.listar(),
-    ]).then(([reporte, personal, inventario, recepcion, tipos, finanzas, sucursales]) => {
+    ]).then(([reporte, personal, inventario, recepcion, tipos, sucursales]) => {
       const reporteDatos = reporte.status === 'fulfilled' ? reporte.value : {};
       const personalDatos = personal.status === 'fulfilled' ? personal.value : [];
       const inventarioDatos = inventario.status === 'fulfilled' ? inventario.value : [];
       const recepcionDatos = recepcion.status === 'fulfilled' ? recepcion.value : {};
       const tiposDatos = tipos.status === 'fulfilled' ? tipos.value : [];
-      const finanzasDatos = finanzas.status === 'fulfilled' ? finanzas.value : [];
       const sucursalesDatos = sucursales.status === 'fulfilled' ? sucursales.value : [];
 
       setResumenAdmin({
         sociosActivos: Number(reporteDatos.totalSocios || recepcionDatos.sociosActivos || 0),
         ingresosMes: Number(reporteDatos.ingresosTotales || 0),
         margenNeto: Number(reporteDatos.margenNeto || 0),
-        porVencer: (recepcionDatos.proximosVencimientos || []).length,
         personalActivo: personalDatos.filter((persona) => persona.activo).length,
-        alertasInventario: inventarioDatos.filter((producto) => Number(producto.stock || 0) <= 5).length,
         tiposMembresia: tiposDatos.length,
-        movimientosFinancieros: finanzasDatos.length,
         sucursales: sucursalesDatos.length,
+        vencimientos: recepcionDatos.proximosVencimientos || [],
+        stockBajo: productosEnAlerta(inventarioDatos),
+        nombresSucursal: Object.fromEntries(sucursalesDatos.map((sucursal) => [sucursal.id, sucursal.nombre])),
       });
     });
   }, []);
 
+  const totalVencimientos = resumenAdmin.vencimientos.length;
   const indicadoresDinamicos = [
-    { titulo: 'Socios activos', valor: resumenAdmin.sociosActivos, detalle: 'Registrados en base', icono: Users, color: 'text-blue-500' },
+    { titulo: 'Socios activos', valor: resumenAdmin.sociosActivos, detalle: 'Con membresía vigente', icono: Users, color: 'text-blue-500' },
     { titulo: 'Ingresos mes', valorMonto: resumenAdmin.ingresosMes, detalle: `${resumenAdmin.margenNeto}% margen`, icono: DollarSign, color: 'text-green-500' },
-    { titulo: 'Por vencer', valor: resumenAdmin.porVencer, detalle: 'Requieren seguimiento', icono: Calendar, color: 'text-red-500' },
-    { titulo: 'Personal', valor: resumenAdmin.personalActivo, detalle: 'Usuarios activos', icono: UserCheck, color: 'text-orange-500' },
+    {
+      titulo: 'Por vencer',
+      valor: totalVencimientos >= MAXIMO_VENCIMIENTOS ? `${totalVencimientos}+` : totalVencimientos,
+      detalle: 'Próximos 15 días',
+      icono: Calendar,
+      color: 'text-red-500',
+    },
+    { titulo: 'Personal', valor: resumenAdmin.personalActivo, detalle: 'Cuentas activas', icono: UserCheck, color: 'text-orange-500' },
   ];
 
+  // Datos que no repiten las tarjetas de abajo.
   const pulsoDinamico = [
-    { etiqueta: 'Rendimiento', valor: `${resumenAdmin.margenNeto}%`, icono: Gauge },
-    { etiqueta: 'Alertas', valor: String(resumenAdmin.alertasInventario), icono: Bell },
-    { etiqueta: 'Turnos', valor: resumenAdmin.personalActivo ? 'Activo' : '0', icono: ShieldCheck },
+    { etiqueta: 'Stock bajo', valor: String(resumenAdmin.stockBajo.length), icono: Package },
+    { etiqueta: 'Sucursales', valor: String(resumenAdmin.sucursales), icono: Building2 },
+    { etiqueta: 'Planes', valor: String(resumenAdmin.tiposMembresia), icono: CreditCard },
   ];
-
-  const modulosDinamicos = modulosAdministracion.map((modulo) => {
-    if (modulo.titulo === 'Gestion de usuarios') return { ...modulo, metrica: `${resumenAdmin.sociosActivos} socios` };
-    if (modulo.titulo === 'Tipos de membresia') return { ...modulo, metrica: `${resumenAdmin.tiposMembresia} planes` };
-    if (modulo.titulo === 'Reportes financieros') return { ...modulo, metricaMonto: resumenAdmin.ingresosMes };
-    if (modulo.titulo === 'Inventario') return { ...modulo, metrica: `${resumenAdmin.alertasInventario} alertas` };
-    if (modulo.titulo === 'Sucursales y gimnasios') return { ...modulo, metrica: `${resumenAdmin.sucursales} sedes` };
-    if (modulo.titulo === 'Personal de entrenamiento') return { ...modulo, metrica: `${resumenAdmin.personalActivo} activos` };
-    if (modulo.titulo === 'Area de recepcion') return { ...modulo, metrica: `${resumenAdmin.movimientosFinancieros} movimientos` };
-    return modulo;
-  });
 
   return (
     <div className="inicio-admin workspace-page min-h-full w-full text-white">
@@ -211,7 +122,7 @@ const Inicio = () => {
               Operación {nombreGimnasio} en tiempo real
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-gray-400">
-              Supervisa usuarios, dinero, inventario, personal y mensajes desde un inicio mas claro, visual y rapido.
+              Lo que necesita atención hoy: membresías por vencer y productos por reponer.
             </p>
           </div>
 
@@ -233,14 +144,36 @@ const Inicio = () => {
         ))}
       </div>
 
-      <div className="workspace-report-grid flex-grow">
-        {modulosDinamicos.map((modulo) => (
-          <TarjetaModulo
-            key={modulo.titulo}
-            {...modulo}
-            metrica={modulo.metricaMonto != null ? `${formatearMonto(modulo.metricaMonto)} mes` : modulo.metrica}
-          />
-        ))}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ListaAtencion
+          titulo="Membresías por vencer"
+          icono={Calendar}
+          vacio="Ninguna membresía vence en los próximos 15 días."
+          accion="Ir a membresías"
+          onAccion={() => navegar('/admin/membresias')}
+          elementos={resumenAdmin.vencimientos.map((vencimiento) => ({
+            id: vencimiento.id,
+            principal: vencimiento.socio,
+            secundario: vencimiento.tipoMembresia,
+            valor: diasRestantes(vencimiento.fechaVencimiento),
+          }))}
+        />
+        <ListaAtencion
+          titulo="Productos por reponer"
+          icono={Package}
+          vacio="No hay productos con stock bajo."
+          accion="Ir a inventario"
+          onAccion={() => navegar('/admin/inventario')}
+          elementos={resumenAdmin.stockBajo.slice(0, MAXIMO_STOCK_BAJO).map((producto) => ({
+            id: producto.id,
+            principal: producto.nombre,
+            secundario: resumenAdmin.nombresSucursal[producto.sucursalId] || producto.sucursal?.nombre || producto.categoria || '',
+            valor: `${existenciaDe(producto)} ${!producto.unidad || producto.unidad === 'unidad' ? 'unid.' : producto.unidad}`,
+          }))}
+          extra={resumenAdmin.stockBajo.length > MAXIMO_STOCK_BAJO
+            ? `y ${resumenAdmin.stockBajo.length - MAXIMO_STOCK_BAJO} más`
+            : ''}
+        />
       </div>
 
       <footer className="mt-2 flex flex-col gap-2 border-t border-white/5 pt-4 text-[10px] text-gray-600 sm:flex-row sm:items-center sm:justify-between sm:text-xs">
@@ -272,57 +205,38 @@ const TarjetaIndicador = ({ titulo, valor, detalle, icono: Icono, color }) => (
   </article>
 );
 
-const TarjetaModulo = ({ titulo, descripcion, boton, imagen, icono: Icono, ruta, metrica, estado }) => {
-  const navegar = useNavigate();
-
-  return (
-    <article className="tarjeta-modulo-admin module-card group relative min-h-[210px] overflow-hidden rounded-2xl border border-white/10 bg-[#090909] shadow-2xl transition-all duration-500 hover:-translate-y-1 hover:border-red-600/40">
-      <img
-        src={imagen}
-        alt={titulo}
-        loading="lazy"
-        decoding="async"
-        className="imagen-modulo-admin module-card-image absolute inset-y-0 right-0 h-full w-full object-cover opacity-35 grayscale transition-all duration-700 group-hover:scale-105 group-hover:opacity-70 group-hover:grayscale-0 sm:w-[72%] sm:opacity-55"
-      />
-      <div className="module-card-overlay absolute inset-0 bg-gradient-to-r from-[#090909] via-[#090909]/92 to-[#090909]/25" />
-      <div className="brillo-modulo-admin absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-
-      <div className="relative z-10 flex min-h-[210px] w-full flex-col justify-between p-4 sm:max-w-[66%] sm:p-6">
-        <div>
-          <div className="mb-3 flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="rounded-xl bg-red-600/10 p-2 text-red-600">
-                <Icono size={22} />
-              </div>
-              <h3 className="min-w-0 text-sm font-black leading-tight text-white sm:text-base">{titulo}</h3>
-            </div>
-            <ArrowUpRight size={16} className="shrink-0 text-white/15 transition-colors group-hover:text-red-500" />
-          </div>
-          <p className="line-clamp-3 pr-2 text-[11px] leading-5 text-gray-400 sm:text-xs">{descripcion}</p>
-        </div>
-
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-2">
-            <span className="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-gray-400">
-              {metrica}
+const ListaAtencion = ({ titulo, icono: Icono, elementos, vacio, accion, onAccion, extra }) => (
+  <section className="rounded-2xl border border-white/10 bg-[#090909] p-4 shadow-xl sm:p-5" aria-label={titulo}>
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-white">
+        <Icono size={16} className="text-red-500" aria-hidden="true" />
+        {titulo}
+      </h2>
+      <button
+        type="button"
+        onClick={onAccion}
+        className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] font-black uppercase text-white transition-colors hover:border-red-600 hover:bg-red-600"
+      >
+        {accion} <ChevronRight size={12} />
+      </button>
+    </div>
+    {elementos.length === 0 ? (
+      <p className="py-6 text-center text-sm text-gray-500">{vacio}</p>
+    ) : (
+      <ul className="divide-y divide-white/5">
+        {elementos.map((elemento) => (
+          <li key={elemento.id} className="flex items-center justify-between gap-3 py-2.5">
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-bold text-white">{elemento.principal}</span>
+              {elemento.secundario && <span className="block truncate text-xs text-gray-500">{elemento.secundario}</span>}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-red-500/20 bg-red-500/10 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-red-500">
-              <Zap size={10} />
-              {estado}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => navegar(ruta)}
-            className="relative z-20 inline-flex w-fit max-w-full cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2 text-left text-[10px] font-black uppercase text-white transition-all hover:border-red-600 hover:bg-red-600"
-          >
-            {boton} <ChevronRight size={12} />
-          </button>
-        </div>
-      </div>
-    </article>
-  );
-};
+            <span className="shrink-0 text-xs font-black text-orange-400">{elemento.valor}</span>
+          </li>
+        ))}
+      </ul>
+    )}
+    {extra && <p className="mt-2 text-right text-xs text-gray-500">{extra}</p>}
+  </section>
+);
 
 export default Inicio;
