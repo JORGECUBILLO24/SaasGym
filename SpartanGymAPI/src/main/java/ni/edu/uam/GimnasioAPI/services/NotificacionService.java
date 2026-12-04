@@ -1,23 +1,20 @@
 package ni.edu.uam.GimnasioAPI.services;
 
-import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import ni.edu.uam.GimnasioAPI.email.CorreoSaliente;
+import ni.edu.uam.GimnasioAPI.email.EnviadorCorreo;
 import ni.edu.uam.GimnasioAPI.models.Notificacion;
 import ni.edu.uam.GimnasioAPI.models.Usuario;
 import ni.edu.uam.GimnasioAPI.repositories.NotificacionRepository;
 import ni.edu.uam.GimnasioAPI.repositories.UsuarioRepository;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
-import org.springframework.core.io.ByteArrayResource;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -34,16 +31,16 @@ public class NotificacionService {
     private static final String LOGO_CID = "gimnasio-logo";
     private static final Pattern MARCADOR_CORREO = Pattern.compile("%(TITULO|LOGO|NOMBRE|INTRO|CONTENIDO)%");
 
-    private final JavaMailSender mailSender;
+    /** Avisos globales: cuántas direcciones van en copia oculta por envío (Resend admite hasta 50). */
+    static final int DESTINATARIOS_POR_ENVIO = 49;
+    private static final Pattern COLOR_HEX = Pattern.compile("^#[0-9a-fA-F]{6}$");
+    static final String COLOR_ACENTO_POR_DEFECTO = "#e50914";
+
+    private final EnviadorCorreo enviadorCorreo;
     private final NotificacionRepository notificacionRepository;
     private final UsuarioRepository usuarioRepository;
     private final ConfiguracionAppService configuracionAppService;
     private final Environment environment;
-
-    // Remitente visible. En Brevo el usuario SMTP (xxx@smtp-brevo.com) no es un remitente válido:
-    // se usa MAIL_FROM, que debe ser un remitente verificado en Brevo.
-    @Value("${app.mail.from:}")
-    private String correoEmisor;
 
     public Notificacion registrarNotificacion(Usuario usuario, String tipo, String titulo, String mensaje) {
         Notificacion notificacion = new Notificacion();
@@ -62,21 +59,12 @@ public class NotificacionService {
 
         try {
             EmailBrand marca = obtenerMarcaCorreo(gimnasioId, null);
-            MimeMessage mensaje = mailSender.createMimeMessage();
-            MimeMessageHelper helper = crearHelper(mensaje);
-
-            helper.setFrom(correoEmisor, marca.nombreGimnasio());
-            helper.setTo(correoDestino);
-            helper.setSubject("Tu membresía en " + marca.nombreGimnasio() + " ha vencido");
-            helper.setText(
+            enviar(marca, correoDestino,
+                    "Tu membresía en " + marca.nombreGimnasio() + " ha vencido",
                     "Hola " + textoPlano(nombreSocio, "Atleta") + ", tu membresía en " + marca.nombreGimnasio() + " venció. "
                             + "Acércate a recepción para renovar tu plan y continuar entrenando.",
-                    construirCorreoVencimientoHtml(nombreSocio, marca)
-            );
-            adjuntarLogoInline(helper, marca);
-
-            mailSender.send(mensaje);
-            log.info("Correo HTML de vencimiento enviado exitosamente a: {}", correoDestino);
+                    construirCorreoVencimientoHtml(nombreSocio, marca));
+            log.info("Correo de vencimiento enviado a: {}", correoDestino);
         } catch (Exception e) {
             log.error("Error al enviar el correo de vencimiento a {}: {}", correoDestino, e.getMessage(), e);
         }
@@ -90,21 +78,12 @@ public class NotificacionService {
 
         try {
             EmailBrand marca = obtenerMarcaCorreo(gimnasioId, null);
-            MimeMessage mensaje = mailSender.createMimeMessage();
-            MimeMessageHelper helper = crearHelper(mensaje);
-
-            helper.setFrom(correoEmisor, marca.nombreGimnasio());
-            helper.setTo(correoDestino);
-            helper.setSubject("Bienvenido a " + marca.nombreGimnasio() + " · cuenta creada");
-            helper.setText(
+            enviar(marca, correoDestino,
+                    "Bienvenido a " + marca.nombreGimnasio() + " · cuenta creada",
                     "Hola " + textoPlano(nombreSocio, "Atleta") + ", tu cuenta en " + marca.nombreGimnasio() + " está lista.\n\n"
                             + "Pasa por recepción para activar o renovar tu membresía. Al completar el pago, tu acceso quedará habilitado.",
-                    construirCorreoBienvenidaHtml(nombreSocio, marca)
-            );
-            adjuntarLogoInline(helper, marca);
-
-            mailSender.send(mensaje);
-            log.info("Correo HTML de bienvenida enviado exitosamente a: {}", correoDestino);
+                    construirCorreoBienvenidaHtml(nombreSocio, marca));
+            log.info("Correo de bienvenida enviado a: {}", correoDestino);
         } catch (Exception e) {
             log.error("Error al enviar el correo de bienvenida a {}: {}", correoDestino, e.getMessage(), e);
         }
@@ -126,24 +105,15 @@ public class NotificacionService {
 
         try {
             EmailBrand marca = obtenerMarcaCorreo(gimnasioId, null);
-            MimeMessage mensaje = mailSender.createMimeMessage();
-            MimeMessageHelper helper = crearHelper(mensaje);
-
-            helper.setFrom(correoEmisor, marca.nombreGimnasio());
-            helper.setTo(correoDestino);
-            helper.setSubject("Tu acceso a " + marca.nombreGimnasio());
-            helper.setText(
+            enviar(marca, correoDestino,
+                    "Tu acceso a " + marca.nombreGimnasio(),
                     "Hola " + textoPlano(nombre, "equipo") + ", administración creó tu cuenta de "
                             + textoPlano(rolVisible, "personal") + " en " + marca.nombreGimnasio() + ".\n\n"
                             + "Usuario: " + correoDestino + "\n"
                             + "Slug del gimnasio: " + textoPlano(slugGimnasio, "") + "\n"
                             + "Contraseña temporal: " + passwordTemporal + "\n\n"
                             + "Inicia sesión en " + enlaceLogin + ". Al entrar se te pedirá crear tu propia contraseña.",
-                    construirCorreoCredencialesHtml(nombre, rolVisible, correoDestino, slugGimnasio, passwordTemporal, enlaceLogin, marca)
-            );
-            adjuntarLogoInline(helper, marca);
-
-            mailSender.send(mensaje);
+                    construirCorreoCredencialesHtml(nombre, rolVisible, correoDestino, slugGimnasio, passwordTemporal, enlaceLogin, marca));
             log.info("Correo de credenciales enviado a: {}", correoDestino);
         } catch (Exception e) {
             // Sin la traza completa: el error de envío nunca debe arrastrar el cuerpo con la contraseña.
@@ -170,13 +140,8 @@ public class NotificacionService {
 
         try {
             EmailBrand marca = obtenerMarcaCorreo(gimnasioId, null);
-            MimeMessage mensaje = mailSender.createMimeMessage();
-            MimeMessageHelper helper = crearHelper(mensaje);
-
-            helper.setFrom(correoEmisor, marca.nombreGimnasio());
-            helper.setTo(correoDestino);
-            helper.setSubject("Nueva rutina en " + marca.nombreGimnasio());
-            helper.setText(
+            enviar(marca, correoDestino,
+                    "Nueva rutina en " + marca.nombreGimnasio(),
                     "Hola " + textoPlano(nombreSocio, "Atleta") + ", se agregó una rutina para ti en " + marca.nombreGimnasio() + ".\n\n"
                             + "Rutina: " + textoPlano(nombreRutina, "Nueva rutina") + "\n"
                             + "Objetivo: " + textoPlano(objetivo, "Plan de entrenamiento") + "\n"
@@ -185,21 +150,8 @@ public class NotificacionService {
                             + "Vigencia: " + textoPlano(fechaInicio, "Sin fecha definida") + " – " + textoPlano(fechaFin, "Sin fecha definida") + "\n\n"
                             + "Abre la app para revisar el plan completo.",
                     construirCorreoRutinaAsignadaHtml(
-                            nombreSocio,
-                            nombreRutina,
-                            objetivo,
-                            entrenador,
-                            totalEjercicios,
-                            fechaInicio,
-                            fechaFin,
-                            global,
-                            marca
-                    )
-            );
-            adjuntarLogoInline(helper, marca);
-
-            mailSender.send(mensaje);
-            log.info("Correo de rutina asignada enviado exitosamente a: {}", correoDestino);
+                            nombreSocio, nombreRutina, objetivo, entrenador, totalEjercicios, fechaInicio, fechaFin, global, marca));
+            log.info("Correo de rutina asignada enviado a: {}", correoDestino);
         } catch (Exception e) {
             log.error("Error al enviar correo de rutina asignada a {}: {}", correoDestino, e.getMessage(), e);
         }
@@ -216,24 +168,16 @@ public class NotificacionService {
 
         try {
             EmailBrand marca = obtenerMarcaCorreo(gimnasioId, null);
-            MimeMessage mensaje = mailSender.createMimeMessage();
-            MimeMessageHelper helper = crearHelper(mensaje);
-
-            helper.setFrom(correoEmisor, marca.nombreGimnasio());
-            helper.setTo(correoDestino);
-            helper.setSubject("Restablece tu contraseña de " + marca.nombreGimnasio());
-            helper.setText(
+            enviar(marca, correoDestino,
+                    "Restablece tu contraseña de " + marca.nombreGimnasio(),
                     "Hola " + textoPlano(nombreUsuario, marca.nombreGimnasio()) + ", recibimos una solicitud para cambiar la contraseña.\n\n"
                             + "Usa este enlace para crear una nueva contraseña. Vence en " + minutosValidez + " minutos y solo se puede usar una vez:\n"
                             + enlace + "\n\nSi no solicitaste el cambio, ignora este mensaje.",
-                    construirCorreoRecuperacionPasswordHtml(nombreUsuario, enlace, minutosValidez, marca)
-            );
-            adjuntarLogoInline(helper, marca);
-
-            mailSender.send(mensaje);
-            log.info("Correo de recuperacion enviado exitosamente a: {}", correoDestino);
+                    construirCorreoRecuperacionPasswordHtml(nombreUsuario, enlace, minutosValidez, marca));
+            log.info("Correo de recuperacion enviado a: {}", correoDestino);
         } catch (Exception e) {
-            log.error("Error al enviar recuperacion de contraseña a {}: {}", correoDestino, e.getMessage(), e);
+            // Sin la traza: la excepción del transporte podría arrastrar el cuerpo con el enlace.
+            log.error("Error al enviar recuperacion de contraseña a {}: {}", correoDestino, e.getMessage());
             registrarEnlaceSoloEnLocal(correoDestino, enlace);
         }
     }
@@ -263,8 +207,8 @@ public class NotificacionService {
     }
 
     private void enviarCorreoGlobalDelGimnasio(String tipo, String titulo, String cuerpo) {
-        if (correoEmisor == null || correoEmisor.isBlank()) {
-            log.warn("MAIL_USERNAME no configurado. No se envio el mensaje global por correo.");
+        if (!enviadorCorreo.estaConfigurado()) {
+            log.warn("Correo no configurado ({}). No se envio el mensaje global por correo.", enviadorCorreo.nombre());
             return;
         }
 
@@ -280,39 +224,41 @@ public class NotificacionService {
             return;
         }
 
-        try {
-            EmailBrand marca = obtenerMarcaCorreo(TenantContext.requireTenantId(), null);
-            String asunto = titulo == null || titulo.isBlank()
-                    ? "Aviso global de " + marca.nombreGimnasio()
-                    : titulo.trim();
-            MimeMessage mensaje = mailSender.createMimeMessage();
-            MimeMessageHelper helper = crearHelper(mensaje);
+        EmailBrand marca = obtenerMarcaCorreo(TenantContext.requireTenantId(), null);
+        String asunto = titulo == null || titulo.isBlank()
+                ? "Aviso global de " + marca.nombreGimnasio()
+                : titulo.trim();
+        String texto = asunto + " · " + (tipo == null || tipo.isBlank() ? "General" : tipo.trim()) + "\n\n"
+                + (cuerpo == null || cuerpo.isBlank() ? "Tienes un nuevo aviso de " + marca.nombreGimnasio() + "." : cuerpo.trim())
+                + "\n\nEste aviso también está disponible en tus notificaciones.";
+        String html = construirCorreoGlobalHtml(tipo, asunto, cuerpo, marca);
 
-            helper.setFrom(correoEmisor, marca.nombreGimnasio());
-            helper.setTo(correoEmisor);
-            helper.setBcc(correosDestino.toArray(new String[0]));
-            helper.setSubject(asunto);
-            helper.setText(
-                    asunto + " · " + (tipo == null || tipo.isBlank() ? "General" : tipo.trim()) + "\n\n"
-                            + (cuerpo == null || cuerpo.isBlank() ? "Tienes un nuevo aviso de " + marca.nombreGimnasio() + "." : cuerpo.trim())
-                            + "\n\nEste aviso también está disponible en tus notificaciones.",
-                    construirCorreoGlobalHtml(tipo, asunto, cuerpo, marca)
-            );
-            adjuntarLogoInline(helper, marca);
-
-            mailSender.send(mensaje);
-            log.info("Mensaje global enviado por correo a {} usuarios activos.", correosDestino.size());
-        } catch (Exception e) {
-            log.error("Error al enviar mensaje global por correo: {}", e.getMessage(), e);
+        // Va al propio remitente con los usuarios en copia oculta (nadie ve los correos de los demás),
+        // en tandas: los proveedores limitan cuántas direcciones acepta cada envío.
+        int enviados = 0;
+        for (List<String> tanda : enTandas(correosDestino, DESTINATARIOS_POR_ENVIO)) {
+            try {
+                enviadorCorreo.enviar(new CorreoSaliente(marca.nombreGimnasio(), List.of(enviadorCorreo.remitente()),
+                        tanda, asunto, texto, html, marca.logoInline()));
+                enviados += tanda.size();
+            } catch (Exception e) {
+                log.error("Error al enviar una tanda del mensaje global ({} destinatarios): {}", tanda.size(), e.getMessage(), e);
+            }
         }
+        log.info("Mensaje global enviado por correo a {} de {} usuarios activos.", enviados, correosDestino.size());
     }
 
-    private MimeMessageHelper crearHelper(MimeMessage mensaje) throws Exception {
-        return new MimeMessageHelper(
-                mensaje,
-                MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
-                StandardCharsets.UTF_8.name()
-        );
+    static <T> List<List<T>> enTandas(List<T> elementos, int tamano) {
+        List<List<T>> tandas = new ArrayList<>();
+        for (int i = 0; i < elementos.size(); i += tamano) {
+            tandas.add(List.copyOf(elementos.subList(i, Math.min(i + tamano, elementos.size()))));
+        }
+        return tandas;
+    }
+
+    private void enviar(EmailBrand marca, String destinatario, String asunto, String texto, String html) throws Exception {
+        enviadorCorreo.enviar(new CorreoSaliente(
+                marca.nombreGimnasio(), List.of(destinatario), List.of(), asunto, texto, html, marca.logoInline()));
     }
 
     private boolean correoDisponible(String correoDestino) {
@@ -320,8 +266,9 @@ public class NotificacionService {
             log.warn("No se envio correo porque el destinatario esta vacio.");
             return false;
         }
-        if (correoEmisor == null || correoEmisor.isBlank()) {
-            log.warn("MAIL_USERNAME no configurado. No se pudo enviar correo a {}.", correoDestino);
+        if (!enviadorCorreo.estaConfigurado()) {
+            log.warn("Correo no configurado ({}): falta MAIL_FROM o la clave del proveedor. No se envio correo a {}.",
+                    enviadorCorreo.nombre(), correoDestino);
             return false;
         }
         return true;
@@ -346,9 +293,9 @@ public class NotificacionService {
                         <td style="padding:14px 0;border-top:1px solid rgba(255,255,255,.08);border-bottom:1px solid rgba(255,255,255,.08);">
                           <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                             <tr>
-                              <td style="width:33%;padding:8px;color:#ef4444;font-size:22px;font-weight:900;text-align:center;">Fuerza</td>
-                              <td style="width:33%;padding:8px;color:#ef4444;font-size:22px;font-weight:900;text-align:center;">Honor</td>
-                              <td style="width:33%;padding:8px;color:#ef4444;font-size:22px;font-weight:900;text-align:center;">Constancia</td>
+                              <td style="width:33%;padding:8px;color:%ACENTO%;font-size:22px;font-weight:900;text-align:center;">Disciplina</td>
+                              <td style="width:33%;padding:8px;color:%ACENTO%;font-size:22px;font-weight:900;text-align:center;">Fuerza</td>
+                              <td style="width:33%;padding:8px;color:%ACENTO%;font-size:22px;font-weight:900;text-align:center;">Progreso</td>
                             </tr>
                           </table>
                         </td>
@@ -381,7 +328,7 @@ public class NotificacionService {
                       <p style="margin:0 0 6px;color:#a1a1aa;font-size:12px;">Contraseña temporal</p>
                       <p style="margin:0;color:#ffffff;font-size:15px;font-weight:800;font-family:monospace;word-break:break-all;">%PASSWORD%</p>
                     </div>
-                    <a href="%ENLACE%" style="display:inline-block;margin-top:20px;background:#e50914;color:#ffffff;text-decoration:none;font-size:14px;font-weight:800;border-radius:10px;padding:13px 20px;">Iniciar sesión</a>
+                    <a href="%ENLACE%" style="display:inline-block;margin-top:20px;background:%ACENTO%;color:#ffffff;text-decoration:none;font-size:14px;font-weight:800;border-radius:10px;padding:13px 20px;">Iniciar sesión</a>
                     <p style="margin:18px 0 0;color:#c4c4cc;font-size:13px;line-height:1.6;">Al entrar se te pedirá crear tu propia contraseña. No compartas este correo.</p>
                     <p style="margin:24px 0 0;color:#ffffff;font-size:15px;font-weight:800;">El equipo de %NOMBRE%</p>
                   </td>
@@ -421,7 +368,7 @@ public class NotificacionService {
                 <tr>
                   <td class="email-content-padding" style="padding:26px 30px;">
                     <p style="margin:0 0 18px;color:#c4c4cc;font-size:14px;line-height:1.7;">Usa el botón para crear una contraseña nueva. El enlace vence en %MINUTOS% minutos y solo puede utilizarse una vez.</p>
-                    <a href="%ENLACE%" style="display:inline-block;background:#e50914;color:#ffffff;text-decoration:none;font-size:14px;font-weight:800;border-radius:10px;padding:13px 20px;">Restablecer contraseña</a>
+                    <a href="%ENLACE%" style="display:inline-block;background:%ACENTO%;color:#ffffff;text-decoration:none;font-size:14px;font-weight:800;border-radius:10px;padding:13px 20px;">Restablecer contraseña</a>
                     <p style="margin:18px 0 0;color:#c4c4cc;font-size:12px;line-height:1.6;">Si el botón no abre, copia y pega este enlace en tu navegador:</p>
                     <p style="margin:8px 0 0;padding:12px;background:#09090b;border:1px solid rgba(255,255,255,.08);border-radius:10px;color:#e5e7eb;font-size:12px;line-height:1.5;word-break:break-all;">%ENLACE%</p>
                     <p style="margin:22px 0 0;color:#a1a1aa;font-size:12px;line-height:1.6;">Si no solicitaste este cambio, puedes ignorar este mensaje.</p>
@@ -456,7 +403,7 @@ public class NotificacionService {
                 <tr>
                   <td class="email-content-padding" style="padding:26px 30px 8px;">
                     <div style="padding:18px;background:#141416;border:1px solid rgba(255,255,255,.08);border-radius:16px;">
-                      <p style="margin:0 0 8px;color:#f87171;font-size:12px;font-weight:900;letter-spacing:2px;text-transform:uppercase;">%ALCANCE%</p>
+                      <p style="margin:0 0 8px;color:%ACENTO%;font-size:12px;font-weight:900;letter-spacing:2px;text-transform:uppercase;">%ALCANCE%</p>
                       <p style="margin:0;color:#ffffff;font-size:20px;font-weight:900;line-height:1.25;">%RUTINA%</p>
                       <p style="margin:12px 0 0;color:#a1a1aa;font-size:14px;line-height:1.6;">%OBJETIVO%</p>
                     </div>
@@ -507,7 +454,7 @@ public class NotificacionService {
                 .replace("\r\n", "\n")
                 .replace("\r", "\n")
                 .replace("\n", "<br/>");
-        String intro = "<span style=\"display:inline-block;margin-bottom:10px;color:#f87171;font-size:12px;font-weight:900;letter-spacing:2px;text-transform:uppercase;\">" + categoria + "</span><br/>" + cuerpoSeguro;
+        String intro = "<span style=\"display:inline-block;margin-bottom:10px;color:%ACENTO%;font-size:12px;font-weight:900;letter-spacing:2px;text-transform:uppercase;\">" + categoria + "</span><br/>" + cuerpoSeguro;
         String contenido = """
                 <tr>
                   <td class="email-content-padding" style="padding:26px 30px;">
@@ -544,7 +491,7 @@ public class NotificacionService {
                     <tr>
                       <td align="center">
                         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#111113" style="max-width:600px;background:#111113;border:1px solid #2a2a2e;border-radius:16px;overflow:hidden;">
-                          <tr><td height="4" bgcolor="#e50914" style="height:4px;background:#e50914;font-size:0;line-height:0;">&nbsp;</td></tr>
+                          <tr><td height="4" bgcolor="%ACENTO%" style="height:4px;background:%ACENTO%;font-size:0;line-height:0;">&nbsp;</td></tr>
                           <tr>
                             <td class="email-heading" style="padding:30px 36px 26px;text-align:center;border-bottom:1px solid #29292d;">
                               %LOGO%
@@ -578,7 +525,8 @@ public class NotificacionService {
             matcher.appendReplacement(html, Matcher.quoteReplacement(reemplazos.get(matcher.group())));
         }
         matcher.appendTail(html);
-        return html.toString();
+        // El color de acento lo elige cada gimnasio en Configuración (accentColor).
+        return html.toString().replace("%ACENTO%", marca.colorAcento());
     }
 
     private String construirLogoHtml(EmailBrand marca) {
@@ -586,7 +534,7 @@ public class NotificacionService {
         if (marca.logoSrc() != null && !marca.logoSrc().isBlank()) {
             return """
                     <img src="%LOGO%" alt="%NOMBRE%" style="display:block;max-width:190px;max-height:96px;width:auto;height:auto;margin:0 auto 12px;object-fit:contain;" />
-                    <div style="font-size:11px;line-height:1;letter-spacing:4px;text-transform:uppercase;color:#f87171;font-weight:800;">%NOMBRE%</div>
+                    <div style="font-size:11px;line-height:1;letter-spacing:4px;text-transform:uppercase;color:%ACENTO%;font-weight:800;">%NOMBRE%</div>
                     """
                     .replace("%LOGO%", escapeHtml(marca.logoSrc()))
                     .replace("%NOMBRE%", nombre);
@@ -599,35 +547,26 @@ public class NotificacionService {
                 """.replace("%NOMBRE%", nombre);
     }
 
-    private void adjuntarLogoInline(MimeMessageHelper helper, EmailBrand marca) {
-        if (!marca.tieneLogoInline()) {
-            return;
-        }
-
-        try {
-            helper.addInline(LOGO_CID, new ByteArrayResource(marca.logoBytes()), marca.contentType());
-        } catch (Exception e) {
-            log.warn("No se pudo adjuntar el logo al correo: {}", e.getMessage());
-        }
-    }
-
     private EmailBrand obtenerMarcaCorreo(String logoPreferido) {
         Map<String, Object> config = configuracionAppService.obtener();
         String nombreGimnasio = stringConfig(config, "gymName", "Gimnasio");
+        String acento = colorAcento(config);
         String logo = firstNonBlank(
                 logoPreferido,
                 logoConfiguradoParaNombre(config, nombreGimnasio, "logoPrincipal", "logoPrincipalNombre"),
                 logoConfiguradoParaNombre(config, nombreGimnasio, "logoAcceso", "logoAccesoNombre")
         );
 
-        if (logo.startsWith("data:image/")) {
+        // Un logo subido (data:) solo se puede mostrar incrustado por CID. Si el transporte no lo
+        // soporta (Brevo), se usa el encabezado de texto con el nombre del gimnasio.
+        if (logo.startsWith("data:image/") && enviadorCorreo.soportaLogoInline()) {
             try {
                 int coma = logo.indexOf(',');
                 int puntoComa = logo.indexOf(';');
                 if (coma > 0 && puntoComa > "data:".length()) {
                     String contentType = logo.substring("data:".length(), puntoComa);
                     byte[] bytes = Base64.getDecoder().decode(logo.substring(coma + 1));
-                    return new EmailBrand(nombreGimnasio, "cid:" + LOGO_CID, contentType, bytes);
+                    return new EmailBrand(nombreGimnasio, "cid:" + LOGO_CID, contentType, bytes, acento);
                 }
             } catch (Exception e) {
                 log.warn("No se pudo leer el logo configurado para el correo: {}", e.getMessage());
@@ -635,10 +574,16 @@ public class NotificacionService {
         }
 
         if (logo.startsWith("http://") || logo.startsWith("https://")) {
-            return new EmailBrand(nombreGimnasio, logo, null, null);
+            return new EmailBrand(nombreGimnasio, logo, null, null, acento);
         }
 
-        return new EmailBrand(nombreGimnasio, "", null, null);
+        return new EmailBrand(nombreGimnasio, "", null, null, acento);
+    }
+
+    static String colorAcento(Map<String, Object> config) {
+        Object valor = config == null ? null : config.get("accentColor");
+        String color = valor instanceof String texto ? texto.trim() : "";
+        return COLOR_HEX.matcher(color).matches() ? color.toLowerCase(java.util.Locale.ROOT) : COLOR_ACENTO_POR_DEFECTO;
     }
 
     private EmailBrand obtenerMarcaCorreo(UUID gimnasioId, String logoPreferido) {
@@ -692,9 +637,10 @@ public class NotificacionService {
         return valor == null || valor.isBlank() ? predeterminado : valor.trim();
     }
 
-    private record EmailBrand(String nombreGimnasio, String logoSrc, String contentType, byte[] logoBytes) {
-        private boolean tieneLogoInline() {
-            return logoBytes != null && logoBytes.length > 0 && contentType != null && !contentType.isBlank();
+    private record EmailBrand(String nombreGimnasio, String logoSrc, String contentType, byte[] logoBytes, String colorAcento) {
+        private CorreoSaliente.LogoInline logoInline() {
+            boolean hay = logoBytes != null && logoBytes.length > 0 && contentType != null && !contentType.isBlank();
+            return hay ? new CorreoSaliente.LogoInline(LOGO_CID, contentType, logoBytes) : null;
         }
     }
 }
