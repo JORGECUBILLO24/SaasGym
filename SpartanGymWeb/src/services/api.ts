@@ -195,6 +195,28 @@ export interface CambioSocio {
   campos: string[];
 }
 
+export interface FichaSocio {
+  socio: {
+    id: string;
+    nombres: string;
+    apellidos: string;
+    email: string;
+    telefono?: string | null;
+    cedula?: string | null;
+    direccion?: string | null;
+    sucursal?: string | null;
+    estadoAcceso?: string | null;
+    fotoUrl?: string | null;
+  };
+  membresia: {
+    tipo: string | null;
+    fechaInicio: string | null;
+    fechaVencimiento: string | null;
+    diasRestantes: number;
+  } | null;
+  ultimasAsistencias: { id: string; fechaHora: string }[];
+}
+
 export interface RegistroPersonalRequest extends RegistroSocioRequest {
   rol: string;
   especialidad?: string;
@@ -301,6 +323,8 @@ export const sociosApi = {
     body: JSON.stringify({ nombres, apellidos, email, telefono, direccion, cedula }),
   }),
   cambios: (socioId: string) => apiRequest<CambioSocio[]>(`/socios/${socioId}/cambios`),
+  /** HU-07: datos, membresía vigente y últimas asistencias (recepción: solo su sucursal). */
+  ficha: (socioId: string) => apiRequest<FichaSocio>(`/socios/${socioId}/ficha`),
   registrar: ({ nombres, apellidos, email, password, telefono, sucursalId, cedula }: RegistroSocioRequest) => authApi.registerSocio({
     nombres,
     apellidos,

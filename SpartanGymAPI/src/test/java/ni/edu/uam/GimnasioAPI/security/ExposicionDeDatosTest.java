@@ -133,7 +133,8 @@ class ExposicionDeDatosTest {
     }
 
     @Test
-    @WithMockUser(username = "recepcion@ejemplo.com", roles = "RECEPCIONISTA")
+    // Admin: lo que se prueba es qué datos salen, no quién puede pedirlos (eso está en AutorizacionPorObjetoTest).
+    @WithMockUser(username = "admin@ejemplo.com", roles = "ADMIN")
     void historialDeAsistencias_noExponeElHashNiLosDatosDeLaCuenta() throws Exception {
         when(asistenciaService.obtenerHistorial(ID_SOCIO)).thenReturn(List.of(asistencia(), asistencia()));
 

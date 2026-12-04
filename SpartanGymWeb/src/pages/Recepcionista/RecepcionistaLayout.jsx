@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, CreditCard, DollarSign, Bell,
-  UserPlus, Menu, X, QrCode, ClipboardList, User, LogOut, ShoppingCart
+  UserPlus, Menu, X, QrCode, ClipboardList, User, LogOut, ShoppingCart, IdCard
 } from 'lucide-react';
 
 import ControlSesion from '../../components/ControlSesion';
@@ -32,6 +32,7 @@ const RecepcionistaLayout = () => {
       case '/recepcion': return 'Panel de inicio';
       case '/recepcion/check-in': return 'Check-in de Socios';
       case '/recepcion/registrar-socio': return 'Registrar Nuevo Socio';
+      case '/recepcion/socios': return 'Ficha del socio';
       case '/recepcion/pagos': return 'Gestión de Pagos';
       case '/recepcion/ventas': return 'Venta de Productos';
       case '/recepcion/membresias': return 'Gestión de Membresías';
@@ -77,6 +78,7 @@ const RecepcionistaLayout = () => {
           <ElementoNavegacion to="/recepcion" icono={<LayoutDashboard size={18} />} etiqueta="Inicio" exact />
           <ElementoNavegacion to="/recepcion/check-in" icono={<QrCode size={18} />} etiqueta="Check-in" />
           <ElementoNavegacion to="/recepcion/registrar-socio" icono={<UserPlus size={18} />} etiqueta="Registrar socio" />
+          <ElementoNavegacion to="/recepcion/socios" icono={<IdCard size={18} />} etiqueta="Fichas de socios" />
           <ElementoNavegacion to="/recepcion/pagos" icono={<DollarSign size={18} />} etiqueta="Pagos" />
           <ElementoNavegacion to="/recepcion/ventas" icono={<ShoppingCart size={18} />} etiqueta="Ventas" />
           <ElementoNavegacion to="/recepcion/membresias" icono={<CreditCard size={18} />} etiqueta="Membresías" />
