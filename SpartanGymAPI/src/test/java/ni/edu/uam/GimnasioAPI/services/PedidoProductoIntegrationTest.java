@@ -220,6 +220,7 @@ class PedidoProductoIntegrationTest extends IntegracionPostgresBase {
         ventaMostrador.setSocioId(socioId);
         ventaMostrador.setSucursalId(sucursal.getId());
         ventaMostrador.setMetodoPago("Efectivo");
+        ventaMostrador.setMontoRecibido(new BigDecimal("100.00"));
         ventaMostrador.setDetalles(List.of(detalle));
         Authentication authRecepcion = new UsernamePasswordAuthenticationToken(
                 recepcionSucursal.getEmail(), null, List.of());
