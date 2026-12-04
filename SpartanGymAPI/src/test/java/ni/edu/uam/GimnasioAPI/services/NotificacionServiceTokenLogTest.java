@@ -5,6 +5,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
+import ni.edu.uam.GimnasioAPI.email.EnviadorCorreoSmtp;
 import ni.edu.uam.GimnasioAPI.repositories.NotificacionRepository;
 import ni.edu.uam.GimnasioAPI.repositories.UsuarioRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -14,7 +15,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mock.env.MockEnvironment;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.UUID;
@@ -59,15 +59,14 @@ class NotificacionServiceTokenLogTest {
     private NotificacionService servicio(String remitente, String... perfiles) {
         MockEnvironment entorno = new MockEnvironment();
         entorno.setActiveProfiles(perfiles);
-        NotificacionService servicio = new NotificacionService(
-                mailSender,
+        // Transporte SMTP real sobre un JavaMailSender simulado: no sale ningún correo.
+        return new NotificacionService(
+                new EnviadorCorreoSmtp(mailSender, remitente),
                 mock(NotificacionRepository.class),
                 mock(UsuarioRepository.class),
                 mock(ConfiguracionAppService.class),
                 entorno
         );
-        ReflectionTestUtils.setField(servicio, "correoEmisor", remitente);
-        return servicio;
     }
 
     private List<String> lineas() {

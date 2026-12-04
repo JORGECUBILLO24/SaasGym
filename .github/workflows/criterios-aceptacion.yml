@@ -67,7 +67,8 @@ jobs:
         # DesbloqueoCuentaServiceTest, DesbloqueoCuentaIntegracionTest: HU-74 CA3 (administración desbloquea una cuenta bloqueada por intentos fallidos)
         # PersonalServicePerfilCorreoTest: el personal no puede quedarse con el correo de otra cuenta y, si cambia el suyo, se cierran sus sesiones
         # ContactoPropioSocioTest, AutorizacionPorObjetoTest: HU-37 (el socio cambia su correo, teléfono y dirección con las reglas de HU-08)
+        # EnviadorCorreoHttpTest, ConfiguracionCorreoTest, NotificacionServiceMarcaCorreoTest: correo por API HTTP (Brevo/Resend) elegido con MAIL_PROVIDER, con la marca de cada gimnasio
         run: >-
           ./mvnw -B --no-transfer-progress test
-          -Dtest='CriteriosSprint2Test,SocioSucursalTest,AuthRegistroPrivacidadTest,AislamientoGimnasiosIntegracionTest,PersonalYSocioSprint2IntegracionTest,RegistroConGimnasioIntegracionTest,ClaveTemporalInterceptorTest,EdicionSocioServiceTest,EdicionSocioIntegracionTest,AutorizacionPorObjetoTest,AvisoCredencialesTest,NotificacionServiceTokenLogTest,SucursalServiceTest,FichaSocioServiceTest,DesbloqueoCuentaServiceTest,DesbloqueoCuentaIntegracionTest,PersonalServicePerfilCorreoTest,ContactoPropioSocioTest'
+          -Dtest='CriteriosSprint2Test,SocioSucursalTest,AuthRegistroPrivacidadTest,AislamientoGimnasiosIntegracionTest,PersonalYSocioSprint2IntegracionTest,RegistroConGimnasioIntegracionTest,ClaveTemporalInterceptorTest,EdicionSocioServiceTest,EdicionSocioIntegracionTest,AutorizacionPorObjetoTest,AvisoCredencialesTest,NotificacionServiceTokenLogTest,SucursalServiceTest,FichaSocioServiceTest,DesbloqueoCuentaServiceTest,DesbloqueoCuentaIntegracionTest,PersonalServicePerfilCorreoTest,ContactoPropioSocioTest,EnviadorCorreoHttpTest,ConfiguracionCorreoTest,NotificacionServiceMarcaCorreoTest'
           -Dsurefire.failIfNoSpecifiedTests=false
