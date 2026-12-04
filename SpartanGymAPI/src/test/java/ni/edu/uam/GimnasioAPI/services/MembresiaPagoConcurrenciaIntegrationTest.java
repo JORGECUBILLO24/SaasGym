@@ -22,6 +22,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.Collections;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -53,6 +54,8 @@ class MembresiaPagoConcurrenciaIntegrationTest extends IntegracionPostgresBase {
 
     private UUID socioId;
     private TipoMembresia tipo;
+    /** Por qué falló cada hilo perdedor: si falla por otra cosa que la carrera, la prueba lo dice. */
+    private final List<String> fallos = Collections.synchronizedList(new ArrayList<>());
 
     @BeforeEach
     void prepararSocio() {
@@ -119,8 +122,12 @@ class MembresiaPagoConcurrenciaIntegrationTest extends IntegracionPostgresBase {
                     try {
                         tarea.call();
                         exitos.incrementAndGet();
-                    } catch (Exception esperado) {
+                    } catch (Exception perdedor) {
                         // Los perdedores de la carrera fallan (Conflicto / integridad): es lo correcto.
+                        // Se guarda la causa para comprobar que no fallaron por otra razón.
+                        Throwable raiz = perdedor;
+                        while (raiz.getCause() != null) raiz = raiz.getCause();
+                        fallos.add(perdedor.getClass().getSimpleName() + ": " + raiz.getMessage());
                     }
                     return null;
                 } finally {
@@ -152,7 +159,12 @@ class MembresiaPagoConcurrenciaIntegrationTest extends IntegracionPostgresBase {
         // Cuántas terminan depende del orden real de los hilos: si una renovación acaba antes de
         // que empiece otra, la segunda es una renovación válida más. Lo que nunca puede pasar es
         // quedar con dos membresías activas o con un pago que no tenga su membresía.
-        assertThat(exitos).as("renovaciones simultáneas que terminaron bien").isBetween(1, 6);
+        // Cada perdedor tiene que haber chocado con la regla de «una sola membresía activa». Si falla
+        // por otra cosa (sin gimnasio en el hilo, sin conexión...), la prueba lo muestra en vez de
+        // reportar solo «0 renovaciones».
+        assertThat(fallos).as("causa de las renovaciones que fallaron")
+                .allSatisfy(fallo -> assertThat(fallo).contains("idx_membresia_activa_unica"));
+        assertThat(exitos).as("renovaciones simultáneas que terminaron bien; fallos: %s", fallos).isBetween(1, 6);
         assertThat(membresiasActivas()).as("membresías activas").isEqualTo(1);
         assertThat(pagos()).as("pagos: el inicial + uno por cada renovación que terminó").isEqualTo(1 + exitos);
         assertThat(contar("SELECT COUNT(*) FROM membresias_socio WHERE socio_id = ?"))
