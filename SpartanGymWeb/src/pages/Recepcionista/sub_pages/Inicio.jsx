@@ -68,7 +68,7 @@ const Inicio = () => {
     { icono: QrCode, titulo: 'Check-ins', valor: String(pagosRecientes.length), detalle: 'Recientes', ruta: '/recepcion/check-in' },
     { icono: DollarSign, titulo: 'Pagos', valorMonto: totalPagos, detalle: 'Registrados', ruta: '/recepcion/pagos' },
     { icono: CalendarClock, titulo: 'Vencimientos', valor: String(proximosVencimientos.length), detalle: 'Proximos dias', ruta: '/recepcion/membresias' },
-    { icono: UserPlus, titulo: 'Socios activos', valor: String(datosInicio.sociosActivos || 0), detalle: 'Base de datos', ruta: '/recepcion/registrar-socio' },
+    { icono: UserPlus, titulo: 'Socios activos', valor: String(datosInicio.sociosActivos || 0), detalle: 'Con membresia activa', ruta: '/recepcion/registrar-socio' },
   ];
 
   return (

@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
-  Bell,
   CheckCircle2,
   CreditCard,
-  Database,
   Globe,
   Image as ImageIcon,
   Lock,
-  Mail,
   MonitorSmartphone,
   Moon,
   Palette,
@@ -15,7 +12,6 @@ import {
   Save,
   Settings,
   ShieldAlert,
-  Smartphone,
   Store,
   Sun,
   UploadCloud,
@@ -227,14 +223,13 @@ const Configuracion = () => {
     <div className="workspace-page pb-4 text-white">
       <div>
         <h1 className="mb-1 text-2xl font-bold text-white">Ajustes del Sistema</h1>
-        <p className="text-sm text-gray-400">Configura parametros globales, apariencia, notificaciones y seguridad.</p>
+        <p className="text-sm text-gray-400">Configura parametros globales, apariencia y seguridad.</p>
       </div>
 
       <div className="workspace-grid workspace-settings-layout">
         <div className="workspace-settings-tabs">
           <TabButton active={activeTab === 'general'} onClick={() => setActiveTab('general')} icon={Store} label="General" />
           <TabButton active={activeTab === 'apariencia'} onClick={() => setActiveTab('apariencia')} icon={Palette} label="Apariencia" />
-          <TabButton active={activeTab === 'notificaciones'} onClick={() => setActiveTab('notificaciones')} icon={Bell} label="Notificaciones" />
           <TabButton active={activeTab === 'seguridad'} onClick={() => setActiveTab('seguridad')} icon={ShieldAlert} label="Seguridad y Datos" />
         </div>
 
@@ -430,53 +425,11 @@ const Configuracion = () => {
               </div>
             )}
 
-            {activeTab === 'notificaciones' && (
-              <div className="animate-in fade-in space-y-6 duration-300">
-                <TituloSeccion icon={Bell} titulo="Alertas y Comunicaciones" />
-
-                <div className="space-y-4">
-                  <ToggleSwitch
-                    icon={Mail}
-                    title="Correos de Bienvenida"
-                    desc="Enviar email automatico cuando un socio se registra en el sistema."
-                    name="emailAlerts"
-                    checked={config.emailAlerts}
-                    onChange={handleChange}
-                  />
-                  <ToggleSwitch
-                    icon={Smartphone}
-                    title="Recordatorios por SMS / WhatsApp"
-                    desc="Notificar 3 dias antes del vencimiento de la membresia."
-                    name="smsAlerts"
-                    checked={config.smsAlerts}
-                    onChange={handleChange}
-                  />
-                  <ToggleSwitch
-                    icon={Database}
-                    title="Reporte Diario de Caja"
-                    desc="Recibir un resumen financiero al correo del administrador cada noche."
-                    name="dailyReports"
-                    checked={config.dailyReports}
-                    onChange={handleChange}
-                  />
-                </div>
-              </div>
-            )}
-
             {activeTab === 'seguridad' && (
               <div className="animate-in fade-in space-y-6 duration-300">
                 <TituloSeccion icon={ShieldAlert} titulo="Seguridad y Respaldo" />
 
                 <div className="space-y-6">
-                  <ToggleSwitch
-                    icon={Lock}
-                    title="Autenticacion de Dos Pasos (2FA)"
-                    desc="Exigir codigo adicional para el inicio de sesion de administradores."
-                    name="twoFactor"
-                    checked={config.twoFactor}
-                    onChange={handleChange}
-                  />
-
                   <div>
                     <label className="mb-1.5 block text-[10px] font-bold uppercase text-gray-500">Cierre automatico (Minutos)</label>
                     <select
@@ -552,24 +505,6 @@ const TabButton = ({ active, onClick, icon: Icon, label }) => (
   >
     <Icon size={18} /> {label}
   </button>
-);
-
-const ToggleSwitch = ({ icon: Icon, title, desc, name, checked, onChange }) => (
-  <div className="toggle-option flex items-center justify-between rounded-xl border border-white/5 bg-[#111] p-4">
-    <div className="flex items-start gap-4">
-      <div className="toggle-option-icon mt-0.5 rounded-lg bg-white/5 p-2 text-gray-400">
-        <Icon size={20} />
-      </div>
-      <div>
-        <h4 className="text-sm font-bold text-white">{title}</h4>
-        <p className="mt-0.5 text-[11px] text-gray-500">{desc}</p>
-      </div>
-    </div>
-    <label className="relative ml-4 inline-flex shrink-0 cursor-pointer items-center">
-      <input type="checkbox" name={name} checked={checked} onChange={onChange} className="toggle-switch-input sr-only peer" />
-      <div className="toggle-switch-track h-6 w-11 rounded-full bg-gray-700 transition-all after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none" />
-    </label>
-  </div>
 );
 
 const OpcionTema = ({ active, icon: Icon, title, desc, onClick }) => (
