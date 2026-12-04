@@ -30,7 +30,7 @@ class OperacionControllerFotoTest {
     @BeforeEach
     void setUp() {
         controller = new OperacionController(
-                usuarioRepository, null, null, null, null, null, null, null, null, null, null);
+                usuarioRepository, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     @Test

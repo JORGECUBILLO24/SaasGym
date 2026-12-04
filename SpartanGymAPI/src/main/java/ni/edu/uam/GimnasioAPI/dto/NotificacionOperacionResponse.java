@@ -14,12 +14,16 @@ public record NotificacionOperacionResponse(
         LocalDateTime fechaCreacion
 ) {
     public static NotificacionOperacionResponse desde(Notificacion notificacion) {
+        return desde(notificacion, Boolean.TRUE.equals(notificacion.getLeida()));
+    }
+
+    public static NotificacionOperacionResponse desde(Notificacion notificacion, boolean leida) {
         return new NotificacionOperacionResponse(
                 notificacion.getId(),
                 notificacion.getTipo(),
                 notificacion.getTitulo(),
                 notificacion.getMensaje(),
-                notificacion.getLeida(),
+                leida,
                 notificacion.getFechaCreacion()
         );
     }

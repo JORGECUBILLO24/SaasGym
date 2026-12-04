@@ -9,6 +9,7 @@ import ni.edu.uam.GimnasioAPI.models.Sucursal;
 import ni.edu.uam.GimnasioAPI.models.Rol;
 import ni.edu.uam.GimnasioAPI.models.Usuario;
 import ni.edu.uam.GimnasioAPI.repositories.NotificacionRepository;
+import ni.edu.uam.GimnasioAPI.repositories.NotificacionLecturaRepository;
 import ni.edu.uam.GimnasioAPI.repositories.PersonalRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SocioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.UsuarioRepository;
@@ -62,6 +63,7 @@ class AutorizacionPorObjetoTest {
     @MockitoBean private AsistenciaService asistenciaService;
     @MockitoBean private SocioService socioService;
     @MockitoBean private NotificacionRepository notificacionRepository;
+    @MockitoBean private NotificacionLecturaRepository notificacionLecturaRepository;
     @MockitoBean private CatalogoService catalogoService;
     @MockitoBean private PersonalRepository personalRepository;
     @MockitoBean private SocioRepository socioRepository;

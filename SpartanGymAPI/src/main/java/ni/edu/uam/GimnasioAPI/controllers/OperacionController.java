@@ -34,6 +34,7 @@ public class OperacionController {
     private final AsistenciaRepository asistenciaRepository;
     private final RutinaRepository rutinaRepository;
     private final NotificacionRepository notificacionRepository;
+    private final NotificacionLecturaRepository notificacionLecturaRepository;
     private final EjercicioCompletadoService ejercicioCompletadoService;
     private final RutinaResponseMapper rutinaResponseMapper;
     private final AlcanceSucursal alcanceSucursal;
@@ -143,8 +144,14 @@ public class OperacionController {
     @Transactional(readOnly = true)
     public ResponseEntity<List<NotificacionOperacionResponse>> notificaciones(Authentication auth) {
         Usuario usuario = usuarioAutenticado(auth);
+        Set<UUID> leidasPorUsuario = notificacionLecturaRepository.findLeidasPorUsuario(
+                usuario.getId(), usuario.getGimnasioId());
         return ResponseEntity.ok(notificacionRepository.findByUsuarioIdOrUsuarioIsNullOrderByFechaCreacionDesc(usuario.getId()).stream()
-                .map(NotificacionOperacionResponse::desde)
+                .map(notificacion -> NotificacionOperacionResponse.desde(
+                        notificacion,
+                        notificacion.getUsuario() == null
+                                ? leidasPorUsuario.contains(notificacion.getId())
+                                : Boolean.TRUE.equals(notificacion.getLeida())))
                 .toList());
     }
 
@@ -158,6 +165,11 @@ public class OperacionController {
         // 404 y no 403: confirmar que el id existe ya filtraria informacion de otra persona.
         if (notificacion.getUsuario() != null && !notificacion.getUsuario().getId().equals(usuario.getId())) {
             throw new RecursoNoEncontradoException("Notificación no encontrada");
+        }
+        if (notificacion.getUsuario() == null) {
+            notificacionLecturaRepository.marcarLeida(
+                    notificacion.getId(), usuario.getId(), notificacion.getGimnasioId());
+            return ResponseEntity.ok(NotificacionOperacionResponse.desde(notificacion, true));
         }
         notificacion.setLeida(true);
         return ResponseEntity.ok(NotificacionOperacionResponse.desde(notificacionRepository.save(notificacion)));
