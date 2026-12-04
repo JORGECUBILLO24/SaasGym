@@ -103,6 +103,61 @@ class SucursalServiceTest {
         assertEquals(secundaria.getId(), disponibles.get(1).id());
     }
 
+    @Test
+    void marcarPrincipalDesmarcaLaAnteriorYMarcaLaElegida() {
+        UUID id = UUID.randomUUID();
+        Sucursal elegida = sucursal(id, false);
+        Sucursal anterior = sucursal(UUID.randomUUID(), true);
+        when(repository.findById(id)).thenReturn(Optional.of(elegida));
+        when(repository.findByPrincipalTrue()).thenReturn(Optional.of(anterior));
+        when(repository.save(elegida)).thenReturn(elegida);
+
+        service.marcarPrincipal(id);
+
+        assertFalse(anterior.isPrincipal());
+        assertTrue(elegida.isPrincipal());
+        InOrder orden = inOrder(repository);
+        orden.verify(repository).saveAndFlush(anterior);
+        orden.verify(repository).save(elegida);
+    }
+
+    @Test
+    void noSePuedeQuitarLaMarcaDePrincipalSinElegirOtra() {
+        UUID id = UUID.randomUUID();
+        Sucursal principal = sucursal(id, true);
+        when(repository.findById(id)).thenReturn(Optional.of(principal));
+        SucursalRequest request = new SucursalRequest();
+        request.setPrincipal(false);
+
+        org.junit.jupiter.api.Assertions.assertThrows(
+                ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException.class,
+                () -> service.actualizar(id, request));
+        assertTrue(principal.isPrincipal());
+        verify(repository, org.mockito.Mockito.never()).save(any(Sucursal.class));
+    }
+
+    @Test
+    void noSePuedeEliminarLaSucursalPrincipal() {
+        UUID id = UUID.randomUUID();
+        when(repository.findById(id)).thenReturn(Optional.of(sucursal(id, true)));
+
+        org.junit.jupiter.api.Assertions.assertThrows(
+                ni.edu.uam.GimnasioAPI.exceptions.ConflictoException.class,
+                () -> service.eliminar(id));
+        verify(repository, org.mockito.Mockito.never()).delete(any(Sucursal.class));
+    }
+
+    @Test
+    void eliminarUnaSecundariaLaBorra() {
+        UUID id = UUID.randomUUID();
+        Sucursal secundaria = sucursal(id, false);
+        when(repository.findById(id)).thenReturn(Optional.of(secundaria));
+
+        service.eliminar(id);
+
+        verify(repository).delete(secundaria);
+    }
+
     private Sucursal sucursal(UUID id, boolean principal) {
         Sucursal sucursal = new Sucursal();
         sucursal.setId(id);

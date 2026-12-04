@@ -110,6 +110,47 @@ public class NotificacionService {
         }
     }
 
+    /**
+     * HU-03: credenciales temporales de una cuenta creada por administración (personal o el
+     * administrador de un gimnasio nuevo). La contraseña viaja solo en el cuerpo del correo:
+     * nunca se escribe en el log. Al entrar, la API obliga a cambiarla (debeCambiarPassword).
+     */
+    @Async
+    public void enviarCorreoCredenciales(
+            UUID gimnasioId, String correoDestino, String nombre, String rolVisible,
+            String slugGimnasio, String passwordTemporal, String enlaceLogin
+    ) {
+        if (!correoDisponible(correoDestino)) {
+            return;
+        }
+
+        try {
+            EmailBrand marca = obtenerMarcaCorreo(gimnasioId, null);
+            MimeMessage mensaje = mailSender.createMimeMessage();
+            MimeMessageHelper helper = crearHelper(mensaje);
+
+            helper.setFrom(correoEmisor, marca.nombreGimnasio());
+            helper.setTo(correoDestino);
+            helper.setSubject("Tu acceso a " + marca.nombreGimnasio());
+            helper.setText(
+                    "Hola " + textoPlano(nombre, "equipo") + ", administración creó tu cuenta de "
+                            + textoPlano(rolVisible, "personal") + " en " + marca.nombreGimnasio() + ".\n\n"
+                            + "Usuario: " + correoDestino + "\n"
+                            + "Slug del gimnasio: " + textoPlano(slugGimnasio, "") + "\n"
+                            + "Contraseña temporal: " + passwordTemporal + "\n\n"
+                            + "Inicia sesión en " + enlaceLogin + ". Al entrar se te pedirá crear tu propia contraseña.",
+                    construirCorreoCredencialesHtml(nombre, rolVisible, correoDestino, slugGimnasio, passwordTemporal, enlaceLogin, marca)
+            );
+            adjuntarLogoInline(helper, marca);
+
+            mailSender.send(mensaje);
+            log.info("Correo de credenciales enviado a: {}", correoDestino);
+        } catch (Exception e) {
+            // Sin la traza completa: el error de envío nunca debe arrastrar el cuerpo con la contraseña.
+            log.error("Error al enviar las credenciales a {}: {}", correoDestino, e.getMessage());
+        }
+    }
+
     @Async
     public void enviarCorreoRutinaAsignada(
             UUID gimnasioId,
@@ -320,6 +361,38 @@ public class NotificacionService {
                 """.replace("%NOMBRE%", escapeHtml(marca.nombreGimnasio()));
 
         return construirTarjetaCorreoHtml("Bienvenido a la legión", intro, contenido, marca);
+    }
+
+    private String construirCorreoCredencialesHtml(
+            String nombre, String rolVisible, String correo, String slug, String passwordTemporal,
+            String enlaceLogin, EmailBrand marca
+    ) {
+        String nombreSeguro = escapeHtml(textoPlano(nombre, "equipo"));
+        String intro = "Hola <strong style=\"color:#ffffff;\">" + nombreSeguro + "</strong>, administración creó tu cuenta de "
+                + escapeHtml(textoPlano(rolVisible, "personal")) + " en " + escapeHtml(marca.nombreGimnasio()) + ".";
+        String contenido = """
+                <tr>
+                  <td class="email-content-padding" style="padding:26px 30px;">
+                    <div style="padding:16px;background:#141416;border:1px solid rgba(255,255,255,.08);border-radius:16px;">
+                      <p style="margin:0 0 6px;color:#a1a1aa;font-size:12px;">Usuario</p>
+                      <p style="margin:0 0 14px;color:#ffffff;font-size:15px;font-weight:800;word-break:break-all;">%CORREO%</p>
+                      <p style="margin:0 0 6px;color:#a1a1aa;font-size:12px;">Slug del gimnasio</p>
+                      <p style="margin:0 0 14px;color:#ffffff;font-size:15px;font-weight:800;">%SLUG%</p>
+                      <p style="margin:0 0 6px;color:#a1a1aa;font-size:12px;">Contraseña temporal</p>
+                      <p style="margin:0;color:#ffffff;font-size:15px;font-weight:800;font-family:monospace;word-break:break-all;">%PASSWORD%</p>
+                    </div>
+                    <a href="%ENLACE%" style="display:inline-block;margin-top:20px;background:#e50914;color:#ffffff;text-decoration:none;font-size:14px;font-weight:800;border-radius:10px;padding:13px 20px;">Iniciar sesión</a>
+                    <p style="margin:18px 0 0;color:#c4c4cc;font-size:13px;line-height:1.6;">Al entrar se te pedirá crear tu propia contraseña. No compartas este correo.</p>
+                    <p style="margin:24px 0 0;color:#ffffff;font-size:15px;font-weight:800;">El equipo de %NOMBRE%</p>
+                  </td>
+                </tr>
+                """.replace("%CORREO%", escapeHtml(correo))
+                .replace("%SLUG%", escapeHtml(textoPlano(slug, "")))
+                .replace("%PASSWORD%", escapeHtml(passwordTemporal))
+                .replace("%ENLACE%", escapeHtml(enlaceLogin))
+                .replace("%NOMBRE%", escapeHtml(marca.nombreGimnasio()));
+
+        return construirTarjetaCorreoHtml("Tu cuenta está lista", intro, contenido, marca);
     }
 
     private String construirCorreoVencimientoHtml(String nombreSocio, EmailBrand marca) {

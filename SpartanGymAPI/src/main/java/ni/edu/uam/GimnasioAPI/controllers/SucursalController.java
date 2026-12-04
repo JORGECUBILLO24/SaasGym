@@ -41,6 +41,12 @@ public class SucursalController {
         return ResponseEntity.ok(service.actualizar(id, request));
     }
 
+    @PatchMapping("/{id}/principal")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    public ResponseEntity<Sucursal> marcarPrincipal(@PathVariable UUID id) {
+        return ResponseEntity.ok(service.marcarPrincipal(id));
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
     public ResponseEntity<Void> eliminar(@PathVariable UUID id) {

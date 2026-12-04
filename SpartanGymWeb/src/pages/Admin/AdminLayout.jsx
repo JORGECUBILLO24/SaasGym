@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, CreditCard, DollarSign, Box,
   BarChart3, Settings, Bell, UserPlus, ShoppingCart,
   Key, Sliders, Menu, X, Building2, UserCircle, LogOut, Dumbbell,
-  PanelLeftClose, PanelLeftOpen,
+  PanelLeftClose, PanelLeftOpen, Landmark,
 } from 'lucide-react';
 
 import ControlSesion from '../../components/ControlSesion';
@@ -17,7 +17,7 @@ import {
 } from '../../utils/cuentaActual';
 import { useLogosApp } from '../../utils/logosApp';
 import { SucursalProvider } from '../../context/SucursalContext';
-import { cerrarSesionServidor, operacionApi } from '../../services/api';
+import { authStorage, cerrarSesionServidor, operacionApi } from '../../services/api';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../../utils/configuracionApp';
 
 const AdminLayout = () => {
@@ -30,6 +30,7 @@ const AdminLayout = () => {
   const configuracion = useConfiguracionApp();
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
   const mostrarLogoPrincipal = Boolean(logos.principal);
+  const esSuperAdmin = String(authStorage.getUser()?.rol || '').toUpperCase() === 'ROLE_SUPERADMIN';
 
   useEffect(() => {
     const actualizarCuenta = () => setCuentaActual(leerCuentaActual());
@@ -77,6 +78,7 @@ const AdminLayout = () => {
       case '/admin/perfil': return 'Perfil del Administrador';
       case '/admin/rutinas': return 'Gestión de Rutinas';
       case '/admin/ventas': return 'Venta de Productos';
+      case '/admin/gimnasios': return 'Gimnasios de la plataforma';
       default: return 'Administración';
     }
   };
@@ -137,6 +139,9 @@ const AdminLayout = () => {
           <ElementoNavegacion compacto={menuCompacto} to="/admin/mensajes" icono={<Bell size={18} />} etiqueta="Mensajes" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/perfil" icono={<UserCircle size={18} />} etiqueta="Mi perfil" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/configuracion" icono={<Settings size={18} />} etiqueta="Configuración" />
+          {esSuperAdmin && (
+            <ElementoNavegacion compacto={menuCompacto} to="/admin/gimnasios" icono={<Landmark size={18} />} etiqueta="Gimnasios" />
+          )}
 
           <div className={`mb-2 mt-8 px-3 ${menuCompacto ? 'lg:hidden' : ''}`}>
             <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">Accesos rápidos</p>

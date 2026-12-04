@@ -107,4 +107,35 @@ class NotificacionServiceTokenLogTest {
 
         assertTrue(algunaLineaContieneElToken(), "en local el enlace debe verse para probar el flujo");
     }
+
+    // ---------------- HU-03: credenciales temporales ----------------
+
+    private static final String CLAVE_TEMPORAL = "ClaveTemporalDePrueba123";
+
+    @Test
+    void credenciales_llevanUsuarioSlugYClaveEnElCorreo() throws Exception {
+        servicio("gym@ejemplo.com", "default").enviarCorreoCredenciales(GIMNASIO_ID, "recepcion@ejemplo.com",
+                "Ana", "recepción", "spartan-gym", CLAVE_TEMPORAL, "https://gimnasio.example.com/login");
+
+        org.mockito.ArgumentCaptor<MimeMessage> enviado = org.mockito.ArgumentCaptor.forClass(MimeMessage.class);
+        org.mockito.Mockito.verify(mailSender).send(enviado.capture());
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        enviado.getValue().writeTo(bytes);
+        String correo = bytes.toString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(correo.contains(CLAVE_TEMPORAL), "el correo debe incluir la contraseña temporal");
+        assertTrue(correo.contains("spartan-gym"), "el correo debe incluir el slug para iniciar sesión");
+        assertTrue(correo.contains("recepcion@ejemplo.com"));
+        assertFalse(lineas().stream().anyMatch(l -> l.contains(CLAVE_TEMPORAL)), "la clave no puede ir al log: " + lineas());
+    }
+
+    @Test
+    void credenciales_siFallaElEnvioNoEscribenLaClaveEnElLog() {
+        doThrow(new MailSendException("puerto SMTP bloqueado")).when(mailSender).send(any(MimeMessage.class));
+
+        servicio("gym@ejemplo.com", "default").enviarCorreoCredenciales(GIMNASIO_ID, "recepcion@ejemplo.com",
+                "Ana", "recepción", "spartan-gym", CLAVE_TEMPORAL, "https://gimnasio.example.com/login");
+
+        assertTrue(lineas().stream().anyMatch(l -> l.contains("Error al enviar las credenciales")));
+        assertFalse(lineas().stream().anyMatch(l -> l.contains(CLAVE_TEMPORAL)), "la clave no puede ir al log: " + lineas());
+    }
 }
