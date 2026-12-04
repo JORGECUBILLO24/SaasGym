@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, CreditCard, DollarSign, Box,
   BarChart3, Settings, Bell, UserPlus, ShoppingCart,
   Key, Sliders, Menu, X, Building2, UserCircle, LogOut, Dumbbell,
-  PanelLeftClose, PanelLeftOpen, Landmark,
+  PanelLeftClose, PanelLeftOpen, Landmark, IdCard,
 } from 'lucide-react';
 
 import ControlSesion from '../../components/ControlSesion';
@@ -74,6 +74,7 @@ const AdminLayout = () => {
       case '/admin/sucursales': return 'Gestión de Sucursales';
       case '/admin/membresias': return 'Gestión de Membresías';
       case '/admin/registrar-socio': return 'Registro de Socio';
+      case '/admin/socios': return 'Ficha del socio';
       case '/admin/mensajes': return 'Mensajes Globales';
       case '/admin/perfil': return 'Perfil del Administrador';
       case '/admin/rutinas': return 'Gestión de Rutinas';
@@ -129,6 +130,7 @@ const AdminLayout = () => {
         >
           <ElementoNavegacion compacto={menuCompacto} to="/admin" icono={<LayoutDashboard size={18} />} etiqueta="Inicio" exact />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/usuarios" icono={<Users size={18} />} etiqueta="Usuarios" />
+          <ElementoNavegacion compacto={menuCompacto} to="/admin/socios" icono={<IdCard size={18} />} etiqueta="Fichas de socios" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/rutinas" icono={<Dumbbell size={18} />} etiqueta="Rutinas" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/finanzas" icono={<DollarSign size={18} />} etiqueta="Finanzas" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/inventario" icono={<Box size={18} />} etiqueta="Inventario" />

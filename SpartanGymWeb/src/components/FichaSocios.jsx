@@ -1,0 +1,213 @@
+import { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, CalendarCheck, CreditCard, IdCard, Mail, MapPin, Pencil, Phone, Search, UserRound } from 'lucide-react';
+import Avatar from './Avatar';
+import EditarSocioModal from './EditarSocioModal';
+import { filtrarSocios } from './BuscadorSocio';
+import { sociosApi } from '../services/api';
+
+// HU-07: recepción busca a un socio por nombre o cédula y ve sus datos, su membresía y sus
+// últimas asistencias. La API ya limita el listado y la ficha a la sucursal de quien consulta.
+
+const MAXIMO_RESULTADOS = 8;
+
+const nombreCompleto = (socio) => [socio?.nombres, socio?.apellidos].filter(Boolean).join(' ').trim() || socio?.email || 'Socio';
+
+const formatoFecha = new Intl.DateTimeFormat('es-NI', { day: '2-digit', month: 'short', year: 'numeric' });
+const formatoFechaHora = new Intl.DateTimeFormat('es-NI', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+// «2026-12-03» se lee como fecha local (sin desplazarla por la zona horaria).
+const fecha = (iso) => {
+  if (!iso) return '—';
+  const [anio, mes, dia] = String(iso).slice(0, 10).split('-').map(Number);
+  return formatoFecha.format(new Date(anio, mes - 1, dia));
+};
+
+// Una fecha mal formada no debe tumbar la ficha entera: se muestra tal como llegó.
+const fechaHora = (iso) => {
+  const valor = new Date(iso);
+  return Number.isNaN(valor.getTime()) ? String(iso ?? '—') : formatoFechaHora.format(valor);
+};
+
+const colorEstado = (estado) => {
+  if (estado === 'Activo') return 'border-green-500/30 bg-green-500/10 text-green-400';
+  if (estado === 'Pendiente de primer pago') return 'border-amber-400/30 bg-amber-400/10 text-amber-300';
+  return 'border-red-500/30 bg-red-500/10 text-red-400';
+};
+
+const FichaSocios = () => {
+  const [socios, setSocios] = useState([]);
+  const [consulta, setConsulta] = useState('');
+  const [seleccionadoId, setSeleccionadoId] = useState(null);
+  const [ficha, setFicha] = useState(null);
+  const [cargandoFicha, setCargandoFicha] = useState(false);
+  const [error, setError] = useState('');
+  const [editando, setEditando] = useState(false);
+
+  useEffect(() => {
+    sociosApi.listar()
+      .then((lista) => setSocios(Array.isArray(lista) ? lista : []))
+      .catch(() => setError('No se pudo cargar la lista de socios.'));
+  }, []);
+
+  const resultados = useMemo(() => filtrarSocios(socios, consulta), [socios, consulta]);
+  const hayConsulta = consulta.trim().length > 0;
+
+  const abrirFicha = async (socioId) => {
+    setSeleccionadoId(socioId);
+    setCargandoFicha(true);
+    setError('');
+    try {
+      setFicha(await sociosApi.ficha(socioId));
+    } catch (errorApi) {
+      setFicha(null);
+      setError(errorApi.message || 'No se pudo abrir la ficha del socio.');
+    } finally {
+      setCargandoFicha(false);
+    }
+  };
+
+  const alGuardar = async (actualizado) => {
+    setEditando(false);
+    setSocios((lista) => lista.map((s) => (String(s.id) === String(actualizado?.id) ? { ...s, ...actualizado } : s)));
+    if (seleccionadoId) await abrirFicha(seleccionadoId);
+  };
+
+  return (
+    <div className="workspace-page w-full text-white">
+      <div className="relative max-w-xl">
+        <label htmlFor="buscar-ficha" className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">
+          Buscar socio por nombre o cédula
+        </label>
+        <Search className="absolute bottom-3 left-3 text-gray-600" size={16} />
+        <input
+          id="buscar-ficha"
+          type="search"
+          value={consulta}
+          onChange={(evento) => setConsulta(evento.target.value)}
+          placeholder="Ej. Ana López o 001-010190-0001A"
+          autoComplete="off"
+          className="w-full rounded-xl border border-white/5 bg-[#0d0d0d] py-2.5 pl-10 pr-4 text-sm text-white outline-none focus:border-red-600"
+        />
+      </div>
+
+      {hayConsulta && (
+        <ul aria-label="Resultados de la búsqueda" className="max-w-xl divide-y divide-white/5 overflow-hidden rounded-xl border border-white/10 bg-[#0d0d0d]">
+          {resultados.slice(0, MAXIMO_RESULTADOS).map((socio) => (
+            <li key={socio.id}>
+              <button
+                type="button"
+                onClick={() => abrirFicha(socio.id)}
+                className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-white/5 ${String(socio.id) === String(seleccionadoId) ? 'bg-white/5' : ''}`}
+              >
+                <UserRound size={16} className="shrink-0 text-gray-500" />
+                <span className="min-w-0 flex-1 truncate font-bold">{nombreCompleto(socio)}</span>
+                {socio.cedula && <span className="shrink-0 font-mono text-xs text-gray-500">{socio.cedula}</span>}
+              </button>
+            </li>
+          ))}
+          {!resultados.length && (
+            <li role="status" className="px-4 py-6 text-center text-sm text-gray-500">
+              No se encontró ningún socio con «{consulta.trim()}» en tu sucursal.
+            </li>
+          )}
+        </ul>
+      )}
+
+      {error && (
+        <div role="alert" className="flex max-w-xl items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs font-bold text-red-400">
+          <AlertCircle size={15} /> {error}
+        </div>
+      )}
+
+      {cargandoFicha && <p className="text-sm text-gray-500">Cargando ficha...</p>}
+
+      {ficha && !cargandoFicha && (
+        <section aria-label={`Ficha de ${nombreCompleto(ficha.socio)}`} className="grid gap-4 lg:grid-cols-3">
+          <article className="rounded-2xl border border-white/10 bg-[#090909] p-5 lg:col-span-2">
+            <div className="flex flex-wrap items-start gap-4">
+              <Avatar fotoUrl={ficha.socio.fotoUrl} nombre={nombreCompleto(ficha.socio)} email={ficha.socio.email} tamano={64} respaldo="SO" />
+              <div className="min-w-0 flex-1">
+                <h3 className="break-words text-xl font-black">{nombreCompleto(ficha.socio)}</h3>
+                <p className="text-xs text-gray-500">{ficha.socio.sucursal || 'Sin sucursal'}</p>
+                {ficha.socio.estadoAcceso && (
+                  <span className={`mt-2 inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wide ${colorEstado(ficha.socio.estadoAcceso)}`}>
+                    {ficha.socio.estadoAcceso}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditando(true)}
+                className="flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-bold text-gray-300 transition-colors hover:bg-white/10"
+              >
+                <Pencil size={14} /> Editar datos
+              </button>
+            </div>
+            <dl className="mt-5 grid gap-3 sm:grid-cols-2">
+              <Dato icono={<IdCard size={14} />} etiqueta="Cédula" valor={ficha.socio.cedula} />
+              <Dato icono={<Mail size={14} />} etiqueta="Correo" valor={ficha.socio.email} />
+              <Dato icono={<Phone size={14} />} etiqueta="Teléfono" valor={ficha.socio.telefono} />
+              <Dato icono={<MapPin size={14} />} etiqueta="Dirección" valor={ficha.socio.direccion} />
+            </dl>
+          </article>
+
+          <article className="rounded-2xl border border-white/10 bg-[#090909] p-5">
+            <h4 className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-widest text-gray-500">
+              <CreditCard size={14} /> Membresía
+            </h4>
+            {ficha.membresia ? (
+              <dl className="space-y-2 text-sm">
+                <p className="text-lg font-black">{ficha.membresia.tipo}</p>
+                <Fila etiqueta="Desde" valor={fecha(ficha.membresia.fechaInicio)} />
+                <Fila etiqueta="Vence" valor={fecha(ficha.membresia.fechaVencimiento)} />
+                <Fila
+                  etiqueta="Quedan"
+                  valor={ficha.membresia.diasRestantes === 0 ? 'Vence hoy' : `${ficha.membresia.diasRestantes} días`}
+                />
+              </dl>
+            ) : (
+              <p className="text-sm text-gray-500">Sin membresía activa.</p>
+            )}
+          </article>
+
+          <article className="rounded-2xl border border-white/10 bg-[#090909] p-5 lg:col-span-3">
+            <h4 className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-widest text-gray-500">
+              <CalendarCheck size={14} /> Últimas asistencias
+            </h4>
+            {ficha.ultimasAsistencias.length ? (
+              <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                {ficha.ultimasAsistencias.map((asistencia) => (
+                  <li key={asistencia.id} className="rounded-xl border border-white/5 bg-black/20 px-3 py-2 text-xs capitalize text-gray-300">
+                    {fechaHora(asistencia.fechaHora)}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-sm text-gray-500">Todavía no registra asistencias.</p>
+            )}
+          </article>
+        </section>
+      )}
+
+      {editando && ficha && (
+        <EditarSocioModal socio={ficha.socio} onCerrar={() => setEditando(false)} onGuardado={alGuardar} />
+      )}
+    </div>
+  );
+};
+
+const Dato = ({ icono, etiqueta, valor }) => (
+  <div className="rounded-xl border border-white/5 bg-black/20 p-3">
+    <dt className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-gray-500">{icono} {etiqueta}</dt>
+    <dd className="mt-1 break-words text-sm font-bold">{valor || '—'}</dd>
+  </div>
+);
+
+const Fila = ({ etiqueta, valor }) => (
+  <div className="flex justify-between gap-2">
+    <dt className="text-gray-500">{etiqueta}</dt>
+    <dd className="font-bold">{valor}</dd>
+  </div>
+);
+
+export default FichaSocios;

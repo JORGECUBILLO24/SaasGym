@@ -74,9 +74,10 @@ public class AsistenciaController {
         return ResponseEntity.ok(asistenciaService.consultarEstadoQrValidacion(sessionId, principal.getName()));
     }
 
-    // El entrenador solo puede consultar socios de su propia sucursal.
+    // Recepción y el entrenador solo consultan socios de su propia sucursal (HU-07 CA2).
     @GetMapping("/socio/{socioId}")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA') "
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN') "
+            + "or (hasRole('RECEPCIONISTA') and @alcanceSucursal.puedeAtenderSocio(authentication, #socioId)) "
             + "or @accesoSocio.esElMismo(authentication, #socioId) "
             + "or @accesoSocio.entrenadorDeSucursal(authentication, #socioId)")
     public ResponseEntity<List<AsistenciaResponse>> obtenerHistorialSocio(@PathVariable UUID socioId) {

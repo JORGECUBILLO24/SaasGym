@@ -36,6 +36,7 @@ const MembresiasRecepcion = lazy(() => import('./pages/Recepcionista/sub_pages/M
 const Asistencias = lazy(() => import('./pages/Recepcionista/sub_pages/Asistencias.jsx'));
 const Notificaciones = lazy(() => import('./pages/Recepcionista/sub_pages/Notificaciones.jsx'));
 const Perfil = lazy(() => import('./pages/Recepcionista/sub_pages/Perfil.jsx'));
+const FichaSocios = lazy(() => import('./components/FichaSocios.jsx'));
 const PantallaAsistencia = lazy(() => import('./pages/PantallaAsistencia/PantallaAsistencia.jsx'));
 
 const PantallaCarga = () => {
@@ -133,6 +134,7 @@ function App() {
               <Route path="configuracion" element={<Configuracion />} />
               <Route path="gimnasios" element={<SoloSuperadmin><Gimnasios /></SoloSuperadmin>} />
               <Route path="registrar-socio" element={<SocioAdm />} />
+              <Route path="socios" element={<FichaSocios />} />
               <Route path="check-in" element={<CheckIn />} />
               <Route path="mensajes" element={<MensajesGlobales />} />
               <Route path="perfil" element={<PerfilAdmin />} />
@@ -149,6 +151,7 @@ function App() {
               <Route index element={<InicioRecepcion />} />
               <Route path="check-in" element={<CheckIn />} />
               <Route path="registrar-socio" element={<RegistrarSocio />} />
+              <Route path="socios" element={<FichaSocios />} />
               <Route path="pagos" element={<Pagos />} />
               <Route path="ventas" element={<VentaProductosRecepcion />} />
               <Route path="membresias" element={<MembresiasRecepcion />} />
