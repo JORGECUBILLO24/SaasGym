@@ -102,14 +102,14 @@ class PedidoProductoIntegrationTest extends IntegracionPostgresBase {
 
     @AfterEach
     void limpiar() {
+        jdbc.update("DELETE FROM movimientos_financieros WHERE sucursal_id = ?", sucursal.getId());
+        jdbc.update("DELETE FROM detalle_ventas_productos WHERE venta_id IN (SELECT id FROM ventas_productos WHERE sucursal_id = ?)", sucursal.getId());
+        jdbc.update("DELETE FROM ventas_productos WHERE sucursal_id = ?", sucursal.getId());
         personalExtraIds.forEach(id -> {
             jdbc.update("DELETE FROM notificaciones WHERE usuario_id = ?", id);
             jdbc.update("DELETE FROM personal WHERE usuario_id = ?", id);
             jdbc.update("DELETE FROM usuarios WHERE id = ?", id);
         });
-        jdbc.update("DELETE FROM movimientos_financieros WHERE sucursal_id = ?", sucursal.getId());
-        jdbc.update("DELETE FROM detalle_ventas_productos WHERE venta_id IN (SELECT id FROM ventas_productos WHERE sucursal_id = ?)", sucursal.getId());
-        jdbc.update("DELETE FROM ventas_productos WHERE sucursal_id = ?", sucursal.getId());
         jdbc.update("DELETE FROM producto_componentes WHERE producto_id IN (SELECT id FROM productos_inventario WHERE sucursal_id = ?)", sucursal.getId());
         jdbc.update("DELETE FROM productos_inventario WHERE sucursal_id = ?", sucursal.getId());
         jdbc.update("DELETE FROM socios WHERE usuario_id = ?", socioId);
