@@ -49,6 +49,7 @@ data class PerfilActualResponse(
     val nombres: String? = null,
     val apellidos: String? = null,
     val telefono: String? = null,
+    val direccion: String? = null,
     val estadoAcceso: String? = null,
     val tipo: String? = null,
     val especialidad: String? = null,
@@ -443,6 +444,13 @@ data class PagoSocioResponse(
     val monto: Double? = null,
     val metodoPago: String? = null,
     val fechaTransaccion: String? = null
+)
+
+/** HU-37: lo que el socio puede cambiar de sí mismo. Nombre y cédula los corrige recepción. */
+data class ContactoSocioRequest(
+    val email: String,
+    val telefono: String?,
+    val direccion: String?
 )
 
 data class ActualizarFotoRequest(

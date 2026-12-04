@@ -2,6 +2,7 @@ package ni.edu.uam.GimnasioAPI.controllers;
 
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.ActualizarSocioRequest;
+import ni.edu.uam.GimnasioAPI.dto.ContactoSocioRequest;
 import ni.edu.uam.GimnasioAPI.dto.EstadoSocioResponse;
 import ni.edu.uam.GimnasioAPI.dto.FichaSocioResponse;
 import ni.edu.uam.GimnasioAPI.dto.SocioCambioResponse;
@@ -40,6 +41,14 @@ public class SocioController {
                                                     @RequestBody ActualizarSocioRequest request,
                                                     Authentication auth) {
         return ResponseEntity.ok(edicionSocioService.actualizar(socioId, request, auth));
+    }
+
+    // HU-37: el socio cambia su propio correo, teléfono o dirección desde la app.
+    @PutMapping("/me/contacto")
+    @PreAuthorize("hasRole('SOCIO')")
+    public ResponseEntity<SocioResponse> actualizarContactoPropio(@RequestBody ContactoSocioRequest request,
+                                                                  Authentication auth) {
+        return ResponseEntity.ok(edicionSocioService.actualizarContactoPropio(request, auth));
     }
 
     // HU-07: datos, membresía y últimas asistencias. Recepción solo ve socios de su sucursal.

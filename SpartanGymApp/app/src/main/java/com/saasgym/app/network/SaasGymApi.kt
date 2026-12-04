@@ -159,6 +159,11 @@ interface SaasGymApi {
         @Body request: MarcarEjercicioRequest
     ): Response<ResponseBody>
 
+    @PUT("api/socios/me/contacto")
+    suspend fun actualizarMiContacto(
+        @Body request: ContactoSocioRequest
+    ): Response<ResponseBody>
+
     @PUT("api/operacion/me/foto")
     suspend fun actualizarFotoPerfil(
         @Body request: ActualizarFotoRequest

@@ -47,6 +47,7 @@ public class OperacionController {
             data.put("nombres", socio.getNombres());
             data.put("apellidos", socio.getApellidos());
             data.put("telefono", socio.getTelefono());
+            data.put("direccion", socio.getDireccion());
             data.put("estadoAcceso", socio.getEstadoAcceso());
             data.put("sucursalId", socio.getSucursal() != null ? socio.getSucursal().getId() : null);
             data.put("sucursal", socio.getSucursal() != null ? socio.getSucursal().getNombre() : null);
