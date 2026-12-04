@@ -18,22 +18,23 @@ const perfilRecepcionBase = {
   correo: '',
   telefono: '+505 0000 0000',
   rol: 'Recepcionista',
-  gimnasio: 'Base de datos',
-  ubicacion: 'Base de datos',
+  gimnasio: '',
+  ubicacion: '',
   estado: 'Activo',
 };
 
 const nombreCompleto = (persona) =>
   [persona.nombres, persona.apellidos].filter(Boolean).join(' ') || persona.email || 'Sin nombre';
 
-const mapearRecepcionista = (persona) => ({
+const mapearRecepcionista = (persona, gimnasio = '') => ({
   id: persona.id,
   nombre: persona.nombres || '',
   apellido: persona.apellidos || '',
   correo: persona.email || '',
   telefono: '+505 0000 0000',
   rol: 'Recepcionista',
-  gimnasio: 'Base de datos',
+  gimnasio: persona.gimnasio || gimnasio,
+  ubicacion: persona.sucursal || '',
   estado: persona.activo ? 'Activo' : 'Inactivo',
 });
 
@@ -51,14 +52,17 @@ const Perfil = () => {
       operacionApi.perfil(),
       personalApi.listar(),
     ]).then(([perfil, personal]) => {
+      const datosPerfil = perfil.status === 'fulfilled' ? perfil.value : null;
       if (perfil.status === 'fulfilled') {
-        const datos = perfil.value;
+        const datos = datosPerfil;
         setPerfilActualApi({
           ...perfilRecepcionBase,
           nombre: nombreCompleto(datos),
           correo: datos.email || '',
           telefono: datos.telefono || '+505 0000 0000',
           rol: datos.rol || 'Recepcionista',
+          gimnasio: datos.gimnasio || '',
+          ubicacion: datos.sucursal || '',
           estado: datos.activo ? 'Activo' : 'Inactivo',
         });
         if (!fotoTocadaLocalmente.current) {
@@ -72,7 +76,7 @@ const Perfil = () => {
         setRecepcionistas(
           personal.value
             .filter((persona) => persona.rol === 'ROLE_RECEPCIONISTA')
-            .map(mapearRecepcionista)
+            .map((persona) => mapearRecepcionista(persona, datosPerfil?.gimnasio || ''))
         );
       }
     });
@@ -114,7 +118,12 @@ const Perfil = () => {
   const perfilActual = useMemo(() => {
     const recepcionistaActual = recepcionistas.find((persona) => persona.correo === perfilActualApi.correo);
     return recepcionistaActual
-      ? { ...recepcionistaActual, nombre: [recepcionistaActual.nombre, recepcionistaActual.apellido].filter(Boolean).join(' '), ubicacion: recepcionistaActual.gimnasio }
+      ? {
+          ...perfilActualApi,
+          nombre: [recepcionistaActual.nombre, recepcionistaActual.apellido].filter(Boolean).join(' '),
+          gimnasio: perfilActualApi.gimnasio || recepcionistaActual.gimnasio,
+          ubicacion: perfilActualApi.ubicacion || recepcionistaActual.ubicacion,
+        }
       : perfilActualApi;
   }, [perfilActualApi, recepcionistas]);
 
@@ -131,6 +140,7 @@ const Perfil = () => {
         telefono: perfilActual.telefono,
         rol: 'Recepcionista',
         gimnasio: perfilActual.gimnasio,
+        ubicacion: perfilActual.ubicacion,
         estado: perfilActual.estado,
       },
       ...recepcionistas,
@@ -145,13 +155,13 @@ const Perfil = () => {
             <p className="text-[10px] font-black uppercase tracking-[0.24em] text-red-400">Perfil de recepcion</p>
             <h1 className="mt-2 break-words text-2xl font-black text-white sm:text-3xl">Equipo de recepcionistas</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-400">
-              Consulta tu perfil y la lista completa de recepcionistas asignados a los gimnasios.
+              Consulta tu perfil y la lista de recepcionistas asignados a este gimnasio.
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:min-w-[320px]">
             <IndicadorPerfil titulo="Recepcionistas" valor={recepcionistasVisibles.length} />
-            <IndicadorPerfil titulo="Gimnasios" valor={new Set(recepcionistasVisibles.map((persona) => persona.gimnasio)).size} />
+            <IndicadorPerfil titulo="Gimnasios" valor={new Set(recepcionistasVisibles.map((persona) => persona.gimnasio).filter(Boolean)).size} />
           </div>
         </div>
       </section>
