@@ -3,7 +3,9 @@ package ni.edu.uam.GimnasioAPI.services;
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.SucursalDisponibleResponse;
 import ni.edu.uam.GimnasioAPI.dto.SucursalRequest;
+import ni.edu.uam.GimnasioAPI.exceptions.ConflictoException;
 import ni.edu.uam.GimnasioAPI.exceptions.RecursoNoEncontradoException;
+import ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException;
 import ni.edu.uam.GimnasioAPI.models.Sucursal;
 import ni.edu.uam.GimnasioAPI.repositories.SucursalRepository;
 import org.springframework.stereotype.Service;
@@ -46,9 +48,25 @@ public class SucursalService {
         return repository.save(sucursal);
     }
 
+    /** Marca esta sucursal como la principal del gimnasio y desmarca la anterior. */
+    @Transactional
+    public Sucursal marcarPrincipal(UUID id) {
+        Sucursal sucursal = repository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Sucursal no encontrada"));
+        desmarcarPrincipalAnterior(sucursal);
+        sucursal.setPrincipal(true);
+        return repository.save(sucursal);
+    }
+
     @Transactional
     public void eliminar(UUID id) {
-        repository.deleteById(id);
+        Sucursal sucursal = repository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Sucursal no encontrada"));
+        // El gimnasio siempre debe tener una sede principal (la usa el registro y los reportes).
+        if (sucursal.isPrincipal()) {
+            throw new ConflictoException("No se puede eliminar la sucursal principal. Marca otra como principal primero.");
+        }
+        repository.delete(sucursal);
     }
 
     private void aplicarRequest(Sucursal sucursal, SucursalRequest request, boolean actualizacion) {
@@ -63,15 +81,22 @@ public class SucursalService {
 
         if (!actualizacion || request.getPrincipal() != null) {
             boolean principal = Boolean.TRUE.equals(request.getPrincipal());
+            if (actualizacion && sucursal.isPrincipal() && !principal) {
+                throw new ReglaNegocioException("Marca otra sucursal como principal antes de quitarle la marca a esta.");
+            }
             if (principal) {
-                repository.findByPrincipalTrue()
-                        .filter(actual -> !Objects.equals(actual.getId(), sucursal.getId()))
-                        .ifPresent(actual -> {
-                            actual.setPrincipal(false);
-                            repository.saveAndFlush(actual);
-                        });
+                desmarcarPrincipalAnterior(sucursal);
             }
             sucursal.setPrincipal(principal);
         }
+    }
+
+    private void desmarcarPrincipalAnterior(Sucursal nueva) {
+        repository.findByPrincipalTrue()
+                .filter(actual -> !Objects.equals(actual.getId(), nueva.getId()))
+                .ifPresent(actual -> {
+                    actual.setPrincipal(false);
+                    repository.saveAndFlush(actual);
+                });
     }
 }

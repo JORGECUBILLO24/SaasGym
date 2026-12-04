@@ -29,6 +29,8 @@ class AislamientoGimnasiosIntegracionTest extends IntegracionPostgresBase {
     @Autowired private JwtService jwtService;
     @Autowired private WebApplicationContext applicationContext;
     @Autowired private tools.jackson.databind.ObjectMapper objectMapper;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private ni.edu.uam.GimnasioAPI.services.NotificacionService notificacionService;
 
     @Test
     void administradorDeUnGimnasioNoPuedeConsultarSocioPagoNiVentaDeOtro() throws Exception {
@@ -106,6 +108,27 @@ class AislamientoGimnasiosIntegracionTest extends IntegracionPostgresBase {
         ));
     }
 
+    /** Personal de la plataforma (gimnasio de pruebas) con su token, como lo emite el login. */
+    private String tokenDe(String rolNombre) {
+        UUID id = UUID.randomUUID();
+        String email = rolNombre.toLowerCase().replace("role_", "") + "-" + id + "@integracion.test";
+        int rolId = idRol(rolNombre);
+        jdbcTemplate.update("""
+                INSERT INTO usuarios (id, gimnasio_id, email, password_hash, rol_id, activo)
+                VALUES (?, ?, ?, 'hash', ?, TRUE)
+                """, id, gimnasioPruebasId, email, rolId);
+        Usuario usuario = new Usuario();
+        usuario.setId(id);
+        usuario.setGimnasioId(gimnasioPruebasId);
+        usuario.setEmail(email);
+        usuario.setPasswordHash("hash");
+        Rol rol = new Rol();
+        rol.setId(rolId);
+        rol.setNombre(rolNombre);
+        usuario.setRol(rol);
+        return "Bearer " + jwtService.generateToken(new UserDetailsImpl(usuario));
+    }
+
     @Test
     void registroCreaGimnasioAdministradorYSucursal_yNombreDuplicadoResponde409() throws Exception {
         String sufijo = UUID.randomUUID().toString();
@@ -137,7 +160,20 @@ class AislamientoGimnasiosIntegracionTest extends IntegracionPostgresBase {
                 """.formatted(nombre, sufijo, slug, correoAdmin);
         MockMvc mockMvc = webAppContextSetup(applicationContext).apply(springSecurity()).build();
 
+        // HU-01: solo el superadministrador da de alta gimnasios.
+        mockMvc.perform(post("/api/gimnasios/registro")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/gimnasios/registro")
+                        .header("Authorization", tokenDe("ROLE_ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden());
+        String superadmin = tokenDe("ROLE_SUPERADMIN");
+
         MvcResult resultado = mockMvc.perform(post("/api/gimnasios/registro")
+                        .header("Authorization", superadmin)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated())
@@ -152,14 +188,26 @@ class AislamientoGimnasiosIntegracionTest extends IntegracionPostgresBase {
                 "SELECT COUNT(*) FROM usuarios WHERE gimnasio_id = ? AND email = ?",
                 Integer.class, gimnasioId, correoAdmin
         ));
+        // El dueño recibe sus credenciales con el slug de SU gimnasio, no el del superadmin.
+        org.mockito.Mockito.verify(notificacionService).enviarCorreoCredenciales(
+                org.mockito.ArgumentMatchers.eq(gimnasioId), org.mockito.ArgumentMatchers.eq(correoAdmin),
+                org.mockito.ArgumentMatchers.eq("Admin"), org.mockito.ArgumentMatchers.eq("administración"),
+                org.mockito.ArgumentMatchers.eq(slug), org.mockito.ArgumentMatchers.eq("ClaveSegura123"),
+                org.mockito.ArgumentMatchers.anyString());
+        // La clave la eligió el superadministrador: el dueño la cambia en su primer inicio.
+        org.junit.jupiter.api.Assertions.assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
+                "SELECT debe_cambiar_password FROM usuarios WHERE gimnasio_id = ? AND email = ?",
+                Boolean.class, gimnasioId, correoAdmin
+        ));
         org.junit.jupiter.api.Assertions.assertEquals(1, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM sucursales WHERE gimnasio_id = ?", Integer.class, gimnasioId
+                "SELECT COUNT(*) FROM sucursales WHERE gimnasio_id = ? AND principal", Integer.class, gimnasioId
         ));
         org.junit.jupiter.api.Assertions.assertEquals(1, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM configuracion_app WHERE gimnasio_id = ?", Integer.class, gimnasioId
         ));
 
         mockMvc.perform(post("/api/gimnasios/registro")
+                        .header("Authorization", superadmin)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body.replace(correoAdmin, "otro-" + correoAdmin)))
                 .andExpect(status().isConflict());

@@ -11,7 +11,8 @@ import jakarta.validation.constraints.Size;
 public record RegistroGimnasioRequest(
         @NotBlank @Size(max = 150) String nombreComercial,
         @NotBlank @Email @Size(max = 100) String correo,
-        @Size(max = 30) String telefono,
+        // HU-01 CA1: nombre comercial, correo y teléfono son obligatorios.
+        @NotBlank @Size(max = 30) String telefono,
         @NotBlank @Size(max = 80)
         @Pattern(regexp = "^[a-z0-9]+(?:-[a-z0-9]+)*$", message = "El slug solo puede contener letras minúsculas, números y guiones.")
         String slug,

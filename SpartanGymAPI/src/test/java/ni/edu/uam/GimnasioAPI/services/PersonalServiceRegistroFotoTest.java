@@ -44,6 +44,7 @@ class PersonalServiceRegistroFotoTest {
     @Mock private RolRepository rolRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private TenantLookupService tenantLookupService;
+    @Mock private AvisoCredenciales avisoCredenciales;
 
     @InjectMocks private PersonalService service;
 

@@ -428,6 +428,58 @@ export const sucursalesApi = {
     body: JSON.stringify(sucursal),
   }),
   eliminar: (id: string) => apiRequest(`/sucursales/${id}`, { method: 'DELETE' }),
+  /** Marca esta sucursal como principal; la anterior deja de serlo. */
+  marcarPrincipal: (id: string) => apiRequest<Sucursal>(`/sucursales/${id}/principal`, { method: 'PATCH' }),
+};
+
+export interface GimnasioResumen {
+  id: string;
+  nombreComercial: string;
+  correo: string;
+  telefono?: string | null;
+  slug: string;
+  fechaAlta?: string | null;
+  activo?: boolean | null;
+}
+
+export interface RegistroGimnasioRequest {
+  nombreComercial: string;
+  correo: string;
+  telefono: string;
+  slug: string;
+  administrador: {
+    nombres: string;
+    apellidos: string;
+    correo: string;
+    password: string;
+    telefono?: string;
+  };
+  sucursalPrincipal: {
+    nombre: string;
+    ubicacion: string;
+    telefono?: string;
+    capacidad: number;
+    horarioApertura: string;
+    horarioCierre: string;
+  };
+}
+
+export interface RegistroGimnasioResponse {
+  gimnasioId: string;
+  nombreComercial: string;
+  slug: string;
+  correoAdministrador: string;
+  administradorId: string;
+  sucursalPrincipalId: string;
+}
+
+/** HU-01: solo el superadministrador da de alta gimnasios nuevos. */
+export const gimnasiosApi = {
+  listar: () => apiRequest<GimnasioResumen[]>('/gimnasios'),
+  registrar: (datos: RegistroGimnasioRequest) => apiRequest<RegistroGimnasioResponse>('/gimnasios/registro', {
+    method: 'POST',
+    body: JSON.stringify(datos),
+  }),
 };
 
 export const finanzasApi = {

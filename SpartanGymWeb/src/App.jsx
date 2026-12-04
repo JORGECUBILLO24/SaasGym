@@ -21,6 +21,7 @@ const Reportes = lazy(() => import('./pages/Admin/sub_pages/Reportes.jsx'));
 const Sucursales = lazy(() => import('./pages/Admin/sub_pages/Sucursales.jsx'));
 const MembresiasAdmin = lazy(() => import('./pages/Admin/sub_pages/Membresias.jsx'));
 const Configuracion = lazy(() => import('./pages/Admin/sub_pages/Configuracion.jsx'));
+const Gimnasios = lazy(() => import('./pages/Admin/sub_pages/Gimnasios.jsx'));
 const SocioAdm = lazy(() => import('./pages/Admin/sub_pages/Socioadm.jsx'));
 const MensajesGlobales = lazy(() => import('./pages/Admin/sub_pages/MensajesGlobales.jsx'));
 const PerfilAdmin = lazy(() => import('./pages/Admin/sub_pages/PerfilAdmin.jsx'));
@@ -70,6 +71,13 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   }
 
   return children;
+};
+
+// Dentro del panel de administración: lo que es solo del superadministrador. Un administrador
+// que llegue por URL vuelve al inicio del panel (la API igual le respondería 403).
+const SoloSuperadmin = ({ children }) => {
+  const role = authStorage.getUser()?.rol?.toUpperCase();
+  return role === 'ROLE_SUPERADMIN' ? children : <Navigate to="/admin" replace />;
 };
 
 function RestablecerScroll() {
@@ -123,6 +131,7 @@ function App() {
               <Route path="sucursales" element={<Sucursales />} />
               <Route path="membresias" element={<MembresiasAdmin />} />
               <Route path="configuracion" element={<Configuracion />} />
+              <Route path="gimnasios" element={<SoloSuperadmin><Gimnasios /></SoloSuperadmin>} />
               <Route path="registrar-socio" element={<SocioAdm />} />
               <Route path="check-in" element={<CheckIn />} />
               <Route path="mensajes" element={<MensajesGlobales />} />
