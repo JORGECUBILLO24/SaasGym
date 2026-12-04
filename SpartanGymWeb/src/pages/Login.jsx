@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -30,6 +30,8 @@ const roleLabels = {
   ROLE_RECEPCIONISTA: 'Recepcionista',
 };
 
+const SEGUNDOS_ANTES_DE_AVISAR = 6;
+
 const Login = () => {
   const [role, setRole] = useState('');
   const [gimnasioSlug, setGimnasioSlug] = useState(() => authStorage.getGymSlug());
@@ -43,7 +45,19 @@ const Login = () => {
   const [recoveryError, setRecoveryError] = useState('');
   const [recoveryLoading, setRecoveryLoading] = useState(false);
   const [loading, setLoading] = useState(false);
+  // La API está en el plan gratuito de Render: tras un rato sin uso se apaga y la primera
+  // petición tarda hasta un minuto en despertarla. Si el ingreso tarda, se explica por qué.
+  const [servidorLento, setServidorLento] = useState(false);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!loading) return undefined;
+    const temporizador = window.setTimeout(() => setServidorLento(true), SEGUNDOS_ANTES_DE_AVISAR * 1000);
+    return () => {
+      window.clearTimeout(temporizador);
+      setServidorLento(false);
+    };
+  }, [loading]);
   const logos = useLogosApp();
   const configuracionApp = useConfiguracionApp();
   const nombreGimnasio = obtenerNombreGimnasio(configuracionApp);
@@ -306,6 +320,11 @@ const Login = () => {
                 </>
               )}
             </button>
+            {loading && servidorLento && (
+              <p role="status" className="text-center text-[11px] leading-4 text-gray-400">
+                El servidor se está activando. La primera vez puede tardar hasta un minuto; no cierres la página.
+              </p>
+            )}
           </form>
 
           {clienteGoogle && (

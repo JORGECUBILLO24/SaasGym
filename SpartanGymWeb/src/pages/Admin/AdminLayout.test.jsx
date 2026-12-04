@@ -1,0 +1,86 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import AdminLayout from './AdminLayout';
+
+const mocks = vi.hoisted(() => ({ rol: 'ROLE_ADMIN' }));
+
+vi.mock('../../services/api', () => ({
+  authStorage: { getUser: () => ({ rol: mocks.rol }) },
+  cerrarSesionServidor: vi.fn(),
+  operacionApi: { perfil: () => Promise.resolve({ fotoUrl: '' }) },
+}));
+vi.mock('../../utils/logosApp', () => ({ useLogosApp: () => ({ principal: '' }) }));
+vi.mock('../../utils/configuracionApp', () => ({
+  useConfiguracionApp: () => ({}),
+  obtenerNombreGimnasio: () => 'Iron Norte',
+}));
+vi.mock('../../components/ControlSesion', () => ({ default: () => null }));
+
+const renderizar = () => render(
+  <MemoryRouter initialEntries={['/admin']}>
+    <Routes>
+      <Route path="/admin" element={<AdminLayout />}>
+        <Route index element={<p>Inicio</p>} />
+        <Route path="perfil" element={<p>Página de perfil</p>} />
+      </Route>
+    </Routes>
+  </MemoryRouter>,
+);
+
+describe('navegación del panel de administración', () => {
+  beforeEach(() => {
+    mocks.rol = 'ROLE_ADMIN';
+  });
+
+  it('agrupa el menú por áreas y ya no duplica opciones en «Accesos rápidos»', () => {
+    renderizar();
+    const menu = screen.getByRole('navigation');
+
+    ['Socios', 'Equipo', 'Tienda', 'Dinero', 'Comunicación'].forEach((grupo) => {
+      expect(within(menu).getByText(grupo)).toBeInTheDocument();
+    });
+    expect(within(menu).queryByText('Accesos rápidos')).not.toBeInTheDocument();
+    const enlaces = within(menu).getAllByRole('link').map((enlace) => enlace.getAttribute('href'));
+    expect(new Set(enlaces).size).toBe(enlaces.length);
+  });
+
+  it('registrar socio y la validación QR tienen su propia entrada', () => {
+    renderizar();
+    const menu = screen.getByRole('navigation');
+    expect(within(menu).getByRole('link', { name: 'Registrar socio' })).toHaveAttribute('href', '/admin/registrar-socio');
+    expect(within(menu).getByRole('link', { name: 'Validación QR' })).toHaveAttribute('href', '/admin/check-in');
+    expect(within(menu).getByRole('link', { name: 'Personal' })).toHaveAttribute('href', '/admin/usuarios');
+  });
+
+  it('perfil y configuración van en el menú del avatar, no en el lateral', () => {
+    renderizar();
+    const menu = screen.getByRole('navigation');
+    expect(within(menu).queryByRole('link', { name: 'Mi perfil' })).not.toBeInTheDocument();
+    expect(within(menu).queryByRole('link', { name: 'Configuración' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Menú de la cuenta' }));
+    const cuenta = screen.getByRole('menu', { name: 'Cuenta' });
+    expect(within(cuenta).getByRole('menuitem', { name: /Configuración/ })).toHaveAttribute('href', '/admin/configuracion');
+
+    fireEvent.click(within(cuenta).getByRole('menuitem', { name: /Mi perfil/ }));
+    expect(screen.getByText('Página de perfil')).toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('Escape cierra el menú de la cuenta', () => {
+    renderizar();
+    fireEvent.click(screen.getByRole('button', { name: 'Menú de la cuenta' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('solo el superadministrador ve «Gimnasios»', () => {
+    renderizar();
+    expect(screen.queryByRole('link', { name: 'Gimnasios' })).not.toBeInTheDocument();
+
+    mocks.rol = 'ROLE_SUPERADMIN';
+    renderizar();
+    expect(screen.getByRole('link', { name: 'Gimnasios' })).toHaveAttribute('href', '/admin/gimnasios');
+  });
+});
