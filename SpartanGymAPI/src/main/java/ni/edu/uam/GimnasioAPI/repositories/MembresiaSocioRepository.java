@@ -18,6 +18,8 @@ public interface MembresiaSocioRepository extends JpaRepository<MembresiaSocio, 
     // NUEVO: Para el Cron Job (Busca las membresías activas cuya fecha ya expiró)
     List<MembresiaSocio> findByEstadoAndFechaVencimientoBefore(String estado, LocalDate fecha);
 
+    List<MembresiaSocio> findByEstadoAndFechaVencimientoOrderByFechaVencimientoAsc(String estado, LocalDate fecha);
+
     long countByEstado(String estado);
 
     boolean existsBySocioUsuarioId(UUID socioId);
@@ -29,6 +31,9 @@ public interface MembresiaSocioRepository extends JpaRepository<MembresiaSocio, 
     Optional<MembresiaSocio> findByPagoId(UUID pagoId);
 
     Optional<MembresiaSocio> findFirstBySocioUsuarioIdAndEstado(UUID socioId, String estado);
+
+    Optional<MembresiaSocio> findFirstBySocioUsuarioIdAndEstadoAndFechaInicioLessThanEqual(
+            UUID socioId, String estado, LocalDate fecha);
 
     List<MembresiaSocio> findByEstadoAndFechaVencimientoBetweenOrderByFechaVencimientoAsc(String estado, LocalDate inicio, LocalDate fin);
 }

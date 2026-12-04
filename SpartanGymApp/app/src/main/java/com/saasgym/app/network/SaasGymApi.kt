@@ -3,6 +3,7 @@ package com.saasgym.app.network
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
@@ -169,6 +170,14 @@ interface SaasGymApi {
     suspend fun actualizarMiContacto(
         @Body request: ContactoSocioRequest
     ): Response<ResponseBody>
+
+    @PUT("api/socios/me/plan-siguiente")
+    suspend fun elegirMiPlanSiguiente(
+        @Body request: PlanSiguienteRequest
+    ): Response<PlanSiguienteResponse>
+
+    @DELETE("api/socios/me/plan-siguiente")
+    suspend fun cancelarMiPlanSiguiente(): Response<PlanSiguienteResponse>
 
     @PUT("api/operacion/me/foto")
     suspend fun actualizarFotoPerfil(

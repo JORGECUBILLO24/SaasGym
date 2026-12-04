@@ -1,6 +1,7 @@
 package ni.edu.uam.GimnasioAPI.security;
 
 import ni.edu.uam.GimnasioAPI.dto.EstadoSocioResponse;
+import ni.edu.uam.GimnasioAPI.dto.PlanSiguienteResponse;
 import ni.edu.uam.GimnasioAPI.dto.SocioCambioResponse;
 import ni.edu.uam.GimnasioAPI.models.Notificacion;
 import ni.edu.uam.GimnasioAPI.models.Personal;
@@ -17,6 +18,7 @@ import ni.edu.uam.GimnasioAPI.services.AsistenciaService;
 import ni.edu.uam.GimnasioAPI.services.CatalogoService;
 import ni.edu.uam.GimnasioAPI.services.EdicionSocioService;
 import ni.edu.uam.GimnasioAPI.services.FichaSocioService;
+import ni.edu.uam.GimnasioAPI.services.PlanSiguienteService;
 import ni.edu.uam.GimnasioAPI.services.SocioService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +37,7 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -69,6 +72,7 @@ class AutorizacionPorObjetoTest {
     @MockitoBean private SocioRepository socioRepository;
     @MockitoBean private EdicionSocioService edicionSocioService;
     @MockitoBean private FichaSocioService fichaSocioService;
+    @MockitoBean private PlanSiguienteService planSiguienteService;
     // marcarLeida es @Transactional: sin esto la prueba abriría una conexión real a PostgreSQL y
     // fallaría con 500 en cualquier entorno sin esa base (como la CI). Acá solo importa la autorización.
     @MockitoBean private PlatformTransactionManager transactionManager;
@@ -395,5 +399,39 @@ class AutorizacionPorObjetoTest {
     void personal_noUsaElEndpointDelSocio() throws Exception {
         personal("recepcion@ejemplo.com", "ROLE_RECEPCIONISTA", SUCURSAL_A);
         cambiarMiContacto().andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "socio@ejemplo.com", roles = "SOCIO")
+    void socioEligeSuPlanSiguiente() throws Exception {
+        when(planSiguienteService.elegir("socio@ejemplo.com", 7))
+                .thenReturn(new PlanSiguienteResponse(7, "Plan Plus"));
+
+        mockMvc.perform(put("/api/socios/me/plan-siguiente")
+                        .contentType("application/json")
+                        .content("{\"tipoMembresiaId\":7}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipoMembresiaId").value(7))
+                .andExpect(jsonPath("$.tipoMembresia").value("Plan Plus"));
+
+        verify(planSiguienteService).elegir("socio@ejemplo.com", 7);
+    }
+
+    @Test
+    @WithMockUser(username = "socio@ejemplo.com", roles = "SOCIO")
+    void socioNoPuedeCambiarLaEleccionDeOtroSocio() throws Exception {
+        mockMvc.perform(put("/api/socios/me/plan-siguiente")
+                        .contentType("application/json")
+                        .content("{\"tipoMembresiaId\":7,\"socioId\":\"" + ID_OTRO_SOCIO + "\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "recepcion@ejemplo.com", roles = "RECEPCIONISTA")
+    void recepcionNoPuedeModificarElPlanSiguienteDeUnSocio() throws Exception {
+        mockMvc.perform(put("/api/socios/me/plan-siguiente")
+                        .contentType("application/json")
+                        .content("{\"tipoMembresiaId\":7}"))
+                .andExpect(status().isForbidden());
     }
 }

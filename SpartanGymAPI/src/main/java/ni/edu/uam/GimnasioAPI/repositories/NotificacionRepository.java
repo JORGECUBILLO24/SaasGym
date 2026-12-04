@@ -12,4 +12,6 @@ public interface NotificacionRepository extends JpaRepository<Notificacion, UUID
     List<Notificacion> findByUsuarioIdOrUsuarioIsNullOrderByFechaCreacionDesc(UUID usuarioId);
 
     List<Notificacion> findByUsuarioIsNullOrderByFechaCreacionDesc();
+
+    boolean existsByUsuarioIdAndTipoAndMensaje(UUID usuarioId, String tipo, String mensaje);
 }
