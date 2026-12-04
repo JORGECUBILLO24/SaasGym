@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.saasgym.app.R
 import com.saasgym.app.network.ActualizarFotoRequest
+import com.saasgym.app.network.ContactoSocioRequest
 import com.saasgym.app.network.AppConfigResponse
 import com.saasgym.app.network.PedidoResponse
 import com.saasgym.app.network.PedidoSocioRequest
@@ -422,6 +423,19 @@ fun PantallaUsuario(
                         onActualizado = { productos = it },
                         onVolver = { subPantalla = "" }
                     )
+                    subPantalla == "editar_contacto" -> EditarContactoUsuario(
+                        perfil = perfilActual,
+                        onGuardado = { contacto ->
+                            perfilActual = perfilActual?.copy(
+                                email = contacto.email,
+                                telefono = contacto.telefono,
+                                direccion = contacto.direccion
+                            )
+                            subPantalla = ""
+                        },
+                        onCorreoCambiado = onCerrarSesion,
+                        onVolver = { subPantalla = "" }
+                    )
                     subPantalla == "renovar_membresia" -> RenovarMembresiaUsuario(
                         tipos = tiposMembresia,
                         appConfig = appConfig,
@@ -461,6 +475,7 @@ fun PantallaUsuario(
                             nombre = nombreMostrar,
                             correo = perfilActual?.email.apiValor(),
                             telefono = perfilActual?.telefono.apiValor(),
+                            direccion = perfilActual?.direccion.apiValor(),
                             rol = perfilActual?.rol.apiValor(),
                             estado = (perfilActual?.estadoAcceso ?: dashboard?.estadoAcceso).apiValor(),
                             membresia = (dashboard?.tipoMembresia ?: perfilActual?.tipo).apiValor(),
@@ -472,6 +487,7 @@ fun PantallaUsuario(
                             appConfig = appConfig,
                             mensajeFoto = mensajeFoto,
                             subiendoFoto = subiendoFoto,
+                            onEditarContacto = { subPantalla = "editar_contacto" },
                             onCambiarFoto = {
                                 seleccionarFoto.launch(
                                     androidx.activity.result.PickVisualMediaRequest(
@@ -2269,6 +2285,7 @@ private fun TabPerfilCredencial(
     nombre: String,
     correo: String,
     telefono: String,
+    direccion: String,
     rol: String,
     estado: String,
     membresia: String,
@@ -2280,6 +2297,7 @@ private fun TabPerfilCredencial(
     appConfig: AppConfigResponse,
     mensajeFoto: String? = null,
     subiendoFoto: Boolean = false,
+    onEditarContacto: () -> Unit = {},
     onCambiarFoto: () -> Unit = {}
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -2293,6 +2311,7 @@ private fun TabPerfilCredencial(
             permisos = estado.ifBlank { "Activo" },
             detalles = listOf(
                 "Telefono" to telefono.ifBlank { "N/A" },
+                "Direccion" to direccion.ifBlank { "N/A" },
                 "Rol" to rolLegible(rol).ifBlank { "Socio" },
                 "Estado" to estado.ifBlank { "Activo" },
                 "Vencimiento" to vencimiento.ifBlank { "N/A" },
@@ -2306,6 +2325,18 @@ private fun TabPerfilCredencial(
             appConfig = appConfig,
             modifier = Modifier.fillMaxWidth()
         )
+        // HU-37: el socio cambia su correo, teléfono o dirección sin pasar por recepción.
+        OutlinedButton(
+            onClick = onEditarContacto,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .heightIn(min = 48.dp),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, BordeSutil)
+        ) {
+            Text("Editar mis datos de contacto", color = Color.White, fontWeight = FontWeight.Bold)
+        }
         mensajeFoto?.let {
             Spacer(Modifier.height(8.dp))
             Text(
@@ -2316,5 +2347,139 @@ private fun TabPerfilCredencial(
                 modifier = Modifier.padding(horizontal = 20.dp)
             )
         }
+    }
+}
+
+// ─── HU-37: mis datos de contacto ──────────────────────────────────────────
+@Composable
+private fun EditarContactoUsuario(
+    perfil: PerfilActualResponse?,
+    onGuardado: (ContactoSocioRequest) -> Unit,
+    onCorreoCambiado: () -> Unit,
+    onVolver: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var correo by rememberSaveable { mutableStateOf(perfil?.email.orEmpty()) }
+    var telefono by rememberSaveable { mutableStateOf(perfil?.telefono.orEmpty()) }
+    var direccion by rememberSaveable { mutableStateOf(perfil?.direccion.orEmpty()) }
+    var guardando by remember { mutableStateOf(false) }
+    var mensaje by remember { mutableStateOf<String?>(null) }
+
+    fun guardar() {
+        if (guardando) return
+        val contacto = when (val resultado = validarContactoSocio(correo, telefono, direccion)) {
+            is ResultadoContacto.Invalido -> { mensaje = resultado.mensaje; return }
+            is ResultadoContacto.Valido -> resultado.request
+        }
+        guardando = true
+        mensaje = null
+        scope.launch {
+            try {
+                val respuesta = RetrofitClient.apiService.actualizarMiContacto(contacto)
+                if (!respuesta.isSuccessful) {
+                    mensaje = mensajeDeError(respuesta.errorBody()?.string())
+                        ?: "No se pudieron guardar tus datos (${respuesta.code()})."
+                    return@launch
+                }
+                if (cambiaElCorreo(perfil?.email, contacto.email)) {
+                    // La API cerró las sesiones del correo anterior: se vuelve a entrar con el nuevo.
+                    android.widget.Toast.makeText(
+                        context,
+                        "Correo actualizado. Inicia sesión con ${contacto.email}.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    onCorreoCambiado()
+                } else {
+                    android.widget.Toast.makeText(context, "Datos de contacto actualizados.", android.widget.Toast.LENGTH_SHORT).show()
+                    onGuardado(contacto)
+                }
+            } catch (e: Exception) {
+                mensaje = e.message ?: "Sin conexión."
+            } finally {
+                guardando = false
+            }
+        }
+    }
+
+    val colores = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+        focusedBorderColor = MaterialTheme.colorScheme.primary, unfocusedBorderColor = BordeSutil,
+        focusedLabelColor = MaterialTheme.colorScheme.primary, unfocusedLabelColor = GrisTexto,
+        cursorColor = MaterialTheme.colorScheme.primary
+    )
+
+    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
+        BotonVolver(onVolver)
+        Spacer(Modifier.height(16.dp))
+        SeccionHeader("Mis datos", "Correo, teléfono y dirección")
+        Spacer(Modifier.height(16.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = Superficie,
+            border = BorderStroke(1.dp, BordeSutil)
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                OutlinedTextField(
+                    value = correo,
+                    onValueChange = { correo = it },
+                    label = { Text("Correo electrónico") },
+                    singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Email
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = colores
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = telefono,
+                    onValueChange = { telefono = it },
+                    label = { Text("Teléfono") },
+                    singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = colores
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = direccion,
+                    onValueChange = { direccion = it },
+                    label = { Text("Dirección") },
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = colores
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Si cambias el correo tendrás que volver a iniciar sesión con el nuevo. " +
+                        "Para corregir tu nombre o cédula, acércate a recepción.",
+                    color = GrisTexto,
+                    fontSize = 12.sp
+                )
+                mensaje?.let {
+                    Spacer(Modifier.height(10.dp))
+                    Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = { guardar() },
+                    enabled = !guardando,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    if (guardando) {
+                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Text(if (guardando) "Guardando" else "Guardar cambios", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
     }
 }

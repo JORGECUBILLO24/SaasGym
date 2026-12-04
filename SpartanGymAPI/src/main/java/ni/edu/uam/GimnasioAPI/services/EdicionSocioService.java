@@ -2,8 +2,10 @@ package ni.edu.uam.GimnasioAPI.services;
 
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.ActualizarSocioRequest;
+import ni.edu.uam.GimnasioAPI.dto.ContactoSocioRequest;
 import ni.edu.uam.GimnasioAPI.dto.SocioCambioResponse;
 import ni.edu.uam.GimnasioAPI.dto.SocioResponse;
+import ni.edu.uam.GimnasioAPI.exceptions.AccesoDenegadoException;
 import ni.edu.uam.GimnasioAPI.exceptions.CedulaDuplicadaException;
 import ni.edu.uam.GimnasioAPI.exceptions.ConflictoException;
 import ni.edu.uam.GimnasioAPI.exceptions.RecursoNoEncontradoException;
@@ -28,6 +30,7 @@ import java.util.UUID;
  * HU-08: recepción y administración corrigen los datos de un socio ya registrado.
  * El correo sigue siendo único (en toda la plataforma, porque es el usuario de inicio de sesión)
  * y la cédula, única dentro del gimnasio. Cada edición deja constancia de quién y cuándo.
+ * HU-37: el socio usa las mismas reglas para cambiar su propio contacto desde la app.
  */
 @Service
 @RequiredArgsConstructor
@@ -49,18 +52,53 @@ public class EdicionSocioService {
         }
         Socio socio = socioRepository.findById(socioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Socio no encontrado"));
+
+        return guardar(socio,
+                nombre(request.nombres(), "nombres"),
+                nombre(request.apellidos(), "apellidos"),
+                ValidacionCuenta.email(request.email()),
+                ValidacionCuenta.telefono(request.telefono()),
+                ValidacionCuenta.opcional(request.direccion(), "dirección", MAXIMO_DIRECCION),
+                ValidacionCuenta.cedula(request.cedula()),
+                auth);
+    }
+
+    /**
+     * HU-37: el socio autenticado cambia su correo, teléfono o dirección. Nombre y cédula quedan
+     * como están (los corrige recepción), sin volver a validarlos: una cédula antigua con otro
+     * formato no debe impedirle actualizar su teléfono.
+     */
+    @Transactional
+    public SocioResponse actualizarContactoPropio(ContactoSocioRequest request, Authentication auth) {
+        if (request == null) {
+            throw new ReglaNegocioException("Faltan los datos de contacto.");
+        }
+        if (auth == null || auth.getName() == null) {
+            throw new AccesoDenegadoException("Sesión no válida");
+        }
+        Usuario cuenta = usuarioRepository.findByEmailIgnoreCase(auth.getName())
+                .orElseThrow(() -> new AccesoDenegadoException("Sesión no válida"));
+        Socio socio = socioRepository.findById(cuenta.getId())
+                .orElseThrow(() -> new AccesoDenegadoException("Solo un socio puede cambiar sus datos de contacto aquí."));
+
+        return guardar(socio,
+                socio.getNombres(),
+                socio.getApellidos(),
+                ValidacionCuenta.email(request.email()),
+                ValidacionCuenta.telefono(request.telefono()),
+                ValidacionCuenta.opcional(request.direccion(), "dirección", MAXIMO_DIRECCION),
+                vacioANull(socio.getCedula()),
+                auth);
+    }
+
+    private SocioResponse guardar(Socio socio, String nombres, String apellidos, String email,
+                                  String telefono, String direccion, String cedula, Authentication auth) {
+        UUID socioId = socio.getUsuarioId();
         Usuario cuenta = socio.getUsuario();
 
-        String nombres = nombre(request.nombres(), "nombres");
-        String apellidos = nombre(request.apellidos(), "apellidos");
-        String email = ValidacionCuenta.email(request.email());
-        String telefono = ValidacionCuenta.telefono(request.telefono());
-        String direccion = ValidacionCuenta.opcional(request.direccion(), "dirección", MAXIMO_DIRECCION);
-        String cedula = ValidacionCuenta.cedula(request.cedula());
-
         List<String> campos = new ArrayList<>();
-        if (!nombres.equals(socio.getNombres())) campos.add("nombres");
-        if (!apellidos.equals(socio.getApellidos())) campos.add("apellidos");
+        if (!Objects.equals(nombres, socio.getNombres())) campos.add("nombres");
+        if (!Objects.equals(apellidos, socio.getApellidos())) campos.add("apellidos");
         boolean cambiaCorreo = !email.equalsIgnoreCase(cuenta.getEmail());
         if (cambiaCorreo) campos.add("correo");
         if (!Objects.equals(telefono, vacioANull(socio.getTelefono()))) campos.add("teléfono");
@@ -79,6 +117,14 @@ public class EdicionSocioService {
             throw new CedulaDuplicadaException();
         }
 
+        // Quién hace el cambio se anota antes de tocar el correo: si es el propio socio, después ya
+        // no se encontraría por el correo con el que inició sesión (y su entidad tendría el nuevo).
+        Usuario actor = auth == null || auth.getName() == null ? null
+                : usuarioRepository.findByEmailIgnoreCase(auth.getName()).orElse(null);
+        UUID actorId = actor != null ? actor.getId() : null;
+        String actorEmail = actor != null ? actor.getEmail()
+                : auth != null && auth.getName() != null ? auth.getName() : "desconocido";
+
         socio.setNombres(nombres);
         socio.setApellidos(apellidos);
         socio.setTelefono(telefono);
@@ -93,13 +139,10 @@ public class EdicionSocioService {
         }
         socioRepository.save(socio);
 
-        Usuario actor = auth == null || auth.getName() == null ? null
-                : usuarioRepository.findByEmailIgnoreCase(auth.getName()).orElse(null);
         SocioCambio cambio = new SocioCambio();
         cambio.setSocioId(socioId);
-        cambio.setActorId(actor != null ? actor.getId() : null);
-        cambio.setActorEmail(actor != null ? actor.getEmail()
-                : auth != null && auth.getName() != null ? auth.getName() : "desconocido");
+        cambio.setActorId(actorId);
+        cambio.setActorEmail(actorEmail);
         cambio.setCampos(String.join(", ", campos));
         cambioRepository.save(cambio);
 
