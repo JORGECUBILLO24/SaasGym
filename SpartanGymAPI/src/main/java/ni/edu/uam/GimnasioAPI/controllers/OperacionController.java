@@ -29,6 +29,7 @@ public class OperacionController {
     private final UsuarioRepository usuarioRepository;
     private final SocioRepository socioRepository;
     private final PersonalRepository personalRepository;
+    private final GimnasioRepository gimnasioRepository;
     private final PagoRepository pagoRepository;
     private final MembresiaSocioRepository membresiaRepository;
     private final AsistenciaRepository asistenciaRepository;
@@ -56,6 +57,8 @@ public class OperacionController {
                     ? socio.getTipoMembresiaSiguiente().getNombre() : null);
             data.put("sucursalId", socio.getSucursal() != null ? socio.getSucursal().getId() : null);
             data.put("sucursal", socio.getSucursal() != null ? socio.getSucursal().getNombre() : null);
+            gimnasioRepository.findById(socio.getGimnasioId())
+                    .ifPresent(gimnasio -> data.put("gimnasio", gimnasio.getNombreComercial()));
             data.put("tipo", "socio");
         });
         personalRepository.findById(usuario.getId()).ifPresent(personal -> {
@@ -65,6 +68,8 @@ public class OperacionController {
             data.put("especialidad", personal.getEspecialidad());
             data.put("sucursalId", personal.getSucursal() != null ? personal.getSucursal().getId() : null);
             data.put("sucursal", personal.getSucursal() != null ? personal.getSucursal().getNombre() : null);
+            gimnasioRepository.findById(personal.getGimnasioId())
+                    .ifPresent(gimnasio -> data.put("gimnasio", gimnasio.getNombreComercial()));
             data.put("tipo", "personal");
         });
         return ResponseEntity.ok(data);
