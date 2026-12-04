@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.ShoppingCart
@@ -82,6 +83,7 @@ import com.saasgym.app.network.EjercicioRutinaResponse
 import com.saasgym.app.network.TipoMembresiaResponse
 import com.saasgym.app.network.MarcarEjercicioRequest
 import com.saasgym.app.network.PagoSocioResponse
+import com.saasgym.app.network.NotificacionResponse
 import com.saasgym.app.network.PerfilActualResponse
 import com.saasgym.app.network.ProductoCatalogoResponse
 import com.saasgym.app.network.RegistroProgresoRequest
@@ -219,9 +221,11 @@ fun PantallaUsuario(
     var dashboard by remember { mutableStateOf<DashboardResponse?>(null) }
     var perfilActual by remember { mutableStateOf<PerfilActualResponse?>(null) }
     var pagos by remember { mutableStateOf<List<PagoSocioResponse>>(emptyList()) }
+    var notificaciones by remember { mutableStateOf<List<NotificacionResponse>>(emptyList()) }
     var productos by remember { mutableStateOf<List<ProductoCatalogoResponse>>(emptyList()) }
     var progreso by remember { mutableStateOf<List<ControlBiometricoResponse>>(emptyList()) }
     var tiposMembresia by remember { mutableStateOf<List<TipoMembresiaResponse>>(emptyList()) }
+    var errorMarcarAviso by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableStateOf(0) }
     var cargando by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -293,6 +297,7 @@ fun PantallaUsuario(
             rutinas.clear(); rutinas.addAll(it.mapIndexed { i, rutina -> rutina.toRutinaSocio(i) })
         }
         cargar("Pagos", { RetrofitClient.apiService.obtenerPagosSocio(socioId) }) { pagos = it }
+        cargar("Avisos", { RetrofitClient.apiService.obtenerNotificaciones() }) { notificaciones = it }
         cargar("Productos", { RetrofitClient.apiService.listarProductosCatalogo() }) { productos = it }
         cargar("Progreso", { RetrofitClient.apiService.obtenerProgresoSocio(socioId) }) { progreso = it }
         cargar("Membresías", { RetrofitClient.apiService.listarTiposMembresia() }) { tiposMembresia = it }
@@ -304,6 +309,20 @@ fun PantallaUsuario(
     }
 
     LaunchedEffect(seccionActual) {
+        if (seccionActual == 4) {
+            try {
+                val response = RetrofitClient.apiService.obtenerNotificaciones()
+                val body = response.body()
+                if (response.isSuccessful && body != null) {
+                    notificaciones = body
+                    erroresCarga.remove("Avisos")
+                } else {
+                    erroresCarga["Avisos"] = "Error HTTP ${response.code()}"
+                }
+            } catch (e: Exception) {
+                erroresCarga["Avisos"] = e.message ?: "Sin conexión"
+            }
+        }
         if (seccionActual == 2) {
             while (true) {
                 try {
@@ -333,6 +352,7 @@ fun PantallaUsuario(
         bottomBar = {
             BarraNavegacion(
                 seleccionado = seccionActual,
+                avisosNoLeidos = contarAvisosNoLeidos(notificaciones),
                 onSeleccionar = { seccionActual = it; subPantalla = "" }
             )
         }
@@ -471,7 +491,45 @@ fun PantallaUsuario(
                             onRenovar = { subPantalla = "renovar_membresia" }
                         )
                         3 -> TabQrAsistencia(appConfig = appConfig)
-                        4 -> TabPerfilCredencial(
+                        4 -> TabAvisos(
+                            avisos = notificaciones,
+                            error = erroresCarga["Avisos"],
+                            mensajeAccion = errorMarcarAviso,
+                            onReintentar = {
+                                scope.launch {
+                                    try {
+                                        val response = RetrofitClient.apiService.obtenerNotificaciones()
+                                        val body = response.body()
+                                        if (!response.isSuccessful || body == null) {
+                                            throw java.io.IOException("Error HTTP ${response.code()}")
+                                        }
+                                        notificaciones = body
+                                        erroresCarga.remove("Avisos")
+                                    } catch (e: Exception) {
+                                        erroresCarga["Avisos"] = e.message ?: "Sin conexión"
+                                    }
+                                }
+                            },
+                            onAbrir = { aviso ->
+                                if (aviso.leida == true) return@TabAvisos
+                                val id = aviso.id ?: return@TabAvisos
+                                scope.launch {
+                                    try {
+                                        val response = RetrofitClient.apiService.marcarNotificacionLeida(id)
+                                        if (!response.isSuccessful) {
+                                            throw java.io.IOException("Error HTTP ${response.code()}")
+                                        }
+                                        notificaciones = notificaciones.map {
+                                            if (it.id == id) it.copy(leida = true) else it
+                                        }
+                                        errorMarcarAviso = null
+                                    } catch (e: Exception) {
+                                        errorMarcarAviso = e.message ?: "No se pudo marcar el aviso como leído."
+                                    }
+                                }
+                            }
+                        )
+                        5 -> TabPerfilCredencial(
                             nombre = nombreMostrar,
                             correo = perfilActual?.email.apiValor(),
                             telefono = perfilActual?.telefono.apiValor(),
@@ -1999,12 +2057,17 @@ private fun decodificarQr(imageProxy: ImageProxy): String? {
 }
 
 @Composable
-private fun BarraNavegacion(seleccionado: Int, onSeleccionar: (Int) -> Unit) {
+internal fun BarraNavegacion(
+    seleccionado: Int,
+    avisosNoLeidos: Int,
+    onSeleccionar: (Int) -> Unit
+) {
     val tabs = listOf(
         SocioNavItem("Inicio", Icons.Rounded.Home),
         SocioNavItem("Rutina", Icons.Rounded.FitnessCenter),
         SocioNavItem("Pagos", Icons.Rounded.CreditCard),
         SocioNavItem("QR", Icons.Rounded.QrCodeScanner),
+        SocioNavItem("Avisos", Icons.Rounded.Notifications),
         SocioNavItem("Perfil", Icons.Rounded.Person)
     )
     Surface(
@@ -2021,11 +2084,25 @@ private fun BarraNavegacion(seleccionado: Int, onSeleccionar: (Int) -> Unit) {
                 selected = activo,
                 onClick = { onSeleccionar(i) },
                 icon = {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = item.label,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    if (item.label == "Avisos") {
+                        BadgedBox(
+                            badge = {
+                                if (avisosNoLeidos > 0) {
+                                    Badge {
+                                        Text(if (avisosNoLeidos > 99) "99+" else avisosNoLeidos.toString())
+                                    }
+                                }
+                            }
+                        ) {
+                            Icon(item.icon, contentDescription = item.label, modifier = Modifier.size(24.dp))
+                        }
+                    } else {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = item.label,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                 },
                 label = {
                     Text(
