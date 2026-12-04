@@ -43,4 +43,8 @@ public class Socio {
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "sucursal_id")
     private Sucursal sucursal;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tipo_membresia_siguiente_id")
+    private TipoMembresia tipoMembresiaSiguiente;
 }

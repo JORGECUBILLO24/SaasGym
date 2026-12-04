@@ -65,13 +65,21 @@ public class PagoService {
     public FacturaMembresiaResponse activarMembresiaPagada(Socio socio, TipoMembresia tipoMembresia,
                                                            String metodoPagoValidado, BigDecimal montoCobrado) {
 
-        // Se cierra la membresía activa anterior. saveAndFlush garantiza que el UPDATE
-        // (Activa -> Renovada) ocurra antes del INSERT de la nueva, respetando el índice único.
-        // Si se renueva antes de tiempo, los días que quedaban se suman al nuevo periodo.
         LocalDate hoy = LocalDate.now();
-        LocalDate baseVencimiento = hoy;
         Optional<MembresiaSocio> membresiaActiva = membresiaSocioRepository.findBySocioUsuarioIdAndEstado(socio.getUsuarioId(), "Activa");
-        if (membresiaActiva.isPresent()) {
+        if (membresiaSocioRepository.findFirstBySocioUsuarioIdAndEstado(socio.getUsuarioId(), "Programada").isPresent()) {
+            throw new ReglaNegocioException("Este socio ya tiene una renovación pagada programada.");
+        }
+
+        boolean esPlanSiguiente = socio.getTipoMembresiaSiguiente() != null
+                && socio.getTipoMembresiaSiguiente().getId().equals(tipoMembresia.getId());
+        MembresiaSocio actual = membresiaActiva.orElse(null);
+        boolean programar = esPlanSiguiente && actual != null
+                && actual.getFechaVencimiento() != null && !actual.getFechaVencimiento().isBefore(hoy);
+        LocalDate baseVencimiento = hoy;
+
+        if (actual != null && !programar) {
+            // Una renovación normal cierra la membresía activa y suma los días restantes.
             MembresiaSocio vieja = membresiaActiva.get();
             if (vieja.getFechaVencimiento() != null && vieja.getFechaVencimiento().isAfter(hoy)) {
                 baseVencimiento = vieja.getFechaVencimiento();
@@ -100,14 +108,21 @@ public class PagoService {
         nuevaMembresia.setSocio(socio);
         nuevaMembresia.setTipoMembresia(tipoMembresia);
         nuevaMembresia.setPago(pago);
-        nuevaMembresia.setFechaInicio(hoy);
-        nuevaMembresia.setFechaVencimiento(baseVencimiento.plusDays(tipoMembresia.getDuracionDias()));
-        nuevaMembresia.setEstado("Activa");
+        nuevaMembresia.setFechaInicio(programar ? actual.getFechaVencimiento().plusDays(1) : hoy);
+        nuevaMembresia.setFechaVencimiento(programar
+                ? actual.getFechaVencimiento().plusDays(tipoMembresia.getDuracionDias())
+                : baseVencimiento.plusDays(tipoMembresia.getDuracionDias()));
+        nuevaMembresia.setEstado(programar ? "Programada" : "Activa");
         MembresiaSocio guardada = membresiaSocioRepository.save(nuevaMembresia);
 
+        if (esPlanSiguiente) {
+            socio.setTipoMembresiaSiguiente(null);
+            socioRepository.save(socio);
+        }
+
         // Pagar reactiva a quien estaba inactivo por vencimiento, pero no levanta una suspensión
-        // puesta por administración.
-        if (!"Suspendido".equalsIgnoreCase(socio.getEstadoAcceso())) {
+        // puesta por administración. Un plan futuro no altera el acceso antes de su inicio.
+        if (!programar && !"Suspendido".equalsIgnoreCase(socio.getEstadoAcceso())) {
             socio.setEstadoAcceso("Activo");
             socioRepository.save(socio);
         }

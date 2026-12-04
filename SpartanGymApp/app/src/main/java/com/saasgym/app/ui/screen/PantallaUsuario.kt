@@ -85,6 +85,8 @@ import com.saasgym.app.network.MarcarEjercicioRequest
 import com.saasgym.app.network.PagoSocioResponse
 import com.saasgym.app.network.NotificacionResponse
 import com.saasgym.app.network.PerfilActualResponse
+import com.saasgym.app.network.PlanSiguienteRequest
+import com.saasgym.app.network.PlanSiguienteResponse
 import com.saasgym.app.network.ProductoCatalogoResponse
 import com.saasgym.app.network.RegistroProgresoRequest
 import com.saasgym.app.network.RetrofitClient
@@ -383,7 +385,18 @@ fun PantallaUsuario(
                     error != null -> PantallaError(error!!)
                     else -> when {
                     subPantalla == "membresia" -> DetalleMembresiaUsuario(
-                        dashboard = dashboard, plan = planActivo, onVolver = { subPantalla = "" }
+                        dashboard = dashboard,
+                        plan = planActivo,
+                        tipos = tiposMembresia,
+                        tipoMembresiaSiguienteId = perfilActual?.tipoMembresiaSiguienteId,
+                        tipoMembresiaSiguiente = perfilActual?.tipoMembresiaSiguiente,
+                        onPlanSiguienteActualizado = { actualizado ->
+                            perfilActual = perfilActual?.copy(
+                                tipoMembresiaSiguienteId = actualizado?.tipoMembresiaId,
+                                tipoMembresiaSiguiente = actualizado?.tipoMembresia
+                            )
+                        },
+                        onVolver = { subPantalla = "" }
                     )
                     subPantalla == "rutina_detalle" && rutinas.isNotEmpty() ->
                         DetalleRutinaUsuario(
@@ -964,8 +977,55 @@ private fun TabPerfil(
 
 // ─── Sub-pantallas ─────────────────────────────────────────────────────────
 @Composable
-private fun DetalleMembresiaUsuario(dashboard: DashboardResponse?, plan: TipoMembresiaResponse?, onVolver: () -> Unit) {
+private fun DetalleMembresiaUsuario(
+    dashboard: DashboardResponse?,
+    plan: TipoMembresiaResponse?,
+    tipos: List<TipoMembresiaResponse>,
+    tipoMembresiaSiguienteId: Int?,
+    tipoMembresiaSiguiente: String?,
+    onPlanSiguienteActualizado: (PlanSiguienteResponse?) -> Unit,
+    onVolver: () -> Unit
+) {
     val beneficios = plan?.beneficios.orEmpty().lines().map { it.trim() }.filter { it.isNotBlank() }
+    val scope = rememberCoroutineScope()
+    var menuPlanesAbierto by remember { mutableStateOf(false) }
+    var guardandoPlan by remember { mutableStateOf(false) }
+    var mensajePlan by remember { mutableStateOf<String?>(null) }
+    var errorPlan by remember { mutableStateOf(false) }
+    val planSiguienteNombre = tipoMembresiaSiguienteId?.let { id ->
+        tipos.firstOrNull { it.id == id }?.nombre
+    } ?: tipoMembresiaSiguiente
+
+    fun actualizarPlanSiguiente(id: Int?) {
+        scope.launch {
+            guardandoPlan = true
+            mensajePlan = null
+            errorPlan = false
+            try {
+                val respuesta = if (id == null) {
+                    RetrofitClient.apiService.cancelarMiPlanSiguiente()
+                } else {
+                    RetrofitClient.apiService.elegirMiPlanSiguiente(PlanSiguienteRequest(id))
+                }
+                val cuerpo = respuesta.body()
+                if (!respuesta.isSuccessful || cuerpo == null) {
+                    throw java.io.IOException(
+                        mensajeDeError(respuesta.errorBody()?.string())
+                            ?: "No se pudo guardar el plan (${respuesta.code()})."
+                    )
+                }
+                onPlanSiguienteActualizado(cuerpo)
+                mensajePlan = if (id == null) "Se canceló el plan para el próximo período."
+                else "Se guardó el plan para el próximo período."
+            } catch (e: Exception) {
+                mensajePlan = e.message ?: "No se pudo guardar el plan para el próximo período."
+                errorPlan = true
+            } finally {
+                guardandoPlan = false
+            }
+        }
+    }
+
     Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
         BotonVolver(onVolver)
         Spacer(Modifier.height(16.dp))
@@ -1014,6 +1074,61 @@ private fun DetalleMembresiaUsuario(dashboard: DashboardResponse?, plan: TipoMem
         Spacer(Modifier.height(16.dp))
         FilaDato("Entrenador", dashboard?.nombreEntrenador.apiValor())
         FilaDato("Rutina objetivo", dashboard?.objetivoRutina.apiValor())
+        Spacer(Modifier.height(20.dp))
+        Text("Plan para el próximo período", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Tu plan actual seguirá vigente hasta su vencimiento. El plan elegido se aplicará cuando pagues la próxima membresía.",
+            color = GrisTexto,
+            fontSize = 13.sp,
+            lineHeight = 19.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { menuPlanesAbierto = true },
+                enabled = !guardandoPlan && tipos.any { it.id != null },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    planSiguienteNombre ?: "Selecciona un plan",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            DropdownMenu(
+                expanded = menuPlanesAbierto,
+                onDismissRequest = { menuPlanesAbierto = false },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                tipos.forEach { tipo ->
+                    val tipoId = tipo.id ?: return@forEach
+                    DropdownMenuItem(
+                        text = { Text(tipo.nombre.orEmpty()) },
+                        onClick = {
+                            menuPlanesAbierto = false
+                            actualizarPlanSiguiente(tipoId)
+                        }
+                    )
+                }
+            }
+        }
+        if (tipos.none { it.id != null }) {
+            Text("No hay planes disponibles para elegir.", color = GrisTexto, fontSize = 13.sp)
+        }
+        if (tipoMembresiaSiguienteId != null) {
+            TextButton(
+                onClick = { actualizarPlanSiguiente(null) },
+                enabled = !guardandoPlan,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Cancelar elección")
+            }
+        }
+        mensajePlan?.let {
+            Text(it, color = if (errorPlan) MaterialTheme.colorScheme.error else Color(0xFF68D9A4))
+        }
     }
 }
 

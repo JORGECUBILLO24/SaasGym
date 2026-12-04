@@ -28,6 +28,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -148,9 +149,13 @@ public class TransferenciaService {
         solicitud.setRevisadoPor(actor.getEmail());
         solicitudRepository.save(solicitud);
 
+        String estadoMembresia = factura.getFechaInicio().isAfter(LocalDate.now())
+                ? " quedó programada para iniciar el " + factura.getFechaInicio()
+                : " está activa";
         notificar(solicitud, "Pago aprobado",
                 "Confirmamos tu transferencia (ref. " + solicitud.getReferencia() + "). Tu membresía "
-                        + solicitud.getTipoMembresia().getNombre() + " está activa hasta el " + factura.getFechaVencimiento() + ".");
+                        + solicitud.getTipoMembresia().getNombre() + estadoMembresia
+                        + " hasta el " + factura.getFechaVencimiento() + ".");
         log.info("{} aprobó la transferencia {} de {}", actor.getEmail(), solicitud.getReferencia(), solicitud.getSocio().getUsuario().getEmail());
         return factura;
     }
