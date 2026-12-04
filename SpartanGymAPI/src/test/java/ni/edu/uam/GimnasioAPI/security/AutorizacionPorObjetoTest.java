@@ -15,6 +15,7 @@ import ni.edu.uam.GimnasioAPI.repositories.UsuarioRepository;
 import ni.edu.uam.GimnasioAPI.services.AsistenciaService;
 import ni.edu.uam.GimnasioAPI.services.CatalogoService;
 import ni.edu.uam.GimnasioAPI.services.EdicionSocioService;
+import ni.edu.uam.GimnasioAPI.services.FichaSocioService;
 import ni.edu.uam.GimnasioAPI.services.SocioService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -65,6 +66,7 @@ class AutorizacionPorObjetoTest {
     @MockitoBean private PersonalRepository personalRepository;
     @MockitoBean private SocioRepository socioRepository;
     @MockitoBean private EdicionSocioService edicionSocioService;
+    @MockitoBean private FichaSocioService fichaSocioService;
     // marcarLeida es @Transactional: sin esto la prueba abriría una conexión real a PostgreSQL y
     // fallaría con 500 en cualquier entorno sin esa base (como la CI). Acá solo importa la autorización.
     @MockitoBean private PlatformTransactionManager transactionManager;
@@ -124,8 +126,18 @@ class AutorizacionPorObjetoTest {
 
     @Test
     @WithMockUser(username = "recepcion@ejemplo.com", roles = "RECEPCIONISTA")
-    void recepcion_puedeVerLasAsistenciasDeCualquierSocio() throws Exception {
+    void recepcion_veLasAsistenciasDeUnSocioDeSuSucursal() throws Exception {
+        personal("recepcion@ejemplo.com", "ROLE_RECEPCIONISTA", SUCURSAL_A);
+        socioEnSucursal(ID_OTRO_SOCIO, SUCURSAL_A);
         mockMvc.perform(get("/api/asistencias/socio/" + ID_OTRO_SOCIO)).andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(username = "recepcion@ejemplo.com", roles = "RECEPCIONISTA")
+    void recepcion_noVeLasAsistenciasDeUnSocioDeOtraSucursal() throws Exception {
+        personal("recepcion@ejemplo.com", "ROLE_RECEPCIONISTA", SUCURSAL_A);
+        socioEnSucursal(ID_OTRO_SOCIO, SUCURSAL_B);
+        mockMvc.perform(get("/api/asistencias/socio/" + ID_OTRO_SOCIO)).andExpect(status().isForbidden());
     }
 
     @Test
@@ -270,6 +282,44 @@ class AutorizacionPorObjetoTest {
     void socio_siPuedeConsultarElCatalogo() throws Exception {
         mockMvc.perform(get("/api/catalogo/ejercicios")).andExpect(status().isOk());
     }
+    // ---------------- HU-07: ficha del socio ----------------
+
+    @Test
+    @WithMockUser(username = "recepcion@ejemplo.com", roles = "RECEPCIONISTA")
+    void recepcion_veLaFichaDeUnSocioDeSuSucursal() throws Exception {
+        personal("recepcion@ejemplo.com", "ROLE_RECEPCIONISTA", SUCURSAL_A);
+        socioEnSucursal(ID_OTRO_SOCIO, SUCURSAL_A);
+        when(fichaSocioService.ficha(ID_OTRO_SOCIO)).thenReturn(new ni.edu.uam.GimnasioAPI.dto.FichaSocioResponse(
+                ni.edu.uam.GimnasioAPI.dto.SocioResponse.builder().id(ID_OTRO_SOCIO).nombres("Ana").build(),
+                null, List.of()));
+        mockMvc.perform(get("/api/socios/" + ID_OTRO_SOCIO + "/ficha"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.socio.nombres").value("Ana"))
+                .andExpect(jsonPath("$.ultimasAsistencias").isArray());
+    }
+
+    @Test
+    @WithMockUser(username = "recepcion@ejemplo.com", roles = "RECEPCIONISTA")
+    void recepcion_noVeLaFichaDeUnSocioDeOtraSucursal() throws Exception {
+        personal("recepcion@ejemplo.com", "ROLE_RECEPCIONISTA", SUCURSAL_A);
+        socioEnSucursal(ID_OTRO_SOCIO, SUCURSAL_B);
+        mockMvc.perform(get("/api/socios/" + ID_OTRO_SOCIO + "/ficha")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "socio@ejemplo.com", roles = "SOCIO")
+    void socio_noVeLaFichaDeOtroSocio() throws Exception {
+        mockMvc.perform(get("/api/socios/" + ID_OTRO_SOCIO + "/ficha")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "entrenador@ejemplo.com", roles = "ENTRENADOR")
+    void entrenador_noVeLaFichaDeRecepcion() throws Exception {
+        personal("entrenador@ejemplo.com", "ROLE_ENTRENADOR", SUCURSAL_A);
+        socioEnSucursal(ID_OTRO_SOCIO, SUCURSAL_A);
+        mockMvc.perform(get("/api/socios/" + ID_OTRO_SOCIO + "/ficha")).andExpect(status().isForbidden());
+    }
+
     // ---------------- HU-08: editar los datos de un socio ----------------
 
     private org.springframework.test.web.servlet.ResultActions editarOtroSocio() throws Exception {

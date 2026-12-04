@@ -12,6 +12,9 @@ import java.util.UUID;
 public interface AsistenciaRepository extends JpaRepository<Asistencia, UUID> {
     List<Asistencia> findBySocioUsuarioIdOrderByFechaHoraDesc(UUID socioId);
 
+    /** HU-07: las últimas visitas que muestra la ficha del socio. */
+    List<Asistencia> findTop10BySocioUsuarioIdOrderByFechaHoraDesc(UUID socioId);
+
     boolean existsByQrTokenHash(String qrTokenHash);
 
     Optional<Asistencia> findByQrTokenHash(String qrTokenHash);
