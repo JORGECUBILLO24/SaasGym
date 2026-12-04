@@ -165,7 +165,16 @@ public class PersonalService {
                 .orElseThrow(() -> new AccesoDenegadoException("Perfil de personal no encontrado"));
 
         if (request.getEmail() != null && !request.getEmail().isBlank()) {
-            usuario.setEmail(ValidacionCuenta.email(request.getEmail()));
+            String nuevoCorreo = ValidacionCuenta.email(request.getEmail());
+            if (!nuevoCorreo.equalsIgnoreCase(usuario.getEmail())) {
+                // El correo es el usuario de inicio de sesión en toda la plataforma.
+                if (tenantLookupService.correoUsuarioEnUso(nuevoCorreo)) {
+                    throw new ConflictoException("Ese correo ya lo usa otra cuenta.");
+                }
+                usuario.setEmail(nuevoCorreo);
+                // El JWT identifica a la persona por su correo: se cierran las sesiones del correo viejo.
+                usuario.cerrarSesionesAbiertas();
+            }
         }
         if (request.getNombres() != null && !request.getNombres().isBlank()) {
             personal.setNombres(request.getNombres().trim());

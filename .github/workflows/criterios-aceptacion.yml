@@ -65,7 +65,8 @@ jobs:
         # SucursalServiceTest: siempre hay una sucursal principal y no se puede borrar
         # FichaSocioServiceTest, AutorizacionPorObjetoTest: HU-07 CA1/CA2 (ficha con datos, membresía y asistencias; solo su sucursal)
         # DesbloqueoCuentaServiceTest, DesbloqueoCuentaIntegracionTest: HU-74 CA3 (administración desbloquea una cuenta bloqueada por intentos fallidos)
+        # PersonalServicePerfilCorreoTest: el personal no puede quedarse con el correo de otra cuenta y, si cambia el suyo, se cierran sus sesiones
         run: >-
           ./mvnw -B --no-transfer-progress test
-          -Dtest='CriteriosSprint2Test,SocioSucursalTest,AuthRegistroPrivacidadTest,AislamientoGimnasiosIntegracionTest,PersonalYSocioSprint2IntegracionTest,RegistroConGimnasioIntegracionTest,ClaveTemporalInterceptorTest,EdicionSocioServiceTest,EdicionSocioIntegracionTest,AutorizacionPorObjetoTest,AvisoCredencialesTest,NotificacionServiceTokenLogTest,SucursalServiceTest,FichaSocioServiceTest,DesbloqueoCuentaServiceTest,DesbloqueoCuentaIntegracionTest'
+          -Dtest='CriteriosSprint2Test,SocioSucursalTest,AuthRegistroPrivacidadTest,AislamientoGimnasiosIntegracionTest,PersonalYSocioSprint2IntegracionTest,RegistroConGimnasioIntegracionTest,ClaveTemporalInterceptorTest,EdicionSocioServiceTest,EdicionSocioIntegracionTest,AutorizacionPorObjetoTest,AvisoCredencialesTest,NotificacionServiceTokenLogTest,SucursalServiceTest,FichaSocioServiceTest,DesbloqueoCuentaServiceTest,DesbloqueoCuentaIntegracionTest,PersonalServicePerfilCorreoTest'
           -Dsurefire.failIfNoSpecifiedTests=false
