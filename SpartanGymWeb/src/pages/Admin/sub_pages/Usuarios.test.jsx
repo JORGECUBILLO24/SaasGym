@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   prepararImagen: vi.fn(),
   usuariosEnviarEnlace: vi.fn(),
   usuariosCambiarPassword: vi.fn(),
+  usuariosDesbloquear: vi.fn(),
   personalEliminar: vi.fn(),
   personalActualizarRol: vi.fn(),
   personalActualizarSucursal: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock('../../../services/api', () => ({
   usuariosApi: {
     enviarEnlacePassword: mocks.usuariosEnviarEnlace,
     cambiarPassword: mocks.usuariosCambiarPassword,
+    desbloquear: mocks.usuariosDesbloquear,
   },
 }));
 
@@ -60,5 +62,24 @@ describe('registro de foto del personal', () => {
       });
     });
     await screen.findByRole('button', { name: 'Cambiar foto del personal' });
+  });
+});
+
+describe('HU-74: desbloquear una cuenta', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.personalListar.mockResolvedValue([
+      { id: 'p1', nombres: 'Carla', apellidos: 'Ruiz', email: 'carla@ejemplo.com', rol: 'ROLE_RECEPCIONISTA', activo: true },
+    ]);
+    mocks.sucursalesListar.mockResolvedValue([{ id: 'sucursal-1', nombre: 'Central' }]);
+    mocks.usuariosDesbloquear.mockResolvedValue({});
+  });
+
+  it('el administrador levanta la espera y ve la confirmación', async () => {
+    render(<Usuarios />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Desbloquear la cuenta de Carla Ruiz' }));
+
+    await waitFor(() => expect(mocks.usuariosDesbloquear).toHaveBeenCalledWith('p1'));
+    expect(await screen.findByText('Carla Ruiz ya puede volver a iniciar sesión.')).toBeInTheDocument();
   });
 });

@@ -5,6 +5,7 @@ const RegistrarSocioadm = () => (
     subtitulo="Administracion"
     titulo="Registrar socio"
     descripcion="Crea socios desde el panel administrativo con una vista previa clara y lista para operar."
+    puedeDesbloquear
   />
 );
 
