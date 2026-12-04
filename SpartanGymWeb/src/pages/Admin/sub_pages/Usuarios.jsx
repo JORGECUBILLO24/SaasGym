@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { 
   User, Mail, Phone, Save, CheckCircle2, 
   Camera, ShieldAlert, Key, Briefcase, 
-  Dumbbell, Headset, Lock, Building2, AlertCircle, Trash2, Send, KeyRound, X
+  Dumbbell, Headset, Lock, Building2, AlertCircle, Trash2, Send, KeyRound, Unlock, X
 } from 'lucide-react';
 import { personalApi, sucursalesApi, usuariosApi } from '../../../services/api';
 import { prepararImagen } from '../../../utils/imagen';
@@ -220,6 +220,21 @@ const Usuarios = () => {
       setMensajeGestion({
         tipo: 'error',
         texto: error.message || 'No se pudo enviar el enlace de restablecimiento.',
+      });
+    }
+  };
+
+  const desbloquearCuenta = async (persona) => {
+    try {
+      await usuariosApi.desbloquear(persona.id);
+      setMensajeGestion({
+        tipo: 'exito',
+        texto: `${obtenerNombrePersonal(persona)} ya puede volver a iniciar sesión.`,
+      });
+    } catch (error) {
+      setMensajeGestion({
+        tipo: 'error',
+        texto: error.message || 'No se pudo desbloquear la cuenta.',
       });
     }
   };
@@ -611,6 +626,17 @@ const Usuarios = () => {
                       >
                         <KeyRound size={13} />
                         Cambiar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!persona.activo}
+                        onClick={() => desbloquearCuenta(persona)}
+                        className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-[10px] font-black uppercase text-emerald-300 transition-all hover:bg-emerald-600 hover:text-white disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-600"
+                        title="Quitar la espera por intentos fallidos de inicio de sesión"
+                        aria-label={`Desbloquear la cuenta de ${obtenerNombrePersonal(persona)}`}
+                      >
+                        <Unlock size={13} />
+                        Desbloquear
                       </button>
                       </div>
                     </td>
