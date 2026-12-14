@@ -21,6 +21,7 @@ import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 @Service
 @RequiredArgsConstructor
@@ -33,7 +34,7 @@ public class EjercicioCompletadoService {
 
     @Transactional(readOnly = true)
     public ProgresoSemana calcularProgreso(Rutina rutina) {
-        RangoSemana semana = RangoSemana.deLunesADomingo(LocalDate.now());
+        RangoSemana semana = RangoSemana.deLunesADomingo(FechaNegocio.hoy());
 
         Set<Long> completados = ejercicioCompletadoRepository
                 .findByRutinaIdAndFechaBetween(rutina.getId(), semana.inicio(), semana.fin())
@@ -67,7 +68,7 @@ public class EjercicioCompletadoService {
             throw new ReglaNegocioException("Ese ejercicio no pertenece a esta rutina.");
         }
 
-        LocalDate fecha = request.getFecha() != null ? request.getFecha() : LocalDate.now();
+        LocalDate fecha = request.getFecha() != null ? request.getFecha() : FechaNegocio.hoy();
 
         if (Boolean.TRUE.equals(request.getCompletado())) {
             if (!ejercicioCompletadoRepository.existsByRutinaIdAndEjercicioIdAndFecha(rutinaId, ejercicioId, fecha)) {

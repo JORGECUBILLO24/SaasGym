@@ -2,81 +2,80 @@ package ni.edu.uam.GimnasioAPI.schedulers;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import ni.edu.uam.GimnasioAPI.models.MembresiaSocio;
-import ni.edu.uam.GimnasioAPI.models.Socio;
-import ni.edu.uam.GimnasioAPI.repositories.MembresiaSocioRepository;
-import ni.edu.uam.GimnasioAPI.repositories.SocioRepository;
-import ni.edu.uam.GimnasioAPI.services.NotificacionService;
+import ni.edu.uam.GimnasioAPI.services.VencimientoMembresiaService;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
-@Slf4j // Para poder imprimir mensajes bonitos en la consola
+/**
+ * Pasa a "Vencida" las membresías cuyo último día ya terminó (hora del gimnasio) y bloquea el
+ * acceso del socio.
+ *
+ * Corre cada hora y también al arrancar la API. Antes corría solo a medianoche: en el plan free
+ * de Render el servicio se duerme sin tráfico, así que a esa hora casi nunca estaba despierto y
+ * las membresías quedaban "Activas" días después de vencer. Repetirlo es seguro: cada membresía
+ * se reclama con un UPDATE condicional, así que se procesa y se notifica una sola vez aunque
+ * corra en varias réplicas a la vez.
+ */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class MembresiaScheduler {
 
-    private final MembresiaSocioRepository membresiaRepository;
-    private final SocioRepository socioRepository;
-    private final NotificacionService notificacionService;
+    private final VencimientoMembresiaService vencimientoService;
 
-    // "0 0 0 * * *" significa: Todos los días a las 00:00 (Medianoche)
-    // Para hacer pruebas rápidas podrías usar @Scheduled(fixedRate = 60000) que corre cada 1 minuto
-    @Scheduled(cron = "0 0 0 * * *")
-    @Transactional
+    @Value("${app.membresias.revisar-al-arrancar:true}")
+    private boolean revisarAlArrancar = true;
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void alArrancar() {
+        if (revisarAlArrancar) {
+            verificarMembresiasVencidas();
+        }
+    }
+
+    @Scheduled(cron = "${app.membresias.revision-cron:0 5 * * * *}",
+            zone = "${APP_ZONA_HORARIA:" + FechaNegocio.ZONA_POR_DEFECTO + "}")
     public void verificarMembresiasVencidas() {
-        log.info("Iniciando revisión automática de membresías vencidas...");
+        LocalDate hoy = FechaNegocio.hoy();
+        List<UUID> pendientes;
+        try {
+            pendientes = vencimientoService.pendientes(hoy);
+        } catch (RuntimeException e) {
+            log.warn("No se pudo consultar las membresías vencidas: {}", e.getMessage());
+            return;
+        }
+        if (pendientes.isEmpty()) {
+            return;
+        }
 
-        // Buscamos las que están "Activas" pero su fecha de vencimiento es ANTES de hoy
-        List<MembresiaSocio> vencidas = membresiaRepository.findByEstadoAndFechaVencimientoBefore("Activa", LocalDate.now());
-
-        int contador = 0;
+        int vencidas = 0;
         int fallidas = 0;
-        for (MembresiaSocio membresia : vencidas) {
-            // Cada socio se procesa aislado: si uno falla (dato corrupto, lo que sea), el
-            // resto del lote de esa noche debe seguir igual. Antes una excepcion ac + su rollback
-            // dejaba a todos los que venian despues en la lista sin vencer, sin que quedara
-            // ningun rastro de que el proceso se corto a mitad de camino.
+        for (UUID id : pendientes) {
+            // Cada membresía en su propia transacción: si una falla, las demás siguen y
+            // las que ya se procesaron no se deshacen.
             try {
-                // 1. Vencemos la membresía
-                membresia.setEstado("Vencida");
-                membresiaRepository.save(membresia);
-
-                // 2. Le bloqueamos el torniquete al socio
-                Socio socio = membresia.getSocio();
-                // Una suspensión administrativa se mantiene aunque la membresía venza.
-                if (!"Suspendido".equalsIgnoreCase(socio.getEstadoAcceso())) {
-                    socio.setEstadoAcceso("Inactivo");
-                    socioRepository.save(socio);
+                if (vencimientoService.vencer(id, hoy)) {
+                    vencidas++;
                 }
-
-                contador++;
-                log.info("Membresía vencida para el socio: {} {}", socio.getNombres(), socio.getApellidos());
-
-                notificacionService.registrarNotificacion(
-                        socio.getUsuario(),
-                        "alerta",
-                        "Membresía vencida",
-                        "Tu membresía ha vencido. Acércate a recepción para renovarla."
-                );
-                notificacionService.enviarCorreoVencimiento(socio.getUsuario().getEmail(), socio.getNombres());
-            } catch (Exception e) {
+            } catch (RuntimeException e) {
                 fallidas++;
-                log.error("No se pudo vencer la membresía {} (socio {})",
-                        membresia.getId(),
-                        membresia.getSocio() != null ? membresia.getSocio().getUsuarioId() : null,
-                        e);
+                log.error("No se pudo vencer la membresía {}", id, e);
             }
         }
 
         if (fallidas > 0) {
-            log.warn("Revisión terminada con errores: {} actualizadas, {} fallidas de {} encontradas.",
-                    contador, fallidas, vencidas.size());
+            log.warn("Revisión de membresías terminada con errores: {} vencidas, {} fallidas de {} encontradas.",
+                    vencidas, fallidas, pendientes.size());
         } else {
-            log.info("Revisión terminada. Membresías actualizadas: {}", contador);
+            log.info("Revisión de membresías terminada: {} vencidas.", vencidas);
         }
     }
 }

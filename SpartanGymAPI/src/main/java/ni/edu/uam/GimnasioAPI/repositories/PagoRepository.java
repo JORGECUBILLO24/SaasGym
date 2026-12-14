@@ -26,4 +26,12 @@ public interface PagoRepository extends JpaRepository<Pago, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Pago p where p.id = :idPago")
     Optional<Pago> findByIdForUpdate(@Param("idPago") UUID idPago);
+
+    // --- Reportes: se cuentan y suman en la base, no cargando tablas completas en memoria ---
+    long countByEstado(String estado);
+
+    long countByEstadoAndSocio_Sucursal_Id(String estado, UUID sucursalId);
+
+    @Query("select coalesce(sum(p.monto), 0) from Pago p where p.estado = 'Confirmado' and p.socio.sucursal.id = :sucursalId")
+    BigDecimal sumMontoConfirmadoPorSucursal(@Param("sucursalId") UUID sucursalId);
 }

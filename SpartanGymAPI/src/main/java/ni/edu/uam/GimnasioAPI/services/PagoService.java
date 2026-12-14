@@ -26,6 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 @Service
 @RequiredArgsConstructor
@@ -68,7 +69,7 @@ public class PagoService {
         // Se cierra la membresía activa anterior. saveAndFlush garantiza que el UPDATE
         // (Activa -> Renovada) ocurra antes del INSERT de la nueva, respetando el índice único.
         // Si se renueva antes de tiempo, los días que quedaban se suman al nuevo periodo.
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = FechaNegocio.hoy();
         LocalDate baseVencimiento = hoy;
         Optional<MembresiaSocio> membresiaActiva = membresiaSocioRepository.findBySocioUsuarioIdAndEstado(socio.getUsuarioId(), "Activa");
         if (membresiaActiva.isPresent()) {

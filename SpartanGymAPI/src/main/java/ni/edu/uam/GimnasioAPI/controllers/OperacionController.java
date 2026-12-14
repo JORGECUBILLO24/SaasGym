@@ -18,6 +18,7 @@ import ni.edu.uam.GimnasioAPI.util.FotoPerfilValidator;
 import ni.edu.uam.GimnasioAPI.services.EjercicioCompletadoService;
 import ni.edu.uam.GimnasioAPI.services.RutinaResponseMapper;
 import ni.edu.uam.GimnasioAPI.security.AlcanceSucursal;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 @RestController
 @RequestMapping("/api/operacion")
@@ -77,7 +78,7 @@ public class OperacionController {
     @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> inicioRecepcion(Authentication auth) {
         Usuario actor = usuarioAutenticado(auth);
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = FechaNegocio.hoy();
         List<MembresiaSocio> vencimientos = membresiaRepository
                 .findByEstadoAndFechaVencimientoBetweenOrderByFechaVencimientoAsc("Activa", hoy, hoy.plusDays(15)).stream()
                 .filter(m -> visible(actor, m.getSocio())).toList();

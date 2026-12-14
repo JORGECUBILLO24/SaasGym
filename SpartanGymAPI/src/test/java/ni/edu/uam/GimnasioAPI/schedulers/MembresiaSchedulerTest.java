@@ -1,98 +1,71 @@
 package ni.edu.uam.GimnasioAPI.schedulers;
 
-import ni.edu.uam.GimnasioAPI.models.MembresiaSocio;
-import ni.edu.uam.GimnasioAPI.models.Socio;
-import ni.edu.uam.GimnasioAPI.models.Usuario;
-import ni.edu.uam.GimnasioAPI.repositories.MembresiaSocioRepository;
-import ni.edu.uam.GimnasioAPI.repositories.SocioRepository;
-import ni.edu.uam.GimnasioAPI.services.NotificacionService;
+import ni.edu.uam.GimnasioAPI.services.VencimientoMembresiaService;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class MembresiaSchedulerTest {
 
-    @Mock private MembresiaSocioRepository membresiaRepository;
-    @Mock private SocioRepository socioRepository;
-    @Mock private NotificacionService notificacionService;
+    @Mock private VencimientoMembresiaService vencimientoService;
 
     @InjectMocks
     private MembresiaScheduler scheduler;
 
-    private MembresiaSocio membresiaCon(Socio socio) {
-        MembresiaSocio membresia = new MembresiaSocio();
-        membresia.setId(UUID.randomUUID());
-        membresia.setSocio(socio);
-        membresia.setEstado("Activa");
-        return membresia;
-    }
-
-    private Socio socioValido(String nombre) {
-        Usuario usuario = new Usuario();
-        usuario.setEmail(nombre + "@ejemplo.com");
-
-        Socio socio = new Socio();
-        socio.setUsuarioId(UUID.randomUUID());
-        socio.setUsuario(usuario);
-        socio.setNombres(nombre);
-        socio.setApellidos("Apellido");
-        return socio;
+    @AfterEach
+    void restablecerReloj() {
+        FechaNegocio.restablecer();
     }
 
     @Test
-    void unSocioQueFalla_noImpideQueSeProcesenLosDemas() {
-        Socio socioRoto = socioValido("Roto");
-        Socio socioSano1 = socioValido("Sano1");
-        Socio socioSano2 = socioValido("Sano2");
-
-        MembresiaSocio membresiaRota = membresiaCon(socioRoto);
-        MembresiaSocio membresiaSana1 = membresiaCon(socioSano1);
-        MembresiaSocio membresiaSana2 = membresiaCon(socioSano2);
-
-        when(membresiaRepository.findByEstadoAndFechaVencimientoBefore(eq("Activa"), any(LocalDate.class)))
-                .thenReturn(List.of(membresiaRota, membresiaSana1, membresiaSana2));
-
-        // El socio "roto" simula un dato corrupto: falla justo al guardar su membresía.
-        when(membresiaRepository.save(membresiaRota)).thenThrow(new RuntimeException("fila corrupta"));
+    void unaMembresiaQueFalla_noImpideQueSeProcesenLasDemas() {
+        UUID rota = UUID.randomUUID();
+        UUID sana1 = UUID.randomUUID();
+        UUID sana2 = UUID.randomUUID();
+        when(vencimientoService.pendientes(any())).thenReturn(List.of(rota, sana1, sana2));
+        when(vencimientoService.vencer(eq(rota), any())).thenThrow(new RuntimeException("fila corrupta"));
+        when(vencimientoService.vencer(eq(sana1), any())).thenReturn(true);
+        when(vencimientoService.vencer(eq(sana2), any())).thenReturn(true);
 
         scheduler.verificarMembresiasVencidas();
 
-        // Los dos socios sanos, que venian DESPUES del roto en la lista, se procesaron igual.
-        verify(membresiaRepository).save(membresiaSana1);
-        verify(membresiaRepository).save(membresiaSana2);
-        verify(socioRepository).save(socioSano1);
-        verify(socioRepository).save(socioSano2);
-        verify(notificacionService).enviarCorreoVencimiento(socioSano1.getUsuario().getEmail(), "Sano1");
-        verify(notificacionService).enviarCorreoVencimiento(socioSano2.getUsuario().getEmail(), "Sano2");
-
-        // El socio roto nunca llego a bloquearsele el acceso, porque el guardado de su
-        // membresia fallo antes de esa linea.
-        verify(socioRepository, never()).save(socioRoto);
+        verify(vencimientoService).vencer(eq(sana1), any());
+        verify(vencimientoService).vencer(eq(sana2), any());
     }
 
     @Test
-    void todosLosSociosSanos_seProcesanNormalmente() {
-        Socio socio = socioValido("Ana");
-        MembresiaSocio membresia = membresiaCon(socio);
-
-        when(membresiaRepository.findByEstadoAndFechaVencimientoBefore(eq("Activa"), any(LocalDate.class)))
-                .thenReturn(List.of(membresia));
+    void siNoSePuedeConsultar_noRevientaElHiloDelScheduler() {
+        when(vencimientoService.pendientes(any())).thenThrow(new RuntimeException("base caída"));
 
         scheduler.verificarMembresiasVencidas();
 
-        assertEquals("Vencida", membresia.getEstado());
-        assertEquals("Inactivo", socio.getEstadoAcceso());
-        verify(notificacionService).enviarCorreoVencimiento(socio.getUsuario().getEmail(), "Ana");
+        verify(vencimientoService, never()).vencer(any(), any());
+    }
+
+    @Test
+    void usaElDiaDelGimnasio_noElDelServidor() {
+        // 14 dic 2026 a las 20:00 en Managua = 15 dic 02:00 UTC. Para el gimnasio sigue siendo
+        // el 14: una membresía que vence el 14 todavía no debe procesarse.
+        FechaNegocio.usarReloj(Clock.fixed(Instant.parse("2026-12-15T02:00:00Z"), ZoneId.of("America/Managua")));
+        when(vencimientoService.pendientes(any())).thenReturn(List.of());
+
+        scheduler.verificarMembresiasVencidas();
+
+        verify(vencimientoService).pendientes(LocalDate.of(2026, 12, 14));
     }
 }

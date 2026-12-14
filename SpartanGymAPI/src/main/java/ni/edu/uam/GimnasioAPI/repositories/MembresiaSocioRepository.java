@@ -1,7 +1,11 @@
 package ni.edu.uam.GimnasioAPI.repositories;
 
+import java.util.Collection;
 import ni.edu.uam.GimnasioAPI.models.MembresiaSocio;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
@@ -29,4 +33,25 @@ public interface MembresiaSocioRepository extends JpaRepository<MembresiaSocio, 
     Optional<MembresiaSocio> findFirstBySocioUsuarioIdAndEstado(UUID socioId, String estado);
 
     List<MembresiaSocio> findByEstadoAndFechaVencimientoBetweenOrderByFechaVencimientoAsc(String estado, LocalDate inicio, LocalDate fin);
+
+    /** IDs de las membresías que siguen Activas aunque su último día ya pasó. */
+    @Query("select m.id from MembresiaSocio m where m.estado = 'Activa' and m.fechaVencimiento < :hoy")
+    List<UUID> idsActivasVencidasAntesDe(@Param("hoy") LocalDate hoy);
+
+    /**
+     * Pasa a Vencida solo si todavía está Activa y vencida. Devuelve 1 si esta llamada la venció y
+     * 0 si ya no aplicaba (otra réplica la procesó, o el socio renovó entre la consulta y ahora).
+     * Así el aviso al socio sale una sola vez aunque el proceso corra varias veces.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update MembresiaSocio m set m.estado = 'Vencida' "
+            + "where m.id = :id and m.estado = 'Activa' and m.fechaVencimiento < :hoy")
+    int marcarVencida(@Param("id") UUID id, @Param("hoy") LocalDate hoy);
+
+    // --- Reportes: se cuentan y suman en la base, no cargando tablas completas en memoria ---
+    long countByEstadoAndSocio_Sucursal_Id(String estado, UUID sucursalId);
+
+    long countByEstadoIn(Collection<String> estados);
+
+    long countByEstadoInAndSocio_Sucursal_Id(Collection<String> estados, UUID sucursalId);
 }

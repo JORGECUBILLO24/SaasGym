@@ -31,4 +31,13 @@ public interface VentaProductoRepository extends JpaRepository<VentaProducto, UU
             + "or (v.fechaExpiracion is null and v.fechaCreacion < :limiteSinFecha))")
     List<UUID> idsPedidosVencidos(@Param("ahora") LocalDateTime ahora,
                                   @Param("limiteSinFecha") LocalDateTime limiteSinFecha);
+
+    // --- Reportes: se cuentan y suman en la base, no cargando tablas completas en memoria ---
+    long countByEstadoIgnoreCase(String estado);
+
+    long countByEstadoIgnoreCaseAndSucursal_Id(String estado, UUID sucursalId);
+
+    List<VentaProducto> findTop12ByEstadoIgnoreCaseOrderByFechaCreacionDesc(String estado);
+
+    List<VentaProducto> findTop12ByEstadoIgnoreCaseAndSucursal_IdOrderByFechaCreacionDesc(String estado, UUID sucursalId);
 }

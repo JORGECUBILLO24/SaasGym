@@ -8,4 +8,7 @@ import java.util.UUID;
 
 @Repository
 public interface SocioRepository extends JpaRepository<Socio, UUID> {
+
+    // --- Reportes: se cuentan y suman en la base, no cargando tablas completas en memoria ---
+    long countBySucursal_Id(UUID sucursalId);
 }
