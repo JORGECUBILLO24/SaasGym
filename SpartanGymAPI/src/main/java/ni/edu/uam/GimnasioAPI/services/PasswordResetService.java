@@ -39,6 +39,8 @@ import java.util.UUID;
 public class PasswordResetService {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final String ENLACE_NO_VALIDO =
+            "El enlace de restablecimiento no es válido o ya fue usado. Solicita uno nuevo.";
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordResetTokenRepository tokenRepository;
@@ -47,6 +49,7 @@ public class PasswordResetService {
     private final PasswordEncoder passwordEncoder;
     private final NotificacionService notificacionService;
     private final AlcanceSucursal alcanceSucursal;
+    private final ni.edu.uam.GimnasioAPI.repositories.GimnasioRepository gimnasioRepository;
 
     @Value("${app.web.reset-password-url:http://localhost:5173/restablecer-contrasena}")
     private String resetPasswordUrl;
@@ -77,15 +80,26 @@ public class PasswordResetService {
         validarPassword(nuevaPassword);
         PasswordResetToken token = tokenRepository.findByTokenHashForUpdate(hashToken(tokenPlano))
                 .filter(encontrado -> !Boolean.TRUE.equals(encontrado.getUsado()))
-                .orElseThrow(() -> new ReglaNegocioException("El enlace de restablecimiento no es valido o ya fue usado"));
+                .orElseThrow(() -> new ReglaNegocioException(ENLACE_NO_VALIDO));
 
         if (token.getFechaExpiracion().isBefore(LocalDateTime.now())) {
             token.setUsado(true);
             tokenRepository.save(token);
-            throw new ReglaNegocioException("El enlace de restablecimiento expiro. Solicita uno nuevo.");
+            throw new ReglaNegocioException("El enlace de restablecimiento expiró. Solicita uno nuevo.");
         }
 
         Usuario usuario = token.getUsuario();
+        // La cuenta cambió de contraseña o de correo después de emitir el enlace (esos cambios
+        // suben auth_version), o fue desactivada: el enlace ya no sirve. Sin esto, quien tuviera
+        // el buzón anterior podía quedarse con la cuenta después de un cambio de correo.
+        boolean cuentaCambio = token.getAuthVersion() != null
+                && !java.util.Objects.equals(token.getAuthVersion(), usuario.getAuthVersion());
+        if (cuentaCambio || !Boolean.TRUE.equals(usuario.getActivo())) {
+            token.setUsado(true);
+            tokenRepository.save(token);
+            log.info("Enlace de restablecimiento rechazado para {}: la cuenta cambió o está inactiva", usuario.getEmail());
+            throw new ReglaNegocioException(ENLACE_NO_VALIDO);
+        }
         usuario.setPasswordHash(passwordEncoder.encode(nuevaPassword));
         // La eligió el propio usuario con el enlace de su correo: ya no es temporal.
         usuario.setDebeCambiarPassword(false);
@@ -131,11 +145,12 @@ public class PasswordResetService {
         PasswordResetToken token = new PasswordResetToken();
         token.setUsuario(usuario);
         token.setTokenHash(hashToken(tokenPlano));
+        token.setAuthVersion(usuario.getAuthVersion());
         token.setFechaExpiracion(LocalDateTime.now().plusMinutes(expirationMinutes));
         tokenRepository.save(token);
         log.info("Enlace de restablecimiento emitido para {} (vence en {} min)", usuario.getEmail(), expirationMinutes);
 
-        String enlace = construirEnlace(tokenPlano);
+        String enlace = construirEnlace(tokenPlano, slugDelGimnasio(usuario));
         notificacionService.enviarCorreoRecuperacionPassword(
                 usuario.getGimnasioId(),
                 usuario.getEmail(),
@@ -172,9 +187,27 @@ public class PasswordResetService {
         }
     }
 
-    private String construirEnlace(String tokenPlano) {
+    /**
+     * El enlace lleva el gimnasio: el token se busca dentro de su gimnasio y la web, abierta desde
+     * el correo en otro navegador, no sabe cuál es. Sin esto un socio de cualquier gimnasio que no
+     * fuera el predeterminado recibía "enlace no válido".
+     */
+    String construirEnlace(String tokenPlano, String slugGimnasio) {
         String separador = resetPasswordUrl.contains("?") ? "&" : "?";
-        return resetPasswordUrl + separador + "token=" + URLEncoder.encode(tokenPlano, StandardCharsets.UTF_8);
+        String enlace = resetPasswordUrl + separador + "token=" + URLEncoder.encode(tokenPlano, StandardCharsets.UTF_8);
+        if (slugGimnasio != null && !slugGimnasio.isBlank()) {
+            enlace += "&gimnasio=" + URLEncoder.encode(slugGimnasio.trim(), StandardCharsets.UTF_8);
+        }
+        return enlace;
+    }
+
+    private String slugDelGimnasio(Usuario usuario) {
+        if (usuario.getGimnasioId() == null) {
+            return null;
+        }
+        return gimnasioRepository.findById(usuario.getGimnasioId())
+                .map(ni.edu.uam.GimnasioAPI.models.Gimnasio::getSlug)
+                .orElse(null);
     }
 
     private Usuario usuarioAutenticado(Authentication auth) {

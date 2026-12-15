@@ -101,6 +101,10 @@ public class AuthService {
 
     public AuthResponse login(LoginRequest request) {
         String email = ValidacionCuenta.email(request.getEmail());
+        if (!ValidacionCuenta.passwordProcesable(request.getPassword())) {
+            // BCrypt no procesa más de 72 bytes: nunca puede coincidir. Cuenta como intento fallido.
+            throw new org.springframework.security.authentication.BadCredentialsException("Contraseña fuera de rango");
+        }
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(email, request.getPassword())
         );
@@ -140,7 +144,8 @@ public class AuthService {
     public AuthResponse cambiarPasswordPropia(String email, String passwordActual, String passwordNueva) {
         Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new NoAutenticadoException("Inicia sesión de nuevo."));
-        if (passwordActual == null || !passwordEncoder.matches(passwordActual, usuario.getPasswordHash())) {
+        if (!ValidacionCuenta.passwordProcesable(passwordActual)
+                || !passwordEncoder.matches(passwordActual, usuario.getPasswordHash())) {
             throw new ReglaNegocioException("La contraseña actual no es correcta.");
         }
         String nueva = ValidacionCuenta.password(passwordNueva);

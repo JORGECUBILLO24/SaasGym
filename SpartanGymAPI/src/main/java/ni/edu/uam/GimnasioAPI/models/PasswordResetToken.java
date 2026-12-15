@@ -30,6 +30,10 @@ public class PasswordResetToken {
     @Column(nullable = false)
     private Boolean usado = false;
 
+    /** usuarios.auth_version al emitir el enlace: si cambió desde entonces, el enlace ya no sirve. */
+    @Column(name = "auth_version", updatable = false)
+    private Integer authVersion;
+
     @Column(name = "fecha_creacion", updatable = false)
     private LocalDateTime fechaCreacion = LocalDateTime.now();
 }

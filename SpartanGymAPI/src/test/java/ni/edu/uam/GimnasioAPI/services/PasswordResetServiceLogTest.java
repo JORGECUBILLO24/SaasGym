@@ -50,6 +50,7 @@ class PasswordResetServiceLogTest {
     @Mock private PersonalRepository personalRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private NotificacionService notificacionService;
+    @Mock private ni.edu.uam.GimnasioAPI.repositories.GimnasioRepository gimnasioRepository;
 
     @InjectMocks
     private PasswordResetService servicio;
@@ -92,7 +93,7 @@ class PasswordResetServiceLogTest {
         verify(notificacionService).enviarCorreoRecuperacionPassword(
                 eq(usuario.getGimnasioId()), eq("socio@ejemplo.com"), anyString(), enlace.capture(), anyLong()
         );
-        String token = enlace.getValue().substring(enlace.getValue().indexOf("token=") + "token=".length());
+        String token = enlace.getValue().replaceAll(".*token=([^&]+).*", "$1");
 
         assertTrue(lineas().stream().anyMatch(l -> l.contains("Enlace de restablecimiento emitido para socio@ejemplo.com")),
                 "el paso exitoso tiene que quedar registrado: " + lineas());

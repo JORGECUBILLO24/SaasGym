@@ -18,7 +18,9 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     @Override
     @Nonnull
     public UserDetails loadUserByUsername(@Nonnull String email) throws UsernameNotFoundException {
-        Usuario usuario = usuarioRepository.findByEmail(email)
+        // Sin distinguir mayúsculas: el login normaliza a minúsculas y una cuenta antigua guardada
+        // con mayúsculas ("Ana@Correo.com") no podía entrar aunque la contraseña fuera correcta.
+        Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado con email: " + email));
 
         return new UserDetailsImpl(usuario);
