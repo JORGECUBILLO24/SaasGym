@@ -119,6 +119,7 @@ export const CampoPassword = ({ id, label, value, onChange, placeholder, minLeng
         <input
           id={id}
           type={mostrar ? 'text' : 'password'}
+          autoComplete="new-password"
           minLength={minLength}
           required
           value={value}
