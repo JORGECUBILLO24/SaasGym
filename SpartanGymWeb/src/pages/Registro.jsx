@@ -289,6 +289,14 @@ const Registro = () => {
   );
 };
 
+const AUTOCOMPLETADO_REGISTRO = {
+  nombres: 'given-name',
+  apellidos: 'family-name',
+  email: 'email',
+  telefono: 'tel',
+  password: 'new-password',
+};
+
 const CampoRegistro = ({
   icon: Icon,
   label,
@@ -299,9 +307,12 @@ const CampoRegistro = ({
   type = 'text',
   required = false,
   minLength,
+  autoComplete,
 }) => {
   const [mostrar, setMostrar] = useState(false);
   const esPassword = type === 'password';
+  // Ayuda a los gestores de contraseñas y al autocompletado del navegador: una cuenta nueva.
+  const autocompletar = autoComplete ?? AUTOCOMPLETADO_REGISTRO[name] ?? (esPassword ? 'new-password' : undefined);
   const tipoInput = esPassword ? (mostrar ? 'text' : 'password') : type;
 
   return (
@@ -318,6 +329,7 @@ const CampoRegistro = ({
           onChange={onChange}
           required={required}
           minLength={minLength}
+          autoComplete={autocompletar}
           type={tipoInput}
           className={`w-full rounded-2xl border border-white/10 bg-[#121111] py-3 pl-11 ${
             esPassword ? 'pr-11' : 'pr-4'
