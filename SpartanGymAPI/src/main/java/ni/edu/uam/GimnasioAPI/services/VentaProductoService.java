@@ -599,7 +599,7 @@ public class VentaProductoService {
                 ? BigDecimal.ONE
                 : request.getTipoCambio();
         if (tipoCambio == null || tipoCambio.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new ReglaNegocioException("Ingresa un tipo de cambio valido para pago en efectivo");
+            throw new ReglaNegocioException("Ingresa un tipo de cambio válido para pago en efectivo");
         }
 
         BigDecimal montoConvertido = montoRecibido.multiply(tipoCambio).setScale(2, RoundingMode.HALF_UP);

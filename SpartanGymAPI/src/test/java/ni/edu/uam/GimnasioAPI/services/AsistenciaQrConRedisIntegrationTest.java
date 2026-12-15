@@ -144,7 +144,7 @@ class AsistenciaQrConRedisIntegrationTest {
         String token = firmarTokenWeb(sessionId, Instant.now().getEpochSecond() + 120);
 
         assertThatThrownBy(() -> servicio.registrarEntradaQrWeb(request(token), "socio@ejemplo.com"))
-                .isInstanceOf(ReglaNegocioException.class).hasMessageContaining("sesion no encontrada");
+                .isInstanceOf(ReglaNegocioException.class).hasMessageContaining("sesión no encontrada");
         assertThat(servicio.consultarEstadoQrValidacion(sessionId, "recepcion@ejemplo.com").getEstado()).isEqualTo("Expirado");
     }
 
@@ -179,7 +179,7 @@ class AsistenciaQrConRedisIntegrationTest {
         String tokenDistinto = firmarTokenWeb(UUID.fromString(partes[1]), Instant.now().getEpochSecond() + 120);
 
         assertThatThrownBy(() -> servicio.registrarEntradaQrWeb(request(tokenDistinto), "socio@ejemplo.com"))
-                .isInstanceOf(ReglaNegocioException.class).hasMessageContaining("sesion no coincide");
+                .isInstanceOf(ReglaNegocioException.class).hasMessageContaining("sesión no coincide");
     }
 
     // --- utilidades: replican el formato del token web: PREFIJO|sessionId|nonce|expira|firma ---

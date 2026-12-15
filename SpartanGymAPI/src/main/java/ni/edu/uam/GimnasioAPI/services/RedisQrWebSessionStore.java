@@ -45,7 +45,7 @@ public class RedisQrWebSessionStore implements QrWebSessionStore {
         // en vez de "no encontrada" (mismo comportamiento que el almacen en memoria).
         Duration ttl = Duration.between(Instant.now(), expira.plus(retencion));
         if (ttl.isNegative() || ttl.isZero()) {
-            throw new IllegalArgumentException("La sesion QR ya vencio");
+            throw new IllegalArgumentException("La sesión QR ya venció");
         }
         // Formato: hashToken|creador|expiraMillis (creador vacio si no se conoce).
         String valor = tokenHash + "|" + (creador == null ? "" : creador) + "|" + expira.toEpochMilli();

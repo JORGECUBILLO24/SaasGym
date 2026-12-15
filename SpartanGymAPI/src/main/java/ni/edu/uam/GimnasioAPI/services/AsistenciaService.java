@@ -152,7 +152,7 @@ public class AsistenciaService {
         }
 
         Socio socio = socioRepository.findById(payload.socioId())
-                .orElseThrow(() -> new ReglaNegocioException("QR invalido: socio no encontrado."));
+                .orElseThrow(() -> new ReglaNegocioException("QR inválido: socio no encontrado."));
 
         try {
             Asistencia asistencia = registrarAsistencia(socio, payload.tokenHash());
@@ -171,18 +171,18 @@ public class AsistenciaService {
         QrWebSessionStore.Session sesion = buscarSesionQrWeb(payload.sessionId());
 
         if (!sesion.tokenHash().equals(payload.tokenHash())) {
-            throw new ReglaNegocioException("QR invalido: sesion no coincide con el token.");
+            throw new ReglaNegocioException("QR inválido: sesión no coincide con el token.");
         }
 
         if (asistenciaRepository.existsByQrTokenHash(payload.tokenHash())) {
-            throw new ConflictoException("QR ya utilizado. Solicita a recepcion generar uno nuevo.");
+            throw new ConflictoException("QR ya utilizado. Solicita a recepción que genere uno nuevo.");
         }
 
         try {
             Asistencia asistencia = registrarAsistencia(socio, payload.tokenHash());
             return construirRespuestaValidacion(asistencia, socio, "Asistencia validada.", payload.sessionId());
         } catch (DataIntegrityViolationException e) {
-            throw new ConflictoException("QR ya utilizado. Solicita a recepcion generar uno nuevo.");
+            throw new ConflictoException("QR ya utilizado. Solicita a recepción que genere uno nuevo.");
         }
     }
 
@@ -203,7 +203,7 @@ public class AsistenciaService {
             return sesionNoEncontrada(payload.sessionId());
         }
         if (!sesion.tokenHash().equals(payload.tokenHash())) {
-            throw new ReglaNegocioException("QR invalido: sesion no coincide con el token.");
+            throw new ReglaNegocioException("QR inválido: sesión no coincide con el token.");
         }
         exigirCreador(sesion, emailUsuario);
 
@@ -225,7 +225,7 @@ public class AsistenciaService {
         return AsistenciaQrValidationResponse.builder()
                 .sessionId(sessionId)
                 .estado("Expirado")
-                .mensaje("QR expirado o sesion no encontrada. Genera uno nuevo.")
+                .mensaje("QR expirado o sesión no encontrada. Genera uno nuevo.")
                 .build();
     }
 
@@ -365,7 +365,7 @@ public class AsistenciaService {
         try {
             socioId = UUID.fromString(partes[1]);
         } catch (IllegalArgumentException e) {
-            throw new ReglaNegocioException("QR invalido: socio incorrecto.");
+            throw new ReglaNegocioException("QR inválido: socio incorrecto.");
         }
 
         validarFirmaYExpiracion(partes[1] + "|" + partes[2] + "|" + partes[3], partes[3], partes[4], true);
@@ -379,7 +379,7 @@ public class AsistenciaService {
         try {
             sessionId = UUID.fromString(partes[1]);
         } catch (IllegalArgumentException e) {
-            throw new ReglaNegocioException("QR invalido: sesion incorrecta.");
+            throw new ReglaNegocioException("QR inválido: sesión incorrecta.");
         }
 
         boolean expirado = validarFirmaYExpiracion(
@@ -393,7 +393,7 @@ public class AsistenciaService {
 
     private String[] validarEstructuraToken(String token, String prefijoEsperado) {
         if (token == null || token.isBlank()) {
-            throw new ReglaNegocioException("QR invalido: no se recibio token.");
+            throw new ReglaNegocioException("QR inválido: no se recibió el código.");
         }
 
         // El limite -1 conserva los campos vacios del final: con split("\\|") a secas, "T|" o
@@ -401,11 +401,11 @@ public class AsistenciaService {
         // podia volver a usar agregandole separadores al final.
         String[] partes = token.split("\\|", -1);
         if (partes.length != 5 || !prefijoEsperado.equals(partes[0])) {
-            throw new ReglaNegocioException("QR invalido para este gimnasio.");
+            throw new ReglaNegocioException("QR inválido para este gimnasio.");
         }
         for (String parte : partes) {
             if (parte.isEmpty() || !parte.equals(parte.strip())) {
-                throw new ReglaNegocioException("QR invalido para este gimnasio.");
+                throw new ReglaNegocioException("QR inválido para este gimnasio.");
             }
         }
         return partes;
@@ -414,14 +414,14 @@ public class AsistenciaService {
     private boolean validarFirmaYExpiracion(String datos, String expiraTexto, String firmaRecibida, boolean rechazarExpirado) {
         String firmaEsperada = firmar(datos);
         if (!MessageDigest.isEqual(firmaEsperada.getBytes(StandardCharsets.UTF_8), firmaRecibida.getBytes(StandardCharsets.UTF_8))) {
-            throw new ReglaNegocioException("QR invalido o alterado.");
+            throw new ReglaNegocioException("QR inválido o alterado.");
         }
 
         long expiraEpoch;
         try {
             expiraEpoch = Long.parseLong(expiraTexto);
         } catch (NumberFormatException e) {
-            throw new ReglaNegocioException("QR invalido: expiracion incorrecta.");
+            throw new ReglaNegocioException("QR inválido: expiración incorrecta.");
         }
 
         boolean expirado = Instant.now().getEpochSecond() > expiraEpoch;
@@ -435,7 +435,7 @@ public class AsistenciaService {
         QrWebSessionStore.Session sesion = sesionesQrWeb.buscar(sessionId).orElse(null);
 
         if (sesion == null) {
-            throw new ReglaNegocioException("QR expirado o sesion no encontrada. Genera uno nuevo.");
+            throw new ReglaNegocioException("QR expirado o sesión no encontrada. Genera uno nuevo.");
         }
 
         if (sesion.expirado()) {
