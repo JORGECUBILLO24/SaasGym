@@ -116,13 +116,14 @@ import java.util.concurrent.atomic.AtomicReference
 // ─── Colores del sistema ────────────────────────────────────────────────────
 private val Rojo = Color(0xFFE10613)
 private val RojoOscuro = Color(0xFF340609)
-private val Negro = Color(0xFF0A0A0A)
-private val SuperficieOscura = Color(0xFF111111)
-private val Superficie = Color(0xFF181818)
-private val BordeSutil = Color(0xFF242424)
-private val GrisTexto = Color(0xFF8A8A8A)
-internal val VerdeEstado = Color(0xFF22C55E)
-private val AmbarEstado = Color(0xFFF5A524)
+// La paleta vive en ComponentesMovil (PaletaMovil), compartida con la pantalla del entrenador.
+private val Negro = PaletaMovil.Fondo
+private val SuperficieOscura = PaletaMovil.TarjetaOscura
+private val Superficie = PaletaMovil.Campo
+private val BordeSutil = PaletaMovil.Borde
+private val GrisTexto = PaletaMovil.TextoSecundario
+internal val VerdeEstado = PaletaMovil.Verde
+private val AmbarEstado = PaletaMovil.Ambar
 
 // ─── Modelos internos ──────────────────────────────────────────────────────
 private data class EjercicioSocio(
@@ -148,10 +149,6 @@ private data class RutinaSocio(
     val imagenUrl: String? = null
 )
 
-private data class SocioNavItem(
-    val label: String,
-    val icon: ImageVector
-)
 
 private fun EjercicioRutinaResponse.detalleTexto(): String {
     val partes = if (tipoEjercicio == "Cardio") {
@@ -412,9 +409,16 @@ fun PantallaUsuario(
     Scaffold(
         containerColor = Negro,
         bottomBar = {
-            BarraNavegacion(
+            BarraInferior(
+                items = listOf(
+                    ItemNavegacion("Inicio", Icons.Rounded.Home),
+                    ItemNavegacion("Rutina", Icons.Rounded.FitnessCenter),
+                    ItemNavegacion("Pagos", Icons.Rounded.CreditCard),
+                    ItemNavegacion("QR", Icons.Rounded.QrCodeScanner),
+                    ItemNavegacion("Avisos", Icons.Rounded.Notifications, aviso = contarAvisosNoLeidos(notificaciones)),
+                    ItemNavegacion("Perfil", Icons.Rounded.Person)
+                ),
                 seleccionado = seccionActual,
-                avisosNoLeidos = contarAvisosNoLeidos(notificaciones),
                 onSeleccionar = { seccionActual = it; subPantalla = "" }
             )
         }
@@ -438,7 +442,7 @@ fun PantallaUsuario(
                     )
                 }
                 when {
-                    !cargadoUnaVez -> PantallaCargando(appConfig.nombreVisibleApp())
+                    !cargadoUnaVez -> PantallaCargando("Cargando tu espacio en ${appConfig.nombreVisibleApp()}…")
                     else -> when {
                     subPantalla == "membresia" -> DetalleMembresiaUsuario(
                         appConfig = appConfig,
@@ -634,45 +638,7 @@ fun PantallaUsuario(
 }
 
 // ─── Carga y error ──────────────────────────────────────────────────────────
-@Composable
-private fun PantallaCargando(nombreGimnasio: String) {
-    Box(
-        modifier = Modifier.fillMaxWidth().padding(64.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
-            Spacer(Modifier.height(16.dp))
-            Text("Cargando $nombreGimnasio · tu perfil", color = GrisTexto, fontSize = 14.sp, textAlign = TextAlign.Center)
-        }
-    }
-}
-
 /** Aviso discreto cuando alguna sección no cargó; el resto de la app sigue usable. */
-@Composable
-private fun AvisoCargaParcial(secciones: List<String>, motivo: String, onReintentar: () -> Unit) {
-    val lista = when (secciones.size) {
-        1 -> secciones[0]
-        else -> secciones.dropLast(1).joinToString(", ") + " y " + secciones.last()
-    }
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF241719),
-        border = BorderStroke(1.dp, Color(0xFF6B252B))
-    ) {
-        Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("No se pudo actualizar: $lista", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text(motivo, color = Color(0xFFB7A7A8), fontSize = 12.sp)
-            }
-            TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Reintentar", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
 // ─── TAB: Inicio ───────────────────────────────────────────────────────────
 @Composable
 private fun TabInicio(
@@ -717,7 +683,10 @@ private fun TabInicio(
                 }
             }
         }
-        DashboardStats(dashboard?.totalEjercicios.apiValor(), dashboard?.ultimoPesoKg.apiValor(" kg"))
+        ResumenMetricas(listOf(
+            "Ejercicios" to dashboard?.totalEjercicios.apiValor(),
+            "Peso reciente" to dashboard?.ultimoPesoKg.apiValor(" kg")
+        ))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AccionRapida("Mi plan", Icons.Rounded.CreditCard, Modifier.weight(1f), onMembresia)
             AccionRapida("Progreso", Icons.AutoMirrored.Rounded.ShowChart, Modifier.weight(1f), onProgreso)
@@ -783,7 +752,7 @@ private fun TabRutinas(
         Spacer(Modifier.height(16.dp))
 
         if (rutinas.isEmpty()) {
-            EstadoVacioAPI("Aún no tienes rutina", "Cuando tu entrenador te asigne un plan, aparecerá aquí con cada ejercicio y su demostración.")
+            EstadoVacio("Aún no tienes rutina", "Cuando tu entrenador te asigne un plan, aparecerá aquí con cada ejercicio y su demostración.")
             return@Column
         }
 
@@ -1270,7 +1239,7 @@ private fun ProgresoUsuario(
         Spacer(Modifier.height(24.dp))
 
         if (progreso.isEmpty()) {
-            EstadoVacioAPI("Sin mediciones", "Registra tu primer peso arriba para empezar a ver tu progreso.")
+            EstadoVacio("Sin mediciones", "Registra tu primer peso arriba para empezar a ver tu progreso.")
         } else {
             val ordenado = progreso.sortedByDescending { it.fechaRegistro ?: "" }
             val ultimo = ordenado.first()
@@ -1443,14 +1412,14 @@ private fun RenovarMembresiaUsuario(
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
             }
         } else if (errorCarga != null) {
-            EstadoVacioAPI("No se pudo cargar", errorCarga!!)
+            EstadoVacio("No se pudo cargar", errorCarga!!)
             TextButton(onClick = { intentoCarga++ }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Reintentar", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
         } else if (tipos.isEmpty()) {
-            EstadoVacioAPI("Sin planes", "No hay planes de membresía disponibles.")
+            EstadoVacio("Sin planes", "No hay planes de membresía disponibles.")
         } else if (cuentas.isEmpty()) {
-            EstadoVacioAPI("Pago en recepción", "El gimnasio aún no publicó cuentas para transferencias. Puedes pagar tu membresía en recepción.")
+            EstadoVacio("Pago en recepción", "El gimnasio aún no publicó cuentas para transferencias. Puedes pagar tu membresía en recepción.")
         } else {
             ultimaRechazada?.let { rechazo ->
                 Surface(
@@ -1703,7 +1672,7 @@ private fun ProductosUsuario(
         }
 
         if (productos.isEmpty()) {
-            EstadoVacioAPI("Sin productos", "Aún no hay productos disponibles en tu sucursal.")
+            EstadoVacio("Sin productos", "Aún no hay productos disponibles en tu sucursal.")
         } else {
             CampoBusqueda(consulta, { consulta = it }, "Busca: proteína, agua, shaker…", acento)
             Spacer(Modifier.height(12.dp))
@@ -1852,7 +1821,7 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
                 Spacer(Modifier.height(16.dp))
 
                 if (tokenEscaneado.isBlank()) {
-                    EstadoVacioAPI("Buscando el código…", "Coloca el QR de recepción dentro del recuadro.")
+                    EstadoVacio("Buscando el código…", "Coloca el QR de recepción dentro del recuadro.")
                 } else {
                     FilaDato("Código leído", "QR de recepción")
                 }
@@ -2045,7 +2014,7 @@ private fun QrScannerCamera(
 
     if (!tienePermiso) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            EstadoVacioAPI("Permiso de cámara", "Autoriza la cámara para escanear el QR de recepción.")
+            EstadoVacio("Permiso de cámara", "Autoriza la cámara para escanear el QR de recepción.")
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = { pedirPermiso.launch(Manifest.permission.CAMERA) },
@@ -2099,154 +2068,7 @@ private fun decodificarQr(imageProxy: ImageProxy): String? {
     }
 }
 
-@Composable
-internal fun BarraNavegacion(
-    seleccionado: Int,
-    avisosNoLeidos: Int,
-    onSeleccionar: (Int) -> Unit
-) {
-    val tabs = listOf(
-        SocioNavItem("Inicio", Icons.Rounded.Home),
-        SocioNavItem("Rutina", Icons.Rounded.FitnessCenter),
-        SocioNavItem("Pagos", Icons.Rounded.CreditCard),
-        SocioNavItem("QR", Icons.Rounded.QrCodeScanner),
-        SocioNavItem("Avisos", Icons.Rounded.Notifications),
-        SocioNavItem("Perfil", Icons.Rounded.Person)
-    )
-    // El margen del sistema va fuera de la cápsula: dentro dejaba un hueco vacío bajo las etiquetas.
-    Surface(
-        modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xF21B1B20),
-        tonalElevation = 0.dp,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f))
-    ) {
-        NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp, windowInsets = WindowInsets(0, 0, 0, 0)) {
-            tabs.forEachIndexed { i, item ->
-                val activo = seleccionado == i
-            NavigationBarItem(
-                selected = activo,
-                onClick = { onSeleccionar(i) },
-                icon = {
-                    if (item.label == "Avisos") {
-                        BadgedBox(
-                            badge = {
-                                if (avisosNoLeidos > 0) {
-                                    Badge {
-                                        Text(if (avisosNoLeidos > 99) "99+" else avisosNoLeidos.toString())
-                                    }
-                                }
-                            }
-                        ) {
-                            Icon(item.icon, contentDescription = item.label, modifier = Modifier.size(24.dp))
-                        }
-                    } else {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.label,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                },
-                label = {
-                    Text(
-                        item.label,
-                        fontSize = 12.sp,
-                        fontWeight = if (activo) FontWeight.SemiBold else FontWeight.Medium
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color.White,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                    unselectedIconColor = GrisTexto,
-                    unselectedTextColor = GrisTexto,
-                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                )
-            )
-            }
-        }
-    }
-}
-
 // ─── Componentes reutilizables ─────────────────────────────────────────────
-@Composable
-private fun SeccionHeader(titulo: String, subtitulo: String) {
-    Text(titulo, color = Color.White, fontSize = 30.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
-    Text(subtitulo, color = GrisTexto, fontSize = 13.sp)
-}
-
-@Composable
-private fun BotonVolver(onVolver: () -> Unit) {
-    TextButton(onClick = onVolver, contentPadding = PaddingValues(0.dp)) {
-        Text("← Volver", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-    }
-}
-
-@Composable
-private fun EstadoBadge(texto: String) {
-    // "Inactivo" también contiene "activ": se compara el estado exacto.
-    val esActivo = texto.equals("Activo", ignoreCase = true) || texto.lowercase().contains("access")
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = if (esActivo) Color(0xFF0D2B18) else Color(0xFF1A0608)
-    ) {
-        Text(
-            texto,
-            color = if (esActivo) VerdeEstado else MaterialTheme.colorScheme.primary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-        )
-    }
-}
-
-@Composable
-private fun DashboardStats(ejercicios: String, peso: String) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().animateContentSize(
-            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-        ),
-        shape = RoundedCornerShape(16.dp),
-        color = SuperficieOscura
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            DashboardMetric("Ejercicios", ejercicios, Modifier.weight(1f))
-            Box(Modifier.width(1.dp).height(34.dp).background(BordeSutil))
-            DashboardMetric("Peso reciente", peso, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun DashboardMetric(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(label, color = GrisTexto, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun AccionRapida(
-    titulo: String,
-    icono: ImageVector,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    Row(
-        modifier.heightIn(min = 58.dp).escalaAlPresionar(interactionSource).clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF1B1B20)).clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icono, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
-        Text(titulo, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 10.dp))
-        Icon(Icons.Rounded.ChevronRight, null, tint = GrisTexto, modifier = Modifier.size(16.dp))
-    }
-}
-
 @Composable
 private fun FilaDato(titulo: String, valor: String, etiqueta: String? = null) {
     Row(
@@ -2373,23 +2195,6 @@ private fun RingProgreso(progreso: Float, modifier: Modifier = Modifier) {
             drawArc(colorPrincipal, -90f, 360f * progreso, false, style = Stroke(8f, cap = StrokeCap.Round))
         }
         Text("${(progreso * 100).toInt()}%", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black)
-    }
-}
-
-@Composable
-private fun EstadoVacioAPI(titulo: String, detalle: String) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Superficie)
-            .padding(20.dp)
-    ) {
-        Column {
-            Text(titulo, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
-            Spacer(Modifier.height(4.dp))
-            Text(detalle, color = GrisTexto, fontSize = 13.sp)
-        }
     }
 }
 

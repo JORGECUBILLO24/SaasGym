@@ -70,11 +70,11 @@ import com.saasgym.app.network.VentaEntrenadorRequest
 import com.saasgym.app.network.mensajeDeError
 import kotlinx.coroutines.launch
 
-private val T_CARD = Color(0xFF111111)
-private val T_CAMPO = Color(0xFF181818)
-private val T_BORDE = Color(0xFF242424)
-private val T_GRIS = Color(0xFF9A9A9A)
-private val T_VERDE = Color(0xFF22C55E)
+private val T_CARD = PaletaMovil.TarjetaOscura
+private val T_CAMPO = PaletaMovil.Campo
+private val T_BORDE = PaletaMovil.Borde
+private val T_GRIS = PaletaMovil.TextoSecundario
+private val T_VERDE = PaletaMovil.Verde
 
 internal fun simboloDeMoneda(codigo: String?): String = when (codigo?.trim()?.uppercase()) {
     "NIO", "C$", "CORDOBA", "CÓRDOBA" -> "C$"
@@ -378,11 +378,10 @@ internal fun TabVenderEntrenador(appConfig: AppConfigResponse, acento: Color) {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp)
     ) {
-        Text("Vender productos", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text("Se factura en tu sucursal y descuenta el inventario.", color = T_GRIS, fontSize = 13.sp)
-        Spacer(Modifier.height(14.dp))
+        SeccionHeader("Vender", "Se factura en tu sucursal y descuenta el inventario")
+        Spacer(Modifier.height(16.dp))
 
         ValidarPedidoApp(appConfig.currency, acento)
         Spacer(Modifier.height(18.dp))

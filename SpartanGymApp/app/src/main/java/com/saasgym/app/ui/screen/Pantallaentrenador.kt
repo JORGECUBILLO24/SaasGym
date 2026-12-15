@@ -62,12 +62,14 @@ import com.saasgym.app.ui.components.escalaAlPresionar
 import java.util.Calendar
 
 // ─── Paleta ─────────────────────────────────────────────────────────────────
-private val ENT_BG    = Color(0xFF050505)
-private val ENT_CARD  = Color(0xFF111111)
-private val ENT_CARD2 = Color(0xFF181818)
-private val ENT_BORDE = Color(0xFF1E1E1E)
-private val ENT_GRIS  = Color(0xFFA0A0A0)
-private val ENT_GRIS2 = Color(0xFF9A9A9A)
+// La misma del socio (PaletaMovil, en ComponentesMovil): antes el entrenador tenía la suya y se
+// notaba que eran dos apps distintas.
+private val ENT_BG    = PaletaMovil.Fondo
+private val ENT_CARD  = PaletaMovil.TarjetaOscura
+private val ENT_CARD2 = PaletaMovil.Campo
+private val ENT_BORDE = PaletaMovil.Borde
+private val ENT_GRIS  = PaletaMovil.TextoSecundario
+private val ENT_GRIS2 = PaletaMovil.TextoSecundario
 
 // ─── Helpers color API ───────────────────────────────────────────────────────
 private fun entHex(hex: String?, fb: Color): Color {
@@ -108,7 +110,8 @@ private fun isoACal(iso: String): Calendar {
     }
 }
 
-private data class EntNavItem(val label: String, val icon: ImageVector)
+/** Nombre visible de cada carga, para el aviso de "No se pudo actualizar: …". */
+private val SECCIONES_ENTRENADOR = mapOf(0 to "Inicio", 1 to "Socios", 3 to "Rutinas", 4 to "Perfil", 5 to "Biblioteca")
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  PANTALLA PRINCIPAL ENTRENADOR
@@ -155,7 +158,6 @@ fun PantallaEntrenador(
                 launch { cargar(1, { RetrofitClient.apiService.obtenerClientesEntrenador() }) { clientes = it } }
                 launch { cargar(4, { RetrofitClient.apiService.obtenerPerfilEntrenador() }) { perfil = it } }
                 launch { cargar(3, { RetrofitClient.apiService.listarRutinas() }) { rutinas = it } }
-                // La biblioteca solo hace falta al armar rutinas: su fallo no tapa la pestaña.
                 launch { cargar(5, { RetrofitClient.apiService.listarEjercicios() }) { ejercicios.clear(); ejercicios.addAll(it) } }
             }
             cargando = false
@@ -167,34 +169,32 @@ fun PantallaEntrenador(
     // desde la web (socios nuevos, rutinas editadas) aparece sin tener que reabrir la app.
     LaunchedEffect(seccion) { if (cargadoUnaVez && !cargando) recargar() }
 
-    BackHandler(enabled = subPantalla.isEmpty() && seccion != 0) { seccion = 0 }
+    // Igual que en la pantalla del socio: atrás cierra el detalle y luego vuelve a Inicio.
+    BackHandler(enabled = subPantalla == "detalle_rutina" || (subPantalla.isEmpty() && seccion != 0)) {
+        if (subPantalla.isNotEmpty()) subPantalla = "" else seccion = 0
+    }
 
     if (confirmarSalida) {
         AlertDialog(
             onDismissRequest = { confirmarSalida = false },
-            icon = { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = ap.accent) },
+            icon = { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
             title = { Text("¿Cerrar sesión?", color = Color.White, fontWeight = FontWeight.Bold) },
-            text = { Text("Tendrás que volver a ingresar tu correo y contraseña para entrar.", color = ENT_GRIS) },
+            text = { Text("Tendrás que volver a ingresar tu correo y contraseña (o tu huella) para entrar.", color = ENT_GRIS) },
             confirmButton = {
                 Button(
                     onClick = { confirmarSalida = false; onCerrarSesion() },
-                    colors = ButtonDefaults.buttonColors(containerColor = ap.accent),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     shape = RoundedCornerShape(12.dp)
                 ) { Text("Cerrar sesión", color = Color.White, fontWeight = FontWeight.Bold) }
             },
             dismissButton = { TextButton(onClick = { confirmarSalida = false }) { Text("Cancelar", color = ENT_GRIS) } },
-            containerColor = ENT_CARD,
+            containerColor = PaletaMovil.Campo,
             shape = RoundedCornerShape(16.dp)
         )
     }
 
-    // Modo crear rutina: ocupa toda la pantalla sin scaffold
-    if (subPantalla == "detalle_rutina") {
-        rutinaSeleccionada?.let { rutina ->
-            DetalleRutinaEntrenador(rutina, ap, { subPantalla = "" }, { subPantalla = "editar_rutina" })
-        }
-        return
-    }
+    // El formulario de rutina ocupa la pantalla completa: es largo y sin barra inferior no se
+    // abandona por un toque accidental. Pide confirmar si hay cambios.
     if (subPantalla == "crear_rutina" || subPantalla == "editar_rutina") {
         PantallaCrearRutina(
             rutinaInicial = if (subPantalla == "editar_rutina") rutinaSeleccionada else null,
@@ -208,34 +208,62 @@ fun PantallaEntrenador(
         return
     }
 
+    fun abrirRutina(rutina: RutinaResumenResponse) {
+        rutinaSeleccionada = rutina
+        subPantalla = "detalle_rutina"
+    }
+
     Scaffold(
         containerColor = ENT_BG,
-        bottomBar = { EntBarraNav(seccion, ap.accent) { seccion = it } }
+        bottomBar = {
+            BarraInferior(
+                items = listOf(
+                    ItemNavegacion("Inicio", Icons.Rounded.Home),
+                    ItemNavegacion("Socios", Icons.Rounded.People),
+                    ItemNavegacion("Vender", Icons.Rounded.ShoppingCart),
+                    ItemNavegacion("Rutinas", Icons.Rounded.FitnessCenter),
+                    ItemNavegacion("Perfil", Icons.Rounded.Person)
+                ),
+                seleccionado = seccion,
+                onSeleccionar = { seccion = it; subPantalla = "" }
+            )
+        }
     ) { scaffoldPad ->
         Box(
-            Modifier
-                .fillMaxSize()
-                .padding(scaffoldPad)
-                .background(ENT_BG),
+            Modifier.fillMaxSize().padding(scaffoldPad).background(ENT_BG),
             contentAlignment = Alignment.TopCenter
         ) {
-            Box(Modifier.fillMaxWidth().widthIn(max = 640.dp).fillMaxHeight()) {
-                when {
-                    !cargadoUnaVez -> EntCargando(ap.accent, appConfig.nombreVisibleApp())
-                    erroresSeccion[seccion] != null -> EntError(erroresSeccion[seccion]!!, ap, cargando, ::recargar)
-                    else -> when (seccion) {
-                        0 -> TabInicio(
-                            dash = dash,
-                            perfil = perfil,
-                            usuario = usuario,
-                            appConfig = appConfig,
-                            ap = ap,
-                            onCrearRutina = { subPantalla = "crear_rutina" }
+            Column(Modifier.fillMaxWidth().widthIn(max = 640.dp).fillMaxHeight()) {
+                if (cargadoUnaVez && !cargando && erroresSeccion.isNotEmpty()) {
+                    AvisoCargaParcial(
+                        secciones = erroresSeccion.keys.sorted().mapNotNull { SECCIONES_ENTRENADOR[it] },
+                        motivo = erroresSeccion.values.first(),
+                        onReintentar = ::recargar
+                    )
+                }
+                Box(Modifier.weight(1f)) {
+                    val rutinaAbierta = rutinaSeleccionada
+                    when {
+                        !cargadoUnaVez -> PantallaCargando("Preparando tu panel en ${appConfig.nombreVisibleApp()}…")
+                        subPantalla == "detalle_rutina" && rutinaAbierta != null -> DetalleRutinaEntrenador(
+                            rutinaAbierta, ap, { subPantalla = "" }, { subPantalla = "editar_rutina" }
                         )
-                        1 -> TabClientes(clientes, ap, appConfig)
-                        2 -> TabVenderEntrenador(appConfig, ap.accent)
-                        3 -> TabRutinas(rutinas, ap, { subPantalla = "crear_rutina" }, { rutinaSeleccionada = it; subPantalla = "detalle_rutina" })
-                        4 -> TabPerfil(perfil, appConfig, ap, { confirmarSalida = true }, ::recargar)
+                        else -> when (seccion) {
+                            0 -> TabInicio(
+                                dash = dash,
+                                perfil = perfil,
+                                clientes = clientes.size,
+                                usuario = usuario,
+                                appConfig = appConfig,
+                                onCrearRutina = { subPantalla = "crear_rutina" },
+                                onIrA = { seccion = it },
+                                onAbrirRutina = ::abrirRutina
+                            )
+                            1 -> TabClientes(clientes, ap)
+                            2 -> TabVenderEntrenador(appConfig, ap.accent)
+                            3 -> TabRutinas(rutinas, { subPantalla = "crear_rutina" }, ::abrirRutina)
+                            4 -> TabPerfil(perfil, appConfig, ap, { confirmarSalida = true }, ::recargar)
+                        }
                     }
                 }
             }
@@ -243,74 +271,38 @@ fun PantallaEntrenador(
     }
 }
 
-// ─── Bottom Nav ──────────────────────────────────────────────────────────────
+/** Fila de rutina, igual en Inicio, en Rutinas y en la ficha del socio. */
 @Composable
-private fun EntBarraNav(sel: Int, accent: Color, onSelect: (Int) -> Unit) {
-    val tabs = listOf(
-        EntNavItem("Inicio",   Icons.Rounded.Home),
-        EntNavItem("Clientes", Icons.Rounded.People),
-        EntNavItem("Vender",   Icons.Rounded.ShoppingCart),
-        EntNavItem("Rutinas",  Icons.Rounded.FitnessCenter),
-        EntNavItem("Perfil",   Icons.Rounded.Person)
+private fun FilaRutina(r: RutinaResumenResponse, onClick: (() -> Unit)? = null) {
+    val ejercicios = r.ejercicios.orEmpty().size
+    FilaTarjeta(
+        titulo = r.nombre ?: r.objetivo ?: "Rutina sin nombre",
+        detalle = listOfNotNull(
+            r.socio?.takeIf { it.isNotBlank() } ?: if (r.esGlobal == true) "Todos los socios" else null,
+            r.tipoRutina,
+            if (ejercicios == 1) "1 ejercicio" else "$ejercicios ejercicios"
+        ).joinToString(" · "),
+        onClick = onClick,
+        inicio = { Icon(Icons.Rounded.FitnessCenter, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) },
+        fin = if (r.esGlobal == true) {
+            { Text("GLOBAL", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+        } else null
     )
-    NavigationBar(containerColor = ENT_CARD, tonalElevation = 0.dp) {
-        tabs.forEachIndexed { i, t ->
-            NavigationBarItem(
-                selected = sel == i, onClick = { onSelect(i) },
-                icon  = { Icon(t.icon, t.label) },
-                label = { Text(t.label, fontSize = 12.sp, fontWeight = if (sel == i) FontWeight.SemiBold else FontWeight.Medium) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = accent, selectedTextColor = accent,
-                    indicatorColor = accent.copy(alpha = 0.18f),
-                    unselectedIconColor = ENT_GRIS, unselectedTextColor = ENT_GRIS
-                )
-            )
-        }
-    }
-}
-
-// ─── Cargando / Error ────────────────────────────────────────────────────────
-@Composable
-private fun EntCargando(accent: Color, nombreGimnasio: String) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(color = accent, strokeWidth = 2.dp)
-            Spacer(Modifier.height(12.dp))
-            Text("Cargando $nombreGimnasio…", color = ENT_GRIS, fontSize = 13.sp, textAlign = TextAlign.Center)
-        }
-    }
-}
-@Composable
-private fun EntError(msg: String, ap: EntAp, cargando: Boolean, onReintentar: () -> Unit) {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Surface(shape = RoundedCornerShape(16.dp), color = ENT_CARD, border = BorderStroke(1.dp, ap.accent.copy(.3f))) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = ap.accent, modifier = Modifier.size(30.dp))
-                Spacer(Modifier.height(10.dp))
-                Text("No se pudo cargar esta sección", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(4.dp))
-                Text(msg, color = ENT_GRIS2, fontSize = 13.sp, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onReintentar, enabled = !cargando, modifier = Modifier.heightIn(min = 48.dp)) {
-                    if (cargando) CircularProgressIndicator(Modifier.size(16.dp), color = ap.accent, strokeWidth = 2.dp)
-                    else Text("Reintentar", color = ap.accent, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  TAB INICIO
+//  TAB INICIO — misma estructura que el inicio del socio
 // ═══════════════════════════════════════════════════════════════════════════
 @Composable
 private fun TabInicio(
     dash: EntrenadorDashboardResponse?,
     perfil: EntrenadorPerfilResponse?,
+    clientes: Int,
     usuario: String,
     appConfig: AppConfigResponse,
-    ap: EntAp,
-    onCrearRutina: () -> Unit
+    onCrearRutina: () -> Unit,
+    onIrA: (Int) -> Unit,
+    onAbrirRutina: (RutinaResumenResponse) -> Unit
 ) {
     val nombreCompleto = listOfNotNull(perfil?.nombres?.trim(), perfil?.apellidos?.trim())
         .filter { it.isNotBlank() }
@@ -318,63 +310,76 @@ private fun TabInicio(
         .ifBlank { usuario.substringBefore('@').ifBlank { "Entrenador" } }
     val nombreCorto = nombreCompleto.trim().split(Regex("\\s+")).firstOrNull().orEmpty().ifBlank { "Entrenador" }
     val recientes = dash?.rutinasRecientes.orEmpty()
+    val socios = dash?.clientesAsignados ?: clientes
+    val scroll = rememberScrollState()
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(Modifier.fillMaxWidth().widthIn(max = 480.dp).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            MarcaAplicacion(
-                appConfig = appConfig,
-                modifier = Modifier.fillMaxWidth().heightIn(max = 54.dp)
-            )
-            Spacer(Modifier.height(7.dp))
-            Text("Hola, $nombreCorto", color = ENT_GRIS, fontSize = 14.sp, textAlign = TextAlign.Center)
-            Text(
-                "Panel de entrenador",
-                color = Color.White,
-                fontSize = 23.sp,
-                lineHeight = 28.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(16.dp))
-            Text("RESUMEN", modifier = Modifier.fillMaxWidth(), color = ENT_GRIS, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(6.dp))
-            EntStatSummary(dash)
-
-            Spacer(Modifier.height(12.dp))
-            val rutinaInteractionSource = remember { MutableInteractionSource() }
-            Button(
-                onClick = onCrearRutina,
-                interactionSource = rutinaInteractionSource,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).escalaAlPresionar(rutinaInteractionSource),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ap.accent)
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(7.dp))
-                Text("Crear rutina", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Hola, $nombreCorto", color = ENT_GRIS, fontSize = 14.sp)
+                Text("Tu equipo de hoy", color = Color.White, fontSize = 27.sp, lineHeight = 31.sp, letterSpacing = (-0.6).sp, fontWeight = FontWeight.Bold)
             }
-
-            Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Rutinas recientes", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Planes de tus socios", color = ENT_GRIS, fontSize = 12.sp)
-                }
-                Text("${recientes.size}", color = ap.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            EstadoBadge(if (perfil?.activo == false) "Inactivo" else "Activo")
+        }
+        PortadaMovil(
+            imagen = recientes.firstNotNullOfOrNull { it.imagenUrl?.takeIf(String::isNotBlank) } ?: appConfig.fondoLogin,
+            modifier = Modifier.fillMaxWidth().height(242.dp),
+            desplazamiento = { scroll.value.toFloat() }
+        ) {
+            Surface(Modifier.align(Alignment.TopStart).padding(18.dp), color = Color.Black.copy(alpha = 0.35f), shape = CircleShape) {
+                Text(
+                    (perfil?.especialidad?.takeIf { it.isNotBlank() } ?: "Entrenador").uppercase(),
+                    color = Color.White, fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
             }
-            Spacer(Modifier.height(7.dp))
-            if (recientes.isNotEmpty()) {
-                recientes.take(5).forEach { rutina ->
-                    EntRutinaItem(rutina, ap)
+            Column(Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(
+                    when (socios) { 0 -> "Aún sin socios"; 1 -> "1 socio a tu cargo"; else -> "$socios socios a tu cargo" },
+                    color = Color.White, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, maxLines = 2
+                )
+                Text(
+                    if (recientes.isEmpty()) "Arma un plan y aparecerá en la app de tu socio."
+                    else "${dash?.rutinasCreadas ?: recientes.size} rutinas creadas · ${dash?.evaluacionesPendientes ?: 0} pendientes",
+                    color = Color(0xFFDEDEE3), fontSize = 13.sp
+                )
+                val press = remember { MutableInteractionSource() }
+                Button(
+                    onClick = onCrearRutina, interactionSource = press,
+                    modifier = Modifier.heightIn(min = 48.dp).escalaAlPresionar(press), shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF17171B))
+                ) {
+                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Crear rutina", fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.Rounded.ChevronRight, null, Modifier.padding(start = 6.dp).size(18.dp))
                 }
-            } else {
-                Spacer(Modifier.height(12.dp))
-                Icon(Icons.Rounded.FitnessCenter, null, tint = ap.accent, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.height(5.dp))
-                Text("Aún no hay rutinas", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                Text("Crea un plan para acompañar a tus socios.", color = ENT_GRIS, fontSize = 12.sp, textAlign = TextAlign.Center)
+            }
+        }
+        ResumenMetricas(listOf(
+            "Socios" to (dash?.clientesAsignados?.toString() ?: clientes.toString()),
+            "Rutinas" to (dash?.rutinasCreadas?.toString() ?: "—"),
+            "Pendientes" to (dash?.evaluacionesPendientes?.toString() ?: "—")
+        ))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AccionRapida("Mis socios", Icons.Rounded.People, Modifier.weight(1f)) { onIrA(1) }
+            AccionRapida("Rutinas", Icons.Rounded.FitnessCenter, Modifier.weight(1f)) { onIrA(3) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AccionRapida("Vender", Icons.Rounded.ShoppingCart, Modifier.weight(1f)) { onIrA(2) }
+            AccionRapida("Mi perfil", Icons.Rounded.Person, Modifier.weight(1f)) { onIrA(4) }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Rutinas recientes", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (recientes.isNotEmpty()) Text("${recientes.size}", color = ENT_GRIS, fontSize = 12.sp)
+        }
+        if (recientes.isEmpty()) {
+            EstadoVacio("Aún no hay rutinas", "Crea un plan para acompañar a tus socios; lo verán en su app con cada ejercicio.")
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                recientes.take(5).forEach { rutina -> FilaRutina(rutina) { onAbrirRutina(rutina) } }
             }
         }
     }
@@ -384,60 +389,41 @@ private fun TabInicio(
 //  TAB CLIENTES
 // ═══════════════════════════════════════════════════════════════════════════
 @Composable
-private fun TabClientes(clientes: List<EntrenadorClienteResponse>, ap: EntAp, appConfig: AppConfigResponse) {
+private fun TabClientes(clientes: List<EntrenadorClienteResponse>, ap: EntAp) {
     var elegido by remember { mutableStateOf<EntrenadorClienteResponse?>(null) }
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().height(120.dp)) {
-            ImagenMarca(
-                source = appConfig.fondoLogin,
-                fallbackResource = R.drawable.fondo_login,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize()
-            )
-            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(.7f), ENT_BG))))
-            Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                Text("Socios de mi sucursal", color = Color.White, fontSize = 24.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
-                Text(if (clientes.size == 1) "1 socio en tu sucursal" else "${clientes.size} socios en tu sucursal", color = ap.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            }
-        }
+    var consulta by rememberSaveable { mutableStateOf("") }
+    val terminos = terminosBusqueda(consulta)
+    val visibles = if (terminos.isEmpty()) clientes else clientes.filter { c ->
+        val texto = normalizarBusqueda(listOfNotNull(c.nombres, c.apellidos, c.email, c.telefono).joinToString(" "))
+        terminos.all { texto.contains(it) }
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        SeccionHeader("Mis socios", if (clientes.size == 1) "1 socio en tu sucursal" else "${clientes.size} socios en tu sucursal")
+        Spacer(Modifier.height(8.dp))
         if (clientes.isEmpty()) {
-            Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Rounded.PeopleAlt, null, tint = ENT_GRIS, modifier = Modifier.size(40.dp))
-                    Spacer(Modifier.height(10.dp))
-                    Text("Sin socios en esta sucursal", color = ENT_GRIS, fontSize = 13.sp)
-                }
-            }
+            EstadoVacio("Sin socios en tu sucursal", "Cuando recepción registre socios en tu sucursal aparecerán aquí.")
         } else {
-            LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(clientes) { c ->
-                    val ini = "${c.nombres?.firstOrNull() ?: ""}${c.apellidos?.firstOrNull() ?: ""}".uppercase().ifBlank { "?" }
-                    val activo = c.estadoAcceso.equals("Activo", ignoreCase = true)
-                    Surface(Modifier.fillMaxWidth().clickable { elegido = c }.heightIn(min = 48.dp), RoundedCornerShape(16.dp), color = ENT_CARD, border = BorderStroke(1.dp, ENT_BORDE)) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(44.dp).background(ap.soft, CircleShape), contentAlignment = Alignment.Center) {
-                                FotoPerfilCredencial(
-                                    fotoUrl = c.fotoUrl,
-                                    modifier = Modifier.size(44.dp).clip(CircleShape)
-                                ) {
-                                    Text(ini, color = ap.accent, fontWeight = FontWeight.Black, fontSize = 15.sp)
-                                }
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(listOfNotNull(c.nombres, c.apellidos).joinToString(" ").ifBlank { "Socio" }, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(c.email ?: "Sin email", color = ENT_GRIS, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            val dot by animateColorAsState(if (activo) Color(0xFF22C55E) else ENT_GRIS, tween(150), label = "")
-                            Column(horizontalAlignment = Alignment.End) {
-                                Box(Modifier.size(8.dp).background(dot, CircleShape))
-                                Spacer(Modifier.height(3.dp))
-                                Text(if (activo) "Activo" else "Inactivo", color = dot, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            }
+            if (clientes.size > 5) {
+                CampoBusqueda(consulta, { consulta = it }, "Busca por nombre, correo o teléfono", MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(4.dp))
+            }
+            if (visibles.isEmpty()) Text("Nadie coincide con «$consulta».", color = ENT_GRIS, fontSize = 13.sp)
+            visibles.forEach { c ->
+                val nombre = listOfNotNull(c.nombres, c.apellidos).joinToString(" ").ifBlank { "Socio" }
+                FilaTarjeta(
+                    titulo = nombre,
+                    detalle = c.email ?: c.telefono ?: "Sin datos de contacto",
+                    onClick = { elegido = c },
+                    inicio = {
+                        FotoPerfilCredencial(fotoUrl = c.fotoUrl, modifier = Modifier.fillMaxSize().clip(CircleShape)) {
+                            Text(iniciales(nombre), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black, fontSize = 14.sp)
                         }
-                    }
-                }
+                    },
+                    fin = { EstadoBadge(if (c.estadoAcceso.equals("Activo", ignoreCase = true)) "Activo" else (c.estadoAcceso ?: "Inactivo")) }
+                )
             }
         }
     }
@@ -508,7 +494,7 @@ private fun DetalleSocioEntrenador(socio: EntrenadorClienteResponse, ap: EntAp, 
                     EntL("RUTINAS")
                     Spacer(Modifier.height(6.dp))
                     if (rutinas.isEmpty()) Text("Aún no tiene rutinas asignadas.", color = ENT_GRIS, fontSize = 13.sp)
-                    rutinas.forEach { EntRutinaItem(it, ap) }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { rutinas.forEach { FilaRutina(it) } }
                     Spacer(Modifier.height(18.dp))
                     EntL("ASISTENCIA RECIENTE")
                     Spacer(Modifier.height(6.dp))
@@ -534,45 +520,33 @@ private fun DetalleSocioEntrenador(socio: EntrenadorClienteResponse, ap: EntAp, 
 //  TAB RUTINAS
 // ═══════════════════════════════════════════════════════════════════════════
 @Composable
-private fun TabRutinas(rutinas: List<RutinaResumenResponse>, ap: EntAp, onCrear: () -> Unit, onAbrir: (RutinaResumenResponse) -> Unit) {
+private fun TabRutinas(rutinas: List<RutinaResumenResponse>, onCrear: () -> Unit, onAbrir: (RutinaResumenResponse) -> Unit) {
     var limiteVisible by remember(rutinas) { mutableIntStateOf(30) }
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().height(120.dp)) {
-            Image(painterResource(R.drawable.image_03453d), null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(.65f), ENT_BG))))
-            Row(Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                Column {
-                    Text("Rutinas", color = Color.White, fontSize = 24.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
-                    Text("${rutinas.size} asignadas", color = ap.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-                Button(onClick = onCrear, colors = ButtonDefaults.buttonColors(containerColor = ap.accent), shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)) {
-                    Icon(Icons.Rounded.Add, null, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("Crear", color = Color.White, fontWeight = FontWeight.Black, fontSize = 12.sp)
-                }
-            }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        SeccionHeader("Rutinas", when (rutinas.size) { 0 -> "Los planes que asignes a tus socios"; 1 -> "1 rutina asignada"; else -> "${rutinas.size} rutinas asignadas" })
+        Spacer(Modifier.height(8.dp))
+        val press = remember { MutableInteractionSource() }
+        Button(
+            onClick = onCrear, interactionSource = press,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).escalaAlPresionar(press),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+        ) {
+            Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Crear rutina", fontWeight = FontWeight.SemiBold)
         }
+        Spacer(Modifier.height(8.dp))
         if (rutinas.isEmpty()) {
-            Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Rounded.FitnessCenter, null, tint = ENT_GRIS, modifier = Modifier.size(40.dp))
-                    Spacer(Modifier.height(10.dp))
-                    Text("Sin rutinas creadas", color = ENT_GRIS, fontSize = 13.sp)
-                    Spacer(Modifier.height(14.dp))
-                    Button(onClick = onCrear, colors = ButtonDefaults.buttonColors(containerColor = ap.accent), shape = RoundedCornerShape(12.dp)) {
-                        Icon(Icons.Rounded.Add, null, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Crear primera rutina", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    }
-                }
-            }
+            EstadoVacio("Sin rutinas creadas", "Arma la primera: elige al socio, los ejercicios de la biblioteca y las series.")
         } else {
-            LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(rutinas.take(limiteVisible)) { r -> Box(Modifier.clickable { onAbrir(r) }.heightIn(min = 48.dp)) { EntRutinaItem(r, ap) } }
-                if (limiteVisible < rutinas.size) item {
-                    TextButton(onClick = { limiteVisible += 30 }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text("Cargar más")
-                    }
+            rutinas.take(limiteVisible).forEach { r -> FilaRutina(r) { onAbrir(r) } }
+            if (limiteVisible < rutinas.size) {
+                TextButton(onClick = { limiteVisible += 30 }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text("Ver más rutinas", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -597,77 +571,77 @@ private fun EjercicioRutinaResponse.resumenEntrenador(): String {
 
 @Composable
 private fun DetalleRutinaEntrenador(r: RutinaResumenResponse, ap: EntAp, onVolver: () -> Unit, onEditar: () -> Unit) {
-    BackHandler(onBack = onVolver)
     val ejercicios = r.ejercicios.orEmpty().sortedBy { it.orden ?: Int.MAX_VALUE }
-    Column(Modifier.fillMaxSize().background(ENT_BG).statusBarsPadding().navigationBarsPadding()) {
-        Surface(color = ENT_CARD) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onVolver) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver", tint = Color.White) }
-                Text("Detalle de rutina", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = onEditar) { Text("Editar", color = ap.accent, fontWeight = FontWeight.Bold) }
+    // Mismo patrón que los detalles del socio: «← Volver», encabezado, portada y tarjetas,
+    // dentro de la pantalla y con la barra inferior visible.
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Column {
+            BotonVolver(onVolver)
+            Spacer(Modifier.height(8.dp))
+            SeccionHeader(
+                r.nombre ?: r.objetivo ?: "Rutina sin nombre",
+                listOfNotNull(r.tipoRutina, r.generoObjetivo, if (r.esGlobal == true) "Global" else null).joinToString(" · ")
+                    .ifBlank { "Detalle de la rutina" }
+            )
+        }
+        r.imagenUrl?.takeIf { it.isNotBlank() }?.let {
+            PortadaMovil(it, Modifier.fillMaxWidth().height(190.dp)) {}
+        }
+        Surface(shape = RoundedCornerShape(16.dp), color = PaletaMovil.Tarjeta, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                val filas = listOf(
+                    "Socio" to (r.socio?.takeIf { it.isNotBlank() } ?: if (r.esGlobal == true) "Todos los socios" else "Sin socio"),
+                    "Vigencia" to "${fechaMovil(r.fechaInicio)} – ${fechaMovil(r.fechaFin)}",
+                    "Objetivo" to (r.objetivo?.takeIf { it.isNotBlank() } ?: "Sin objetivo"),
+                    "Notas" to (r.notas?.takeIf { it.isNotBlank() } ?: "Sin notas")
+                )
+                filas.forEachIndexed { i, (titulo, valor) ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                        Text(titulo, color = Color(0xFFAEAEB8), fontSize = 13.sp, modifier = Modifier.weight(0.32f))
+                        Text(valor, color = Color.White, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.weight(0.68f))
+                    }
+                    if (i < filas.lastIndex) HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
+                }
             }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp)) {
-            r.imagenUrl?.takeIf { it.isNotBlank() }?.let {
-                PortadaMovil(it, Modifier.fillMaxWidth().height(170.dp)) {}
-                Spacer(Modifier.height(14.dp))
-            }
-            Text(r.nombre ?: r.objetivo ?: "Rutina sin nombre", color = Color.White, fontSize = 26.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
-            Text(
-                listOfNotNull(r.tipoRutina, r.generoObjetivo, if (r.esGlobal == true) "Global" else null).joinToString(" · "),
-                color = ap.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(14.dp))
-            Surface(shape = RoundedCornerShape(16.dp), color = ENT_CARD, border = BorderStroke(1.dp, ENT_BORDE), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-                    listOf(
-                        "Socio" to (r.socio?.takeIf { it.isNotBlank() } ?: if (r.esGlobal == true) "Todos los socios" else "Sin socio"),
-                        "Vigencia" to "${fechaMovil(r.fechaInicio)} – ${fechaMovil(r.fechaFin)}",
-                        "Objetivo" to (r.objetivo?.takeIf { it.isNotBlank() } ?: "Sin objetivo"),
-                        "Notas" to (r.notas?.takeIf { it.isNotBlank() } ?: "Sin notas")
-                    ).forEachIndexed { i, (titulo, valor) ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-                            Text(titulo, color = ENT_GRIS, fontSize = 13.sp, modifier = Modifier.weight(0.32f))
-                            Text(valor, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(0.68f))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Ejercicios", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("${ejercicios.size}", color = ENT_GRIS, fontSize = 12.sp)
+        }
+        if (ejercicios.isEmpty()) {
+            EstadoVacio("Sin ejercicios", "Edita la rutina para agregar ejercicios de la biblioteca.")
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ejercicios.forEachIndexed { i, ej ->
+                    FilaTarjeta(
+                        titulo = ej.ejercicio ?: "Ejercicio",
+                        detalle = listOfNotNull(ej.resumenEntrenador(), ej.notas?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                        inicio = { Text("${i + 1}", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Black) },
+                        fin = ej.grupoMuscular?.takeIf { it.isNotBlank() }?.let { grupo ->
+                            {
+                                Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFF1A0608)) {
+                                    Text(grupo, color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp), maxLines = 1)
+                                }
+                            }
                         }
-                        if (i < 3) Box(Modifier.fillMaxWidth().height(1.dp).background(ENT_BORDE))
-                    }
+                    )
                 }
             }
-            Spacer(Modifier.height(20.dp))
-            Text("Ejercicios (${ejercicios.size})", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            if (ejercicios.isEmpty()) Text("Esta rutina no tiene ejercicios.", color = ENT_GRIS, fontSize = 13.sp)
-            ejercicios.forEachIndexed { i, ej ->
-                Surface(shape = RoundedCornerShape(14.dp), color = ENT_CARD, border = BorderStroke(1.dp, ENT_BORDE), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(30.dp).background(ap.soft, CircleShape), contentAlignment = Alignment.Center) {
-                            Text("${i + 1}", color = ap.accent, fontSize = 12.sp, fontWeight = FontWeight.Black)
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(ej.ejercicio ?: "Ejercicio", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(ej.resumenEntrenador(), color = ENT_GRIS, fontSize = 12.sp)
-                            ej.notas?.takeIf { it.isNotBlank() }?.let { Text(it, color = ENT_GRIS2, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                        }
-                        ej.grupoMuscular?.takeIf { it.isNotBlank() }?.let {
-                            Text(it, color = ap.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = onEditar,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ap.accent),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Editar rutina", color = Color.White, fontWeight = FontWeight.Black)
-            }
-            Spacer(Modifier.height(16.dp))
+        }
+        val press = remember { MutableInteractionSource() }
+        Button(
+            onClick = onEditar, interactionSource = press,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).escalaAlPresionar(press),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Editar rutina", fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -979,27 +953,16 @@ private fun PantallaCrearRutina(
     Column(
         Modifier.fillMaxSize().background(ENT_BG).statusBarsPadding().navigationBarsPadding()
     ) {
-        // ── Top bar ──────────────────────────────────────────────────────
-        Surface(color = ENT_CARD) {
-            Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = ::intentarSalir) { Icon(Icons.Rounded.Close, "Volver", tint = Color.White) }
-                Column(Modifier.weight(1f)) {
-                    Text(if (rutinaInicial != null) "Editar rutina" else "Nueva rutina", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp)
-                    Text(if (esGlobal) "Global · todos los socios" else "Rutina personal", color = ap.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-                if (guardando) {
-                    CircularProgressIndicator(Modifier.size(22.dp), color = ap.accent, strokeWidth = 2.dp)
-                    Spacer(Modifier.width(12.dp))
-                } else {
-                    IconButton(onClick = ::guardar, enabled = valido) {
-                        Icon(Icons.Rounded.Check, "Guardar", tint = if (valido) ap.accent else ENT_GRIS)
-                    }
-                }
-            }
-        }
-
         // ── Contenido scrollable ──────────────────────────────────────────
-        Column(Modifier.weight(1f).verticalScroll(scrollFormulario).padding(horizontal = 16.dp, vertical = 14.dp)) {
+        // Mismo encabezado que el resto de la app: «← Volver» y título de sección.
+        Column(Modifier.weight(1f).verticalScroll(scrollFormulario).padding(horizontal = 20.dp, vertical = 14.dp)) {
+            BotonVolver(::intentarSalir)
+            Spacer(Modifier.height(8.dp))
+            SeccionHeader(
+                if (rutinaInicial != null) "Editar rutina" else "Nueva rutina",
+                if (esGlobal) "Global · para todos los socios" else "Plan personal para un socio"
+            )
+            Spacer(Modifier.height(18.dp))
 
             // Banner error
             if (errMsg != null) {
@@ -1363,51 +1326,3 @@ private fun EjBloque(idx: Int, ej: EjEd, ap: EntAp, onChange: (EjEd) -> Unit, on
     }
 }
 
-@Composable private fun EntRutinaItem(r: RutinaResumenResponse, ap: EntAp) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(34.dp).background(ap.soft, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.FitnessCenter, null, tint = ap.accent, modifier = Modifier.size(16.dp))
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(r.nombre ?: r.objetivo ?: "Sin nombre", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${r.tipoRutina ?: "General"} · ${r.socio ?: "Global"}", color = ENT_GRIS, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (r.esGlobal == true) {
-                Text("GLOBAL", color = ap.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(ENT_BORDE))
-    }
-}
-
-@Composable
-private fun EntStatSummary(dash: EntrenadorDashboardResponse?) {
-    val datos = listOf(
-        "Clientes" to (dash?.clientesAsignados?.toString() ?: "—"),
-        "Rutinas" to (dash?.rutinasCreadas?.toString() ?: "—"),
-        "Pendientes" to (dash?.evaluacionesPendientes?.toString() ?: "—")
-    )
-
-    Surface(
-        Modifier.fillMaxWidth().animateContentSize(
-            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-        ),
-        RoundedCornerShape(16.dp),
-        color = ENT_CARD
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            datos.forEachIndexed { index, (label, value) ->
-                if (index > 0) Box(Modifier.width(1.dp).height(32.dp).background(ENT_BORDE))
-                Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(value, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text(label, color = ENT_GRIS, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-    }
-}
