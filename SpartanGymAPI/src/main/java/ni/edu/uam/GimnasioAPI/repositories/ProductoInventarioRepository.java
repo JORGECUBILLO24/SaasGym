@@ -1,5 +1,6 @@
 package ni.edu.uam.GimnasioAPI.repositories;
 
+import java.util.List;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 import ni.edu.uam.GimnasioAPI.models.ProductoInventario;
@@ -26,4 +27,7 @@ public interface ProductoInventarioRepository extends JpaRepository<ProductoInve
     @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "5000"))
     @Query("select p from ProductoInventario p where p.id = :id")
     Optional<ProductoInventario> findByIdForUpdate(@Param("id") UUID id);
+
+    // --- Reportes: se cuentan y suman en la base, no cargando tablas completas en memoria ---
+    List<ProductoInventario> findBySucursal_Id(UUID sucursalId);
 }

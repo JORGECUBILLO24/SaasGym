@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.Data;
 import java.time.LocalDate;
 import java.util.UUID;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 @Data
 @Entity
@@ -31,7 +32,7 @@ public class MembresiaSocio {
     private Pago pago;
 
     @Column(name = "fecha_inicio", nullable = false)
-    private LocalDate fechaInicio = LocalDate.now();
+    private LocalDate fechaInicio = FechaNegocio.hoy();
 
     @Column(name = "fecha_vencimiento", nullable = false)
     private LocalDate fechaVencimiento;

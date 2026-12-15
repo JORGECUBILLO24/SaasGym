@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 /**
  * HU-07: ficha del socio para recepción. Quién puede pedirla (solo su sucursal) lo decide el
@@ -27,7 +28,7 @@ public class FichaSocioService {
 
     @Transactional(readOnly = true)
     public FichaSocioResponse ficha(UUID socioId) {
-        return ficha(socioId, LocalDate.now());
+        return ficha(socioId, FechaNegocio.hoy());
     }
 
     FichaSocioResponse ficha(UUID socioId, LocalDate hoy) {

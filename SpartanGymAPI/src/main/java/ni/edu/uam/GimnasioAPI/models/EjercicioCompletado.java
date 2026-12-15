@@ -6,6 +6,7 @@ import lombok.Data;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 @Data
 @Entity
@@ -26,7 +27,7 @@ public class EjercicioCompletado {
     private Long ejercicioId;
 
     @Column(nullable = false)
-    private LocalDate fecha = LocalDate.now();
+    private LocalDate fecha = FechaNegocio.hoy();
 
     @Column(name = "completado_en", updatable = false)
     private LocalDateTime completadoEn = LocalDateTime.now();

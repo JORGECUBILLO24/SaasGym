@@ -26,6 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 @Service
 @RequiredArgsConstructor
@@ -65,7 +66,7 @@ public class PagoService {
     public FacturaMembresiaResponse activarMembresiaPagada(Socio socio, TipoMembresia tipoMembresia,
                                                            String metodoPagoValidado, BigDecimal montoCobrado) {
 
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = FechaNegocio.hoy();
         Optional<MembresiaSocio> membresiaActiva = membresiaSocioRepository.findBySocioUsuarioIdAndEstado(socio.getUsuarioId(), "Activa");
         if (membresiaSocioRepository.findFirstBySocioUsuarioIdAndEstado(socio.getUsuarioId(), "Programada").isPresent()) {
             throw new ReglaNegocioException("Este socio ya tiene una renovación pagada programada.");

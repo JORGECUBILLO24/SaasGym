@@ -33,6 +33,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 /**
  * Pago de membresía por transferencia bancaria.
@@ -149,7 +150,7 @@ public class TransferenciaService {
         solicitud.setRevisadoPor(actor.getEmail());
         solicitudRepository.save(solicitud);
 
-        String estadoMembresia = factura.getFechaInicio().isAfter(LocalDate.now())
+        String estadoMembresia = factura.getFechaInicio().isAfter(FechaNegocio.hoy())
                 ? " quedó programada para iniciar el " + factura.getFechaInicio()
                 : " está activa";
         notificar(solicitud, "Pago aprobado",
