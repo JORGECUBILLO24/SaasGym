@@ -37,7 +37,7 @@ public class AvisoCredenciales {
     public void enviarAlConfirmar(UUID gimnasioId, String correo, String nombre, String rol, String passwordTemporal) {
         String slug = gimnasioRepository.findById(gimnasioId).map(Gimnasio::getSlug).orElse("");
         String rolVisible = ROL_VISIBLE.getOrDefault(rol, "personal");
-        String enlaceLogin = enlaceLogin();
+        String enlaceLogin = enlaceLogin(slug);
         Runnable envio = () -> notificacionService.enviarCorreoCredenciales(
                 gimnasioId, correo, nombre, rolVisible, slug, passwordTemporal, enlaceLogin);
 
@@ -59,5 +59,14 @@ public class AvisoCredenciales {
         } catch (IllegalArgumentException e) {
             return "/login";
         }
+    }
+
+    /** Con el gimnasio precargado: el personal nuevo solía equivocarse al escribir el código. */
+    String enlaceLogin(String slug) {
+        String base = enlaceLogin();
+        if (slug == null || slug.isBlank()) {
+            return base;
+        }
+        return base + "?gimnasio=" + java.net.URLEncoder.encode(slug.trim(), java.nio.charset.StandardCharsets.UTF_8);
     }
 }

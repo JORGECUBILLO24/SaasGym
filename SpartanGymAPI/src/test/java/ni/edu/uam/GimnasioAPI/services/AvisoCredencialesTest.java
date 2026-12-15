@@ -49,7 +49,7 @@ class AvisoCredencialesTest {
         verify(notificaciones, never()).enviarCorreoCredenciales(any(), any(), any(), any(), any(), any(), any());
         TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
         verify(notificaciones).enviarCorreoCredenciales(gimnasioId, "recepcion@ejemplo.com", "Ana", "recepción",
-                "gym-prueba", "Temporal123!", "https://gimnasio.example.com/login");
+                "gym-prueba", "Temporal123!", "https://gimnasio.example.com/login?gimnasio=gym-prueba");
     }
 
     @Test
@@ -66,5 +66,7 @@ class AvisoCredencialesTest {
     @Test
     void elEnlaceDeInicioSaleDelDominioDeLaWeb() {
         assertThat(aviso.enlaceLogin()).isEqualTo("https://gimnasio.example.com/login");
+        assertThat(aviso.enlaceLogin("gym-norte")).isEqualTo("https://gimnasio.example.com/login?gimnasio=gym-norte");
+        assertThat(aviso.enlaceLogin(" ")).isEqualTo("https://gimnasio.example.com/login");
     }
 }
