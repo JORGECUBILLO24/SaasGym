@@ -13,8 +13,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -36,6 +39,7 @@ import java.util.Objects;
 public class GlobalExceptionHandler {
 
     private static final String MENSAJE_GENERICO = "No se pudo procesar la solicitud.";
+    private static final String CODIGO_SOLICITUD_INVALIDA = "SOLICITUD_INVALIDA";
 
     private final RespuestaError respuestaError;
 
@@ -122,6 +126,23 @@ public class GlobalExceptionHandler {
                 detalle != null && !detalle.isBlank() ? detalle : MENSAJE_GENERICO, request);
     }
 
+    // El cuerpo no se pudo leer: JSON roto, vacío o con bytes que no son UTF-8 válido. Es un error
+    // de quien llama -> 400. Antes caía en el manejador genérico y respondía 500.
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<String> handleCuerpoIlegible(HttpMessageNotReadableException ex, HttpServletRequest request) {
+        log.warn("400 cuerpo ilegible en {}: {}", origen(request), ex.getMostSpecificCause().getMessage());
+        return respuestaError.construir(HttpStatus.BAD_REQUEST, CODIGO_SOLICITUD_INVALIDA,
+                "El cuerpo de la solicitud no es un JSON válido en UTF-8.", request);
+    }
+
+    // Un parámetro o segmento de ruta con un tipo equivocado (p. ej. un UUID que no lo es) -> 400.
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<String> handleTipoInvalido(MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+        log.warn("400 parámetro inválido en {}: {}={}", origen(request), ex.getName(), ex.getValue());
+        return respuestaError.construir(HttpStatus.BAD_REQUEST, CODIGO_SOLICITUD_INVALIDA,
+                "El valor de «" + ex.getName() + "» no es válido.", request);
+    }
+
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<String> handleRuntime(RuntimeException ex, HttpServletRequest request) {
         String mensaje = ex.getMessage();
@@ -146,8 +167,34 @@ public class GlobalExceptionHandler {
     // Red de seguridad: lo que no sea RuntimeException tampoco puede quedar sin rastro.
     @ExceptionHandler(Exception.class)
     public ResponseEntity<String> handleGenerico(Exception ex, HttpServletRequest request) {
+        // Las excepciones de Spring MVC que no heredan de ErrorResponseException (método no
+        // permitido, tipo de contenido no soportado, parámetro obligatorio faltante, ruta
+        // inexistente) traen su propio status 4xx: antes todas salían como 500.
+        if (ex instanceof ErrorResponse mvc && mvc.getStatusCode().is4xxClientError()) {
+            HttpStatus status = HttpStatus.valueOf(mvc.getStatusCode().value());
+            log.warn("{} en {}: {}", status.value(), origen(request), ex.getMessage());
+            ResponseEntity<String> respuesta = respuestaError.construir(status, CODIGO_SOLICITUD_INVALIDA,
+                    mensajeCliente(status), request);
+            // Conserva cabeceras útiles como Allow (405) o Accept (415).
+            return ResponseEntity.status(status)
+                    .headers(respuesta.getHeaders())
+                    .headers(mvc.getHeaders())
+                    .body(respuesta.getBody());
+        }
         log.error("Error no controlado en {}", origen(request), ex);
         return respuestaError.construir(HttpStatus.INTERNAL_SERVER_ERROR, "ERROR_INTERNO", MENSAJE_GENERICO, request);
+    }
+
+    /** Mensaje en español para los errores 4xx propios de Spring (su texto original es en inglés). */
+    private static String mensajeCliente(HttpStatus status) {
+        return switch (status) {
+            case NOT_FOUND -> "La ruta solicitada no existe.";
+            case METHOD_NOT_ALLOWED -> "Esta ruta no admite ese método HTTP.";
+            case NOT_ACCEPTABLE -> "No se puede responder en el formato pedido.";
+            case UNSUPPORTED_MEDIA_TYPE -> "Tipo de contenido no soportado. Envía los datos como JSON.";
+            case PAYLOAD_TOO_LARGE -> "La solicitud es demasiado grande.";
+            default -> "Faltan datos o algún parámetro no es válido.";
+        };
     }
 
     /** Método + ruta de la petición, para reemplazar lo que darían los request logs. */
