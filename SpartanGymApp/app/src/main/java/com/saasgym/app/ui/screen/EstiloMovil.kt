@@ -13,9 +13,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.saasgym.app.R
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.saasgym.app.util.fechaLegible
+import com.saasgym.app.util.horaLegible
 
 @Composable
 internal fun movimientoReducido(): Boolean {
@@ -54,12 +53,7 @@ internal fun PortadaMovil(
     }
 }
 
-internal fun fechaMovil(valor: String?): String = runCatching {
-    LocalDate.parse(valor.orEmpty().take(10)).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es")))
-}.getOrElse { "Sin fecha" }
+internal fun fechaMovil(valor: String?): String = fechaLegible(valor) ?: "Sin fecha"
 
 /** "2026-11-16T19:37:53.08" -> "7:37 p. m." (hora local del registro). */
-internal fun horaMovil(valor: String?): String = runCatching {
-    java.time.LocalDateTime.parse(valor.orEmpty().take(19))
-        .format(DateTimeFormatter.ofPattern("h:mm a", Locale.forLanguageTag("es")))
-}.getOrElse { "—" }
+internal fun horaMovil(valor: String?): String = horaLegible(valor) ?: "—"

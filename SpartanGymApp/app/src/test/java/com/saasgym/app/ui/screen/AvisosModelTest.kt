@@ -28,7 +28,7 @@ class AvisosModelTest {
 
     @Test
     fun formateaLaFechaIsoParaLaTarjeta() {
-        assertEquals("2026-12-03 23:33", fechaVisibleAviso("2026-12-03T23:33:09.123"))
+        assertEquals("3 dic 2026 · 11:33 p. m.", fechaVisibleAviso("2026-12-03T23:33:09.123"))
         assertEquals("Fecha no disponible", fechaVisibleAviso(null))
     }
 }

@@ -19,6 +19,8 @@ import com.saasgym.app.network.AppConfigResponse
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import kotlinx.coroutines.delay
 
 class MainActivity : FragmentActivity() {
@@ -137,6 +139,29 @@ fun SaasGymNavigation(
     var usuarioActual by rememberSaveable { mutableStateOf(sesionGuardada?.email.orEmpty()) }
     var rolActual by rememberSaveable { mutableStateOf(sesionGuardada?.role.orEmpty()) }
     var usuarioIdActual by rememberSaveable { mutableStateOf(sesionGuardada?.userId.orEmpty()) }
+    val context = LocalContext.current
+
+    fun cerrarSesion() {
+        pantallaActual = "inicio"
+        usuarioActual = ""
+        rolActual = ""
+        usuarioIdActual = ""
+        RetrofitClient.setAuthToken(null)
+    }
+
+    // La API rechazó el token (venció o se cerraron las sesiones desde otro lado): de vuelta al
+    // inicio de sesión con un aviso, en vez de dejar la pantalla llena de errores.
+    val sesionExpirada by RetrofitClient.sesionExpirada.collectAsState()
+    var sesionExpiradaAtendida by rememberSaveable { mutableIntStateOf(RetrofitClient.sesionExpirada.value) }
+    LaunchedEffect(sesionExpirada) {
+        if (sesionExpirada != sesionExpiradaAtendida) {
+            sesionExpiradaAtendida = sesionExpirada
+            if (pantallaActual != "inicio") {
+                cerrarSesion()
+                Toast.makeText(context, "Tu sesión expiró. Vuelve a iniciar sesión.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     Crossfade(targetState = pantallaActual, animationSpec = tween(150), label = "Cambio de sesión") { pantalla ->
     when (pantalla) {
@@ -160,25 +185,13 @@ fun SaasGymNavigation(
             usuario = usuarioActual.ifBlank { "Socio" },
             socioId = usuarioIdActual,
             appConfig = appConfig,
-            onCerrarSesion = {
-                pantallaActual = "inicio"
-                usuarioActual = ""
-                rolActual = ""
-                usuarioIdActual = ""
-                RetrofitClient.setAuthToken(null)
-            }
+            onCerrarSesion = ::cerrarSesion
         )
 
         "entrenador" -> PantallaEntrenador(
             usuario = usuarioActual.ifBlank { "Entrenador" },
             appConfig = appConfig,
-            onCerrarSesion = {
-                pantallaActual = "inicio"
-                usuarioActual = ""
-                rolActual = ""
-                usuarioIdActual = ""
-                RetrofitClient.setAuthToken(null)
-            }
+            onCerrarSesion = ::cerrarSesion
         )
     }
 }

@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FitnessCenter
@@ -64,6 +68,7 @@ import com.saasgym.app.network.GrupoMuscularResponse
 import com.saasgym.app.network.RetrofitClient
 import com.saasgym.app.network.CrearGrupoRequest
 import com.saasgym.app.network.CrearEjercicioRequest
+import com.saasgym.app.network.mensajeDeError
 import kotlinx.coroutines.launch
 
 private val SEL_FONDO = Color(0xFF0C0C0C)
@@ -99,10 +104,14 @@ internal fun SelectorEjercicioSheet(
     LaunchedEffect(intentoGrupos) {
         try {
             val respuesta = RetrofitClient.apiService.listarGrupos()
-            gruposCatalogo = respuesta.body().takeIf { respuesta.isSuccessful }
-                ?: throw IllegalStateException("No se pudieron cargar los grupos (${respuesta.code()})")
-            errorGrupos = null
-        } catch (e: Exception) { errorGrupos = e.message ?: "Sin conexión" }
+            val cuerpo = respuesta.body()
+            if (respuesta.isSuccessful && cuerpo != null) {
+                gruposCatalogo = cuerpo
+                errorGrupos = null
+            } else {
+                errorGrupos = "No se pudieron cargar los grupos musculares. ${motivoFallo(respuesta.code())}"
+            }
+        } catch (e: Exception) { errorGrupos = "No se pudieron cargar los grupos musculares. ${motivoFallo(null)}" }
     }
 
     val grupos = ejercicios.mapNotNull { it.grupoMuscular }
@@ -115,19 +124,37 @@ internal fun SelectorEjercicioSheet(
 
     if (creando.isNotEmpty()) AlertDialog(
         onDismissRequest = { creando = "" },
-        title = { Text(if (creando == "grupo") "Crear grupo" else "Crear ejercicio") },
+        title = { Text(if (creando == "grupo") "Crear grupo muscular" else "Crear ejercicio", color = Color.White, fontWeight = FontWeight.Bold) },
         text = {
-            Column {
-                OutlinedTextField(nuevoNombre, { nuevoNombre = it }, label = { Text("Nombre") }, singleLine = true)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    nuevoNombre, { nuevoNombre = it; errorCreacion = null }, label = { Text("Nombre") }, singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                        focusedBorderColor = acento, unfocusedBorderColor = SEL_BORDE,
+                        focusedLabelColor = acento, unfocusedLabelColor = SEL_GRIS, cursorColor = acento
+                    )
+                )
                 if (creando == "ejercicio") {
-                    Text("Grupo muscular")
-                    (gruposCatalogo.ifEmpty { grupos }).forEach { grupo ->
-                        TextButton(onClick = { grupoId = grupo.id }, modifier = Modifier.height(48.dp)) {
-                            Text((if (grupoId == grupo.id) "✓ " else "") + grupo.nombre.orEmpty())
+                    Text("Grupo muscular", color = SEL_GRIS, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    // Con scroll: con muchos grupos la lista empujaba los botones fuera de la pantalla.
+                    Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+                        (gruposCatalogo.ifEmpty { grupos }).forEach { grupo ->
+                            val elegido = grupoId == grupo.id
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                    .clickable { grupoId = grupo.id; errorCreacion = null }
+                                    .background(if (elegido) acento.copy(alpha = .14f) else Color.Transparent)
+                                    .heightIn(min = 44.dp).padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(grupo.nombre.orEmpty(), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                if (elegido) Icon(Icons.Rounded.Check, null, tint = acento, modifier = Modifier.size(18.dp))
+                            }
                         }
                     }
                 }
-                errorCreacion?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+                errorCreacion?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 13.sp) }
             }
         },
         confirmButton = {
@@ -137,21 +164,38 @@ internal fun SelectorEjercicioSheet(
                     try {
                         if (creando == "grupo") {
                             val r = RetrofitClient.apiService.crearGrupo(CrearGrupoRequest(nuevoNombre.trim()))
-                            if (!r.isSuccessful || r.body() == null) throw IllegalStateException("No se pudo crear el grupo (${r.code()})")
-                            gruposCatalogo = gruposCatalogo + r.body()!!
+                            val nuevo = r.body()
+                            if (!r.isSuccessful || nuevo == null) {
+                                errorCreacion = mensajeDeError(r.errorBody()?.string())
+                                    ?: if (r.code() == 409) "Ya existe un grupo con ese nombre." else "No se pudo crear el grupo. ${motivoFallo(r.code())}"
+                                return@launch
+                            }
+                            gruposCatalogo = gruposCatalogo + nuevo
+                            creando = ""; nuevoNombre = ""
                         } else {
                             val grupo = (gruposCatalogo.ifEmpty { grupos }).firstOrNull { it.id == grupoId }
-                                ?: throw IllegalStateException("Selecciona un grupo")
+                            if (grupo == null) { errorCreacion = "Elige el grupo muscular del ejercicio."; return@launch }
                             val r = RetrofitClient.apiService.crearEjercicio(CrearEjercicioRequest(nuevoNombre.trim(), grupo))
-                            if (!r.isSuccessful || r.body() == null) throw IllegalStateException("No se pudo crear el ejercicio (${r.code()})")
+                            val nuevo = r.body()
+                            if (!r.isSuccessful || nuevo == null) {
+                                errorCreacion = mensajeDeError(r.errorBody()?.string()) ?: "No se pudo crear el ejercicio. ${motivoFallo(r.code())}"
+                                return@launch
+                            }
+                            creando = ""; nuevoNombre = ""
+                            onCatalogoActualizado()
+                            // El ejercicio recién creado queda elegido: es lo que el entrenador quería agregar.
+                            onElegir(nuevo)
                         }
-                        creando = ""; nuevoNombre = ""; onCatalogoActualizado()
-                    } catch (e: Exception) { errorCreacion = e.message ?: "No se pudo guardar" }
+                    } catch (e: Exception) { errorCreacion = motivoFallo(null) }
                     finally { guardando = false }
                 }
-            }, enabled = nuevoNombre.isNotBlank() && !guardando) { Text("Guardar") }
+            }, enabled = nuevoNombre.isNotBlank() && !guardando) {
+                Text(if (guardando) "Guardando…" else "Guardar", color = acento, fontWeight = FontWeight.Bold)
+            }
         },
-        dismissButton = { TextButton(onClick = { creando = "" }) { Text("Cancelar") } }
+        dismissButton = { TextButton(onClick = { creando = "" }, enabled = !guardando) { Text("Cancelar", color = SEL_GRIS) } },
+        containerColor = SEL_FONDO,
+        shape = RoundedCornerShape(16.dp)
     )
 
     ModalBottomSheet(onDismissRequest = onCerrar, sheetState = estado, containerColor = SEL_FONDO) {
@@ -201,12 +245,20 @@ internal fun SelectorEjercicioSheet(
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                TextButton(onClick = { creando = "ejercicio"; nuevoNombre = ""; errorCreacion = null }, modifier = Modifier.height(48.dp)) { Text("Crear ejercicio") }
-                TextButton(onClick = { creando = "grupo"; nuevoNombre = ""; errorCreacion = null }, modifier = Modifier.height(48.dp)) { Text("Crear grupo") }
+                TextButton(onClick = { creando = "ejercicio"; nuevoNombre = consulta.trim(); errorCreacion = null }, modifier = Modifier.height(48.dp)) {
+                    Icon(Icons.Rounded.Add, null, tint = acento, modifier = Modifier.size(16.dp))
+                    Text(" Crear ejercicio", color = acento)
+                }
+                TextButton(onClick = { creando = "grupo"; nuevoNombre = ""; errorCreacion = null }, modifier = Modifier.height(48.dp)) {
+                    Icon(Icons.Rounded.Add, null, tint = SEL_GRIS, modifier = Modifier.size(16.dp))
+                    Text(" Crear grupo", color = SEL_GRIS)
+                }
             }
             errorGrupos?.let {
-                Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
-                TextButton(onClick = { intentoGrupos++ }, modifier = Modifier.height(48.dp)) { Text("Reintentar") }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(it, color = Color(0xFFFF8A8A), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { intentoGrupos++ }, modifier = Modifier.height(48.dp)) { Text("Reintentar", color = acento) }
+                }
             }
             Spacer(Modifier.height(8.dp))
 

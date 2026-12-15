@@ -2,6 +2,9 @@ package com.saasgym.app.network
 
 import android.content.Context
 import com.saasgym.app.BuildConfig
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -10,12 +13,24 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
-    private var authToken: String? = null
-    private var gimnasioSlug: String = "spartan-gym"
+    @Volatile private var authToken: String? = null
+    @Volatile private var gimnasioSlug: String = SessionStore.SLUG_POR_DEFECTO
     private var appContext: Context? = null
+
+    private val _sesionExpirada = MutableStateFlow(0)
+
+    /**
+     * Sube cada vez que la API rechaza el token guardado (401). La navegación lo escucha para
+     * volver al inicio de sesión: antes el token se borraba en silencio y la pantalla quedaba
+     * llena de errores sin decir por qué.
+     */
+    val sesionExpirada: StateFlow<Int> = _sesionExpirada.asStateFlow()
 
     fun init(context: Context) {
         appContext = context.applicationContext
+        // Sin esto, al reabrir la app el header volvía a "spartan-gym" y la configuración
+        // (logo, colores, nombre) era la de otro gimnasio.
+        gimnasioSlug = SessionStore.gimnasio(context.applicationContext)
     }
 
     fun setAuthToken(token: String?) {
@@ -25,9 +40,15 @@ object RetrofitClient {
         }
     }
 
-    fun setGimnasioSlug(slug: String) {
-        gimnasioSlug = slug.trim().lowercase()
+    /** [recordar] solo tras un inicio de sesión correcto: un código mal escrito no se guarda. */
+    fun setGimnasioSlug(slug: String, recordar: Boolean = false) {
+        val limpio = slug.trim().lowercase()
+        if (limpio.isEmpty()) return
+        gimnasioSlug = limpio
+        if (recordar) appContext?.let { SessionStore.guardarGimnasio(it, limpio) }
     }
+
+    fun gimnasioActual(): String = gimnasioSlug
 
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -41,9 +62,12 @@ object RetrofitClient {
                     builder.addHeader("Authorization", "Bearer $token")
                 }
                 val response = chain.proceed(builder.build())
-                if (response.code == 401 && !token.isNullOrBlank()) {
+                // Solo cuenta si el token rechazado es el vigente: dos pedidos que fallan a la vez
+                // con el mismo token avisan una sola vez.
+                if (response.code == 401 && !token.isNullOrBlank() && token == authToken) {
                     authToken = null
                     appContext?.let(SessionStore::limpiar)
+                    _sesionExpirada.value = _sesionExpirada.value + 1
                 }
                 response
             })

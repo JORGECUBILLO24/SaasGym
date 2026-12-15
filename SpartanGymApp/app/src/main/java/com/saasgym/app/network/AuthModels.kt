@@ -373,13 +373,23 @@ data class EjercicioCatalogoResponse(
     val gifUrl: String? = null
 )
 
+/**
+ * Los campos de cardio y de día no se editan en la app, pero se reenvían tal como vinieron:
+ * la API reemplaza el detalle completo al actualizar y, si faltaban, una rutina armada en la
+ * web perdía sus días y sus datos de cardio con solo abrirla y guardarla desde el celular.
+ */
 data class RutinaDetalleRequest(
     val idEjercicio: Long,
     val series: Int,
     val repeticiones: Int,
     val tipoEjercicio: String,
     val diaProgramado: String? = null,
+    val diaSemana: Int? = null,
     val pesoSugeridoKg: Double? = null,
+    val velocidadNivel: Double? = null,
+    val inclinacion: Double? = null,
+    val duracionSegundos: Int? = null,
+    val distanciaMetros: Double? = null,
     val tiempoDescansoSegundos: Int? = null,
     val notas: String? = null,
     val orden: Int
@@ -390,6 +400,8 @@ data class RutinaRequest(
     val idEntrenador: String,
     val esGlobal: Boolean = false,
     val nombre: String,
+    /** Portada de la rutina: se reenvía la actual para que editar no la borre. */
+    val imagenUrl: String? = null,
     val tipoRutina: String,
     val generoObjetivo: String,
     val fechaInicio: String? = null,
@@ -454,6 +466,8 @@ data class PagoSocioResponse(
     val socio: String? = null,
     val monto: Double? = null,
     val metodoPago: String? = null,
+    /** Confirmado, Pendiente, Rechazado o Anulado. */
+    val estado: String? = null,
     val fechaTransaccion: String? = null
 )
 
