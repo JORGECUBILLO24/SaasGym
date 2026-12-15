@@ -10,4 +10,7 @@ import java.util.UUID;
 public interface SocioRepository extends JpaRepository<Socio, UUID> {
     boolean existsByCedula(String cedula);
 
+
+    // --- Reportes: se cuentan y suman en la base, no cargando tablas completas en memoria ---
+    long countBySucursal_Id(UUID sucursalId);
 }

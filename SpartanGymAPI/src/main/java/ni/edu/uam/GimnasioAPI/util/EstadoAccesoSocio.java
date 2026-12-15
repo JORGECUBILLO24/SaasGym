@@ -26,7 +26,7 @@ public final class EstadoAccesoSocio {
         }
         boolean vigente = membresiaActiva != null
                 && (membresiaActiva.getFechaVencimiento() == null
-                || !membresiaActiva.getFechaVencimiento().isBefore(LocalDate.now()));
+                || !membresiaActiva.getFechaVencimiento().isBefore(FechaNegocio.hoy()));
         if (vigente) {
             return "Activo";
         }

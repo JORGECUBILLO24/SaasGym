@@ -1,0 +1,57 @@
+package ni.edu.uam.GimnasioAPI.util;
+
+import java.time.Clock;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.ZoneId;
+
+/**
+ * "Hoy" según el reloj del gimnasio, no el del servidor.
+ *
+ * La API corre en Render con el reloj en UTC, pero el gimnasio vive en America/Managua (UTC-6).
+ * Con LocalDate.now() del servidor, a partir de las 18:00 hora local ya era "mañana": una
+ * membresía que vence hoy se trataba como vencida seis horas antes de tiempo (la entrada la
+ * marcaba "Sin membresía" y el proceso nocturno la cerraba esa misma tarde).
+ *
+ * Las fechas de vencimiento son fechas de calendario del gimnasio, así que se comparan siempre
+ * contra este "hoy". La zona se cambia con la variable APP_ZONA_HORARIA.
+ */
+public final class FechaNegocio {
+
+    public static final String ZONA_POR_DEFECTO = "America/Managua";
+
+    private static volatile Clock reloj = Clock.system(zonaConfigurada());
+
+    private FechaNegocio() {
+    }
+
+    public static LocalDate hoy() {
+        return LocalDate.now(reloj);
+    }
+
+    public static ZoneId zona() {
+        return reloj.getZone();
+    }
+
+    /** Solo para pruebas: fija el reloj. */
+    public static void usarReloj(Clock nuevo) {
+        reloj = nuevo;
+    }
+
+    /** Solo para pruebas: vuelve al reloj del sistema en la zona configurada. */
+    public static void restablecer() {
+        reloj = Clock.system(zonaConfigurada());
+    }
+
+    static ZoneId zonaConfigurada() {
+        String valor = System.getenv("APP_ZONA_HORARIA");
+        if (valor == null || valor.isBlank()) {
+            return ZoneId.of(ZONA_POR_DEFECTO);
+        }
+        try {
+            return ZoneId.of(valor.trim());
+        } catch (DateTimeException e) {
+            throw new IllegalStateException("APP_ZONA_HORARIA no es una zona válida: " + valor, e);
+        }
+    }
+}

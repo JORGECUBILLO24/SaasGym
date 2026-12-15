@@ -4,9 +4,11 @@ import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.ReporteGeneradoResponse;
 import ni.edu.uam.GimnasioAPI.dto.ReporteResumenResponse;
 import ni.edu.uam.GimnasioAPI.dto.ReporteTablaResponse;
+import ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException;
 import ni.edu.uam.GimnasioAPI.models.*;
 import ni.edu.uam.GimnasioAPI.repositories.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -16,7 +18,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 @Service
 @RequiredArgsConstructor
@@ -35,30 +38,22 @@ public class ReporteService {
     private final AsistenciaRepository asistenciaRepository;
     private final MovimientoFinancieroRepository movimientoRepository;
     private final ProductoInventarioRepository productoRepository;
-    private final SucursalRepository sucursalRepository;
     private final VentaProductoRepository ventaRepository;
     private final ConfiguracionAppService configuracionAppService;
 
-    public ReporteResumenResponse obtenerResumen(String sucursalId) {
-        long totalSocios = socioRepository.findAll().stream()
-                .filter(s -> sucursalId == null || sucursalId.isBlank() || (s.getSucursal() != null && s.getSucursal().getId().toString().equals(sucursalId)))
-                .count();
-        long membresiasActivas = membresiaSocioRepository.findAll().stream()
-                .filter(m -> sucursalId == null || sucursalId.isBlank() || (m.getSocio().getSucursal() != null && m.getSocio().getSucursal().getId().toString().equals(sucursalId)))
-                .filter(m -> "Activa".equalsIgnoreCase(m.getEstado()))
-                .count();
-        long asistencias = asistenciaRepository.findAll().stream()
-                .filter(a -> sucursalId == null || sucursalId.isBlank() || (a.getSocio().getSucursal() != null && a.getSocio().getSucursal().getId().toString().equals(sucursalId)))
-                .count();
+    private static final String ACTIVA = "Activa";
+    private static final String CONFIRMADO = "Confirmado";
+    private static final String COMPLETADA = "Completada";
+    private static final List<String> ESTADOS_ABANDONO = List.of("Vencida", "Cancelada");
 
-        BigDecimal ingresosPagos = pagoRepository.findAll().stream()
-                .filter(p -> "Confirmado".equalsIgnoreCase(p.getEstado()))
-                .filter(p -> sucursalId == null || sucursalId.isBlank() || (p.getSocio().getSucursal() != null && p.getSocio().getSucursal().getId().toString().equals(sucursalId)))
-                .map(Pago::getMonto)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    @Transactional(readOnly = true)
+    public ReporteResumenResponse obtenerResumen(String sucursalHeader) {
+        UUID sucursalId = sucursal(sucursalHeader);
+        long totalSocios = contarSocios(sucursalId);
+        long membresiasActivas = contarMembresias(ACTIVA, sucursalId);
+        long asistencias = contarAsistencias(sucursalId);
 
-        BigDecimal ingresosMovimientos = sumarMovimientos("ingreso", sucursalId);
-        BigDecimal ingresos = ingresosPagos.add(ingresosMovimientos);
+        BigDecimal ingresos = sumarPagosConfirmados(sucursalId).add(sumarMovimientos("ingreso", sucursalId));
         BigDecimal gastos = sumarMovimientos("gasto", sucursalId);
 
         double tasaRetencion = totalSocios == 0 ? 0 : (membresiasActivas * 100.0) / totalSocios;
@@ -78,7 +73,9 @@ public class ReporteService {
                 .build();
     }
 
-    public ReporteGeneradoResponse generar(String tipo, String sucursalId) {
+    @Transactional(readOnly = true)
+    public ReporteGeneradoResponse generar(String tipo, String sucursalHeader) {
+        UUID sucursalId = sucursal(sucursalHeader);
         String tipoNormalizado = tipo == null || tipo.isBlank() ? "fin" : tipo.toLowerCase(Locale.ROOT);
         Object nombreConfigurado = configuracionAppService.obtener().get("gymName");
         String nombreGimnasio = nombreConfigurado instanceof String nombre && !nombre.isBlank()
@@ -101,7 +98,7 @@ public class ReporteService {
                 .build();
     }
 
-    private ReporteContenido contenido(String tipo, String sucursalId) {
+    private ReporteContenido contenido(String tipo, UUID sucursalId) {
         return switch (tipo) {
             case "soc" -> reporteSocios(sucursalId);
             case "inv" -> reporteInventario(sucursalId);
@@ -110,29 +107,24 @@ public class ReporteService {
         };
     }
 
-    private ReporteContenido reporteFinanzas(String sucursalId) {
-        List<Pago> pagos = pagoRepository.findAll().stream()
-                .filter(p -> "Confirmado".equalsIgnoreCase(p.getEstado()))
-                .filter(p -> sucursalId == null || sucursalId.isBlank() || (p.getSocio().getSucursal() != null && p.getSocio().getSucursal().getId().toString().equals(sucursalId)))
-                .toList();
-        BigDecimal pagosMembresia = pagos.stream()
-                .map(Pago::getMonto)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    private ReporteContenido reporteFinanzas(UUID sucursalId) {
+        long cantidadPagos = porSucursal(sucursalId,
+                () -> pagoRepository.countByEstado(CONFIRMADO),
+                id -> pagoRepository.countByEstadoAndSocio_Sucursal_Id(CONFIRMADO, id));
+        BigDecimal pagosMembresia = sumarPagosConfirmados(sucursalId);
 
         BigDecimal ingresosMovimientos = sumarMovimientos("ingreso", sucursalId);
         BigDecimal gastos = sumarMovimientos("gasto", sucursalId);
         BigDecimal neto = pagosMembresia.add(ingresosMovimientos).subtract(gastos);
 
-        List<MovimientoFinanciero> movimientos = movimientoRepository.findAll().stream()
-                .filter(m -> sucursalId == null || sucursalId.isBlank() || (m.getSucursal() != null && m.getSucursal().getId().toString().equals(sucursalId)))
-                .sorted((a, b) -> b.getFechaTransaccion().compareTo(a.getFechaTransaccion()))
-                .limit(12)
-                .toList();
+        List<MovimientoFinanciero> movimientos = porSucursal(sucursalId,
+                movimientoRepository::findTop12ByOrderByFechaTransaccionDesc,
+                movimientoRepository::findTop12BySucursal_IdOrderByFechaTransaccionDesc);
 
         return new ReporteContenido(
                 List.of("Categoría", "Cantidad", "Total", "Detalle"),
                 List.of(
-                        List.of("Pagos de membresía", String.valueOf(pagos.size()), money(pagosMembresia), "Pagos registrados en caja"),
+                        List.of("Pagos de membresía", String.valueOf(cantidadPagos), money(pagosMembresia), "Pagos registrados en caja"),
                         List.of("Ingresos operativos", String.valueOf(contarMovimientos("ingreso", sucursalId)), money(ingresosMovimientos), "Incluye venta de productos"),
                         List.of("Gastos operativos", String.valueOf(contarMovimientos("gasto", sucursalId)), money(gastos), "Movimientos administrativos"),
                         List.of("Balance neto", "Corte actual", money(neto), "Ingresos menos gastos")
@@ -158,24 +150,16 @@ public class ReporteService {
         );
     }
 
-    private ReporteContenido reporteSocios(String sucursalId) {
-        long totalSocios = socioRepository.findAll().stream()
-                .filter(s -> sucursalId == null || sucursalId.isBlank() || (s.getSucursal() != null && s.getSucursal().getId().toString().equals(sucursalId)))
-                .count();
-
-        List<MembresiaSocio> membresias = membresiaSocioRepository.findAll().stream()
-                .filter(m -> sucursalId == null || sucursalId.isBlank() || (m.getSocio().getSucursal() != null && m.getSocio().getSucursal().getId().toString().equals(sucursalId)))
-                .toList();
-
-        long membresiasActivas = membresias.stream().filter(m -> "Activa".equalsIgnoreCase(m.getEstado())).count();
+    private ReporteContenido reporteSocios(UUID sucursalId) {
+        long totalSocios = contarSocios(sucursalId);
+        long membresiasActivas = contarMembresias(ACTIVA, sucursalId);
         long sinMembresia = Math.max(totalSocios - membresiasActivas, 0);
-        
-        long renovadas = membresias.stream().filter(m -> "Renovada".equalsIgnoreCase(m.getEstado())).count();
-        long abandonos = membresias.stream().filter(m -> "Vencida".equalsIgnoreCase(m.getEstado()) || "Cancelada".equalsIgnoreCase(m.getEstado())).count();
-        
-        long asistencias = asistenciaRepository.findAll().stream()
-                .filter(a -> sucursalId == null || sucursalId.isBlank() || (a.getSocio().getSucursal() != null && a.getSocio().getSucursal().getId().toString().equals(sucursalId)))
-                .count();
+        long renovadas = contarMembresias("Renovada", sucursalId);
+        long abandonos = porSucursal(sucursalId,
+                () -> membresiaSocioRepository.countByEstadoIn(ESTADOS_ABANDONO),
+                id -> membresiaSocioRepository.countByEstadoInAndSocio_Sucursal_Id(ESTADOS_ABANDONO, id));
+
+        long asistencias = contarAsistencias(sucursalId);
         String tasaAsistencia = totalSocios == 0 ? "0%" : redondear((double) asistencias / totalSocios * 100) + "%";
 
         return new ReporteContenido(
@@ -203,20 +187,24 @@ public class ReporteService {
         );
     }
 
-    private ReporteContenido reporteInventario(String sucursalId) {
-        List<ProductoInventario> productos = productoRepository.findAll().stream()
-                .filter(p -> sucursalId == null || sucursalId.isBlank() || (p.getSucursal() != null && p.getSucursal().getId().toString().equals(sucursalId)))
-                .toList();
+    private ReporteContenido reporteInventario(UUID sucursalId) {
+        // El listado de productos es el contenido del reporte, así que se trae entero, pero
+        // ya filtrado por sucursal en la base.
+        List<ProductoInventario> productos = porSucursal(sucursalId,
+                productoRepository::findAll,
+                productoRepository::findBySucursal_Id);
 
         long alertas = productos.stream().filter(p -> p.getDisponible() <= 5).count();
         BigDecimal valorInventario = productos.stream()
                 .map(p -> p.getPrecio().multiply(BigDecimal.valueOf(p.getDisponible())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        List<VentaProducto> ventas = ventaRepository.findAllByOrderByFechaCreacionDesc().stream()
-                .filter(v -> "Completada".equalsIgnoreCase(v.getEstado()))
-                .filter(v -> sucursalId == null || sucursalId.isBlank() || (v.getSucursal() != null && v.getSucursal().getId().toString().equals(sucursalId)))
-                .toList();
+        long facturas = porSucursal(sucursalId,
+                () -> ventaRepository.countByEstadoIgnoreCase(COMPLETADA),
+                id -> ventaRepository.countByEstadoIgnoreCaseAndSucursal_Id(COMPLETADA, id));
+        List<VentaProducto> ventasRecientes = porSucursal(sucursalId,
+                () -> ventaRepository.findTop12ByEstadoIgnoreCaseOrderByFechaCreacionDesc(COMPLETADA),
+                id -> ventaRepository.findTop12ByEstadoIgnoreCaseAndSucursal_IdOrderByFechaCreacionDesc(COMPLETADA, id));
 
         return new ReporteContenido(
                 List.of("Producto", "Categoría", "Stock", "Precio", "Sucursal"),
@@ -233,13 +221,12 @@ public class ReporteService {
                         List.of("Productos", String.valueOf(productos.size())),
                         List.of("Alertas stock", String.valueOf(alertas)),
                         List.of("Valor inventario", money(valorInventario)),
-                        List.of("Facturas producto", String.valueOf(ventas.size()))
+                        List.of("Facturas producto", String.valueOf(facturas))
                 ),
                 List.of(ReporteTablaResponse.builder()
                         .titulo("Ventas de productos recientes")
                         .headers(List.of("Factura", "Cliente", "Sucursal", "Total"))
-                        .rows(ventas.stream()
-                                .limit(12)
+                        .rows(ventasRecientes.stream()
                                 .map(v -> List.of(
                                         valor(v.getNumeroFactura()),
                                         valor(v.getClienteNombre()),
@@ -251,36 +238,18 @@ public class ReporteService {
         );
     }
 
-    private ReporteContenido reporteAsistencia(String sucursalId) {
-        List<Asistencia> asistenciasList = asistenciaRepository.findAll();
-        if (sucursalId != null && !sucursalId.isBlank()) {
-            asistenciasList = asistenciasList.stream()
-                    .filter(a -> a.getSocio().getSucursal() != null && a.getSocio().getSucursal().getId().toString().equals(sucursalId))
-                    .toList();
-        }
-        
-        long asistenciasCount = asistenciasList.size();
+    private ReporteContenido reporteAsistencia(UUID sucursalId) {
+        long asistenciasCount = contarAsistencias(sucursalId);
 
-        // Calcular hora pico
-        String horaPicoStr = "N/A";
-        if (!asistenciasList.isEmpty()) {
-            Map<Integer, Long> conteoHoras = asistenciasList.stream()
-                    .collect(Collectors.groupingBy(a -> a.getFechaHora().getHour(), Collectors.counting()));
-            int horaPico = conteoHoras.entrySet().stream()
-                    .max(Map.Entry.comparingByValue())
-                    .map(Map.Entry::getKey)
-                    .orElse(0);
-            horaPicoStr = String.format("%02d:00 hrs", horaPico);
-        }
+        List<Object[]> porHora = porSucursal(sucursalId,
+                () -> asistenciaRepository.conteoPorHora(),
+                id -> asistenciaRepository.conteoPorHora(id));
+        String horaPicoStr = porHora.isEmpty()
+                ? "N/A"
+                : String.format("%02d:00 hrs", ((Number) porHora.get(0)[0]).intValue());
 
-        long totalSocios = socioRepository.findAll().stream()
-                .filter(s -> sucursalId == null || sucursalId.isBlank() || (s.getSucursal() != null && s.getSucursal().getId().toString().equals(sucursalId)))
-                .count();
-
-        long membresiasActivas = membresiaSocioRepository.findAll().stream()
-                .filter(m -> sucursalId == null || sucursalId.isBlank() || (m.getSocio().getSucursal() != null && m.getSocio().getSucursal().getId().toString().equals(sucursalId)))
-                .filter(m -> "Activa".equalsIgnoreCase(m.getEstado()))
-                .count();
+        long totalSocios = contarSocios(sucursalId);
+        long membresiasActivas = contarMembresias(ACTIVA, sucursalId);
 
         return new ReporteContenido(
                 List.of("Métrica", "Resultado", "Detalle"),
@@ -298,19 +267,56 @@ public class ReporteService {
         );
     }
 
-    private BigDecimal sumarMovimientos(String tipo, String sucursalId) {
-        return movimientoRepository.findAll().stream()
-                .filter(m -> tipo.equalsIgnoreCase(m.getTipo()))
-                .filter(m -> sucursalId == null || sucursalId.isBlank() || (m.getSucursal() != null && m.getSucursal().getId().toString().equals(sucursalId)))
-                .map(MovimientoFinanciero::getMonto)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    // --- Consultas agregadas: se cuenta y suma en PostgreSQL en vez de cargar tablas completas ---
+
+    /**
+     * El header X-Sucursal-Id es solo el filtro elegido en la interfaz (estos reportes ya están
+     * limitados a dirección). Vacío = todas las sucursales; un valor que no es UUID se rechaza
+     * en vez de devolver un reporte en ceros que parece real.
+     */
+    static UUID sucursal(String header) {
+        if (header == null || header.isBlank()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(header.trim());
+        } catch (IllegalArgumentException e) {
+            throw new ReglaNegocioException("La sucursal seleccionada no es válida.");
+        }
     }
 
-    private long contarMovimientos(String tipo, String sucursalId) {
-        return movimientoRepository.findAll().stream()
-                .filter(m -> tipo.equalsIgnoreCase(m.getTipo()))
-                .filter(m -> sucursalId == null || sucursalId.isBlank() || (m.getSucursal() != null && m.getSucursal().getId().toString().equals(sucursalId)))
-                .count();
+    private static <T> T porSucursal(UUID sucursalId, Supplier<T> todas, Function<UUID, T> deUna) {
+        return sucursalId == null ? todas.get() : deUna.apply(sucursalId);
+    }
+
+    private long contarSocios(UUID sucursalId) {
+        return porSucursal(sucursalId, socioRepository::count, socioRepository::countBySucursal_Id);
+    }
+
+    private long contarMembresias(String estado, UUID sucursalId) {
+        return porSucursal(sucursalId,
+                () -> membresiaSocioRepository.countByEstado(estado),
+                id -> membresiaSocioRepository.countByEstadoAndSocio_Sucursal_Id(estado, id));
+    }
+
+    private long contarAsistencias(UUID sucursalId) {
+        return porSucursal(sucursalId, asistenciaRepository::count, asistenciaRepository::countBySocio_Sucursal_Id);
+    }
+
+    private BigDecimal sumarPagosConfirmados(UUID sucursalId) {
+        return porSucursal(sucursalId, pagoRepository::sumMontoTotal, pagoRepository::sumMontoConfirmadoPorSucursal);
+    }
+
+    private BigDecimal sumarMovimientos(String tipo, UUID sucursalId) {
+        return porSucursal(sucursalId,
+                () -> movimientoRepository.sumMontoPorTipo(tipo),
+                id -> movimientoRepository.sumMontoPorTipo(tipo, id));
+    }
+
+    private long contarMovimientos(String tipo, UUID sucursalId) {
+        return porSucursal(sucursalId,
+                () -> movimientoRepository.countByTipoIgnoreCase(tipo),
+                id -> movimientoRepository.countByTipoIgnoreCaseAndSucursal_Id(tipo, id));
     }
 
     private double redondear(double valor) {

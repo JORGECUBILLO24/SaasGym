@@ -33,6 +33,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 @Service
 @RequiredArgsConstructor
@@ -343,7 +344,7 @@ public class AsistenciaService {
         }
         boolean vigente = membresiaActiva != null
                 && (membresiaActiva.getFechaVencimiento() == null
-                || !membresiaActiva.getFechaVencimiento().isBefore(java.time.LocalDate.now()));
+                || !membresiaActiva.getFechaVencimiento().isBefore(FechaNegocio.hoy()));
         if (!vigente) {
             return new DecisionAcceso("Sin membresia",
                     "Entrada registrada sin membresía activa. El socio debe renovarla en recepción.");
