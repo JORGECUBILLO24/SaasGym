@@ -215,7 +215,7 @@ const Configuracion = () => {
       setTimeout(() => setIsSaved(false), 3000);
     } catch {
       setIsSubmitting(false);
-      setLogoError('No se pudo guardar en la API. Revisa la sesion o usa logos mas livianos.');
+      setLogoError('No se pudo guardar. Revisa tu sesión o usa logos más livianos.');
     }
   };
 
@@ -239,7 +239,7 @@ const Configuracion = () => {
           <form onSubmit={handleSave} className="relative z-10 space-y-8">
             {activeTab === 'general' && (
               <div className="animate-in fade-in space-y-6 duration-300">
-                <TituloSeccion icon={Settings} titulo="Configuracion General" />
+                <TituloSeccion icon={Settings} titulo="Configuración general" />
 
                 <div className="workspace-grid--cards">
                   {esSuperAdmin && <CampoTexto etiqueta="Nombre del Gimnasio" name="gymName" value={config.gymName} onChange={handleChange} required maxLength={80} />}
@@ -269,7 +269,7 @@ const Configuracion = () => {
                     </p>
                   </div>
 
-                  <CampoTexto etiqueta="Telefono / WhatsApp" name="phone" value={config.phone} onChange={handleChange} />
+                  <CampoTexto etiqueta="Teléfono / WhatsApp" name="phone" value={config.phone} onChange={handleChange} />
 
                   <div>
                     <label className="mb-1.5 block text-[10px] font-bold uppercase text-gray-500">Impuesto aplicable (%)</label>
@@ -390,7 +390,7 @@ const Configuracion = () => {
                     active={config.theme === 'dark'}
                     icon={Moon}
                     title="Tema oscuro"
-                    desc="Alto contraste para recepcion y administracion."
+                    desc="Alto contraste para recepción y administración."
                     onClick={() => setConfig({ ...config, theme: 'dark', themeSource: 'user' })}
                   />
                   <OpcionTema
@@ -464,7 +464,7 @@ const Configuracion = () => {
                   isSaved ? 'bg-green-600 shadow-green-900/20' : 'bg-red-600 shadow-red-900/20 hover:bg-red-700'
                 } ${isSubmitting ? 'cursor-wait opacity-70' : ''}`}
               >
-                {isSubmitting ? 'Guardando cambios...' : isSaved ? <><CheckCircle2 size={18} /> Ajustes guardados</> : <><Save size={18} /> Guardar Configuracion</>}
+                {isSubmitting ? 'Guardando cambios...' : isSaved ? <><CheckCircle2 size={18} /> Ajustes guardados</> : <><Save size={18} /> Guardar configuración</>}
               </button>
             </div>
           </form>

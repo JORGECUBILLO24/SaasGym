@@ -265,11 +265,16 @@ export const authApi = {
       body: JSON.stringify({ email }),
     });
   },
-  restablecerPassword: ({ token, password }: { token: string; password: string }) => apiRequest('/auth/reset-password', {
-    method: 'POST',
-    skipAuth: true,
-    body: JSON.stringify({ token, password }),
-  }),
+  // El enlace del correo trae el gimnasio: el token solo existe dentro de ese gimnasio y el
+  // navegador donde se abre el correo puede no haber entrado nunca (o haber entrado a otro).
+  restablecerPassword: ({ token, password, gimnasioSlug }: { token: string; password: string; gimnasioSlug?: string | null }) => {
+    if (gimnasioSlug) authStorage.setGymSlug(gimnasioSlug);
+    return apiRequest('/auth/reset-password', {
+      method: 'POST',
+      skipAuth: true,
+      body: JSON.stringify({ token, password }),
+    });
+  },
   logout: () => apiRequest('/auth/logout', { method: 'POST', skipAuth: true }),
   registerSocio: ({ nombres, apellidos, email, password, telefono, sucursalId, cedula }: RegistroSocioRequest) => apiRequest('/auth/register', {
     method: 'POST',

@@ -259,3 +259,25 @@ describe('authApi y authStorage', () => {
     expect(authStorage.getUser()).toBeNull();
   });
 });
+
+describe('authApi.restablecerPassword: gimnasio del enlace', () => {
+  it('usa el gimnasio que trae el enlace del correo, no el guardado en el navegador', async () => {
+    localStorage.setItem('saasgym_gym_slug', 'spartan-gym');
+    fetchMock.mockResolvedValue(respuesta('{"mensaje":"ok"}', 200, 'application/json'));
+
+    await authApi.restablecerPassword({ token: 'abc', password: 'Clave-Segura-9', gimnasioSlug: 'Gym-Norte' });
+
+    expect(cabecerasEnviadas()['X-Gimnasio-Slug']).toBe('gym-norte');
+    // Queda guardado para que el login siguiente ya venga con ese gimnasio.
+    expect(authStorage.getGymSlug()).toBe('gym-norte');
+  });
+
+  it('sin gimnasio en el enlace (enlaces viejos) usa el guardado', async () => {
+    localStorage.setItem('saasgym_gym_slug', 'titan-gym');
+    fetchMock.mockResolvedValue(respuesta('{"mensaje":"ok"}', 200, 'application/json'));
+
+    await authApi.restablecerPassword({ token: 'abc', password: 'Clave-Segura-9' });
+
+    expect(cabecerasEnviadas()['X-Gimnasio-Slug']).toBe('titan-gym');
+  });
+});

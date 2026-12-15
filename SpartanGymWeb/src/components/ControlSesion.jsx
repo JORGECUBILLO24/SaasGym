@@ -15,7 +15,7 @@ const ControlSesion = () => {
   const cerrarPorInactividad = useCallback(() => {
     cerrarSesionServidor();
     cerrarSesionActual('inactividad');
-    setMotivoCierre('Tu sesion se cerro porque no hubo actividad durante 1 hora.');
+    setMotivoCierre('Tu sesión se cerró porque no hubo actividad durante 1 hora.');
   }, []);
 
   const reiniciarTemporizador = useCallback(() => {
@@ -49,7 +49,7 @@ const ControlSesion = () => {
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-500">
           <AlertTriangle size={26} />
         </div>
-        <h2 className="mt-5 text-xl font-black text-white">Sesion cerrada</h2>
+        <h2 className="mt-5 text-xl font-black text-white">Sesión cerrada</h2>
         <p className="mt-3 text-sm leading-6 text-gray-400">{motivoCierre}</p>
         <button
           type="button"

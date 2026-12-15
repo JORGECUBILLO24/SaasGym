@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Eye, EyeOff, KeyRound, Lock } from 'lucide-react';
 import { authApi } from '../services/api';
@@ -12,7 +12,15 @@ const RestablecerContrasena = () => {
   const configuracion = useConfiguracionApp();
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
   const logoAcceso = logos.acceso || logos.principal;
-  const token = useMemo(() => searchParams.get('token') || '', [searchParams]);
+  // El token se lee una vez y se quita de la barra de direcciones: así no queda en el historial
+  // del navegador ni se reenvía a otros sitios como página de origen.
+  const [token] = useState(() => (searchParams.get('token') || '').trim());
+  const [gimnasioSlug] = useState(() => (searchParams.get('gimnasio') || '').trim().toLowerCase());
+  useEffect(() => {
+    if (searchParams.has('token')) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, [searchParams]);
 
   const [password, setPassword] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
@@ -26,7 +34,15 @@ const RestablecerContrasena = () => {
     setError('');
 
     if (!token) {
-      setError('El enlace no contiene un token valido.');
+      setError('Este enlace está incompleto. Ábrelo de nuevo desde el correo o solicita uno nuevo.');
+      return;
+    }
+    if (password.length < 8) {
+      setError('La contraseña debe tener al menos 8 caracteres.');
+      return;
+    }
+    if (new TextEncoder().encode(password).length > 72) {
+      setError('La contraseña es demasiado larga: usa hasta 72 caracteres.');
       return;
     }
     if (password !== confirmacion) {
@@ -36,7 +52,7 @@ const RestablecerContrasena = () => {
 
     setLoading(true);
     try {
-      const response = await authApi.restablecerPassword({ token, password });
+      const response = await authApi.restablecerPassword({ token, password, gimnasioSlug });
       setMensaje(response?.mensaje || 'Contraseña actualizada correctamente.');
       setTimeout(() => navigate('/login', { replace: true }), 1600);
     } catch (errorApi) {
@@ -71,7 +87,7 @@ const RestablecerContrasena = () => {
             label="Nueva contraseña"
             value={password}
             onChange={setPassword}
-            placeholder="Minimo 8 caracteres"
+            placeholder="Mínimo 8 caracteres"
           />
           <CampoPassword
             label="Confirmar contraseña"
@@ -90,7 +106,12 @@ const RestablecerContrasena = () => {
           {error && (
             <div className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
+              <span>
+                {error}{' '}
+                <Link to="/login" className="font-bold text-white underline underline-offset-2">
+                  Pedir un enlace nuevo
+                </Link>
+              </span>
             </div>
           )}
 
