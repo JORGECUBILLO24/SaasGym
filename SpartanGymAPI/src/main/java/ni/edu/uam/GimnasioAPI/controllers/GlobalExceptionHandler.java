@@ -104,7 +104,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<String> handleDependenciaNoDisponible(RuntimeException ex, HttpServletRequest request) {
         log.error("Dependencia no disponible en {}: {}", origen(request), ex.getMessage(), ex);
         return respuestaError.construir(HttpStatus.SERVICE_UNAVAILABLE, "SERVICIO_NO_DISPONIBLE",
-                "El servicio no esta disponible temporalmente. Intenta de nuevo en un momento.", request);
+                "El servicio no está disponible temporalmente. Intenta de nuevo en un momento.", request);
     }
 
     // Otra transaccion tenia bloqueados los mismos datos (timeout de bloqueo, deadlock, version
@@ -113,7 +113,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<String> handleConcurrencia(ConcurrencyFailureException ex, HttpServletRequest request) {
         log.warn("Conflicto de concurrencia en {}: {}", origen(request), ex.getMostSpecificCause().getMessage());
         return respuestaError.construir(HttpStatus.CONFLICT, "CONFLICTO",
-                "Otra operacion esta modificando los mismos datos. Intenta de nuevo en unos segundos.", request);
+                "Otra operación está modificando los mismos datos. Intenta de nuevo en unos segundos.", request);
     }
 
     // Excepciones propias de Spring MVC (404 de ruta desconocida, 405, etc.): conservan su status.

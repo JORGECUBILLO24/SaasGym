@@ -65,7 +65,7 @@ class RedisCaidoTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
                 .andExpect(jsonPath("$.codigo").value("SERVICIO_NO_DISPONIBLE"))
-                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("no esta disponible")));
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("no está disponible")));
 
         long segundos = (System.nanoTime() - inicio) / 1_000_000_000;
         assertThat(segundos).as("con timeout de 1 s la petición no debe quedarse colgada").isLessThan(8);

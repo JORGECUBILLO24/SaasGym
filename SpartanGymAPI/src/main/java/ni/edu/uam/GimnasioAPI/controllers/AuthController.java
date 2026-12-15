@@ -127,7 +127,7 @@ public class AuthController {
         limitador.registrar("recuperar-ip:" + LimitadorIntentos.ipCliente(http), RECUPERAR_IP);
         limitador.registrar("recuperar:" + LimitadorIntentos.normalizarEmail(request.getEmail()), RECUPERAR_CUENTA);
         passwordResetService.solicitarRestablecimiento(request.getEmail());
-        return ResponseEntity.ok(new MensajeResponse("Si el correo esta registrado, enviaremos un enlace seguro para restablecer la contraseña."));
+        return ResponseEntity.ok(new MensajeResponse("Si el correo está registrado, enviaremos un enlace seguro para restablecer la contraseña."));
     }
 
     @PostMapping("/reset-password")
