@@ -59,12 +59,12 @@ import com.saasgym.app.network.RetrofitClient
 import com.saasgym.app.network.mensajeDeError
 import kotlinx.coroutines.launch
 
-private val P_CARD = Color(0xFF111111)
-private val P_CAMPO = Color(0xFF181818)
-private val P_BORDE = Color(0xFF242424)
-private val P_GRIS = Color(0xFF9A9A9A)
-private val P_VERDE = Color(0xFF22C55E)
-private val P_AMBAR = Color(0xFFF5A524)
+private val P_CARD = PaletaMovil.TarjetaOscura
+private val P_CAMPO = PaletaMovil.Campo
+private val P_BORDE = PaletaMovil.Borde
+private val P_GRIS = PaletaMovil.TextoSecundario
+private val P_VERDE = PaletaMovil.Verde
+private val P_AMBAR = PaletaMovil.Ambar
 
 internal fun colorEstadoPedido(estado: String?) = when (estado) {
     "Pendiente" -> P_AMBAR
