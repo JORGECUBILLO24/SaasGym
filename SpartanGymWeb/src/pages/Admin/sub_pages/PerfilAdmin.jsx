@@ -219,7 +219,7 @@ const PerfilAdmin = () => {
     { titulo: 'Gimnasios', valor: gimnasiosAdministrados.length, detalle: 'Bajo tu cuenta', icono: Building2, color: 'text-red-500' },
     { titulo: 'Admins', valor: administradoresCreados.length, detalle: 'Creados por ti', icono: UserRoundCog, color: 'text-blue-500' },
     { titulo: 'Entrenadores', valor: entrenadoresAsignados.length, detalle: 'Asignados', icono: Dumbbell, color: 'text-green-500' },
-    { titulo: 'Recepcion', valor: recepcionistasAsignados.length, detalle: 'En sucursales', icono: User, color: 'text-cyan-500' },
+    { titulo: 'Recepción', valor: recepcionistasAsignados.length, detalle: 'En sucursales', icono: User, color: 'text-cyan-500' },
     { titulo: 'Usuarios', valor: totalUsuarios.toLocaleString('es-NI'), detalle: 'Total por sucursal', icono: Users, color: 'text-orange-500' },
   ];
 
@@ -384,7 +384,7 @@ const PerfilAdmin = () => {
 
           <div role="group" aria-label="Datos de contacto y acceso" className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 2xl:grid-cols-1">
             <DatoPerfil icono={Mail} etiqueta="Correo" valor={perfil.correo} />
-            <DatoPerfil icono={Phone} etiqueta="Telefono" valor={perfil.telefono} />
+            <DatoPerfil icono={Phone} etiqueta="Teléfono" valor={perfil.telefono} />
             <DatoPerfil icono={Building2} etiqueta="Sucursal" valor={perfil.sucursal} />
             <DatoPerfil icono={ShieldCheck} etiqueta="Rol" valor="Administrador" />
           </div>
@@ -431,7 +431,7 @@ const PerfilAdmin = () => {
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <CampoPerfil icono={User} etiqueta="Nombre completo" nombre="nombre" valor={perfil.nombre} onChange={actualizarCampo} />
           <CampoPerfil icono={Mail} etiqueta="Correo administrativo" nombre="correo" type="email" valor={perfil.correo} onChange={actualizarCampo} />
-          <CampoPerfil icono={Phone} etiqueta="Telefono / WhatsApp" nombre="telefono" valor={perfil.telefono} onChange={actualizarCampo} />
+          <CampoPerfil icono={Phone} etiqueta="Teléfono / WhatsApp" nombre="telefono" valor={perfil.telefono} onChange={actualizarCampo} />
           <CampoPerfil icono={KeyRound} etiqueta="Cargo" nombre="cargo" valor={perfil.cargo} onChange={actualizarCampo} />
           <CampoPerfil icono={Building2} etiqueta="Sucursal principal" nombre="sucursal" valor={perfil.sucursal} onChange={actualizarCampo} />
           <CampoPerfil icono={MapPin} etiqueta="Ubicacion" nombre="ubicacion" valor={perfil.ubicacion} onChange={actualizarCampo} />
@@ -539,7 +539,7 @@ const PerfilAdmin = () => {
         />
         <ListadoPersonas
           titulo="Recepcionistas asignados"
-          subtitulo="Personal de recepcion visible por sucursal"
+          subtitulo="Personal de recepción visible por sucursal"
           icono={User}
           personas={recepcionistasAsignados}
           tipo="recepcion"
@@ -621,7 +621,7 @@ const ModalValidacionQr = ({ onClose }) => {
         setMensajeQr('Ingreso validado exitosamente.');
       } else if (respuesta?.estado === 'Rechazado' || respuesta?.estado === 'Expirado') {
         setEstadoQr('Rechazado');
-        setMensajeQr(respuesta.mensaje || 'QR invalido o expirado.');
+        setMensajeQr(respuesta.mensaje || 'QR inválido o expirado.');
       }
     } catch {
       // Ignorar 401 si expiro el QR

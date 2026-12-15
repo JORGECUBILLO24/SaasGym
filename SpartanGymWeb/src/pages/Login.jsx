@@ -34,7 +34,12 @@ const SEGUNDOS_ANTES_DE_AVISAR = 6;
 
 const Login = () => {
   const [role, setRole] = useState('');
-  const [gimnasioSlug, setGimnasioSlug] = useState(() => authStorage.getGymSlug());
+  // ?gimnasio=slug llega en los enlaces de los correos (credenciales, recuperación): así el código
+  // del gimnasio viene precargado y no hay que adivinarlo.
+  const [gimnasioSlug, setGimnasioSlug] = useState(() => {
+    const desdeEnlace = new URLSearchParams(window.location.search).get('gimnasio')?.trim().toLowerCase();
+    return desdeEnlace || authStorage.getGymSlug();
+  });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);

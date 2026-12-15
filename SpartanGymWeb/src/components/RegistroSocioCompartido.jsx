@@ -34,7 +34,7 @@ const formularioInicial = {
 const RegistroSocioCompartido = ({
   subtitulo = 'Registro de socios',
   titulo = 'Datos del Nuevo Socio',
-  descripcion = 'Ingresa la informacion personal y selecciona el plan para completar el registro.',
+  descripcion = 'Ingresa la información personal y selecciona el plan para completar el registro.',
   // HU-74 CA3: solo administración levanta la espera por intentos fallidos.
   puedeDesbloquear = false,
 }) => {
@@ -71,7 +71,7 @@ const RegistroSocioCompartido = ({
       .catch((error) => {
         const mensaje = error?.message || '';
         if (mensaje.includes('403') || mensaje.includes('401')) {
-          setErrorRegistro('Sesion expirada. Cierra sesion e inicia nuevamente.');
+          setErrorRegistro('Tu sesión expiró. Cierra sesión e inicia de nuevo.');
         } else {
           setErrorRegistro('No se pudieron cargar socios o membresias desde la API. Verifica que el servidor este activo.');
         }
@@ -106,7 +106,7 @@ const RegistroSocioCompartido = ({
         } catch (errorMembresia) {
           const msg = errorMembresia?.message || '';
           if (msg.includes('403') || msg.includes('401')) {
-            setErrorRegistro('Socio registrado, pero no se pudo asignar la membresia porque la sesion expiro. Inicia sesion de nuevo y asigna la membresia manualmente.');
+            setErrorRegistro('Socio registrado, pero no se pudo asignar la membresía porque la sesión expiró. Inicia sesión de nuevo y asigna la membresia manualmente.');
           } else {
             setErrorRegistro('Socio registrado, pero fallo la asignacion de membresia. Asignala manualmente desde Pagos.');
           }
@@ -129,11 +129,11 @@ const RegistroSocioCompartido = ({
     } catch (error) {
       const msg = error?.message || '';
       if (msg.includes('403') || msg.includes('401')) {
-        setErrorRegistro('Sesion expirada. Cierra sesion e inicia nuevamente para registrar socios.');
+        setErrorRegistro('Tu sesión expiró. Cierra sesión e inicia de nuevo para registrar socios.');
       } else if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
         setErrorRegistro('Error de conexion. Verifica que el servidor API este activo.');
       } else {
-        setErrorRegistro(msg || 'No se pudo registrar el socio. Verifica email unico y sesion activa.');
+        setErrorRegistro(msg || 'No se pudo registrar el socio. Verifica que el correo no esté en uso y que tu sesión siga activa.');
       }
     } finally {
       setEnviando(false);
@@ -212,14 +212,14 @@ const RegistroSocioCompartido = ({
             <Mensaje tipo="error" texto={errorRegistro} />
           )}
           {guardado && (
-            <Mensaje tipo="exito" texto="Socio registrado y membresia sincronizada con la base de datos." />
+            <Mensaje tipo="exito" texto="Socio registrado con su membresía." />
           )}
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             <CampoRegistro icono={User} etiqueta="Nombres" nombre="nombres" valor={formulario.nombres} placeholder="Ej. Juan Carlos" onChange={actualizarCampo} requerido />
             <CampoRegistro icono={User} etiqueta="Apellidos" nombre="apellidos" valor={formulario.apellidos} placeholder="Ej. Perez Silva" onChange={actualizarCampo} requerido />
-            <CampoRegistro icono={Mail} etiqueta="Correo electronico" nombre="email" type="email" valor={formulario.email} placeholder="correo@ejemplo.com" onChange={actualizarCampo} requerido />
-            <CampoRegistro icono={Phone} etiqueta="Telefono" nombre="telefono" type="tel" valor={formulario.telefono} placeholder="+505 0000 0000" onChange={actualizarCampo} />
+            <CampoRegistro icono={Mail} etiqueta="Correo electrónico" nombre="email" type="email" valor={formulario.email} placeholder="correo@ejemplo.com" onChange={actualizarCampo} requerido />
+            <CampoRegistro icono={Phone} etiqueta="Teléfono" nombre="telefono" type="tel" valor={formulario.telefono} placeholder="+505 0000 0000" onChange={actualizarCampo} />
             <CampoRegistro icono={IdCard} etiqueta="Cédula" nombre="cedula" valor={formulario.cedula} placeholder="001-010190-0001A" onChange={actualizarCampo} requerido />
             <CampoRegistro icono={Lock} etiqueta="Contraseña inicial" nombre="password" type="text" valor={formulario.password} placeholder="Mínimo 8 caracteres" onChange={actualizarCampo} minLength={8} requerido />
             <label className="block">
@@ -445,7 +445,7 @@ const RegistroSocioCompartido = ({
                   value={passwordTemporal}
                   onChange={(e) => setPasswordTemporal(e.target.value)}
                   className="campo-sistema w-full rounded-xl border border-white/10 bg-[#050505] py-3 pl-12 pr-4 text-sm text-white outline-none transition-all focus:border-amber-400"
-                  placeholder="Minimo 8 caracteres"
+                  placeholder="Mínimo 8 caracteres"
                 />
               </span>
             </label>
