@@ -7,4 +7,6 @@
 <full-backup-content>
     <include domain="sharedpref" path="." />
     <exclude domain="sharedpref" path="acceso_biometrico.xml" />
+    <!-- El token de sesión es una credencial: restaurado en otro teléfono abriría la cuenta. -->
+    <exclude domain="sharedpref" path="gym_session.xml" />
 </full-backup-content>

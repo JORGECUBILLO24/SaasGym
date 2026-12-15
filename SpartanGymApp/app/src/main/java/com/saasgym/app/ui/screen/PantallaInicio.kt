@@ -744,6 +744,7 @@ private fun DialogoClaveTemporal(
                 onClick = {
                     errorLocal = when {
                         nueva.length < 8 -> "Usa al menos 8 caracteres."
+                        nueva.toByteArray(Charsets.UTF_8).size > 72 -> "Usa hasta 72 caracteres."
                         nueva != confirmacion -> "Las contraseñas no coinciden."
                         else -> null
                     }
