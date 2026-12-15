@@ -13,9 +13,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Lock
@@ -31,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -60,7 +63,8 @@ fun PantallaInicio(
     val reducirMovimiento = movimientoReducido()
 
     var correo by remember { mutableStateOf("") }
-    var gimnasioSlug by remember { mutableStateOf("spartan-gym") }
+    // El último gimnasio con el que se entró: casi nadie cambia de gimnasio entre sesiones.
+    var gimnasioSlug by remember { mutableStateOf(com.saasgym.app.network.RetrofitClient.gimnasioActual()) }
     var contrasena by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var mostrarRecuperacion by remember { mutableStateOf(false) }
@@ -180,20 +184,14 @@ fun PantallaInicio(
         }
     }
 
-    LaunchedEffect(loginViewModel.errorMessage) {
-        loginViewModel.errorMessage?.let {
-            if (loginPorHuella && it.contains("Credenciales incorrectas", ignoreCase = true)) {
-                CredencialesBiometricasStore.borrar(context)
-                huellaConfigurada = false
-                loginPorHuella = false
-            }
-            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    LaunchedEffect(loginViewModel.recoveryMessage) {
-        loginViewModel.recoveryMessage?.let {
-            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+    // Los errores se muestran dentro de la tarjeta; aquí solo se limpia la huella si la
+    // contraseña guardada ya no sirve (se cambió desde otro lado).
+    LaunchedEffect(loginViewModel.credencialesRechazadas) {
+        if (loginViewModel.credencialesRechazadas && loginPorHuella) {
+            CredencialesBiometricasStore.borrar(context)
+            huellaConfigurada = false
+            loginPorHuella = false
+            Toast.makeText(context, "Tu contraseña cambió. Inicia sesión y vuelve a activar la huella.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -326,19 +324,44 @@ fun PantallaInicio(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    loginViewModel.errorMessage?.let { message ->
-                        Text(message, color = Color(0xFFFFB4AB), style = MaterialTheme.typography.bodyMedium)
+                    loginViewModel.errorMessage?.takeIf { !loginViewModel.requiereCambioClave }?.let { message ->
+                        Surface(
+                            color = Color(0xFF2A1215),
+                            border = BorderStroke(1.dp, Color(0xFFFFB4AB).copy(alpha = 0.35f)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                message,
+                                color = Color(0xFFFFB4AB),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
                     }
                     CampoInicio(
-                        label = "Slug del gimnasio",
+                        label = "Código del gimnasio",
                         value = gimnasioSlug,
-                        onValueChange = { gimnasioSlug = it },
-                        placeholder = "spartan-gym",
+                        onValueChange = { gimnasioSlug = it.replace(" ", "-").lowercase() },
+                        placeholder = "Ej. spartan-gym",
                         fieldBackground = fieldBackground,
                         fieldBorder = fieldBorder,
                         acentoMarca = acentoMarca,
                         textLabel = textLabel,
-                        textPlaceholder = textPlaceholder
+                        textPlaceholder = textPlaceholder,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Ascii,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Next
+                        ),
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Business,
+                                contentDescription = null,
+                                tint = textPlaceholder,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     )
                     CampoInicio(
                         label = "Correo electrónico",
@@ -350,7 +373,7 @@ fun PantallaInicio(
                         acentoMarca = acentoMarca,
                         textLabel = textLabel,
                         textPlaceholder = textPlaceholder,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Outlined.Person,
@@ -372,6 +395,13 @@ fun PantallaInicio(
                         textLabel = textLabel,
                         textPlaceholder = textPlaceholder,
                         isPassword = !passwordVisible,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = {
+                            if (!loginViewModel.isLoading) {
+                                loginPorHuella = false
+                                loginViewModel.iniciarSesion(correo, contrasena, gimnasioSlug)
+                            }
+                        }),
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Outlined.Lock,
@@ -437,7 +467,7 @@ fun PantallaInicio(
 
                                 Text(
                                     text = if (usaCorreoLogin) {
-                                        "Enviaremos un enlace seguro al correo que escribiste para iniciar sesion."
+                                        "Enviaremos un enlace seguro al correo que escribiste para iniciar sesión."
                                     } else {
                                         "Escribe el correo registrado para recibir el enlace seguro."
                                     },
@@ -504,7 +534,7 @@ fun PantallaInicio(
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
                                     Text(
-                                        text = if (loginViewModel.isLoading) "ENVIANDO..." else "ENVIAR ENLACE",
+                                        text = if (loginViewModel.isLoading) "Enviando…" else "Enviar enlace",
                                         color = Color.White,
                                         fontWeight = FontWeight.Black
                                     )
@@ -618,6 +648,7 @@ private fun CampoInicio(
     textPlaceholder: Color,
     isPassword: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null
 ) {
@@ -643,9 +674,11 @@ private fun CampoInicio(
             leadingIcon = leadingIcon,
             trailingIcon = trailingIcon,
             keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            // heightIn y no una altura fija: con la letra grande del sistema el texto se cortaba.
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
+                .heightIn(min = 56.dp),
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = fieldBackground,

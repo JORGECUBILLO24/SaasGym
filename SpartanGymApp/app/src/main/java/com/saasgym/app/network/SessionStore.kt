@@ -18,6 +18,12 @@ object SessionStore {
     private const val KEY_ROLE = "role"
     private const val KEY_USER_ID = "user_id"
 
+    // El código del gimnasio vive aparte: no se borra al cerrar sesión, porque el próximo
+    // inicio de sesión casi siempre es en el mismo gimnasio y de él depende la marca que se ve.
+    private const val PREFERENCES_GIMNASIO = "gym_tenant"
+    private const val KEY_SLUG = "slug"
+    const val SLUG_POR_DEFECTO = "spartan-gym"
+
     fun guardar(context: Context, sesion: SesionGuardada) {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
             .putString(KEY_TOKEN, sesion.token)
@@ -45,6 +51,19 @@ object SessionStore {
     fun limpiar(context: Context) {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().clear().apply()
     }
+
+    fun guardarGimnasio(context: Context, slug: String) {
+        val limpio = slug.trim().lowercase()
+        if (limpio.isEmpty()) return
+        context.getSharedPreferences(PREFERENCES_GIMNASIO, Context.MODE_PRIVATE).edit()
+            .putString(KEY_SLUG, limpio)
+            .apply()
+    }
+
+    fun gimnasio(context: Context): String =
+        context.getSharedPreferences(PREFERENCES_GIMNASIO, Context.MODE_PRIVATE)
+            .getString(KEY_SLUG, null)?.trim()?.takeIf { it.isNotEmpty() }
+            ?: SLUG_POR_DEFECTO
 
     private fun tokenExpirado(token: String): Boolean {
         return try {

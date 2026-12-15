@@ -1,4 +1,3 @@
-// FILE: PantallaUsuario.kt (VERSIÓN PROFESIONAL - solo datos API)
 package com.saasgym.app.ui.screen
 
 import com.saasgym.app.ui.theme.FuenteTitulo
@@ -6,6 +5,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.util.Size as CameraSize
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -15,6 +15,8 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
@@ -30,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -56,8 +59,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.res.painterResource
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,10 +105,12 @@ import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 // ─── Colores del sistema ────────────────────────────────────────────────────
@@ -207,6 +211,30 @@ private fun Double?.apiValor(unit: String = "") =
 
 private fun Int?.apiValor() = this?.toString() ?: "—"
 
+/** Motivo para personas cuando una sección no carga (nada de "Error HTTP 500"). */
+internal fun motivoFallo(codigo: Int?): String = when (codigo) {
+    null -> "Sin conexión con el servidor. Revisa tu internet."
+    401 -> "Tu sesión expiró."
+    403 -> "Tu cuenta no tiene acceso a esta sección."
+    404 -> "No se encontró la información."
+    in 500..599 -> "El servidor no respondió. Inténtalo en un momento."
+    else -> "No se pudo cargar (código $codigo)."
+}
+
+private fun simboloMonedaApp(appConfig: AppConfigResponse) = simboloMoneda(appConfig.currency)
+
+private fun montoTexto(valor: Double?, appConfig: AppConfigResponse): String =
+    valor?.let { simboloMonedaApp(appConfig) + String.format(java.util.Locale.US, "%,.2f", it) } ?: "—"
+
+/** Etiqueta y color del estado de un pago, según lo que guarda la API. */
+private fun estadoPago(estado: String?): Pair<String, Color> = when (estado?.trim()?.lowercase()) {
+    null, "", "confirmado" -> "Pagado" to Color(0xFF68D9A4)
+    "pendiente" -> "En revisión" to AmbarEstado
+    "rechazado", "rechazada" -> "Rechazado" to Color(0xFFF87171)
+    "anulado", "anulada" -> "Anulado" to GrisTexto
+    else -> estado.trim() to GrisTexto
+}
+
 // ─── Pantalla principal ────────────────────────────────────────────────────
 @Composable
 fun PantallaUsuario(
@@ -230,7 +258,10 @@ fun PantallaUsuario(
     var errorMarcarAviso by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableStateOf(0) }
     var cargando by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
+    // Solo la primera carga tapa la pantalla. Las recargas (después de pagar, reintentar)
+    // pasan por debajo: antes cada recarga sacaba al socio de la pantalla en la que estaba.
+    var cargadoUnaVez by remember { mutableStateOf(false) }
+    var confirmarSalida by remember { mutableStateOf(false) }
     val erroresCarga = remember { mutableStateMapOf<String, String>() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -283,27 +314,56 @@ fun PantallaUsuario(
 
     LaunchedEffect(socioId, refreshKey) {
         cargando = true
-        error = null
         erroresCarga.clear()
         suspend fun <T> cargar(nombre: String, llamada: suspend () -> retrofit2.Response<T>, aplicar: (T) -> Unit) {
             try {
                 val r = llamada()
                 val cuerpo = r.body()
-                if (!r.isSuccessful || cuerpo == null) erroresCarga[nombre] = "Error HTTP ${r.code()}"
+                if (!r.isSuccessful || cuerpo == null) erroresCarga[nombre] = motivoFallo(r.code())
                 else aplicar(cuerpo)
-            } catch (e: Exception) { erroresCarga[nombre] = e.message ?: "Sin conexión" }
+            } catch (e: Exception) { erroresCarga[nombre] = motivoFallo(null) }
         }
-        cargar("Inicio", { RetrofitClient.apiService.obtenerDashboardSocio(socioId) }) { dashboard = it }
-        cargar("Perfil", { RetrofitClient.apiService.obtenerPerfilActual() }) { perfilActual = it }
-        cargar("Rutinas", { RetrofitClient.apiService.obtenerRutinasSocio(socioId) }) {
-            rutinas.clear(); rutinas.addAll(it.mapIndexed { i, rutina -> rutina.toRutinaSocio(i) })
+        // En paralelo: antes eran ocho pedidos uno detrás de otro y la pantalla tardaba la suma.
+        coroutineScope {
+            launch { cargar("Inicio", { RetrofitClient.apiService.obtenerDashboardSocio(socioId) }) { dashboard = it } }
+            launch { cargar("Perfil", { RetrofitClient.apiService.obtenerPerfilActual() }) { perfilActual = it } }
+            launch {
+                cargar("Rutinas", { RetrofitClient.apiService.obtenerRutinasSocio(socioId) }) {
+                    rutinas.clear(); rutinas.addAll(it.mapIndexed { i, rutina -> rutina.toRutinaSocio(i) })
+                }
+            }
+            launch { cargar("Pagos", { RetrofitClient.apiService.obtenerPagosSocio(socioId) }) { pagos = it } }
+            launch { cargar("Avisos", { RetrofitClient.apiService.obtenerNotificaciones() }) { notificaciones = it } }
+            launch { cargar("Tienda", { RetrofitClient.apiService.listarProductosCatalogo() }) { productos = it } }
+            launch { cargar("Progreso", { RetrofitClient.apiService.obtenerProgresoSocio(socioId) }) { progreso = it } }
+            launch { cargar("Membresías", { RetrofitClient.apiService.listarTiposMembresia() }) { tiposMembresia = it } }
         }
-        cargar("Pagos", { RetrofitClient.apiService.obtenerPagosSocio(socioId) }) { pagos = it }
-        cargar("Avisos", { RetrofitClient.apiService.obtenerNotificaciones() }) { notificaciones = it }
-        cargar("Productos", { RetrofitClient.apiService.listarProductosCatalogo() }) { productos = it }
-        cargar("Progreso", { RetrofitClient.apiService.obtenerProgresoSocio(socioId) }) { progreso = it }
-        cargar("Membresías", { RetrofitClient.apiService.listarTiposMembresia() }) { tiposMembresia = it }
         cargando = false
+        cargadoUnaVez = true
+    }
+
+    // El botón atrás del teléfono vuelve a la pantalla anterior en vez de cerrar la app.
+    BackHandler(enabled = subPantalla.isNotEmpty() || seccionActual != 0) {
+        if (subPantalla.isNotEmpty()) subPantalla = "" else seccionActual = 0
+    }
+
+    if (confirmarSalida) {
+        AlertDialog(
+            onDismissRequest = { confirmarSalida = false },
+            icon = { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            title = { Text("¿Cerrar sesión?", color = Color.White, fontWeight = FontWeight.Bold) },
+            text = { Text("Tendrás que volver a ingresar tu correo y contraseña (o tu huella) para entrar.", color = GrisTexto) },
+            confirmButton = {
+                Button(
+                    onClick = { confirmarSalida = false; onCerrarSesion() },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("Cerrar sesión", color = Color.White, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { confirmarSalida = false }) { Text("Cancelar", color = GrisTexto) } },
+            containerColor = Superficie,
+            shape = RoundedCornerShape(16.dp)
+        )
     }
 
     LaunchedEffect(rutinas.size) {
@@ -319,10 +379,10 @@ fun PantallaUsuario(
                     notificaciones = body
                     erroresCarga.remove("Avisos")
                 } else {
-                    erroresCarga["Avisos"] = "Error HTTP ${response.code()}"
+                    erroresCarga["Avisos"] = motivoFallo(response.code())
                 }
             } catch (e: Exception) {
-                erroresCarga["Avisos"] = e.message ?: "Sin conexión"
+                erroresCarga["Avisos"] = motivoFallo(null)
             }
         }
         if (seccionActual == 2) {
@@ -331,8 +391,8 @@ fun PantallaUsuario(
                     val r = RetrofitClient.apiService.listarTiposMembresia()
                     val cuerpo = r.body()
                     if (r.isSuccessful && cuerpo != null) { tiposMembresia = cuerpo; erroresCarga.remove("Membresías") }
-                    else erroresCarga["Membresías"] = "Error HTTP ${r.code()}"
-                } catch (e: Exception) { erroresCarga["Membresías"] = e.message ?: "Sin conexión" }
+                    else erroresCarga["Membresías"] = motivoFallo(r.code())
+                } catch (e: Exception) { erroresCarga["Membresías"] = motivoFallo(null) }
                 delay(30_000)
             }
         }
@@ -371,20 +431,17 @@ fun PantallaUsuario(
                     .verticalScroll(scrollPantalla)
             ) {
                 if (erroresCarga.isNotEmpty() && !cargando) {
-                    Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-                        Column(Modifier.padding(12.dp)) {
-                            erroresCarga.forEach { (seccion, detalle) ->
-                                Text("$seccion: $detalle", color = MaterialTheme.colorScheme.onErrorContainer)
-                            }
-                            TextButton(onClick = { refreshKey++ }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reintentar") }
-                        }
-                    }
+                    AvisoCargaParcial(
+                        secciones = erroresCarga.keys.toList(),
+                        motivo = erroresCarga.values.first(),
+                        onReintentar = { refreshKey++ }
+                    )
                 }
                 when {
-                    cargando -> PantallaCargando(appConfig.nombreVisibleApp())
-                    error != null -> PantallaError(error!!)
+                    !cargadoUnaVez -> PantallaCargando(appConfig.nombreVisibleApp())
                     else -> when {
                     subPantalla == "membresia" -> DetalleMembresiaUsuario(
+                        appConfig = appConfig,
                         dashboard = dashboard,
                         plan = planActivo,
                         tipos = tiposMembresia,
@@ -441,9 +498,6 @@ fun PantallaUsuario(
                             },
                             onVolver = { subPantalla = "" }
                         )
-                    subPantalla == "pago" -> PagoUsuario(
-                        dashboard = dashboard, onVolver = { subPantalla = "" }
-                    )
                     subPantalla == "progreso" -> ProgresoUsuario(
                         progreso = progreso,
                         socioId = socioId,
@@ -486,7 +540,7 @@ fun PantallaUsuario(
                             onMembresia = { subPantalla = "membresia" },
                             onRutina = { if (rutinas.isNotEmpty()) subPantalla = "rutina_detalle" else seccionActual = 1 },
                             onProgreso = { subPantalla = "progreso" },
-                            onPago = { seccionActual = 2; subPantalla = "pago" },
+                            onPago = { seccionActual = 2; subPantalla = "" },
                             onProductos = { subPantalla = "productos" }
                         )
                         1 -> TabRutinas(
@@ -514,12 +568,13 @@ fun PantallaUsuario(
                                         val response = RetrofitClient.apiService.obtenerNotificaciones()
                                         val body = response.body()
                                         if (!response.isSuccessful || body == null) {
-                                            throw java.io.IOException("Error HTTP ${response.code()}")
+                                            erroresCarga["Avisos"] = motivoFallo(response.code())
+                                        } else {
+                                            notificaciones = body
+                                            erroresCarga.remove("Avisos")
                                         }
-                                        notificaciones = body
-                                        erroresCarga.remove("Avisos")
                                     } catch (e: Exception) {
-                                        erroresCarga["Avisos"] = e.message ?: "Sin conexión"
+                                        erroresCarga["Avisos"] = motivoFallo(null)
                                     }
                                 }
                             },
@@ -530,14 +585,15 @@ fun PantallaUsuario(
                                     try {
                                         val response = RetrofitClient.apiService.marcarNotificacionLeida(id)
                                         if (!response.isSuccessful) {
-                                            throw java.io.IOException("Error HTTP ${response.code()}")
+                                            errorMarcarAviso = "No se pudo marcar el aviso como leído. ${motivoFallo(response.code())}"
+                                            return@launch
                                         }
                                         notificaciones = notificaciones.map {
                                             if (it.id == id) it.copy(leida = true) else it
                                         }
                                         errorMarcarAviso = null
                                     } catch (e: Exception) {
-                                        errorMarcarAviso = e.message ?: "No se pudo marcar el aviso como leído."
+                                        errorMarcarAviso = "No se pudo marcar el aviso como leído. ${motivoFallo(null)}"
                                     }
                                 }
                             }
@@ -559,6 +615,7 @@ fun PantallaUsuario(
                             mensajeFoto = mensajeFoto,
                             subiendoFoto = subiendoFoto,
                             onEditarContacto = { subPantalla = "editar_contacto" },
+                            onCerrarSesion = { confirmarSalida = true },
                             onCambiarFoto = {
                                 seleccionarFoto.launch(
                                     androidx.activity.result.PickVisualMediaRequest(
@@ -591,21 +648,26 @@ private fun PantallaCargando(nombreGimnasio: String) {
     }
 }
 
+/** Aviso discreto cuando alguna sección no cargó; el resto de la app sigue usable. */
 @Composable
-private fun PantallaError(mensaje: String) {
-    Column(modifier = Modifier.padding(20.dp)) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF1A0608), RoundedCornerShape(16.dp))
-                .padding(20.dp)
-        ) {
-            Column {
-                Text("Sin conexión", color = MaterialTheme.colorScheme.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
-                Text("No se pudo conectar con el servidor", color = Color.White, fontSize = 22.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Text(mensaje, color = GrisTexto, fontSize = 12.sp)
+private fun AvisoCargaParcial(secciones: List<String>, motivo: String, onReintentar: () -> Unit) {
+    val lista = when (secciones.size) {
+        1 -> secciones[0]
+        else -> secciones.dropLast(1).joinToString(", ") + " y " + secciones.last()
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFF241719),
+        border = BorderStroke(1.dp, Color(0xFF6B252B))
+    ) {
+        Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("No se pudo actualizar: $lista", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(motivo, color = Color(0xFFB7A7A8), fontSize = 12.sp)
+            }
+            TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Reintentar", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -707,65 +769,6 @@ private fun ResumenMembresia(tipo: String, vencimiento: String, entrenador: Stri
     }
 }
 
-// ─── Resumen de rutina ─────────────────────────────────────────────────────
-@Composable
-private fun RutinaDestacada(rutina: RutinaSocio?, onClick: () -> Unit) {
-    val colorPrincipal = MaterialTheme.colorScheme.primary
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize(
-                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-            )
-            .clickable(enabled = rutina != null, role = Role.Button, onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = SuperficieOscura,
-        border = BorderStroke(1.dp, BordeSutil)
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier.size(42.dp).clip(CircleShape).background(colorPrincipal.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.FitnessCenter, contentDescription = null, tint = colorPrincipal, modifier = Modifier.size(20.dp))
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (rutina == null) "TU RUTINA" else "PLAN ACTIVO",
-                    color = colorPrincipal,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp
-                )
-                Text(
-                    rutina?.nombre ?: "Esperando tu plan",
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    if (rutina == null) "Tu entrenador lo verá aquí"
-                    else "${rutina.ejercicios.size} ejercicios · ${rutina.dificultad}",
-                    color = GrisTexto,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (rutina != null) {
-                Spacer(Modifier.width(8.dp))
-                Icon(Icons.Rounded.ChevronRight, contentDescription = "Abrir rutina", tint = GrisTexto, modifier = Modifier.size(20.dp))
-            }
-        }
-    }
-}
-
 // ─── TAB: Rutinas ──────────────────────────────────────────────────────────
 @Composable
 private fun TabRutinas(
@@ -776,11 +779,11 @@ private fun TabRutinas(
 ) {
     var ejercicioActivo by remember { mutableStateOf<EjercicioSocio?>(null) }
     Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
-        SeccionHeader("Mis rutinas", "Plan asignado desde el servidor")
+        SeccionHeader("Mis rutinas", "Tu plan de entrenamiento")
         Spacer(Modifier.height(16.dp))
 
         if (rutinas.isEmpty()) {
-            EstadoVacioAPI("Sin rutinas", "El administrador asignará tu plan desde el panel.")
+            EstadoVacioAPI("Aún no tienes rutina", "Cuando tu entrenador te asigne un plan, aparecerá aquí con cada ejercicio y su demostración.")
             return@Column
         }
 
@@ -870,8 +873,14 @@ private fun TabPagos(
                     EstadoBadge(dashboard?.estadoAcceso.apiValor())
                 }
                 Column {
-                    Text(dashboard?.tipoMembresia.apiValor("Tu plan"), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Text("Válida hasta el ${fechaMovil(dashboard?.fechaVencimiento)}", color = Color(0xFFDEDEE3), fontSize = 13.sp)
+                    Text(dashboard?.tipoMembresia.apiValor("Sin plan activo"), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        dashboard?.fechaVencimiento?.takeIf { it.isNotBlank() }
+                            ?.let { "Válida hasta el ${fechaMovil(it)}" }
+                            ?: "Renueva tu plan para volver a entrenar",
+                        color = Color(0xFFDEDEE3),
+                        fontSize = 13.sp
+                    )
                 }
             }
         }
@@ -900,21 +909,22 @@ private fun TabPagos(
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Movimientos", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text("${pagos.size} pagos", color = GrisTexto, fontSize = 12.sp)
+            Text(if (pagos.size == 1) "1 pago" else "${pagos.size} pagos", color = GrisTexto, fontSize = 12.sp)
         }
         Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF1B1B20)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 if (pagos.isEmpty()) Text("Tus pagos aparecerán aquí.", color = GrisTexto, modifier = Modifier.padding(vertical = 22.dp))
                 pagos.forEachIndexed { index, pago ->
+                    val (etiquetaEstado, colorEstado) = estadoPago(pago.estado)
                     Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Payments, null, tint = Color(0xFF68D9A4), modifier = Modifier.size(23.dp))
+                        Icon(Icons.Rounded.Payments, null, tint = colorEstado, modifier = Modifier.size(23.dp))
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(pago.metodoPago.apiValor(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Text(fechaMovil(pago.fechaTransaccion), color = GrisTexto, fontSize = 12.sp)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(pago.monto?.let { String.format(java.util.Locale.US, "%,.2f", it) } ?: "—", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                            Text("Pagado", color = Color(0xFF68D9A4), fontSize = 11.sp)
+                            Text(montoTexto(pago.monto, appConfig), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                            Text(etiquetaEstado, color = colorEstado, fontSize = 11.sp)
                         }
                     }
                     if (index < pagos.lastIndex) HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
@@ -924,60 +934,10 @@ private fun TabPagos(
     }
 }
 
-// ─── TAB: Perfil ──────────────────────────────────────────────────────────
-@Composable
-private fun TabPerfil(
-    nombre: String, correo: String, telefono: String, rol: String,
-    estado: String, membresia: String, vencimiento: String,
-    entrenador: String, ejercicios: String, sucursal: String
-) {
-    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
-        // Avatar + nombre
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .background(MaterialTheme.colorScheme.primary, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    nombre.take(1).uppercase(),
-                    color = Color.White,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Black
-                )
-            }
-            Spacer(Modifier.width(16.dp))
-            Column {
-                Text(nombre, color = Color.White, fontSize = 24.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
-                Text(correo, color = GrisTexto, fontSize = 13.sp)
-                Spacer(Modifier.height(4.dp))
-                EstadoBadge(estado)
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        // Datos de API
-        Text("Información de cuenta", color = GrisTexto, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
-
-        val campos = listOf(
-            "Teléfono" to telefono,
-            "Rol" to rol,
-            "Membresía" to membresia,
-            "Vencimiento" to vencimiento,
-            "Entrenador" to entrenador,
-            "Ejercicios asignados" to ejercicios,
-            "Sucursal" to sucursal
-        )
-        campos.forEach { (k, v) -> FilaDato(k, v) }
-    }
-}
-
 // ─── Sub-pantallas ─────────────────────────────────────────────────────────
 @Composable
 private fun DetalleMembresiaUsuario(
+    appConfig: AppConfigResponse,
     dashboard: DashboardResponse?,
     plan: TipoMembresiaResponse?,
     tipos: List<TipoMembresiaResponse>,
@@ -1036,7 +996,9 @@ private fun DetalleMembresiaUsuario(
                 EstadoBadge(dashboard?.estadoAcceso.apiValor())
                 Column {
                     Text(dashboard?.tipoMembresia.apiValor("Sin plan activo"), color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                    Text("Vence: ${fechaMovil(dashboard?.fechaVencimiento)}", color = Color(0xFFE2E2E7), fontSize = 13.sp)
+                    dashboard?.fechaVencimiento?.takeIf { it.isNotBlank() }?.let {
+                        Text("Vence el ${fechaMovil(it)}", color = Color(0xFFE2E2E7), fontSize = 13.sp)
+                    }
                 }
             }
         }
@@ -1052,7 +1014,7 @@ private fun DetalleMembresiaUsuario(
                 Surface(Modifier.weight(1f), shape = RoundedCornerShape(16.dp), color = Color(0xFF1B1B20)) {
                     Column(Modifier.padding(16.dp)) {
                         Text("PRECIO", color = GrisTexto, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        Text("${plan.precio?.let { String.format(java.util.Locale.US, "%,.2f", it) } ?: "—"}", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text(montoTexto(plan.precio, appConfig), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1186,30 +1148,6 @@ private fun DetalleRutinaUsuario(
     }
 }
 
-@Composable
-private fun PagoUsuario(dashboard: DashboardResponse?, onVolver: () -> Unit) {
-    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
-        BotonVolver(onVolver)
-        Spacer(Modifier.height(16.dp))
-        SeccionHeader("Estado de pago", "Datos sincronizados con la API")
-        Spacer(Modifier.height(16.dp))
-
-        FilaDato("Membresía", dashboard?.tipoMembresia.apiValor())
-        FilaDato("Vencimiento", fechaMovil(dashboard?.fechaVencimiento))
-        FilaDato("Estado de acceso", dashboard?.estadoAcceso.apiValor())
-
-        Spacer(Modifier.height(16.dp))
-
-        Button(
-            onClick = onVolver,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Text("Volver", color = Color.White, fontWeight = FontWeight.Bold)
-        }
-    }
-}
 
 @Composable
 private fun ProgresoUsuario(
@@ -1227,9 +1165,9 @@ private fun ProgresoUsuario(
 
     fun registrar() {
         val pesoNum = peso.trim().replace(',', '.').toDoubleOrNull()
-        if (pesoNum == null || pesoNum <= 0) {
+        if (pesoNum == null || pesoNum < 20 || pesoNum > 400) {
             registroExitoso = false
-            mensaje = "Ingresa un peso válido en kg."
+            mensaje = "Ingresa un peso válido en kg (entre 20 y 400)."
             return
         }
         if (guardando) return
@@ -1246,16 +1184,16 @@ private fun ProgresoUsuario(
                         ?: "No se pudo registrar el progreso (${respuesta.code()})."
                     return@launch
                 }
-                val recarga = RetrofitClient.apiService.obtenerProgresoSocio(socioId)
-                val actualizado = recarga.body().takeIf { recarga.isSuccessful }
-                    ?: throw IllegalStateException("No se pudo actualizar el progreso (${recarga.code()})")
-                onActualizado(actualizado)
                 peso = ""
                 notas = ""
                 registroExitoso = true
                 mensaje = "Progreso registrado"
+                // La medición ya quedó guardada: si la recarga falla se agrega la respuesta a mano.
+                val nuevo = respuesta.body()!!
+                val recarga = runCatching { RetrofitClient.apiService.obtenerProgresoSocio(socioId) }.getOrNull()
+                onActualizado(recarga?.body()?.takeIf { recarga.isSuccessful } ?: (progreso + nuevo))
             } catch (e: Exception) {
-                mensaje = e.message ?: "No se pudo registrar el progreso."
+                mensaje = motivoFallo(null)
             } finally {
                 guardando = false
             }
@@ -1280,9 +1218,12 @@ private fun ProgresoUsuario(
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = peso,
-                    onValueChange = { peso = it },
+                    onValueChange = { peso = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6) },
                     label = { Text("Peso (kg)") },
                     singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White, unfocusedTextColor = Color.White,
@@ -1397,23 +1338,32 @@ private fun RenovarMembresiaUsuario(
     var solicitudes by remember { mutableStateOf<List<SolicitudPagoAppResponse>>(emptyList()) }
     var cargando by remember { mutableStateOf(true) }
     var procesando by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    // Separados a propósito: antes un fallo al ENVIAR usaba el mismo estado que un fallo al
+    // CARGAR, y el formulario completo desaparecía detrás de un "Reintentar".
+    var errorCarga by remember { mutableStateOf<String?>(null) }
+    var errorEnvio by remember { mutableStateOf<String?>(null) }
     var enviada by remember { mutableStateOf<SolicitudPagoAppResponse?>(null) }
     var copiado by remember { mutableStateOf<String?>(null) }
     var intentoCarga by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(intentoCarga) {
-        cargando = true; error = null
+        cargando = true; errorCarga = null
         try {
             val respCuentas = RetrofitClient.apiService.cuentasBancarias()
-            cuentas = respCuentas.body().takeIf { respCuentas.isSuccessful }
-                ?: throw IllegalStateException("No se pudieron cargar las cuentas (${respCuentas.code()})")
             val respSolicitudes = RetrofitClient.apiService.misSolicitudesPago()
-            solicitudes = respSolicitudes.body().takeIf { respSolicitudes.isSuccessful }
-                ?: throw IllegalStateException("No se pudieron cargar las solicitudes (${respSolicitudes.code()})")
-            if (cuentas.size == 1) cuentaId = cuentas.first().id
+            val listaCuentas = respCuentas.body()
+            val listaSolicitudes = respSolicitudes.body()
+            if (!respCuentas.isSuccessful || listaCuentas == null) {
+                errorCarga = "No se pudieron cargar las cuentas del gimnasio. ${motivoFallo(respCuentas.code())}"
+            } else if (!respSolicitudes.isSuccessful || listaSolicitudes == null) {
+                errorCarga = "No se pudo revisar si tienes un pago en revisión. ${motivoFallo(respSolicitudes.code())}"
+            } else {
+                cuentas = listaCuentas
+                solicitudes = listaSolicitudes
+                if (cuentas.size == 1) cuentaId = cuentas.first().id
+            }
         } catch (e: Exception) {
-            error = e.message ?: "No se pudieron cargar las cuentas del gimnasio. Revisa tu conexión."
+            errorCarga = motivoFallo(null)
         } finally {
             cargando = false
         }
@@ -1427,13 +1377,13 @@ private fun RenovarMembresiaUsuario(
         val cuenta = cuentaId
         val ref = referencia.trim()
         when {
-            id == null -> { error = "Selecciona un plan"; return }
-            cuenta == null -> { error = "Elige la cuenta a la que transferiste"; return }
-            ref.length < 3 -> { error = "Escribe el número de referencia de tu transferencia"; return }
+            id == null -> { errorEnvio = "Selecciona un plan"; return }
+            cuenta == null -> { errorEnvio = "Elige la cuenta a la que transferiste"; return }
+            ref.length < 3 -> { errorEnvio = "Escribe el número de referencia de tu transferencia"; return }
         }
         if (procesando) return
         procesando = true
-        error = null
+        errorEnvio = null
         scope.launch {
             try {
                 val resp = RetrofitClient.apiService.reportarTransferencia(
@@ -1441,13 +1391,13 @@ private fun RenovarMembresiaUsuario(
                 )
                 val cuerpo = resp.body()
                 if (!resp.isSuccessful || cuerpo == null) {
-                    error = mensajeDeError(resp.errorBody()?.string()) ?: "No se pudo enviar el pago (${resp.code()})."
+                    errorEnvio = mensajeDeError(resp.errorBody()?.string()) ?: "No se pudo enviar el pago. ${motivoFallo(resp.code())}"
                 } else {
                     enviada = cuerpo
                     onRenovado()
                 }
             } catch (e: Exception) {
-                error = e.message ?: "No se pudo enviar el pago."
+                errorEnvio = "No se pudo enviar el pago. ${motivoFallo(null)}"
             } finally {
                 procesando = false
             }
@@ -1489,11 +1439,13 @@ private fun RenovarMembresiaUsuario(
                 Text("Listo", color = Color.White, fontWeight = FontWeight.Bold)
             }
         } else if (cargando) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-        } else if (error != null) {
-            Column {
-                Text(error!!, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { intentoCarga++ }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reintentar") }
+            Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
+            }
+        } else if (errorCarga != null) {
+            EstadoVacioAPI("No se pudo cargar", errorCarga!!)
+            TextButton(onClick = { intentoCarga++ }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Reintentar", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
         } else if (tipos.isEmpty()) {
             EstadoVacioAPI("Sin planes", "No hay planes de membresía disponibles.")
@@ -1518,7 +1470,8 @@ private fun RenovarMembresiaUsuario(
             tipos.forEach { tipo ->
                 val sel = seleccionId == tipo.id
                 Surface(
-                    modifier = Modifier.fillMaxWidth().clickable { seleccionId = tipo.id },
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .clickable(role = Role.RadioButton) { seleccionId = tipo.id; errorEnvio = null },
                     shape = RoundedCornerShape(16.dp),
                     color = if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Superficie,
                     border = BorderStroke(1.dp, if (sel) MaterialTheme.colorScheme.primary else BordeSutil)
@@ -1556,7 +1509,8 @@ private fun RenovarMembresiaUsuario(
             cuentas.forEach { cuenta ->
                 val activa = cuentaId == cuenta.id
                 Surface(
-                    modifier = Modifier.fillMaxWidth().clickable { cuentaId = cuenta.id },
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .clickable(role = Role.RadioButton) { cuentaId = cuenta.id; errorEnvio = null },
                     shape = RoundedCornerShape(14.dp),
                     color = if (activa) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Superficie,
                     border = BorderStroke(1.dp, if (activa) MaterialTheme.colorScheme.primary else BordeSutil)
@@ -1586,7 +1540,7 @@ private fun RenovarMembresiaUsuario(
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = referencia,
-                onValueChange = { referencia = it.take(40) },
+                onValueChange = { referencia = it.take(40); errorEnvio = null },
                 singleLine = true,
                 label = { Text("Número de referencia", color = Color(0xFFBDBDC4)) },
                 textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
@@ -1603,7 +1557,7 @@ private fun RenovarMembresiaUsuario(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            error?.let {
+            errorEnvio?.let {
                 Spacer(Modifier.height(12.dp))
                 Text(it, color = Color(0xFFF87171), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
@@ -1611,7 +1565,7 @@ private fun RenovarMembresiaUsuario(
             Spacer(Modifier.height(16.dp))
             Button(
                 onClick = { enviar() },
-                enabled = !procesando && error == null && seleccionId != null && cuentaId != null && referencia.trim().length >= 3,
+                enabled = !procesando && seleccionId != null && cuentaId != null && referencia.trim().length >= 3,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -1639,46 +1593,6 @@ private fun simboloMoneda(codigo: String?): String = when (codigo?.trim()?.upper
     else -> "$"
 }
 
-@Composable
-private fun ProductosBanner(productosCount: Int, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(SuperficieOscura)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Rounded.ShoppingCart,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(19.dp)
-            )
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Tienda", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                if (productosCount > 0) "$productosCount productos disponibles" else "Ver catálogo de la tienda",
-                color = GrisTexto,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Icon(Icons.Rounded.ChevronRight, contentDescription = "Abrir tienda", tint = GrisTexto, modifier = Modifier.size(20.dp))
-    }
-}
 
 @Composable
 internal fun ProductoImagen(imagenUrl: String?, modifier: Modifier = Modifier) {
@@ -1726,9 +1640,10 @@ private fun ProductosUsuario(
     suspend fun cargarPedidos() {
         try {
             val r = RetrofitClient.apiService.misPedidos()
-            pedidos = r.body().takeIf { r.isSuccessful }
-                ?: throw IllegalStateException("No se pudieron cargar los pedidos (${r.code()})")
-        } catch (e: Exception) { mensaje = e.message ?: "No se pudieron cargar los pedidos" }
+            val cuerpo = r.body()
+            if (r.isSuccessful && cuerpo != null) pedidos = cuerpo
+            else mensaje = "No se pudieron cargar tus pedidos. ${motivoFallo(r.code())}"
+        } catch (e: Exception) { mensaje = "No se pudieron cargar tus pedidos. ${motivoFallo(null)}" }
     }
     LaunchedEffect(Unit) { cargarPedidos() }
 
@@ -1761,13 +1676,13 @@ private fun ProductosUsuario(
                 } else {
                     pedidoNuevo = cuerpo
                     carrito.clear()
-                    val catalogo = RetrofitClient.apiService.listarProductosCatalogo()
-                    onActualizado(catalogo.body().takeIf { catalogo.isSuccessful }
-                        ?: throw IllegalStateException("No se pudo actualizar el catálogo (${catalogo.code()})"))
+                    // El pedido ya existe: si refrescar el stock falla, no se muestra como error del pedido.
+                    runCatching { RetrofitClient.apiService.listarProductosCatalogo() }.getOrNull()
+                        ?.let { catalogo -> catalogo.body()?.takeIf { catalogo.isSuccessful }?.let(onActualizado) }
                     cargarPedidos()
                 }
             } catch (e: Exception) {
-                mensaje = e.message ?: "No se pudo generar el pedido."
+                mensaje = "No se pudo generar el pedido. ${motivoFallo(null)}"
             } finally { enviando = false }
         }
     }
@@ -1841,14 +1756,14 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
         val tokenLimpio = token.trim()
 
         if (tokenLimpio.isBlank()) {
-            errorQr = "Primero escanea el QR que aparece en recepcion."
+            errorQr = "Primero escanea el QR que aparece en recepción."
             return
         }
 
         if (!tokenLimpio.startsWith("GIMNASIO_VALIDACION_WEB|")) {
             validacion = null
             mensajeQr = null
-            errorQr = "Este QR no corresponde a la validacion web de asistencia."
+            errorQr = "Este código no es el QR de asistencia. Escanea el que muestra la pantalla de recepción."
             ultimoTokenEnviado = ""
             return
         }
@@ -1881,7 +1796,7 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
                     }
                 }
             } catch (e: Exception) {
-                errorQr = e.message ?: "No se pudo conectar con la API."
+                errorQr = motivoFallo(null)
                 mensajeQr = null
                 ultimoTokenEnviado = ""
             } finally {
@@ -1891,7 +1806,7 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
     }
 
     Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
-        SeccionHeader("Escanear QR", appConfig.nombreVisibleApp())
+        SeccionHeader("Registrar entrada", appConfig.nombreVisibleApp())
         Spacer(Modifier.height(16.dp))
 
         Surface(
@@ -1905,16 +1820,18 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    "Escanea el QR de recepcion",
+                    "Escanea el QR de recepción",
                     color = Color.White,
                     fontSize = 20.sp,
-                    fontWeight = FontWeight.Black
+                    fontWeight = FontWeight.Black,
+                    textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Apunta la camara al codigo de la web y confirma tu asistencia.",
+                    "Apunta la cámara al código de la pantalla de recepción y tu entrada queda registrada.",
                     color = GrisTexto,
-                    fontSize = 13.sp
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center
                 )
 
                 Spacer(Modifier.height(20.dp))
@@ -1935,7 +1852,7 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
                 Spacer(Modifier.height(16.dp))
 
                 if (tokenEscaneado.isBlank()) {
-                    EstadoVacioAPI("Sin QR detectado", "Coloca el codigo de la web dentro del visor.")
+                    EstadoVacioAPI("Buscando el código…", "Coloca el QR de recepción dentro del recuadro.")
                 } else {
                     FilaDato("Código leído", "QR de recepción")
                 }
@@ -2008,7 +1925,7 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
                         when {
                             validando -> "Validando asistencia"
                             tokenEscaneado.isBlank() -> "Esperando QR"
-                            else -> "Reintentar validacion"
+                            else -> "Reintentar validación"
                         },
                         color = Color.White,
                         fontWeight = FontWeight.Bold
@@ -2072,13 +1989,23 @@ private fun QrScannerCamera(
         } else {
             val cameraExecutor = Executors.newSingleThreadExecutor()
             val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
+            // Si el socio cambia de pestaña antes de que la cámara termine de abrir, no se
+            // debe enlazar después: quedaba encendida (y escaneando) fuera de la pantalla.
+            val descartado = AtomicBoolean(false)
             val listener = Runnable {
+                if (descartado.get()) return@Runnable
                 val cameraProvider = cameraProviderFuture.get()
                 val preview = Preview.Builder().build().also {
                     it.setSurfaceProvider(previewView.surfaceProvider)
                 }
                 val analyzer = ImageAnalysis.Builder()
-                    .setTargetResolution(CameraSize(1280, 720))
+                    .setResolutionSelector(
+                        ResolutionSelector.Builder()
+                            .setResolutionStrategy(
+                                ResolutionStrategy(CameraSize(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+                            )
+                            .build()
+                    )
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
                     .also { imageAnalysis ->
@@ -2107,6 +2034,7 @@ private fun QrScannerCamera(
             cameraProviderFuture.addListener(listener, mainExecutor)
 
             onDispose {
+                descartado.set(true)
                 if (cameraProviderFuture.isDone) {
                     cameraProviderFuture.get().unbindAll()
                 }
@@ -2117,14 +2045,14 @@ private fun QrScannerCamera(
 
     if (!tienePermiso) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            EstadoVacioAPI("Permiso de camara", "Autoriza la camara para escanear el QR de recepcion.")
+            EstadoVacioAPI("Permiso de cámara", "Autoriza la cámara para escanear el QR de recepción.")
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = { pedirPermiso.launch(Manifest.permission.CAMERA) },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Permitir camara", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Permitir cámara", color = Color.White, fontWeight = FontWeight.Bold)
             }
         }
     } else {
@@ -2185,14 +2113,15 @@ internal fun BarraNavegacion(
         SocioNavItem("Avisos", Icons.Rounded.Notifications),
         SocioNavItem("Perfil", Icons.Rounded.Person)
     )
+    // El margen del sistema va fuera de la cápsula: dentro dejaba un hueco vacío bajo las etiquetas.
     Surface(
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp),
         shape = RoundedCornerShape(16.dp),
         color = Color(0xF21B1B20),
         tonalElevation = 0.dp,
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f))
     ) {
-        NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
+        NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp, windowInsets = WindowInsets(0, 0, 0, 0)) {
             tabs.forEachIndexed { i, item ->
                 val activo = seleccionado == i
             NavigationBarItem(
@@ -2339,15 +2268,7 @@ private fun FilaDato(titulo: String, valor: String, etiqueta: String? = null) {
             }
         }
     }
-    Divider(color = BordeSutil, thickness = 0.5.dp)
-}
-
-@Composable
-private fun FilaDatoInline(label: String, valor: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label + ":", color = GrisTexto, fontSize = 13.sp)
-        Text(valor, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-    }
+    HorizontalDivider(color = BordeSutil, thickness = 0.5.dp)
 }
 
 @Composable
@@ -2490,27 +2411,28 @@ private fun TabPerfilCredencial(
     mensajeFoto: String? = null,
     subiendoFoto: Boolean = false,
     onEditarContacto: () -> Unit = {},
+    onCerrarSesion: () -> Unit = {},
     onCambiarFoto: () -> Unit = {}
 ) {
+    fun vacio(valor: String) = valor.isBlank() || valor == "—" || valor.equals("N/A", ignoreCase = true)
+    fun dato(valor: String) = valor.takeUnless(::vacio) ?: "Sin registrar"
     Column(modifier = Modifier.fillMaxWidth()) {
         CredencialSistemaCard(
-            titulo = "",
             nombre = nombre,
             correo = correo,
-            bloqueTitulo = "Membresia asignada",
-            bloqueValor = membresia.ifBlank { "Sin asignar" },
+            bloqueTitulo = "Membresía",
+            bloqueValor = membresia.takeUnless(::vacio) ?: "Sin plan activo",
             sucursal = sucursal,
-            permisos = estado.ifBlank { "Activo" },
+            permisos = estado.takeUnless(::vacio) ?: "Socio",
             detalles = listOf(
-                "Telefono" to telefono.ifBlank { "N/A" },
-                "Direccion" to direccion.ifBlank { "N/A" },
+                "Teléfono" to dato(telefono),
+                "Dirección" to dato(direccion),
                 "Rol" to rolLegible(rol).ifBlank { "Socio" },
-                "Estado" to estado.ifBlank { "Activo" },
-                "Vencimiento" to vencimiento.ifBlank { "N/A" },
-                "Entrenador" to entrenador.ifBlank { "N/A" },
-                "Rutina" to ejercicios.ifBlank { "0 ejercicios" }
+                "Estado" to dato(estado),
+                "Vencimiento" to vencimiento,
+                "Entrenador" to (entrenador.takeUnless(::vacio) ?: "Sin asignar"),
+                "Ejercicios asignados" to (ejercicios.takeUnless(::vacio) ?: "0")
             ),
-            integradaPantalla = true,
             onCambiarFoto = onCambiarFoto,
             subiendoFoto = subiendoFoto,
             fotoUrl = fotoUrl,
@@ -2539,6 +2461,18 @@ private fun TabPerfilCredencial(
                 modifier = Modifier.padding(horizontal = 20.dp)
             )
         }
+        TextButton(
+            onClick = onCerrarSesion,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .heightIn(min = 48.dp)
+        ) {
+            Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Cerrar sesión", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -2587,7 +2521,7 @@ private fun EditarContactoUsuario(
                     onGuardado(contacto)
                 }
             } catch (e: Exception) {
-                mensaje = e.message ?: "Sin conexión."
+                mensaje = motivoFallo(null)
             } finally {
                 guardando = false
             }

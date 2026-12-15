@@ -54,11 +54,7 @@ internal fun contarAvisosNoLeidos(avisos: List<NotificacionResponse>): Int =
     avisos.count { it.leida != true }
 
 internal fun fechaVisibleAviso(fecha: String?): String =
-    fecha?.trim()?.takeIf(String::isNotEmpty)
-        ?.substringBefore('.')
-        ?.replace('T', ' ')
-        ?.take(16)
-        ?: "Fecha no disponible"
+    com.saasgym.app.util.fechaHoraLegible(fecha) ?: "Fecha no disponible"
 
 @Composable
 internal fun TabAvisos(

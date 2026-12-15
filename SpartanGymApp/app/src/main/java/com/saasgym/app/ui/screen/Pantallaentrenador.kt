@@ -3,6 +3,7 @@ package com.saasgym.app.ui.screen
 import com.saasgym.app.ui.theme.FuenteTitulo
 import android.app.DatePickerDialog
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
@@ -27,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Assignment
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -48,9 +50,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.saasgym.app.util.fechaHoraLegible
 import com.saasgym.app.util.comprimirParaPerfil
 import com.saasgym.app.R
 import com.saasgym.app.network.*
@@ -125,7 +129,8 @@ fun PantallaEntrenador(
     var rutinas   by remember { mutableStateOf<List<RutinaResumenResponse>>(emptyList()) }
     val ejercicios = remember { mutableStateListOf<EjercicioCatalogoResponse>() }
     var cargando  by remember { mutableStateOf(true) }
-    var error     by remember { mutableStateOf<String?>(null) }
+    var cargadoUnaVez by remember { mutableStateOf(false) }
+    var confirmarSalida by remember { mutableStateOf(false) }
     val erroresSeccion = remember { mutableStateMapOf<Int, String>() }
     val scope     = rememberCoroutineScope()
 
@@ -135,24 +140,53 @@ fun PantallaEntrenador(
 
     fun recargar() {
         scope.launch {
-            cargando = true; error = null; erroresSeccion.clear()
+            cargando = true; erroresSeccion.clear()
             suspend fun <T> cargar(seccion: Int, llamada: suspend () -> retrofit2.Response<T>, aplicar: (T) -> Unit) {
                 try {
                     val r = llamada(); val cuerpo = r.body()
-                    if (!r.isSuccessful || cuerpo == null) erroresSeccion[seccion] = "Error HTTP ${r.code()}"
+                    if (!r.isSuccessful || cuerpo == null) erroresSeccion[seccion] = motivoFallo(r.code())
                     else aplicar(cuerpo)
-                } catch (e: Exception) { erroresSeccion[seccion] = e.message ?: "Sin conexión" }
+                } catch (e: Exception) { erroresSeccion[seccion] = motivoFallo(null) }
             }
-            cargar(0, { RetrofitClient.apiService.obtenerDashboardEntrenador() }) { dash = it }
-            cargar(1, { RetrofitClient.apiService.obtenerClientesEntrenador() }) { clientes = it }
-            cargar(4, { RetrofitClient.apiService.obtenerPerfilEntrenador() }) { perfil = it }
-            erroresSeccion[4]?.let { erroresSeccion[0] = "Perfil: $it" }
-            cargar(3, { RetrofitClient.apiService.listarRutinas() }) { rutinas = it }
-            cargar(3, { RetrofitClient.apiService.listarEjercicios() }) { ejercicios.clear(); ejercicios.addAll(it) }
+            // En paralelo y una sola vez: antes se recargaba TODO (con pantalla de carga) cada vez
+            // que el entrenador tocaba una pestaña.
+            coroutineScope {
+                launch { cargar(0, { RetrofitClient.apiService.obtenerDashboardEntrenador() }) { dash = it } }
+                launch { cargar(1, { RetrofitClient.apiService.obtenerClientesEntrenador() }) { clientes = it } }
+                launch { cargar(4, { RetrofitClient.apiService.obtenerPerfilEntrenador() }) { perfil = it } }
+                launch { cargar(3, { RetrofitClient.apiService.listarRutinas() }) { rutinas = it } }
+                // La biblioteca solo hace falta al armar rutinas: su fallo no tapa la pestaña.
+                launch { cargar(5, { RetrofitClient.apiService.listarEjercicios() }) { ejercicios.clear(); ejercicios.addAll(it) } }
+            }
             cargando = false
+            cargadoUnaVez = true
         }
     }
-    LaunchedEffect(seccion) { recargar() }
+    LaunchedEffect(Unit) { recargar() }
+    // Al cambiar de pestaña se refresca por debajo, sin pantalla de carga: así lo que cambie
+    // desde la web (socios nuevos, rutinas editadas) aparece sin tener que reabrir la app.
+    LaunchedEffect(seccion) { if (cargadoUnaVez && !cargando) recargar() }
+
+    BackHandler(enabled = subPantalla.isEmpty() && seccion != 0) { seccion = 0 }
+
+    if (confirmarSalida) {
+        AlertDialog(
+            onDismissRequest = { confirmarSalida = false },
+            icon = { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = ap.accent) },
+            title = { Text("¿Cerrar sesión?", color = Color.White, fontWeight = FontWeight.Bold) },
+            text = { Text("Tendrás que volver a ingresar tu correo y contraseña para entrar.", color = ENT_GRIS) },
+            confirmButton = {
+                Button(
+                    onClick = { confirmarSalida = false; onCerrarSesion() },
+                    colors = ButtonDefaults.buttonColors(containerColor = ap.accent),
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("Cerrar sesión", color = Color.White, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { confirmarSalida = false }) { Text("Cancelar", color = ENT_GRIS) } },
+            containerColor = ENT_CARD,
+            shape = RoundedCornerShape(16.dp)
+        )
+    }
 
     // Modo crear rutina: ocupa toda la pantalla sin scaffold
     if (subPantalla == "detalle_rutina") {
@@ -168,7 +202,7 @@ fun PantallaEntrenador(
             clientes   = clientes,
             ejercicios = ejercicios,
             ap         = ap,
-            onVolver   = { subPantalla = "" },
+            onVolver   = { subPantalla = if (subPantalla == "editar_rutina") "detalle_rutina" else "" },
             onGuardado = { subPantalla = ""; recargar() }
         )
         return
@@ -187,8 +221,8 @@ fun PantallaEntrenador(
         ) {
             Box(Modifier.fillMaxWidth().widthIn(max = 640.dp).fillMaxHeight()) {
                 when {
-                    cargando    -> EntCargando(ap.accent, appConfig.nombreVisibleApp())
-                    erroresSeccion[seccion] != null -> EntError(erroresSeccion[seccion]!!, ap, ::recargar)
+                    !cargadoUnaVez -> EntCargando(ap.accent, appConfig.nombreVisibleApp())
+                    erroresSeccion[seccion] != null -> EntError(erroresSeccion[seccion]!!, ap, cargando, ::recargar)
                     else -> when (seccion) {
                         0 -> TabInicio(
                             dash = dash,
@@ -201,7 +235,7 @@ fun PantallaEntrenador(
                         1 -> TabClientes(clientes, ap, appConfig)
                         2 -> TabVenderEntrenador(appConfig, ap.accent)
                         3 -> TabRutinas(rutinas, ap, { subPantalla = "crear_rutina" }, { rutinaSeleccionada = it; subPantalla = "detalle_rutina" })
-                        4 -> TabPerfil(perfil, appConfig, ap, onCerrarSesion, ::recargar)
+                        4 -> TabPerfil(perfil, appConfig, ap, { confirmarSalida = true }, ::recargar)
                     }
                 }
             }
@@ -247,14 +281,20 @@ private fun EntCargando(accent: Color, nombreGimnasio: String) {
     }
 }
 @Composable
-private fun EntError(msg: String, ap: EntAp, onReintentar: () -> Unit) {
+private fun EntError(msg: String, ap: EntAp, cargando: Boolean, onReintentar: () -> Unit) {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Surface(shape = RoundedCornerShape(16.dp), color = ENT_CARD, border = BorderStroke(1.dp, ap.accent.copy(.3f))) {
-            Column(Modifier.padding(20.dp)) {
-                Text("Error de conexión", color = ap.accent, fontSize = 12.sp, fontWeight = FontWeight.Black)
-                Spacer(Modifier.height(6.dp))
-                Text(msg, color = ENT_GRIS2, fontSize = 13.sp)
-                TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reintentar") }
+            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = ap.accent, modifier = Modifier.size(30.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("No se pudo cargar esta sección", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(4.dp))
+                Text(msg, color = ENT_GRIS2, fontSize = 13.sp, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onReintentar, enabled = !cargando, modifier = Modifier.heightIn(min = 48.dp)) {
+                    if (cargando) CircularProgressIndicator(Modifier.size(16.dp), color = ap.accent, strokeWidth = 2.dp)
+                    else Text("Reintentar", color = ap.accent, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
@@ -358,7 +398,7 @@ private fun TabClientes(clientes: List<EntrenadorClienteResponse>, ap: EntAp, ap
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(.7f), ENT_BG))))
             Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
                 Text("Socios de mi sucursal", color = Color.White, fontSize = 24.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
-                Text("${clientes.size} socios de mi sucursal", color = ap.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(if (clientes.size == 1) "1 socio en tu sucursal" else "${clientes.size} socios en tu sucursal", color = ap.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
         if (clientes.isEmpty()) {
@@ -386,7 +426,7 @@ private fun TabClientes(clientes: List<EntrenadorClienteResponse>, ap: EntAp, ap
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("${c.nombres} ${c.apellidos}", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(listOfNotNull(c.nombres, c.apellidos).joinToString(" ").ifBlank { "Socio" }, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(c.email ?: "Sin email", color = ENT_GRIS, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             val dot by animateColorAsState(if (activo) Color(0xFF22C55E) else ENT_GRIS, tween(150), label = "")
@@ -415,31 +455,75 @@ private fun DetalleSocioEntrenador(socio: EntrenadorClienteResponse, ap: EntAp, 
     LaunchedEffect(socio.id, intento) {
         cargando = true; error = null
         try {
-            val id = socio.id ?: throw IllegalStateException("Socio sin identificador")
-            val r = RetrofitClient.apiService.obtenerRutinasSocio(id)
-            val a = RetrofitClient.apiService.obtenerAsistenciasSocio(id)
-            rutinas = r.body().takeIf { r.isSuccessful } ?: throw IllegalStateException("No se pudieron cargar las rutinas (${r.code()})")
-            asistencias = a.body().takeIf { a.isSuccessful } ?: throw IllegalStateException("No se pudo cargar la asistencia (${a.code()})")
-        } catch (e: Exception) { error = e.message ?: "No se pudo cargar el socio" }
+            val id = socio.id
+            if (id == null) {
+                error = "Este socio no tiene identificador en el sistema."
+            } else {
+                val r = RetrofitClient.apiService.obtenerRutinasSocio(id)
+                val a = RetrofitClient.apiService.obtenerAsistenciasSocio(id)
+                val cuerpoRutinas = r.body()
+                val cuerpoAsistencias = a.body()
+                when {
+                    !r.isSuccessful || cuerpoRutinas == null -> error = "No se pudieron cargar sus rutinas. ${motivoFallo(r.code())}"
+                    !a.isSuccessful || cuerpoAsistencias == null -> error = "No se pudo cargar su asistencia. ${motivoFallo(a.code())}"
+                    else -> { rutinas = cuerpoRutinas; asistencias = cuerpoAsistencias }
+                }
+            }
+        } catch (e: Exception) { error = motivoFallo(null) }
         finally { cargando = false }
     }
-    ModalBottomSheet(onDismissRequest = onCerrar, containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)) {
-            Text("${socio.nombres.orEmpty()} ${socio.apellidos.orEmpty()}", style = MaterialTheme.typography.titleLarge)
-            Text("Socio de mi sucursal", color = MaterialTheme.colorScheme.primary)
-            if (cargando) CircularProgressIndicator()
-            error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { intento++ }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reintentar") }
+    val nombre = listOfNotNull(socio.nombres, socio.apellidos).joinToString(" ").ifBlank { "Socio" }
+    val activo = socio.estadoAcceso.equals("Activo", ignoreCase = true)
+    ModalBottomSheet(onDismissRequest = onCerrar, containerColor = ENT_CARD) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(56.dp).background(ap.soft, CircleShape), contentAlignment = Alignment.Center) {
+                    FotoPerfilCredencial(fotoUrl = socio.fotoUrl, modifier = Modifier.size(56.dp).clip(CircleShape)) {
+                        Text(iniciales(nombre), color = ap.accent, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(nombre, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        listOfNotNull(socio.email, socio.telefono).joinToString(" · ").ifBlank { "Sin datos de contacto" },
+                        color = ENT_GRIS, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Surface(shape = RoundedCornerShape(50), color = (if (activo) Color(0xFF22C55E) else ENT_GRIS).copy(alpha = .15f)) {
+                    Text(if (activo) "Activo" else (socio.estadoAcceso ?: "Inactivo"), color = if (activo) Color(0xFF22C55E) else ENT_GRIS,
+                        fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                }
             }
-            if (!cargando && error == null) {
-                Text("Rutinas", style = MaterialTheme.typography.titleMedium)
-                if (rutinas.isEmpty()) Text("Sin rutinas")
-                rutinas.forEach { Text(it.nombre ?: "Rutina sin nombre", modifier = Modifier.padding(vertical = 8.dp)) }
-                Spacer(Modifier.height(16.dp))
-                Text("Asistencia reciente", style = MaterialTheme.typography.titleMedium)
-                if (asistencias.isEmpty()) Text("Sin asistencias registradas")
-                asistencias.take(10).forEach { Text(it.fechaHora ?: "Fecha desconocida", modifier = Modifier.padding(vertical = 8.dp)) }
+            Spacer(Modifier.height(18.dp))
+            when {
+                cargando -> Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = ap.accent, strokeWidth = 2.dp)
+                }
+                error != null -> Column {
+                    Text(error!!, color = Color(0xFFFF8A8A), fontSize = 13.sp)
+                    TextButton(onClick = { intento++ }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reintentar", color = ap.accent) }
+                }
+                else -> {
+                    EntL("RUTINAS")
+                    Spacer(Modifier.height(6.dp))
+                    if (rutinas.isEmpty()) Text("Aún no tiene rutinas asignadas.", color = ENT_GRIS, fontSize = 13.sp)
+                    rutinas.forEach { EntRutinaItem(it, ap) }
+                    Spacer(Modifier.height(18.dp))
+                    EntL("ASISTENCIA RECIENTE")
+                    Spacer(Modifier.height(6.dp))
+                    if (asistencias.isEmpty()) Text("Sin entradas registradas.", color = ENT_GRIS, fontSize = 13.sp)
+                    asistencias.take(10).forEach { a ->
+                        val permitido = a.estado.equals("Permitido", ignoreCase = true)
+                        Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(8.dp).background(if (permitido) Color(0xFF22C55E) else Color(0xFFF5A524), CircleShape))
+                            Spacer(Modifier.width(10.dp))
+                            Text(fechaHoraLegible(a.fechaHora) ?: "Fecha desconocida", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            Text(a.estado ?: "—", color = ENT_GRIS, fontSize = 12.sp)
+                        }
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(ENT_BORDE))
+                    }
+                }
             }
             Spacer(Modifier.height(32.dp))
         }
@@ -495,27 +579,96 @@ private fun TabRutinas(rutinas: List<RutinaResumenResponse>, ap: EntAp, onCrear:
     }
 }
 
+/** Resumen del ejercicio en una línea: series y reps, o los datos de cardio. */
+private fun EjercicioRutinaResponse.resumenEntrenador(): String {
+    val partes = if (tipoEjercicio.equals("Cardio", ignoreCase = true)) listOfNotNull(
+        duracionSegundos?.let { if (it >= 60) "${it / 60} min" else "$it s" },
+        distanciaMetros?.let { "${it.toInt()} m" },
+        velocidadNivel?.let { "vel. $it" },
+        inclinacion?.let { "incl. $it%" }
+    ) else listOfNotNull(
+        series?.let { "$it series" },
+        repeticiones?.let { "$it reps" },
+        pesoSugeridoKg?.let { "${if (it % 1.0 == 0.0) it.toInt() else it} kg" },
+        tiempoDescansoSegundos?.let { "${it}s descanso" }
+    )
+    return partes.joinToString(" · ").ifBlank { tipoEjercicio ?: "Sin datos" }
+}
+
 @Composable
 private fun DetalleRutinaEntrenador(r: RutinaResumenResponse, ap: EntAp, onVolver: () -> Unit, onEditar: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()
-        .verticalScroll(rememberScrollState()).padding(20.dp)) {
-        TextButton(onClick = onVolver, modifier = Modifier.heightIn(min = 48.dp)) { Text("Volver") }
-        Text(r.nombre ?: "Rutina sin nombre", style = MaterialTheme.typography.headlineSmall)
-        Text("Socio: ${r.socio ?: "Sin socio"}")
-        Text("Del ${r.fechaInicio ?: "Sin fecha"} al ${r.fechaFin ?: "Sin fecha"}")
-        Text(r.objetivo.orEmpty())
-        Spacer(Modifier.height(16.dp))
-        Text("Ejercicios", style = MaterialTheme.typography.titleMedium)
-        r.ejercicios.orEmpty().forEach { ej ->
-            Card(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                Column(Modifier.padding(14.dp)) {
-                    Text(ej.ejercicio ?: "Ejercicio", style = MaterialTheme.typography.titleSmall)
-                    Text("${ej.series ?: 0} series · ${ej.repeticiones ?: 0} repeticiones")
-                    ej.diaProgramado?.let { Text("Fecha: $it") }
-                }
+    BackHandler(onBack = onVolver)
+    val ejercicios = r.ejercicios.orEmpty().sortedBy { it.orden ?: Int.MAX_VALUE }
+    Column(Modifier.fillMaxSize().background(ENT_BG).statusBarsPadding().navigationBarsPadding()) {
+        Surface(color = ENT_CARD) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onVolver) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver", tint = Color.White) }
+                Text("Detalle de rutina", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = onEditar) { Text("Editar", color = ap.accent, fontWeight = FontWeight.Bold) }
             }
         }
-        Button(onClick = onEditar, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Editar rutina") }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp)) {
+            r.imagenUrl?.takeIf { it.isNotBlank() }?.let {
+                PortadaMovil(it, Modifier.fillMaxWidth().height(170.dp)) {}
+                Spacer(Modifier.height(14.dp))
+            }
+            Text(r.nombre ?: r.objetivo ?: "Rutina sin nombre", color = Color.White, fontSize = 26.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
+            Text(
+                listOfNotNull(r.tipoRutina, r.generoObjetivo, if (r.esGlobal == true) "Global" else null).joinToString(" · "),
+                color = ap.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(14.dp))
+            Surface(shape = RoundedCornerShape(16.dp), color = ENT_CARD, border = BorderStroke(1.dp, ENT_BORDE), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    listOf(
+                        "Socio" to (r.socio?.takeIf { it.isNotBlank() } ?: if (r.esGlobal == true) "Todos los socios" else "Sin socio"),
+                        "Vigencia" to "${fechaMovil(r.fechaInicio)} – ${fechaMovil(r.fechaFin)}",
+                        "Objetivo" to (r.objetivo?.takeIf { it.isNotBlank() } ?: "Sin objetivo"),
+                        "Notas" to (r.notas?.takeIf { it.isNotBlank() } ?: "Sin notas")
+                    ).forEachIndexed { i, (titulo, valor) ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                            Text(titulo, color = ENT_GRIS, fontSize = 13.sp, modifier = Modifier.weight(0.32f))
+                            Text(valor, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(0.68f))
+                        }
+                        if (i < 3) Box(Modifier.fillMaxWidth().height(1.dp).background(ENT_BORDE))
+                    }
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Text("Ejercicios (${ejercicios.size})", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            if (ejercicios.isEmpty()) Text("Esta rutina no tiene ejercicios.", color = ENT_GRIS, fontSize = 13.sp)
+            ejercicios.forEachIndexed { i, ej ->
+                Surface(shape = RoundedCornerShape(14.dp), color = ENT_CARD, border = BorderStroke(1.dp, ENT_BORDE), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(30.dp).background(ap.soft, CircleShape), contentAlignment = Alignment.Center) {
+                            Text("${i + 1}", color = ap.accent, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(ej.ejercicio ?: "Ejercicio", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(ej.resumenEntrenador(), color = ENT_GRIS, fontSize = 12.sp)
+                            ej.notas?.takeIf { it.isNotBlank() }?.let { Text(it, color = ENT_GRIS2, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                        }
+                        ej.grupoMuscular?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, color = ap.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = onEditar,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ap.accent),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Editar rutina", color = Color.White, fontWeight = FontWeight.Black)
+            }
+            Spacer(Modifier.height(16.dp))
+        }
     }
 }
 
@@ -532,71 +685,122 @@ private fun TabPerfil(perfil: EntrenadorPerfilResponse?, appConfig: AppConfigRes
     var telefono by remember(perfil?.id, perfil?.telefono) { mutableStateOf(perfil?.telefono.orEmpty()) }
     var especialidad by remember(perfil?.id, perfil?.especialidad) { mutableStateOf(perfil?.especialidad.orEmpty()) }
     var errorPerfil by remember { mutableStateOf<String?>(null) }
+    var errorEdicion by remember { mutableStateOf<String?>(null) }
+    var guardandoPerfil by remember { mutableStateOf(false) }
+    var subiendoFoto by remember { mutableStateOf(false) }
+    // La foto se muestra apenas se sube, sin esperar a que termine la recarga del perfil.
+    var fotoLocal by remember { mutableStateOf<String?>(null) }
     val foto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
+            subiendoFoto = true; errorPerfil = null
             try {
                 val data = withContext(Dispatchers.IO) {
-                    val bitmap = context.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it) }
-                        ?: throw IllegalStateException("No se pudo leer la foto")
-                    comprimirParaPerfil(bitmap)
+                    context.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it) }
+                        ?.let { comprimirParaPerfil(it) }
                 }
-                val r = RetrofitClient.apiService.actualizarFotoPerfil(ActualizarFotoRequest(data))
-                if (!r.isSuccessful || r.body() == null) throw IllegalStateException("No se pudo guardar la foto (${r.code()})")
-                onRecargar()
-            } catch (e: Exception) { errorPerfil = e.message ?: "No se pudo guardar la foto" }
+                if (data == null) {
+                    errorPerfil = "No se pudo leer esa imagen. Prueba con otra foto."
+                } else {
+                    val r = RetrofitClient.apiService.actualizarFotoPerfil(ActualizarFotoRequest(data))
+                    if (!r.isSuccessful || r.body() == null) {
+                        errorPerfil = mensajeDeError(r.errorBody()?.string()) ?: "No se pudo guardar la foto. ${motivoFallo(r.code())}"
+                    } else {
+                        fotoLocal = data
+                        onRecargar()
+                    }
+                }
+            } catch (e: Exception) {
+                errorPerfil = "No se pudo guardar la foto. ${motivoFallo(null)}"
+            } finally { subiendoFoto = false }
         }
     }
-    if (editando) AlertDialog(onDismissRequest = { editando = false }, title = { Text("Editar perfil") },
-        text = { Column {
-            OutlinedTextField(nombres, { nombres = it }, label = { Text("Nombre") })
-            OutlinedTextField(apellidos, { apellidos = it }, label = { Text("Apellidos") })
-            OutlinedTextField(telefono, { telefono = it }, label = { Text("Teléfono") })
-            OutlinedTextField(especialidad, { especialidad = it }, label = { Text("Especialidad") })
-            errorPerfil?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        } },
-        confirmButton = { TextButton(onClick = {
-            scope.launch {
-                try {
-                    val r = RetrofitClient.apiService.actualizarPerfilEntrenador(
-                        ActualizarPerfilEntrenadorRequest(nombres.trim(), apellidos.trim(), telefono.trim(), especialidad.trim()))
-                    if (!r.isSuccessful || r.body() == null) throw IllegalStateException("No se pudo guardar el perfil (${r.code()})")
-                    editando = false; onRecargar()
-                } catch (e: Exception) { errorPerfil = e.message ?: "No se pudo guardar" }
+    val camposEdicion = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+        focusedBorderColor = ap.accent, unfocusedBorderColor = ENT_BORDE,
+        focusedLabelColor = ap.accent, unfocusedLabelColor = ENT_GRIS, cursorColor = ap.accent
+    )
+    if (editando) AlertDialog(
+        onDismissRequest = { if (!guardandoPerfil) editando = false },
+        title = { Text("Editar perfil", color = Color.White, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(nombres, { nombres = it; errorEdicion = null }, label = { Text("Nombre") }, singleLine = true, colors = camposEdicion)
+                OutlinedTextField(apellidos, { apellidos = it; errorEdicion = null }, label = { Text("Apellidos") }, singleLine = true, colors = camposEdicion)
+                OutlinedTextField(telefono, { telefono = it; errorEdicion = null }, label = { Text("Teléfono") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), colors = camposEdicion)
+                OutlinedTextField(especialidad, { especialidad = it; errorEdicion = null }, label = { Text("Especialidad") }, singleLine = true, colors = camposEdicion)
+                errorEdicion?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 13.sp) }
             }
-        }, enabled = nombres.isNotBlank()) { Text("Guardar") } },
-        dismissButton = { TextButton(onClick = { editando = false }) { Text("Cancelar") } })
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    guardandoPerfil = true; errorEdicion = null
+                    scope.launch {
+                        try {
+                            val r = RetrofitClient.apiService.actualizarPerfilEntrenador(
+                                ActualizarPerfilEntrenadorRequest(nombres.trim(), apellidos.trim(), telefono.trim(), especialidad.trim()))
+                            if (!r.isSuccessful || r.body() == null) {
+                                errorEdicion = mensajeDeError(r.errorBody()?.string()) ?: "No se pudo guardar. ${motivoFallo(r.code())}"
+                            } else {
+                                editando = false; onRecargar()
+                            }
+                        } catch (e: Exception) { errorEdicion = "No se pudo guardar. ${motivoFallo(null)}" }
+                        finally { guardandoPerfil = false }
+                    }
+                },
+                enabled = nombres.isNotBlank() && !guardandoPerfil,
+                colors = ButtonDefaults.buttonColors(containerColor = ap.accent),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                if (guardandoPerfil) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                else Text("Guardar", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = { editando = false }, enabled = !guardandoPerfil) { Text("Cancelar", color = ENT_GRIS) } },
+        containerColor = ENT_CARD,
+        shape = RoundedCornerShape(16.dp)
+    )
     val nombre   = listOfNotNull(perfil?.nombres, perfil?.apellidos).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Entrenador" }
     val correo   = perfil?.email?.ifBlank { null } ?: "—"
     val sucursal = perfil?.sucursal?.ifBlank { null } ?: sucursalPrincipalTexto(appConfig)
     val detalles = listOfNotNull(
-        detalleCredencial("Especialidad", perfil?.especialidad),
         detalleCredencial("Teléfono",    perfil?.telefono),
-        detalleCredencial("Rutinas",     perfil?.rutinasCreadas?.toString()),
+        detalleCredencial("Rutinas creadas", perfil?.rutinasCreadas?.toString()),
         detalleCredencial("Estado",      if (perfil?.activo == true) "Activo" else if (perfil != null) "Inactivo" else null)
     )
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         CredencialSistemaCard(
-            titulo = "", nombre = nombre, correo = correo,
-            bloqueTitulo = "ESPECIALIDAD",
-            bloqueValor  = perfil?.especialidad?.ifBlank { null } ?: "Entrenamiento General",
+            nombre = nombre, correo = correo,
+            bloqueTitulo = "Especialidad",
+            bloqueValor  = perfil?.especialidad?.ifBlank { null } ?: "Sin especialidad",
             sucursal = sucursal, permisos = rolLegible(perfil?.rol),
-            detalles = detalles, integradaPantalla = true, appConfig = appConfig
+            detalles = detalles, appConfig = appConfig,
+            fotoUrl = fotoLocal ?: perfil?.fotoUrl,
+            subiendoFoto = subiendoFoto,
+            onCambiarFoto = { foto.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
         )
-        Column(Modifier.padding(20.dp)) {
-            FotoPerfilCredencial(fotoUrl = perfil?.fotoUrl, modifier = Modifier.size(80.dp).clip(CircleShape)) {
-                Icon(Icons.Rounded.Person, "Foto de perfil", modifier = Modifier.size(40.dp))
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            errorPerfil?.let {
+                Text(it, color = Color(0xFFFF8A8A), fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
             }
-            Spacer(Modifier.height(12.dp))
-            errorPerfil?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(onClick = { editando = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Editar perfil") }
-            TextButton(onClick = { foto.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Cambiar foto") }
-            Button(onClick = onCerrarSesion, modifier = Modifier.fillMaxWidth().height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ap.accent), shape = RoundedCornerShape(16.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.Logout, null, modifier = Modifier.size(18.dp))
+            OutlinedButton(
+                onClick = { errorEdicion = null; editando = true },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, ENT_BORDE)
+            ) {
+                Icon(Icons.Rounded.Edit, null, tint = Color.White, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Cerrar Sesión", color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                Text("Editar perfil", color = Color.White, fontWeight = FontWeight.Bold)
             }
+            Spacer(Modifier.height(4.dp))
+            TextButton(onClick = onCerrarSesion, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.Logout, null, tint = ap.accent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Cerrar sesión", color = ap.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -604,18 +808,34 @@ private fun TabPerfil(perfil: EntrenadorPerfilResponse?, appConfig: AppConfigRes
 // ═══════════════════════════════════════════════════════════════════════════
 //  CREAR RUTINA — pantalla completa (sin Scaffold anidado)
 // ═══════════════════════════════════════════════════════════════════════════
-private val TIPOS_RUTINA    = listOf("Hipertrofia", "Fuerza", "Definicion", "Resistencia", "Salud")
+private val TIPOS_RUTINA    = listOf("Hipertrofia", "Fuerza", "Definición", "Resistencia", "Salud")
 private val TIPOS_EJERCICIO = listOf("Fuerza", "Cardio", "Movilidad", "Funcional", "Estiramiento")
 private val GENEROS         = listOf("Hombres", "Mujeres", "Todos")
 
+/**
+ * Ejercicio en edición. Series y repeticiones se guardan como texto para poder borrar el campo y
+ * escribir otro número (antes un campo vacío volvía solo al valor anterior). Los datos que la
+ * app no edita (días, cardio) se conservan tal como vinieron de la API.
+ */
 private data class EjEd(
     val id: Long = 0L, val nombre: String = "",
-    val tipo: String = "Fuerza", val series: Int = 3, val reps: Int = 12,
-    val peso: String = "", val descanso: String = "60", val nota: String = "", val orden: Int = 1
-)
+    val tipo: String = "Fuerza", val series: String = "3", val reps: String = "12",
+    val peso: String = "", val descanso: String = "60", val nota: String = "", val orden: Int = 1,
+    val diaProgramado: String? = null, val diaSemana: Int? = null,
+    val velocidadNivel: Double? = null, val inclinacion: Double? = null,
+    val duracionSegundos: Int? = null, val distanciaMetros: Double? = null
+) {
+    val seriesNum get() = series.toIntOrNull() ?: 0
+    val repsNum get() = reps.toIntOrNull() ?: 0
+    val completo get() = id != 0L && seriesNum in 1..50 && repsNum in 1..500
+}
 private fun EjEd.toReq() = RutinaDetalleRequest(
-    idEjercicio = id, tipoEjercicio = tipo, series = series, repeticiones = reps,
-    pesoSugeridoKg = peso.toDoubleOrNull(), tiempoDescansoSegundos = descanso.toIntOrNull(),
+    idEjercicio = id, tipoEjercicio = tipo, series = seriesNum, repeticiones = repsNum,
+    diaProgramado = diaProgramado, diaSemana = diaSemana,
+    pesoSugeridoKg = peso.replace(',', '.').toDoubleOrNull(),
+    velocidadNivel = velocidadNivel, inclinacion = inclinacion,
+    duracionSegundos = duracionSegundos, distanciaMetros = distanciaMetros,
+    tiempoDescansoSegundos = descanso.toIntOrNull(),
     notas = nota.ifBlank { null }, orden = orden
 )
 
@@ -642,11 +862,15 @@ private fun PantallaCrearRutina(
     var fFin       by remember { mutableStateOf(rutinaInicial?.fechaFin ?: calMas(28)) }
     val listaEj    = remember { mutableStateListOf<EjEd>() }
     LaunchedEffect(rutinaInicial?.id) {
-        rutinaInicial?.ejercicios.orEmpty().forEachIndexed { i, e ->
+        listaEj.clear()
+        rutinaInicial?.ejercicios.orEmpty().sortedBy { it.orden ?: Int.MAX_VALUE }.forEachIndexed { i, e ->
             listaEj.add(EjEd(id = e.ejercicioId ?: 0L, nombre = e.ejercicio.orEmpty(),
-                tipo = e.tipoEjercicio ?: "Fuerza", series = e.series ?: 3, reps = e.repeticiones ?: 12,
-                peso = e.pesoSugeridoKg?.toString().orEmpty(),
-                descanso = e.tiempoDescansoSegundos?.toString() ?: "60", nota = e.notas.orEmpty(), orden = i + 1))
+                tipo = e.tipoEjercicio ?: "Fuerza", series = (e.series ?: 3).toString(), reps = (e.repeticiones ?: 12).toString(),
+                peso = e.pesoSugeridoKg?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }.orEmpty(),
+                descanso = e.tiempoDescansoSegundos?.toString() ?: "60", nota = e.notas.orEmpty(), orden = i + 1,
+                diaProgramado = e.diaProgramado, diaSemana = e.diaSemana,
+                velocidadNivel = e.velocidadNivel, inclinacion = e.inclinacion,
+                duracionSegundos = e.duracionSegundos, distanciaMetros = e.distanciaMetros))
         }
     }
 
@@ -656,7 +880,30 @@ private fun PantallaCrearRutina(
     var buscarParaIndice by remember { mutableStateOf<Int?>(null) }
     var errMsg     by remember { mutableStateOf<String?>(null) }
     var errorBiblioteca by remember { mutableStateOf(false) }
+    var confirmarDescartar by remember { mutableStateOf(false) }
     val scope      = rememberCoroutineScope()
+    val scrollFormulario = rememberScrollState()
+    // El aviso de error vive arriba del formulario y el botón de guardar abajo: al fallar se
+    // sube para que se vea (antes parecía que el botón no hacía nada).
+    LaunchedEffect(errMsg) { if (errMsg != null) scrollFormulario.animateScrollTo(0) }
+
+    // Salir con cambios sin guardar pide confirmación (atrás del teléfono o la X).
+    fun intentarSalir() {
+        if (guardando) return
+        if (listaEj.isNotEmpty() || (rutinaInicial == null && clienteId.isNotBlank())) confirmarDescartar = true else onVolver()
+    }
+    BackHandler { intentarSalir() }
+    if (confirmarDescartar) {
+        AlertDialog(
+            onDismissRequest = { confirmarDescartar = false },
+            title = { Text("¿Descartar cambios?", color = Color.White, fontWeight = FontWeight.Bold) },
+            text = { Text("Lo que llevas de esta rutina no se ha guardado.", color = ENT_GRIS) },
+            confirmButton = { TextButton(onClick = { confirmarDescartar = false; onVolver() }) { Text("Descartar", color = ap.accent, fontWeight = FontWeight.Bold) } },
+            dismissButton = { TextButton(onClick = { confirmarDescartar = false }) { Text("Seguir editando", color = Color.White) } },
+            containerColor = ENT_CARD,
+            shape = RoundedCornerShape(16.dp)
+        )
+    }
 
     // Auto-completar nombre y objetivo al cambiar tipo/género
     LaunchedEffect(tipo, genero) {
@@ -665,8 +912,8 @@ private fun PantallaCrearRutina(
     }
     LaunchedEffect(genero) {
         if (rutinaInicial == null && objetivo.isBlank()) objetivo = when (genero) {
-            "Hombres" -> "Hipertrofia, fuerza progresiva y control tecnico."
-            "Mujeres" -> "Tonificacion, gluteos, fuerza funcional y resistencia."
+            "Hombres" -> "Hipertrofia, fuerza progresiva y control técnico."
+            "Mujeres" -> "Tonificación, glúteos, fuerza funcional y resistencia."
             else      -> "Plan equilibrado adaptable para cualquier socio."
         }
     }
@@ -677,9 +924,18 @@ private fun PantallaCrearRutina(
             cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
     }
 
-    val valido = nombre.isNotBlank() && objetivo.isNotBlank() &&
-            listaEj.isNotEmpty() && listaEj.all { it.id != 0L } &&
-            (esGlobal || clienteId.isNotBlank()) && fFin > fInicio
+    // Lo que falta para poder guardar, en palabras: antes el botón quedaba gris sin explicar por qué.
+    val faltantes = buildList {
+        if (perfil?.id.isNullOrBlank()) add("tu perfil de entrenador no cargó (vuelve y reintenta)")
+        if (!esGlobal && clienteId.isBlank()) add("elegir el socio")
+        if (nombre.isBlank()) add("el nombre")
+        if (objetivo.isBlank()) add("el objetivo")
+        if (fFin <= fInicio) add("una fecha de fin posterior al inicio")
+        if (listaEj.isEmpty()) add("al menos un ejercicio")
+        else if (listaEj.any { it.id == 0L }) add("elegir cada ejercicio de la biblioteca")
+        else if (listaEj.any { !it.completo }) add("series y repeticiones mayores que cero")
+    }
+    val valido = faltantes.isEmpty()
 
     fun guardar() {
         if (!valido || guardando) return
@@ -688,8 +944,9 @@ private fun PantallaCrearRutina(
             try {
                 val request = RutinaRequest(
                     idSocio = if (esGlobal) null else clienteId.ifBlank { null },
-                    idEntrenador = perfil?.id ?: "",
+                    idEntrenador = perfil?.id.orEmpty(),
                     esGlobal = esGlobal, nombre = nombre.trim(),
+                    imagenUrl = rutinaInicial?.imagenUrl?.takeIf { it.isNotBlank() },
                     tipoRutina = tipo, generoObjetivo = genero,
                     fechaInicio = fInicio, fechaFin = fFin,
                     objetivo = objetivo.trim(), notas = notasRut.ifBlank { null },
@@ -698,22 +955,23 @@ private fun PantallaCrearRutina(
                 val correcto = if (rutinaInicial?.id != null) {
                     val respuesta = RetrofitClient.apiService.actualizarRutina(rutinaInicial.id.orEmpty(), request)
                     if (!respuesta.isSuccessful || respuesta.body() == null) {
-                        errMsg = mensajeDeError(respuesta.errorBody()?.string()) ?: "No se pudo actualizar (${respuesta.code()})"
+                        errMsg = mensajeDeError(respuesta.errorBody()?.string()) ?: "No se pudo actualizar la rutina. ${motivoFallo(respuesta.code())}"
                         false
                     } else true
                 } else {
                     val respuesta = RetrofitClient.apiService.crearRutina(request)
                     if (!respuesta.isSuccessful || respuesta.body() == null) {
-                        errMsg = mensajeDeError(respuesta.errorBody()?.string()) ?: "No se pudo crear (${respuesta.code()})"
+                        errMsg = mensajeDeError(respuesta.errorBody()?.string()) ?: "No se pudo crear la rutina. ${motivoFallo(respuesta.code())}"
                         false
                     } else true
                 }
                 if (correcto) {
+                    android.widget.Toast.makeText(ctx, if (rutinaInicial?.id != null) "Rutina actualizada" else "Rutina asignada", android.widget.Toast.LENGTH_SHORT).show()
                     onGuardado()
                 } else {
                     guardando = false
                 }
-            } catch (e: Exception) { errMsg = e.message ?: "Error al guardar"; guardando = false }
+            } catch (e: Exception) { errMsg = "No se pudo guardar la rutina. ${motivoFallo(null)}"; guardando = false }
         }
     }
 
@@ -724,9 +982,9 @@ private fun PantallaCrearRutina(
         // ── Top bar ──────────────────────────────────────────────────────
         Surface(color = ENT_CARD) {
             Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onVolver) { Icon(Icons.Rounded.Close, "Volver", tint = Color.White) }
+                IconButton(onClick = ::intentarSalir) { Icon(Icons.Rounded.Close, "Volver", tint = Color.White) }
                 Column(Modifier.weight(1f)) {
-                    Text("Constructor de rutinas", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                    Text(if (rutinaInicial != null) "Editar rutina" else "Nueva rutina", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp)
                     Text(if (esGlobal) "Global · todos los socios" else "Rutina personal", color = ap.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 if (guardando) {
@@ -741,7 +999,7 @@ private fun PantallaCrearRutina(
         }
 
         // ── Contenido scrollable ──────────────────────────────────────────
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(scrollFormulario).padding(horizontal = 16.dp, vertical = 14.dp)) {
 
             // Banner error
             if (errMsg != null) {
@@ -756,7 +1014,7 @@ private fun PantallaCrearRutina(
                                     val cuerpo = r.body().takeIf { r.isSuccessful }
                                         ?: throw IllegalStateException("No se pudo cargar la biblioteca (${r.code()})")
                                     ejercicios.clear(); ejercicios.addAll(cuerpo); errMsg = null; errorBiblioteca = false
-                                } catch (e: Exception) { errMsg = e.message ?: "Sin conexión" }
+                                } catch (e: Exception) { errMsg = motivoFallo(null) }
                             }
                         }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reintentar") }
                     }
@@ -869,7 +1127,7 @@ private fun PantallaCrearRutina(
                         Spacer(Modifier.width(8.dp))
                         Text("Ejercicios del plan", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black)
                     }
-                    Text("${listaEj.size} añadidos", color = ENT_GRIS, fontSize = 11.sp, modifier = Modifier.padding(start = 11.dp))
+                    Text(if (listaEj.size == 1) "1 añadido" else "${listaEj.size} añadidos", color = ENT_GRIS, fontSize = 11.sp, modifier = Modifier.padding(start = 11.dp))
                 }
                 OutlinedButton(
                     onClick = {
@@ -890,7 +1148,7 @@ private fun PantallaCrearRutina(
             if (ejercicios.isEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Surface(Modifier.fillMaxWidth(), RoundedCornerShape(12.dp), color = ENT_CARD, border = BorderStroke(1.dp, ENT_BORDE)) {
-                    Text("Sin ejercicios en catálogo. Crea uno desde la biblioteca.", color = ENT_GRIS, fontSize = 12.sp, modifier = Modifier.padding(14.dp))
+                    Text("La biblioteca de ejercicios está vacía o no cargó. Toca «Agregar» para reintentar o crear uno.", color = ENT_GRIS, fontSize = 12.sp, modifier = Modifier.padding(14.dp))
                 }
             }
 
@@ -917,11 +1175,15 @@ private fun PantallaCrearRutina(
                         scope.launch {
                             try {
                                 val r = RetrofitClient.apiService.listarEjercicios()
-                                val cuerpo = r.body().takeIf { r.isSuccessful }
-                                    ?: throw IllegalStateException("No se pudo actualizar la biblioteca (${r.code()})")
-                                ejercicios.clear(); ejercicios.addAll(cuerpo)
+                                val cuerpo = r.body()
+                                if (r.isSuccessful && cuerpo != null) {
+                                    ejercicios.clear(); ejercicios.addAll(cuerpo)
+                                } else {
+                                    errMsg = "No se pudo actualizar la biblioteca. ${motivoFallo(r.code())}"
+                                    errorBiblioteca = true
+                                }
                             } catch (e: Exception) {
-                                errMsg = e.message ?: "No se pudo actualizar la biblioteca"
+                                errMsg = "No se pudo actualizar la biblioteca. ${motivoFallo(null)}"
                                 errorBiblioteca = true
                             }
                         }
@@ -931,6 +1193,14 @@ private fun PantallaCrearRutina(
             }
 
             Spacer(Modifier.height(18.dp))
+
+            if (faltantes.isNotEmpty() && !guardando) {
+                Text(
+                    "Para guardar falta: " + faltantes.joinToString(", ") + ".",
+                    color = ENT_GRIS, fontSize = 12.sp, lineHeight = 17.sp
+                )
+                Spacer(Modifier.height(10.dp))
+            }
 
             // Botón guardar
             Button(
@@ -942,7 +1212,7 @@ private fun PantallaCrearRutina(
             ) {
                 if (guardando) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
                 else { Icon(Icons.Rounded.FitnessCenter, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(7.dp)) }
-                Text(if (guardando) "Asignando…" else if (esGlobal) "Asignar a todos" else "Asignar rutina",
+                Text(if (guardando) "Guardando…" else if (rutinaInicial != null) "Guardar cambios" else if (esGlobal) "Asignar a todos" else "Asignar rutina",
                     color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp)
             }
             Spacer(Modifier.height(24.dp))
@@ -988,10 +1258,14 @@ private fun EjBloque(idx: Int, ej: EjEd, ap: EntAp, onChange: (EjEd) -> Unit, on
             EntL("SERIES · REPS · PESO KG · DESCANSO SEG")
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                EntNum("Series",  ej.series.toString(), "3")  { v -> onChange(ej.copy(series  = v.toIntOrNull() ?: ej.series)) }
-                EntNum("Reps",    ej.reps.toString(),   "12") { v -> onChange(ej.copy(reps    = v.toIntOrNull() ?: ej.reps)) }
-                EntNum("Peso kg", ej.peso,              "—")  { v -> onChange(ej.copy(peso    = v)) }
-                EntNum("Desc. s", ej.descanso,          "60") { v -> onChange(ej.copy(descanso= v)) }
+                EntNum("Series",  ej.series,   "3",  ej.series.isNotEmpty() && ej.seriesNum !in 1..50)  { v -> onChange(ej.copy(series = v.filter(Char::isDigit).take(2))) }
+                EntNum("Reps",    ej.reps,     "12", ej.reps.isNotEmpty() && ej.repsNum !in 1..500)    { v -> onChange(ej.copy(reps = v.filter(Char::isDigit).take(3))) }
+                EntNum("Peso kg", ej.peso,     "—",  false, decimal = true) { v -> onChange(ej.copy(peso = v.filter { it.isDigit() || it == '.' || it == ',' }.take(6))) }
+                EntNum("Desc. s", ej.descanso, "60", false) { v -> onChange(ej.copy(descanso = v.filter(Char::isDigit).take(4))) }
+            }
+            if (ej.tipo.equals("Cardio", ignoreCase = true) && (ej.duracionSegundos != null || ej.distanciaMetros != null)) {
+                Spacer(Modifier.height(6.dp))
+                Text("Los datos de cardio (duración, distancia) se conservan; se editan desde la web.", color = ENT_GRIS, fontSize = 11.sp)
             }
             Spacer(Modifier.height(10.dp))
             EntL("NOTA (opcional)")
@@ -1071,17 +1345,19 @@ private fun EjBloque(idx: Int, ej: EjEd, ap: EntAp, onChange: (EjEd) -> Unit, on
     )
 }
 
-@Composable private fun EntNum(label: String, value: String, hint: String, onChange: (String) -> Unit) {
-    Surface(Modifier.width(82.dp), RoundedCornerShape(12.dp), color = ENT_CARD, border = BorderStroke(1.dp, ENT_BORDE)) {
+@Composable private fun EntNum(label: String, value: String, hint: String, invalido: Boolean, decimal: Boolean = false, onChange: (String) -> Unit) {
+    Surface(Modifier.width(82.dp), RoundedCornerShape(12.dp), color = ENT_CARD, border = BorderStroke(1.dp, if (invalido) Color(0xFFFF8A8A) else ENT_BORDE)) {
         Column(Modifier.padding(10.dp)) {
             Text(label, color = ENT_GRIS, fontSize = 9.sp, fontWeight = FontWeight.Black, maxLines = 1)
             Spacer(Modifier.height(4.dp))
             BasicTextField(
                 value = value, onValueChange = onChange,
                 textStyle = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
                 singleLine = true,
-                decorationBox = { inner -> if (value.isEmpty()) Text(hint, color = ENT_GRIS, fontSize = 14.sp) else inner() }
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                // El hint se pinta debajo del campo: antes reemplazaba al campo y el cursor desaparecía.
+                decorationBox = { inner -> Box { if (value.isEmpty()) Text(hint, color = ENT_GRIS, fontSize = 14.sp); inner() } }
             )
         }
     }

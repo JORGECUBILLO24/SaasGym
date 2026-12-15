@@ -27,6 +27,10 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
     var loginSuccess by mutableStateOf(false)
     var recoveryMessage by mutableStateOf<String?>(null)
 
+    /** La API rechazó el correo o la contraseña (no un fallo de red ni del gimnasio). */
+    var credencialesRechazadas by mutableStateOf(false)
+        private set
+
     var userRole by mutableStateOf("")
     var userEmail by mutableStateOf("")
     var userId by mutableStateOf("")
@@ -36,6 +40,13 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
             isLoading = true
             errorMessage = null
             loginSuccess = false
+            credencialesRechazadas = false
+
+            if (email.isBlank() || pass.isBlank() || gimnasioSlug.isBlank()) {
+                errorMessage = "Completa el código del gimnasio, tu correo y tu contraseña."
+                isLoading = false
+                return@launch
+            }
 
             try {
                 RetrofitClient.setGimnasioSlug(gimnasioSlug)
@@ -56,6 +67,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                         return@launch
                     }
 
+                    RetrofitClient.setGimnasioSlug(gimnasioSlug, recordar = true)
                     userEmail = authResponse.email ?: email.trim()
                     userRole = authResponse.rol.orEmpty()
                     userId = authResponse.id.orEmpty()
@@ -78,7 +90,15 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
 
                     loginSuccess = true
                 } else {
-                    errorMessage = "Credenciales incorrectas."
+                    val detalle = mensajeDeError(response.errorBody()?.string())
+                    errorMessage = when (response.code()) {
+                        400, 401 -> {
+                            credencialesRechazadas = true
+                            "Correo o contraseña incorrectos."
+                        }
+                        // 404: no existe un gimnasio activo con ese código; 429: demasiados intentos.
+                        else -> detalle ?: "No se pudo iniciar sesión (${response.code()}). Inténtalo de nuevo."
+                    }
                 }
             } catch (e: Exception) {
                 errorMessage = mensajeSinConexion(e)
@@ -117,7 +137,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                         ?: "No se pudo cambiar la contraseña."
                 }
             } catch (e: Exception) {
-                errorMessage = "No se pudo conectar con el servidor. Inténtalo de nuevo."
+                errorMessage = mensajeSinConexion(e)
             } finally {
                 isLoading = false
             }
@@ -143,9 +163,11 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                 )
 
                 if (response.isSuccessful) {
-                    recoveryMessage = "Hemos enviado un correo de recuperacion."
+                    // La API responde igual exista o no la cuenta, para no revelar correos.
+                    recoveryMessage = "Si el correo está registrado, te llegará un enlace para crear una contraseña nueva."
                 } else {
-                    errorMessage = "No se pudo solicitar la recuperacion."
+                    errorMessage = mensajeDeError(response.errorBody()?.string())
+                        ?: "No se pudo enviar el enlace de recuperación (${response.code()})."
                 }
             } catch (e: Exception) {
                 errorMessage = mensajeSinConexion(e)
@@ -159,6 +181,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
         loginSuccess = false
         errorMessage = null
         recoveryMessage = null
+        credencialesRechazadas = false
     }
 }
 
