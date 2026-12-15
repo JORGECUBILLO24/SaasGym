@@ -22,11 +22,39 @@ public final class ValidacionCuenta {
         return normalizado;
     }
 
+    /** BCrypt no admite más de 72 bytes: con más, Spring lanza una excepción y la API daba 500. */
+    public static final int MAXIMO_BYTES_PASSWORD = 72;
+
+    /**
+     * Las más usadas en filtraciones: son lo primero que prueba cualquier ataque de diccionario,
+     * así que no se aceptan aunque cumplan el largo mínimo.
+     */
+    private static final java.util.Set<String> PASSWORDS_COMUNES = java.util.Set.of(
+            "12345678", "123456789", "1234567890", "87654321", "11111111", "00000000",
+            "password", "password1", "password123", "contraseña", "contrasena", "qwerty123",
+            "qwertyuiop", "asdfghjkl", "abc12345", "abcd1234", "iloveyou", "teamo123",
+            "admin123", "administrador", "gimnasio", "gimnasio123", "spartan123", "saasgym123"
+    );
+
     public static String password(String valor) {
         if (valor == null || valor.length() < 8) {
             throw new ReglaNegocioException("La contraseña debe tener al menos 8 caracteres.");
         }
+        if (valor.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAXIMO_BYTES_PASSWORD) {
+            throw new ReglaNegocioException("La contraseña es demasiado larga: usa hasta 72 caracteres (menos si lleva tildes o símbolos).");
+        }
+        if (valor.isBlank() || valor.chars().distinct().count() == 1) {
+            throw new ReglaNegocioException("La contraseña no puede ser un mismo carácter repetido.");
+        }
+        if (PASSWORDS_COMUNES.contains(valor.toLowerCase(Locale.ROOT))) {
+            throw new ReglaNegocioException("Esa contraseña es de las más usadas y fácil de adivinar. Elige otra.");
+        }
         return valor;
+    }
+
+    /** Una contraseña que BCrypt no puede procesar nunca coincide: se trata como credencial inválida. */
+    public static boolean passwordProcesable(String valor) {
+        return valor != null && valor.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= MAXIMO_BYTES_PASSWORD;
     }
 
     public static String requerido(String valor, String campo) {
