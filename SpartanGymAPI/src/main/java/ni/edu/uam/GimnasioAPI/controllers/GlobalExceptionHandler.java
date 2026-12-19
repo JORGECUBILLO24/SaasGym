@@ -130,7 +130,7 @@ public class GlobalExceptionHandler {
     // de quien llama -> 400. Antes caía en el manejador genérico y respondía 500.
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<String> handleCuerpoIlegible(HttpMessageNotReadableException ex, HttpServletRequest request) {
-        log.warn("400 cuerpo ilegible en {}: {}", origen(request), ex.getMostSpecificCause().getMessage());
+        log.warn("400 cuerpo ilegible en {}: {}", origen(request), paraLog(ex.getMostSpecificCause().getMessage()));
         return respuestaError.construir(HttpStatus.BAD_REQUEST, CODIGO_SOLICITUD_INVALIDA,
                 "El cuerpo de la solicitud no es un JSON válido en UTF-8.", request);
     }
@@ -138,7 +138,7 @@ public class GlobalExceptionHandler {
     // Un parámetro o segmento de ruta con un tipo equivocado (p. ej. un UUID que no lo es) -> 400.
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<String> handleTipoInvalido(MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
-        log.warn("400 parámetro inválido en {}: {}={}", origen(request), ex.getName(), ex.getValue());
+        log.warn("400 parámetro inválido en {}: {}={}", origen(request), ex.getName(), paraLog(ex.getValue()));
         return respuestaError.construir(HttpStatus.BAD_REQUEST, CODIGO_SOLICITUD_INVALIDA,
                 "El valor de «" + ex.getName() + "» no es válido.", request);
     }
@@ -195,6 +195,18 @@ public class GlobalExceptionHandler {
             case PAYLOAD_TOO_LARGE -> "La solicitud es demasiado grande.";
             default -> "Faltan datos o algún parámetro no es válido.";
         };
+    }
+
+    /**
+     * Lo que escribe quien llama (un segmento de ruta ya decodificado, un trozo del JSON) va al log
+     * en una sola línea y recortado: con un %0A en la ruta se podían inventar líneas de log falsas.
+     */
+    static String paraLog(Object valor) {
+        if (valor == null) {
+            return "null";
+        }
+        String limpio = String.valueOf(valor).replaceAll("\\p{Cntrl}", "_");
+        return limpio.length() > 200 ? limpio.substring(0, 200) + "…" : limpio;
     }
 
     /** Método + ruta de la petición, para reemplazar lo que darían los request logs. */

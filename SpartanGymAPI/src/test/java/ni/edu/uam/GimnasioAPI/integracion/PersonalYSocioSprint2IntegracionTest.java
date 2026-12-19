@@ -85,11 +85,12 @@ class PersonalYSocioSprint2IntegracionTest extends IntegracionPostgresBase {
         String email = registrarEmpleado(null);
 
         // HU-03 CA2: al guardar, el empleado recibe por correo su usuario, el slug y la clave temporal.
+        // El enlace de inicio de sesión lleva el gimnasio, para que la web abra el correcto.
         org.mockito.Mockito.verify(notificacionService).enviarCorreoCredenciales(
                 org.mockito.ArgumentMatchers.eq(gimnasioPruebasId), org.mockito.ArgumentMatchers.eq(email),
                 org.mockito.ArgumentMatchers.eq("Recepción"), org.mockito.ArgumentMatchers.eq("recepción"),
                 org.mockito.ArgumentMatchers.eq("spartan-gym"), org.mockito.ArgumentMatchers.eq(CLAVE_TEMPORAL),
-                org.mockito.ArgumentMatchers.endsWith("/login"));
+                org.mockito.ArgumentMatchers.endsWith("/login?gimnasio=spartan-gym"));
         assertThat(login(email, CLAVE_TEMPORAL).getDebeCambiarPassword()).isTrue();
 
         assertThatThrownBy(() -> authService.cambiarPasswordPropia(email, "OtraClave999!", CLAVE_NUEVA))
