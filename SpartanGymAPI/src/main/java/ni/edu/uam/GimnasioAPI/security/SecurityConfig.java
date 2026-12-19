@@ -55,6 +55,8 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/sucursales/disponibles").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/configuracion").permitAll()
+                        // Health check de Render: sin sesión ni gimnasio, solo dice que la API está arriba.
+                        .requestMatchers(HttpMethod.GET, "/api/salud").permitAll()
                         // GIFs de demostración de ejercicios: contenido público y sin datos de usuarios.
                         .requestMatchers(HttpMethod.GET, "/gifs/**").permitAll()
                         .anyRequest().authenticated()
