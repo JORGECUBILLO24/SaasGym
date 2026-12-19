@@ -106,4 +106,12 @@ class ErroresDelClienteTest {
         mvc.perform(post("/api/prueba").contentType(MediaType.TEXT_PLAIN).content("hola"))
                 .andExpect(status().isUnsupportedMediaType());
     }
+
+    @Test
+    void loQueEscribeElClienteNoPuedeInventarLineasDeLog() {
+        String limpio = GlobalExceptionHandler.paraLog("abc\r\n2026-12-19 ERROR falso");
+        org.assertj.core.api.Assertions.assertThat(limpio).doesNotContain("\r", "\n").startsWith("abc__");
+        org.assertj.core.api.Assertions.assertThat(GlobalExceptionHandler.paraLog("x".repeat(500))).hasSize(201);
+        org.assertj.core.api.Assertions.assertThat(GlobalExceptionHandler.paraLog(null)).isEqualTo("null");
+    }
 }

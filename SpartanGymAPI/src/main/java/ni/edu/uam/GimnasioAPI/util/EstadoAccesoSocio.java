@@ -2,7 +2,6 @@ package ni.edu.uam.GimnasioAPI.util;
 
 import ni.edu.uam.GimnasioAPI.models.MembresiaSocio;
 
-import java.time.LocalDate;
 
 /**
  * Estado de acceso que se le MUESTRA al socio y al personal. La columna estado_acceso puede
