@@ -9,7 +9,8 @@ services:
     dockerfilePath: ./Dockerfile
     plan: free
     region: ohio
-    healthCheckPath: /api/configuracion
+    # Ruta pública sin gimnasio: /api/configuracion responde 400 si falta X-Gimnasio-Slug.
+    healthCheckPath: /api/salud
     # Solo redesplegar cuando cambia la API (no por cambios en la web, la app o la documentación).
     buildFilter:
       paths:
