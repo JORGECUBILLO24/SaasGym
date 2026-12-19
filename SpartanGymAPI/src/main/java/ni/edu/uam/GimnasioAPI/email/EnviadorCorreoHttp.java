@@ -68,10 +68,4 @@ abstract class EnviadorCorreoHttp implements EnviadorCorreo {
             throw new IllegalStateException(nombre() + " respondió " + e.getStatusCode().value() + ": " + detalle, e);
         }
     }
-
-    /** Nombre visible seguro para un encabezado From: sin comillas, ángulos ni saltos de línea. */
-    static String nombreVisible(String nombre) {
-        String limpio = nombre == null ? "" : nombre.replaceAll("[\"<>\\r\\n]", " ").replaceAll("\\s+", " ").trim();
-        return limpio.isBlank() ? "Gimnasio" : limpio;
-    }
 }

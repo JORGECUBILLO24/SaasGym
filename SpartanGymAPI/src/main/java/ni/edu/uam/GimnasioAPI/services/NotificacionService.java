@@ -9,6 +9,7 @@ import ni.edu.uam.GimnasioAPI.models.Usuario;
 import ni.edu.uam.GimnasioAPI.repositories.NotificacionRepository;
 import ni.edu.uam.GimnasioAPI.repositories.UsuarioRepository;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.scheduling.annotation.Async;
@@ -16,11 +17,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URI;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -33,7 +36,7 @@ import java.util.stream.Collectors;
 public class NotificacionService {
 
     private static final String LOGO_CID = "gimnasio-logo";
-    private static final Pattern MARCADOR_CORREO = Pattern.compile("%(TITULO|LOGO|NOMBRE|INTRO|CONTENIDO)%");
+    private static final Pattern MARCADOR_CORREO = Pattern.compile("%(TITULO|LOGO|NOMBRE|INTRO|CONTENIDO|ANTIPHISHING)%");
 
     /** Avisos globales: cuántas direcciones van en copia oculta por envío (Resend admite hasta 50). */
     static final int DESTINATARIOS_POR_ENVIO = 49;
@@ -45,6 +48,10 @@ public class NotificacionService {
     private final UsuarioRepository usuarioRepository;
     private final ConfiguracionAppService configuracionAppService;
     private final Environment environment;
+
+    /** Dirección oficial de la web: es la que se nombra en el aviso antiphishing de cada correo. */
+    @Value("${app.web.reset-password-url:}")
+    private String urlWeb;
 
     public Notificacion registrarNotificacion(Usuario usuario, String tipo, String titulo, String mensaje) {
         Notificacion notificacion = new Notificacion();
@@ -67,7 +74,7 @@ public class NotificacionService {
         }
 
         try {
-            EmailBrand marca = obtenerMarcaCorreo(gimnasioId, null);
+            EmailBrand marca = obtenerMarcaCorreo(gimnasioId);
             enviar(marca, correoDestino,
                     "Tu membresía en " + marca.nombreGimnasio() + " ha vencido",
                     "Hola " + textoPlano(nombreSocio, "Atleta") + ", tu membresía en " + marca.nombreGimnasio() + " venció. "
@@ -89,7 +96,7 @@ public class NotificacionService {
 
         try {
             String fecha = fechaVencimiento.format(DateTimeFormatter.ofPattern("dd/MM"));
-            EmailBrand marca = obtenerMarcaCorreo(gimnasioId, null);
+            EmailBrand marca = obtenerMarcaCorreo(gimnasioId);
             enviar(marca, correoDestino,
                     "Tu membresía vence pronto en " + marca.nombreGimnasio(),
                     "Hola " + textoPlano(nombreSocio, "Atleta") + ", tu membresía vence el " + fecha + ". "
@@ -108,7 +115,7 @@ public class NotificacionService {
         }
 
         try {
-            EmailBrand marca = obtenerMarcaCorreo(gimnasioId, null);
+            EmailBrand marca = obtenerMarcaCorreo(gimnasioId);
             enviar(marca, correoDestino,
                     "Bienvenido a " + marca.nombreGimnasio() + " · cuenta creada",
                     "Hola " + textoPlano(nombreSocio, "Atleta") + ", tu cuenta en " + marca.nombreGimnasio() + " está lista.\n\n"
@@ -130,12 +137,12 @@ public class NotificacionService {
             UUID gimnasioId, String correoDestino, String nombre, String rolVisible,
             String slugGimnasio, String passwordTemporal, String enlaceLogin
     ) {
-        if (!correoDisponible(correoDestino)) {
+        if (!correoDisponible(correoDestino) || !enlaceSeguro(enlaceLogin, "credenciales")) {
             return;
         }
 
         try {
-            EmailBrand marca = obtenerMarcaCorreo(gimnasioId, null);
+            EmailBrand marca = obtenerMarcaCorreo(gimnasioId);
             enviar(marca, correoDestino,
                     "Tu acceso a " + marca.nombreGimnasio(),
                     "Hola " + textoPlano(nombre, "equipo") + ", administración creó tu cuenta de "
@@ -170,7 +177,7 @@ public class NotificacionService {
         }
 
         try {
-            EmailBrand marca = obtenerMarcaCorreo(gimnasioId, null);
+            EmailBrand marca = obtenerMarcaCorreo(gimnasioId);
             enviar(marca, correoDestino,
                     "Nueva rutina en " + marca.nombreGimnasio(),
                     "Hola " + textoPlano(nombreSocio, "Atleta") + ", se agregó una rutina para ti en " + marca.nombreGimnasio() + ".\n\n"
@@ -196,9 +203,12 @@ public class NotificacionService {
             registrarEnlaceSoloEnLocal(correoDestino, enlace);
             return;
         }
+        if (!enlaceSeguro(enlace, "recuperación")) {
+            return;
+        }
 
         try {
-            EmailBrand marca = obtenerMarcaCorreo(gimnasioId, null);
+            EmailBrand marca = obtenerMarcaCorreo(gimnasioId);
             enviar(marca, correoDestino,
                     "Restablece tu contraseña de " + marca.nombreGimnasio(),
                     "Hola " + textoPlano(nombreUsuario, marca.nombreGimnasio()) + ", recibimos una solicitud para cambiar la contraseña.\n\n"
@@ -255,13 +265,12 @@ public class NotificacionService {
             return;
         }
 
-        EmailBrand marca = obtenerMarcaCorreo(TenantContext.requireTenantId(), null);
-        String asunto = titulo == null || titulo.isBlank()
-                ? "Aviso global de " + marca.nombreGimnasio()
-                : titulo.trim();
-        String texto = asunto + " · " + (tipo == null || tipo.isBlank() ? "General" : tipo.trim()) + "\n\n"
-                + (cuerpo == null || cuerpo.isBlank() ? "Tienes un nuevo aviso de " + marca.nombreGimnasio() + "." : cuerpo.trim())
-                + "\n\nEste aviso también está disponible en tus notificaciones.";
+        EmailBrand marca = obtenerMarcaCorreo(TenantContext.requireTenantId());
+        String asunto = textoPlano(titulo, "Aviso global de " + marca.nombreGimnasio());
+        String texto = asunto + " · " + textoPlano(tipo, "General") + "\n\n"
+                + textoPlano(cuerpo, "Tienes un nuevo aviso de " + marca.nombreGimnasio() + ".")
+                + "\n\nEste aviso también está disponible en tus notificaciones."
+                + "\n\n" + avisoAntiphishing(marca.nombreGimnasio());
         String html = construirCorreoGlobalHtml(tipo, asunto, cuerpo, marca);
 
         // Va al propio remitente con los usuarios en copia oculta (nadie ve los correos de los demás),
@@ -289,7 +298,57 @@ public class NotificacionService {
 
     private void enviar(EmailBrand marca, String destinatario, String asunto, String texto, String html) throws Exception {
         enviadorCorreo.enviar(new CorreoSaliente(
-                marca.nombreGimnasio(), List.of(destinatario), List.of(), asunto, texto, html, marca.logoInline()));
+                marca.nombreGimnasio(), List.of(destinatario), List.of(), asunto,
+                texto + "\n\n" + avisoAntiphishing(marca.nombreGimnasio()), html, marca.logoInline()));
+    }
+
+    /**
+     * Antiphishing: el mismo aviso va al pie de todos los correos, con el dominio oficial, para que
+     * el socio reconozca un correo falso aunque copie el logo y los colores del gimnasio.
+     */
+    String avisoAntiphishing(String nombreGimnasio) {
+        String host = hostWeb();
+        return nombreGimnasio + " nunca te pedirá tu contraseña, códigos ni pagos por correo. "
+                + (host.isEmpty()
+                ? "Ante la duda, no abras los enlaces: entra escribiendo tú mismo la dirección del gimnasio."
+                : "Los enlaces de este correo solo llevan a " + host + "; ante la duda, escribe esa dirección tú mismo.");
+    }
+
+    private String hostWeb() {
+        try {
+            String host = urlWeb == null || urlWeb.isBlank() ? null : URI.create(urlWeb.trim()).getHost();
+            return host == null ? "" : host;
+        } catch (IllegalArgumentException e) {
+            return "";
+        }
+    }
+
+    /**
+     * Un enlace con token o junto a la contraseña temporal solo sale por https: por http viajaría
+     * en claro. Se acepta http solo para localhost, para probar en la máquina propia.
+     */
+    static boolean enlaceSeguro(String enlace) {
+        try {
+            URI uri = URI.create(enlace == null ? "" : enlace.trim());
+            String esquema = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+            if (host.isEmpty()) {
+                return false;
+            }
+            return esquema.equals("https")
+                    || (esquema.equals("http") && (host.equals("localhost") || host.equals("127.0.0.1")));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private boolean enlaceSeguro(String enlace, String tipoCorreo) {
+        if (enlaceSeguro(enlace)) {
+            return true;
+        }
+        // Sin el enlace en el log: puede llevar el token.
+        log.error("No se envió el correo de {}: el enlace no usa https. Revisa APP_WEB_RESET_PASSWORD_URL.", tipoCorreo);
+        return false;
     }
 
     private boolean correoDisponible(String correoDestino) {
@@ -306,7 +365,7 @@ public class NotificacionService {
     }
 
     private String construirCorreoBienvenidaHtml(String nombreSocio, EmailBrand marca) {
-        String nombreSeguro = escapeHtml(nombreSocio == null || nombreSocio.isBlank() ? "Atleta" : nombreSocio);
+        String nombreSeguro = escapeHtml(textoPlano(nombreSocio, "Atleta"));
         String intro = "Hola <strong style=\"color:#ffffff;\">" + nombreSeguro + "</strong>, tu cuenta fue creada correctamente. Desde hoy formas parte de una comunidad enfocada en disciplina, fuerza y progreso.";
         String contenido = """
                 <tr>
@@ -374,7 +433,7 @@ public class NotificacionService {
     }
 
     private String construirCorreoVencimientoHtml(String nombreSocio, EmailBrand marca) {
-        String nombreSeguro = escapeHtml(nombreSocio == null || nombreSocio.isBlank() ? "Atleta" : nombreSocio);
+        String nombreSeguro = escapeHtml(textoPlano(nombreSocio, "Atleta"));
         String intro = "Hola <strong style=\"color:#ffffff;\">" + nombreSeguro + "</strong>, tu membresía venció y tu acceso está suspendido temporalmente hasta que completes la renovación.";
         String contenido = """
                 <tr>
@@ -392,7 +451,7 @@ public class NotificacionService {
     }
 
     private String construirCorreoProximoVencimientoHtml(String nombreSocio, String fecha, EmailBrand marca) {
-        String nombreSeguro = escapeHtml(nombreSocio == null || nombreSocio.isBlank() ? "Atleta" : nombreSocio);
+        String nombreSeguro = escapeHtml(textoPlano(nombreSocio, "Atleta"));
         String intro = "Hola <strong style=\"color:#ffffff;\">" + nombreSeguro
                 + "</strong>, tu membresía vence el " + escapeHtml(fecha) + ".";
         String contenido = """
@@ -411,7 +470,7 @@ public class NotificacionService {
     }
 
     private String construirCorreoRecuperacionPasswordHtml(String nombreUsuario, String enlace, long minutosValidez, EmailBrand marca) {
-        String nombreSeguro = escapeHtml(nombreUsuario == null || nombreUsuario.isBlank() ? marca.nombreGimnasio() : nombreUsuario);
+        String nombreSeguro = escapeHtml(textoPlano(nombreUsuario, marca.nombreGimnasio()));
         String enlaceSeguro = escapeHtml(enlace);
         String intro = "Hola <strong style=\"color:#ffffff;\">" + nombreSeguro + "</strong>, recibimos una solicitud para cambiar la contraseña de tu cuenta.";
         String contenido = """
@@ -441,12 +500,12 @@ public class NotificacionService {
             boolean global,
             EmailBrand marca
     ) {
-        String nombreSeguro = escapeHtml(nombreSocio == null || nombreSocio.isBlank() ? "Atleta" : nombreSocio);
-        String rutinaSegura = escapeHtml(nombreRutina == null || nombreRutina.isBlank() ? "Nueva rutina" : nombreRutina);
-        String objetivoSeguro = escapeHtml(objetivo == null || objetivo.isBlank() ? "Plan de entrenamiento" : objetivo);
-        String entrenadorSeguro = escapeHtml(entrenador == null || entrenador.isBlank() ? "Equipo " + marca.nombreGimnasio() : entrenador);
-        String inicioSeguro = escapeHtml(fechaInicio == null || fechaInicio.isBlank() ? "Sin fecha definida" : fechaInicio);
-        String finSeguro = escapeHtml(fechaFin == null || fechaFin.isBlank() ? "Sin fecha definida" : fechaFin);
+        String nombreSeguro = escapeHtml(textoPlano(nombreSocio, "Atleta"));
+        String rutinaSegura = escapeHtml(textoPlano(nombreRutina, "Nueva rutina"));
+        String objetivoSeguro = escapeHtml(textoPlano(objetivo, "Plan de entrenamiento"));
+        String entrenadorSeguro = escapeHtml(textoPlano(entrenador, "Equipo " + marca.nombreGimnasio()));
+        String inicioSeguro = escapeHtml(textoPlano(fechaInicio, "Sin fecha definida"));
+        String finSeguro = escapeHtml(textoPlano(fechaFin, "Sin fecha definida"));
         String alcance = global ? "Rutina global" : "Rutina personal";
         String intro = "Hola <strong style=\"color:#ffffff;\">" + nombreSeguro + "</strong>, tienes una nueva rutina en " + escapeHtml(marca.nombreGimnasio()) + ".";
         String contenido = """
@@ -497,10 +556,10 @@ public class NotificacionService {
     }
 
     private String construirCorreoGlobalHtml(String tipo, String titulo, String cuerpo, EmailBrand marca) {
-        String categoria = escapeHtml(tipo == null || tipo.isBlank() ? "General" : tipo.trim());
-        String tituloSeguro = escapeHtml(titulo == null || titulo.isBlank() ? "Aviso global" : titulo.trim());
+        String categoria = escapeHtml(textoPlano(tipo, "General"));
+        String tituloSeguro = escapeHtml(textoPlano(titulo, "Aviso global"));
         String nombreSeguro = escapeHtml(marca.nombreGimnasio());
-        String cuerpoSeguro = escapeHtml(cuerpo == null || cuerpo.isBlank() ? "Tienes un nuevo aviso de " + marca.nombreGimnasio() + "." : cuerpo.trim())
+        String cuerpoSeguro = escapeHtml(textoPlano(cuerpo, "Tienes un nuevo aviso de " + marca.nombreGimnasio() + "."))
                 .replace("\r\n", "\n")
                 .replace("\r", "\n")
                 .replace("\n", "<br/>");
@@ -552,6 +611,7 @@ public class NotificacionService {
                           %CONTENIDO%
                           <tr>
                             <td class="email-footer" style="padding:18px 36px 22px;border-top:1px solid #29292d;">
+                              <p style="margin:0 0 8px;color:#d4d4d8;font-size:12px;line-height:1.6;text-align:center;">%ANTIPHISHING%</p>
                               <p style="margin:0;color:#a1a1aa;font-size:11px;line-height:1.6;text-align:center;">Mensaje automático de %NOMBRE%. Por favor, no respondas a este correo.</p>
                             </td>
                           </tr>
@@ -567,7 +627,8 @@ public class NotificacionService {
                 "%LOGO%", construirLogoHtml(marca),
                 "%NOMBRE%", escapeHtml(marca.nombreGimnasio()),
                 "%INTRO%", introHtml,
-                "%CONTENIDO%", contenidoHtml
+                "%CONTENIDO%", contenidoHtml,
+                "%ANTIPHISHING%", escapeHtml(avisoAntiphishing(marca.nombreGimnasio()))
         );
         Matcher matcher = MARCADOR_CORREO.matcher(plantilla);
         StringBuffer html = new StringBuffer();
@@ -597,15 +658,14 @@ public class NotificacionService {
                 """.replace("%NOMBRE%", nombre);
     }
 
-    private EmailBrand obtenerMarcaCorreo(String logoPreferido) {
+    private EmailBrand marcaDelGimnasioActual() {
         Map<String, Object> config = configuracionAppService.obtener();
         String nombreGimnasio = stringConfig(config, "gymName", "Gimnasio");
         String acento = colorAcento(config);
-        String logo = firstNonBlank(
-                logoPreferido,
-                logoConfiguradoParaNombre(config, nombreGimnasio, "logoPrincipal", "logoPrincipalNombre"),
-                logoConfiguradoParaNombre(config, nombreGimnasio, "logoAcceso", "logoAccesoNombre")
-        );
+        String logo = logoConfiguradoParaNombre(config, nombreGimnasio, "logoPrincipal", "logoPrincipalNombre");
+        if (logo.isEmpty()) {
+            logo = logoConfiguradoParaNombre(config, nombreGimnasio, "logoAcceso", "logoAccesoNombre");
+        }
 
         // Un logo subido (data:) solo se puede mostrar incrustado por CID. Si el transporte no lo
         // soporta (Brevo), se usa el encabezado de texto con el nombre del gimnasio.
@@ -623,7 +683,8 @@ public class NotificacionService {
             }
         }
 
-        if (logo.startsWith("http://") || logo.startsWith("https://")) {
+        // Solo https: un logo por http se puede cambiar en el camino por otra imagen.
+        if (logo.startsWith("https://")) {
             return new EmailBrand(nombreGimnasio, logo, null, null, acento);
         }
 
@@ -633,13 +694,13 @@ public class NotificacionService {
     static String colorAcento(Map<String, Object> config) {
         Object valor = config == null ? null : config.get("accentColor");
         String color = valor instanceof String texto ? texto.trim() : "";
-        return COLOR_HEX.matcher(color).matches() ? color.toLowerCase(java.util.Locale.ROOT) : COLOR_ACENTO_POR_DEFECTO;
+        return COLOR_HEX.matcher(color).matches() ? color.toLowerCase(Locale.ROOT) : COLOR_ACENTO_POR_DEFECTO;
     }
 
-    private EmailBrand obtenerMarcaCorreo(UUID gimnasioId, String logoPreferido) {
+    private EmailBrand obtenerMarcaCorreo(UUID gimnasioId) {
         TenantContext.setTenant(gimnasioId);
         try {
-            return obtenerMarcaCorreo(logoPreferido);
+            return marcaDelGimnasioActual();
         } finally {
             TenantContext.clear();
         }
@@ -660,15 +721,6 @@ public class NotificacionService {
             return texto.trim();
         }
         return valorDefault;
-    }
-
-    private String firstNonBlank(String... valores) {
-        for (String valor : valores) {
-            if (valor != null && !valor.isBlank()) {
-                return valor.trim();
-            }
-        }
-        return "";
     }
 
     private String escapeHtml(String valor) {

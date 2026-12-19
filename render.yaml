@@ -39,6 +39,12 @@ services:
       #   https://spartangym.vercel.app,http://localhost:5173
       - key: APP_CORS_ORIGINS
         sync: false
+      # Página de la web para restablecer la contraseña, con https. Ej:
+      #   https://spartangym.vercel.app/restablecer-contrasena
+      # Los enlaces de los correos salen de aquí y el pie antiphishing nombra este dominio;
+      # sin https la API no envía los correos de recuperación ni de credenciales.
+      - key: APP_WEB_RESET_PASSWORD_URL
+        sync: false
       # Zona horaria del gimnasio para fechas de membresía y el vencimiento automático.
       # El servidor corre en UTC; sin esto se usa America/Managua.
       - key: APP_ZONA_HORARIA

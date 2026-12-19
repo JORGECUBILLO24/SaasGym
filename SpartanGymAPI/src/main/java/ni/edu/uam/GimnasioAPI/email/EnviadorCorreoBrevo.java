@@ -32,7 +32,7 @@ public class EnviadorCorreoBrevo extends EnviadorCorreoHttp {
     @Override
     Map<String, Object> construirPayload(CorreoSaliente correo) {
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("sender", Map.of("name", nombreVisible(correo.remitenteNombre()), "email", remitente));
+        payload.put("sender", Map.of("name", correo.remitenteNombre(), "email", remitente));
         payload.put("to", direcciones(correo.destinatarios()));
         if (!correo.copiaOculta().isEmpty()) {
             payload.put("bcc", direcciones(correo.copiaOculta()));
