@@ -40,6 +40,7 @@ const diasRestantes = (fecha) => {
 
 const estadoInicialAdmin = {
   sociosActivos: 0,
+  sociosRegistrados: 0,
   ingresosMes: 0,
   margenNeto: 0,
   personalActivo: 0,
@@ -74,7 +75,11 @@ const Inicio = () => {
       const sucursalesDatos = sucursales.status === 'fulfilled' ? sucursales.value : [];
 
       setResumenAdmin({
-        sociosActivos: Number(reporteDatos.totalSocios || recepcionDatos.sociosActivos || 0),
+        // Socios con membresía vigente, no todos los registrados (eso es totalSocios).
+        // El inicio de recepción da el mismo conteo y sirve de respaldo solo si el reporte no respondió:
+        // un 0 real del reporte no debe reemplazarse.
+        sociosActivos: Number(reporteDatos.membresiasActivas ?? recepcionDatos.membresiasActivas ?? 0),
+        sociosRegistrados: Number(reporteDatos.totalSocios ?? 0),
         ingresosMes: Number(reporteDatos.ingresosTotales || 0),
         margenNeto: Number(reporteDatos.margenNeto || 0),
         personalActivo: personalDatos.filter((persona) => persona.activo).length,
@@ -89,7 +94,15 @@ const Inicio = () => {
 
   const totalVencimientos = resumenAdmin.vencimientos.length;
   const indicadoresDinamicos = [
-    { titulo: 'Socios activos', valor: resumenAdmin.sociosActivos, detalle: 'Con membresía vigente', icono: Users, color: 'text-blue-500' },
+    {
+      titulo: 'Socios activos',
+      valor: resumenAdmin.sociosActivos,
+      detalle: resumenAdmin.sociosRegistrados > 0
+        ? `De ${resumenAdmin.sociosRegistrados} registrados`
+        : 'Con membresía vigente',
+      icono: Users,
+      color: 'text-blue-500',
+    },
     { titulo: 'Ingresos mes', valorMonto: resumenAdmin.ingresosMes, detalle: `${resumenAdmin.margenNeto}% margen`, icono: DollarSign, color: 'text-green-500' },
     {
       titulo: 'Por vencer',
