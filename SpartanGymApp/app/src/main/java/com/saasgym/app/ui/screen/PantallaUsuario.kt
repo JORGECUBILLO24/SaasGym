@@ -118,8 +118,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 // ─── Colores del sistema ────────────────────────────────────────────────────
-private val Rojo = Color(0xFFE10613)
-private val RojoOscuro = Color(0xFF340609)
 // La paleta vive en ComponentesMovil (PaletaMovil), compartida con la pantalla del entrenador.
 private val Negro = PaletaMovil.Fondo
 private val SuperficieOscura = PaletaMovil.TarjetaOscura
@@ -1755,7 +1753,7 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
                     Spacer(Modifier.height(12.dp))
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF1A0608),
+                        color = tinteAcento(),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
                     ) {
                         Text(
@@ -2026,7 +2024,7 @@ private fun ItemEjercicio(
             Text(ejercicio.detalle, color = GrisTexto, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (ejercicio.zona.isNotBlank()) {
-            Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFF1A0608)) {
+            Surface(shape = RoundedCornerShape(8.dp), color = tinteAcento()) {
                 Text(ejercicio.zona, color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

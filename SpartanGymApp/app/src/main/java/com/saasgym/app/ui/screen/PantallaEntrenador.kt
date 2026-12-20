@@ -740,7 +740,7 @@ private fun DetalleRutinaEntrenador(r: RutinaResumenResponse, ap: EntAp, onVolve
                         inicio = { Text("${i + 1}", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Black) },
                         fin = ej.grupoMuscular?.takeIf { it.isNotBlank() }?.let { grupo ->
                             {
-                                Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFF1A0608)) {
+                                Surface(shape = RoundedCornerShape(8.dp), color = tinteAcento()) {
                                     Text(grupo, color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp), maxLines = 1)
                                 }

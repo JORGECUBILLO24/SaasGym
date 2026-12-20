@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import com.saasgym.app.ui.theme.LocalSaasGymAccentSoft
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -41,7 +43,12 @@ internal fun PortadaMovil(
 ) {
     val reducir = movimientoReducido()
     Box(modifier.clip(if (bordeABorde) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(16.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFF321316), Color(0xFF1B1B20), Color(0xFF0C0C0F))))) {
+        // Arranca en el acento suave de la paleta elegida en la web (antes, un vino fijo).
+        .background(Brush.linearGradient(listOf(
+            LocalSaasGymAccentSoft.current.copy(alpha = 0.55f).compositeOver(PaletaMovil.Tarjeta),
+            PaletaMovil.Tarjeta,
+            Color(0xFF0C0C0F)
+        )))) {
         if (!imagen.isNullOrBlank() || mostrarImagenFallback) {
             ImagenMarca(
                 source = imagen,

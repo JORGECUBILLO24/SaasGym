@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +48,14 @@ internal object PaletaMovil {
     val Ambar = Color(0xFFF5A524)
     val Error = Color(0xFFFF8A8A)
 }
+
+/**
+ * Fondo teñido con el acento que se elige en la web (chips, avisos de marca). Sustituye a los
+ * rojos oscuros fijos: con otra paleta quedaban rojos aunque el gimnasio fuera azul o verde.
+ */
+@Composable
+internal fun tinteAcento(intensidad: Float = 0.12f, sobre: Color = PaletaMovil.TarjetaOscura): Color =
+    MaterialTheme.colorScheme.primary.copy(alpha = intensidad).compositeOver(sobre)
 
 /** Pestaña de la barra inferior. [aviso] > 0 pinta un globo con el número. */
 internal data class ItemNavegacion(val etiqueta: String, val icono: ImageVector, val aviso: Int = 0)
@@ -112,7 +121,7 @@ internal fun BotonVolver(onVolver: () -> Unit) {
 internal fun EstadoBadge(texto: String) {
     // "Inactivo" también contiene "activ": se compara el estado exacto.
     val esActivo = texto.equals("Activo", ignoreCase = true) || texto.lowercase().contains("access")
-    Surface(shape = RoundedCornerShape(16.dp), color = if (esActivo) Color(0xFF0D2B18) else Color(0xFF1A0608)) {
+    Surface(shape = RoundedCornerShape(16.dp), color = if (esActivo) Color(0xFF0D2B18) else tinteAcento()) {
         Text(
             texto,
             color = if (esActivo) PaletaMovil.Verde else MaterialTheme.colorScheme.primary,
