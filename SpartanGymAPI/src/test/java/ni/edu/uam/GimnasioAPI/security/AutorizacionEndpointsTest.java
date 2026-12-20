@@ -23,7 +23,9 @@ import java.util.Optional;
 
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -45,6 +47,7 @@ class AutorizacionEndpointsTest {
     @MockitoBean private SucursalService sucursalService;
     @MockitoBean private UsuarioRepository usuarioRepository;
     @MockitoBean private TenantLookupService tenantLookupService;
+    @MockitoBean private ni.edu.uam.GimnasioAPI.services.HorarioService horarioService;
 
     private MockMvc mockMvc;
 
@@ -136,16 +139,28 @@ class AutorizacionEndpointsTest {
     }
 
     @Test
+    void sinSesion_noVeElHorario() throws Exception {
+        mockMvc.perform(get("/api/horario").param("desde", "2026-12-01").param("hasta", "2026-12-31"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @WithMockUser(username = "socio@ejemplo.com", roles = "SOCIO")
-    void socio_noPuedeVerNiCambiarLosDiasCerrados() throws Exception {
-        mockMvc.perform(get("/api/rachas/dias-cierre"))
+    void socio_veElHorarioPeroNoLoCambia() throws Exception {
+        mockMvc.perform(get("/api/horario").param("desde", "2026-12-01").param("hasta", "2026-12-31"))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/horario/general").contentType("application/json").content("{}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/horario/dias/2026-12-25").contentType("application/json").content("{\"cerrado\":true}"))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     @WithMockUser(username = "recepcion@ejemplo.com", roles = "RECEPCIONISTA")
-    void recepcion_noPuedeCambiarLosDiasCerrados() throws Exception {
-        mockMvc.perform(get("/api/rachas/dias-cierre"))
+    void recepcion_noCambiaElHorarioNiLosDiasEspeciales() throws Exception {
+        mockMvc.perform(put("/api/horario/general").contentType("application/json").content("{}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/horario/dias/2026-12-25"))
                 .andExpect(status().isForbidden());
     }
 }
