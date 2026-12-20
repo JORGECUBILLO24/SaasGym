@@ -1,6 +1,8 @@
 package ni.edu.uam.GimnasioAPI.services;
 
 import ni.edu.uam.GimnasioAPI.dto.FichaSocioResponse;
+import ni.edu.uam.GimnasioAPI.dto.RachaDtos.RachaRecepcion;
+import ni.edu.uam.GimnasioAPI.dto.RachaDtos.RecompensaResponse;
 import ni.edu.uam.GimnasioAPI.dto.SocioResponse;
 import ni.edu.uam.GimnasioAPI.exceptions.RecursoNoEncontradoException;
 import ni.edu.uam.GimnasioAPI.models.Asistencia;
@@ -28,7 +30,8 @@ class FichaSocioServiceTest {
     private final SocioService socios = mock(SocioService.class);
     private final MembresiaSocioRepository membresias = mock(MembresiaSocioRepository.class);
     private final AsistenciaRepository asistencias = mock(AsistenciaRepository.class);
-    private final FichaSocioService servicio = new FichaSocioService(socios, membresias, asistencias);
+    private final RachaService rachas = mock(RachaService.class);
+    private final FichaSocioService servicio = new FichaSocioService(socios, membresias, asistencias, rachas);
     private final UUID socioId = UUID.randomUUID();
     private final LocalDate hoy = LocalDate.of(2026, 12, 3);
 
@@ -47,6 +50,20 @@ class FichaSocioServiceTest {
         assertThat(ficha.membresia().diasRestantes()).isEqualTo(10);
         assertThat(ficha.ultimasAsistencias()).hasSize(2);
         assertThat(ficha.ultimasAsistencias().get(0).getFechaHora()).isEqualTo(hoy.atTime(7, 30));
+    }
+
+    @Test
+    void laFichaMuestraLaRachaYLasRecompensasAlcanzadas() {
+        when(socios.detalle(socioId)).thenReturn(SocioResponse.builder().id(socioId).nombres("Ana").build());
+        when(membresias.findBySocioUsuarioIdAndEstado(socioId, "Activa")).thenReturn(Optional.empty());
+        when(asistencias.findTop10BySocioUsuarioIdOrderByFechaHoraDesc(socioId)).thenReturn(List.of());
+        RecompensaResponse descuento = new RecompensaResponse(UUID.randomUUID(), 15, "10 % en tu mensualidad", null, "DESCUENTO", 10, true);
+        when(rachas.rachaDeSocio(socioId)).thenReturn(new RachaRecepcion(16, true, 16, "EPICA", List.of(descuento), null));
+
+        FichaSocioResponse ficha = servicio.ficha(socioId, hoy);
+
+        assertThat(ficha.racha().racha()).isEqualTo(16);
+        assertThat(ficha.racha().alcanzadas()).extracting(RecompensaResponse::titulo).containsExactly("10 % en tu mensualidad");
     }
 
     @Test

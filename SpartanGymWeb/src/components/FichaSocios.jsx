@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CalendarCheck, CreditCard, IdCard, Mail, MapPin, Pencil, Phone, Search, UserRound } from 'lucide-react';
+import { AlertCircle, CalendarCheck, CreditCard, Flame, Gift, IdCard, Mail, MapPin, Pencil, Phone, Search, UserRound } from 'lucide-react';
 import Avatar from './Avatar';
 import EditarSocioModal from './EditarSocioModal';
 import { filtrarSocios } from './BuscadorSocio';
 import { sociosApi } from '../services/api';
 
-// HU-07: recepción busca a un socio por nombre o cédula y ve sus datos, su membresía y sus
-// últimas asistencias. La API ya limita el listado y la ficha a la sucursal de quien consulta.
+// HU-07: recepción busca a un socio por nombre o cédula y ve sus datos, su membresía, su racha
+// de asistencia y sus últimas asistencias. La API ya limita el listado y la ficha a la sucursal
+// de quien consulta.
 
 const MAXIMO_RESULTADOS = 8;
 
@@ -33,6 +34,19 @@ const colorEstado = (estado) => {
   if (estado === 'Pendiente de primer pago') return 'border-amber-400/30 bg-amber-400/10 text-amber-300';
   return 'border-red-500/30 bg-red-500/10 text-red-400';
 };
+
+const NIVELES_RACHA = {
+  APAGADA: { texto: 'Sin racha', color: 'text-gray-500' },
+  ENCENDIDA: { texto: 'Encendida', color: 'text-orange-400' },
+  EPICA: { texto: 'Épica', color: 'text-red-400' },
+  LEGENDARIA: { texto: 'Legendaria', color: 'text-fuchsia-400' },
+};
+
+const dias = (n) => `${n} ${n === 1 ? 'día' : 'días'}`;
+
+// Una entrada rechazada (sin membresía, suspendido, cuenta desactivada) queda en el historial
+// pero no cuenta para la racha; recepción la ve marcada. Las antiguas no traen estado.
+const rechazada = (asistencia) => Boolean(asistencia?.estado) && asistencia.estado !== 'Permitido';
 
 const FichaSocios = () => {
   const [socios, setSocios] = useState([]);
@@ -170,6 +184,8 @@ const FichaSocios = () => {
             )}
           </article>
 
+          {ficha.racha && <RachaFicha racha={ficha.racha} />}
+
           <article className="rounded-2xl border border-white/10 bg-[#090909] p-5 lg:col-span-3">
             <h4 className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-widest text-gray-500">
               <CalendarCheck size={14} /> Últimas asistencias
@@ -177,8 +193,14 @@ const FichaSocios = () => {
             {ficha.ultimasAsistencias.length ? (
               <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
                 {ficha.ultimasAsistencias.map((asistencia) => (
-                  <li key={asistencia.id} className="rounded-xl border border-white/5 bg-black/20 px-3 py-2 text-xs capitalize text-gray-300">
-                    {fechaHora(asistencia.fechaHora)}
+                  <li
+                    key={asistencia.id}
+                    className={`rounded-xl border px-3 py-2 text-xs ${rechazada(asistencia) ? 'border-red-500/20 bg-red-500/5 text-gray-400' : 'border-white/5 bg-black/20 text-gray-300'}`}
+                  >
+                    <span className="capitalize">{fechaHora(asistencia.fechaHora)}</span>
+                    {rechazada(asistencia) && (
+                      <span className="mt-0.5 block text-[10px] font-bold text-red-400">Rechazada: {asistencia.estado}</span>
+                    )}
                   </li>
                 ))}
               </ol>
@@ -193,6 +215,45 @@ const FichaSocios = () => {
         <EditarSocioModal socio={ficha.socio} onCerrar={() => setEditando(false)} onGuardado={alGuardar} />
       )}
     </div>
+  );
+};
+
+const RachaFicha = ({ racha }) => {
+  const nivel = NIVELES_RACHA[racha.nivel] ?? NIVELES_RACHA.APAGADA;
+  return (
+    <article aria-label="Racha de asistencia" className="rounded-2xl border border-white/10 bg-[#090909] p-5 lg:col-span-3">
+      <h4 className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-widest text-gray-500">
+        <Flame size={14} /> Racha de asistencia
+      </h4>
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+        <p className="text-2xl font-black">
+          {dias(racha.racha)} <span className={`text-sm font-bold ${nivel.color}`}>{nivel.texto}</span>
+        </p>
+        <p className="text-xs text-gray-500">
+          {racha.racha > 0 && !racha.fueHoy ? 'Aún no entra hoy; la racha sigue hasta mañana.' : null}
+          {racha.racha > 0 && racha.fueHoy ? 'Ya entró hoy.' : null}
+        </p>
+        <p className="text-xs text-gray-500">Mejor racha: {dias(racha.mejorRacha)}</p>
+      </div>
+      {racha.alcanzadas?.length > 0 && (
+        <div className="mt-4 space-y-2">
+          <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">Recompensas alcanzadas</p>
+          <div className="flex flex-wrap gap-2">
+            {racha.alcanzadas.map((r) => (
+              <span key={r.id} className="flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300">
+                <Gift size={12} /> {r.titulo}
+                <span className="font-normal text-amber-200/70">({dias(r.dias)})</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+      {racha.siguiente && (
+        <p className="mt-3 text-xs text-gray-500">
+          Siguiente: {racha.siguiente.recompensa.titulo}, le faltan {dias(racha.siguiente.diasFaltantes)}.
+        </p>
+      )}
+    </article>
   );
 };
 

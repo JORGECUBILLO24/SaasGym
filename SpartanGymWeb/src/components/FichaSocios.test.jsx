@@ -49,6 +49,37 @@ describe('HU-07: ficha del socio', () => {
     expect(within(ficha).getAllByRole('listitem')).toHaveLength(1);
   });
 
+  it('muestra la racha, las recompensas alcanzadas y marca las entradas rechazadas', async () => {
+    mocks.ficha.mockResolvedValue({
+      socio: SOCIOS[0],
+      membresia: null,
+      ultimasAsistencias: [
+        { id: 'a1', fechaHora: '2026-12-03T07:30:00', estado: 'Permitido' },
+        { id: 'a2', fechaHora: '2026-12-02T07:30:00', estado: 'Sin membresia' },
+        { id: 'a3', fechaHora: '2026-12-01T07:30:00' },
+      ],
+      racha: {
+        racha: 16, fueHoy: false, mejorRacha: 20, nivel: 'EPICA',
+        alcanzadas: [{ id: 'r1', dias: 15, titulo: '10 % en tu mensualidad', tipo: 'DESCUENTO', porcentaje: 10, activa: true }],
+        siguiente: { recompensa: { id: 'r2', dias: 30, titulo: 'Mes gratis', tipo: 'PREMIO', activa: true }, alcanzada: false, diasFaltantes: 14 },
+      },
+    });
+    render(<FichaSocios />);
+    await vi.waitFor(() => expect(mocks.listar).toHaveBeenCalled());
+
+    buscar('ana');
+    fireEvent.click(await screen.findByRole('button', { name: /Ana López/ }));
+    const racha = await screen.findByRole('article', { name: 'Racha de asistencia' });
+    expect(within(racha).getByText(/16 días/)).toBeInTheDocument();
+    expect(within(racha).getByText('Épica')).toBeInTheDocument();
+    expect(within(racha).getByText(/10 % en tu mensualidad/)).toBeInTheDocument();
+    expect(within(racha).getByText(/Mes gratis, le faltan 14 días/)).toBeInTheDocument();
+
+    const ficha = screen.getByRole('region', { name: 'Ficha de Ana López' });
+    expect(within(ficha).getAllByText(/Rechazada/)).toHaveLength(1);
+    expect(within(ficha).getByText('Rechazada: Sin membresia')).toBeInTheDocument();
+  });
+
   it('sin resultados muestra un mensaje (CA3)', async () => {
     render(<FichaSocios />);
     await vi.waitFor(() => expect(mocks.listar).toHaveBeenCalled());

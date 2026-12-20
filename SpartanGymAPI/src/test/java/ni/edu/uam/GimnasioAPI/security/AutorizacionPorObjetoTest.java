@@ -297,7 +297,7 @@ class AutorizacionPorObjetoTest {
         socioEnSucursal(ID_OTRO_SOCIO, SUCURSAL_A);
         when(fichaSocioService.ficha(ID_OTRO_SOCIO)).thenReturn(new ni.edu.uam.GimnasioAPI.dto.FichaSocioResponse(
                 ni.edu.uam.GimnasioAPI.dto.SocioResponse.builder().id(ID_OTRO_SOCIO).nombres("Ana").build(),
-                null, List.of()));
+                null, List.of(), null));
         mockMvc.perform(get("/api/socios/" + ID_OTRO_SOCIO + "/ficha"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.socio.nombres").value("Ana"))
