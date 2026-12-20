@@ -47,6 +47,32 @@ describe('selector de fecha y hora (Material)', () => {
     expect(onAceptar).toHaveBeenCalledWith({ fecha: '2024-10-03', hora: '07:45' });
   });
 
+  it('al tocar el mes salen los meses del año, y al elegir uno salen sus días', () => {
+    const onAceptar = vi.fn();
+    render(<DialogoFechaHora modo="fecha" fecha="2026-12-20" onAceptar={onAceptar} onCancelar={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'diciembre de 2026: elegir otro mes' }));
+
+    const meses = screen.getByRole('group', { name: 'Meses de 2026' });
+    expect(within(meses).getAllByRole('button')).toHaveLength(12);
+    expect(within(meses).getByRole('button', { name: 'diciembre de 2026' })).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Año siguiente' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Meses de 2027' })).getByRole('button', { name: 'marzo de 2027' }));
+
+    // De vuelta en los días, ya en marzo de 2027.
+    expect(screen.getByRole('dialog')).toHaveTextContent('Marzo de 2027');
+    fireEvent.click(screen.getByRole('button', { name: '15 de marzo de 2027' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ok' }));
+    expect(onAceptar).toHaveBeenCalledWith({ fecha: '2027-03-15', hora: undefined });
+  });
+
+  it('los meses sin días dentro del rango no se pueden elegir', () => {
+    render(<DialogoFechaHora modo="fecha" fecha="2026-12-20" min="2026-12-10" onAceptar={() => {}} onCancelar={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'diciembre de 2026: elegir otro mes' }));
+    expect(screen.getByRole('button', { name: 'noviembre de 2026' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'diciembre de 2026' })).toBeEnabled();
+  });
+
   it('Cancelar y Escape cierran sin cambiar nada', () => {
     const onCancelar = vi.fn();
     const onAceptar = vi.fn();
