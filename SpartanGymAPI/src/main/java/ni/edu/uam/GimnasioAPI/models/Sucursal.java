@@ -35,6 +35,10 @@ public class Sucursal {
     @Column(name = "horario_cierre", nullable = false, length = 20)
     private String horarioCierre;
 
+    /** Días que abre, en orden y separados por comas: «LU,MA,MI,JU,VI,SA» (ver V20). */
+    @Column(name = "dias_atencion", nullable = false, length = 20)
+    private String diasAtencion = ni.edu.uam.GimnasioAPI.util.HorarioSucursal.TODOS_LOS_DIAS;
+
     @Column(nullable = false, length = 30)
     private String estado = "Operativa";
 

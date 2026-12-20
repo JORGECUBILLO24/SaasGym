@@ -205,6 +205,15 @@ class AislamientoGimnasiosIntegracionTest extends IntegracionPostgresBase {
         org.junit.jupiter.api.Assertions.assertEquals(1, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM configuracion_app WHERE gimnasio_id = ?", Integer.class, gimnasioId
         ));
+        // Las horas de 24 h se guardan como las eligen los selectores de la web, y sin días = toda la semana.
+        org.junit.jupiter.api.Assertions.assertEquals("06:00 AM|10:00 PM|LU,MA,MI,JU,VI,SA,DO", jdbcTemplate.queryForObject(
+                "SELECT horario_apertura || '|' || horario_cierre || '|' || dias_atencion FROM sucursales WHERE gimnasio_id = ?",
+                String.class, gimnasioId
+        ));
+        // Ya hay varios gimnasios con su configuración: el superadmin (acceso raíz) sigue leyendo
+        // solo la de su gimnasio, en vez de fallar por encontrar una fila por cada gimnasio.
+        mockMvc.perform(get("/api/configuracion").header("Authorization", superadmin))
+                .andExpect(status().isOk());
 
         mockMvc.perform(post("/api/gimnasios/registro")
                         .header("Authorization", superadmin)

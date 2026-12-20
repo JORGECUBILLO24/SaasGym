@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, Building2, CheckCircle2, KeyRound, Mail, RefreshCw, Save, ShieldCheck } from 'lucide-react';
 import { gimnasiosApi } from '../../../services/api';
+import { SelectorDias, SelectorHora } from '../../../components/SelectorHorario';
+import { TODOS_LOS_DIAS } from '../../../utils/horario';
 
 // HU-01: el superadministrador da de alta un gimnasio con su administrador y su sucursal
 // principal en un solo paso. La cuenta del administrador nace con clave temporal: la recibe
@@ -22,6 +24,7 @@ const FORMULARIO_VACIO = {
   sucursalCapacidad: '',
   horarioApertura: '06:00 AM',
   horarioCierre: '10:00 PM',
+  diasAtencion: TODOS_LOS_DIAS,
 };
 
 /** «Spartan Gym Norte» → «spartan-gym-norte». Mismo formato que exige la API. */
@@ -69,8 +72,15 @@ const Gimnasios = () => {
     if (name === 'slug') setSlugEditado(true);
   };
 
+  // Los selectores de hora y días entregan el valor ya armado, no un evento.
+  const cambiarValor = (name, value) => cambiar({ target: { name, value } });
+
   const registrar = async (evento) => {
     evento.preventDefault();
+    if (!formulario.diasAtencion.length) {
+      setError('Elige al menos un día en que abre la sucursal.');
+      return;
+    }
     if (formulario.adminPassword.length < 8) {
       setError('La clave temporal debe tener al menos 8 caracteres.');
       return;
@@ -97,6 +107,7 @@ const Gimnasios = () => {
           capacidad: Number(formulario.sucursalCapacidad),
           horarioApertura: formulario.horarioApertura,
           horarioCierre: formulario.horarioCierre,
+          diasAtencion: formulario.diasAtencion,
         },
       });
       setRegistrado({ ...respuesta, passwordTemporal: formulario.adminPassword });
@@ -195,8 +206,14 @@ const Gimnasios = () => {
           <Campo etiqueta="Ubicación" name="sucursalUbicacion" value={formulario.sucursalUbicacion} onChange={cambiar} required maxLength={255} />
           <Campo etiqueta="Teléfono (opcional)" name="sucursalTelefono" type="tel" value={formulario.sucursalTelefono} onChange={cambiar} maxLength={25} />
           <Campo etiqueta="Capacidad (aforo)" name="sucursalCapacidad" type="number" min={0} value={formulario.sucursalCapacidad} onChange={cambiar} required />
-          <Selector etiqueta="Hora de apertura" name="horarioApertura" value={formulario.horarioApertura} onChange={cambiar} opciones={['05:00 AM', '06:00 AM', '07:00 AM']} />
-          <Selector etiqueta="Hora de cierre" name="horarioCierre" value={formulario.horarioCierre} onChange={cambiar} opciones={['09:00 PM', '10:00 PM', '11:00 PM']} />
+          <div className="md:col-span-2">
+            <SelectorDias value={formulario.diasAtencion} onChange={(dias) => cambiarValor('diasAtencion', dias)}
+              error={formulario.diasAtencion.length ? '' : 'Elige al menos un día.'} />
+          </div>
+          <SelectorHora id="horarioApertura" etiqueta="Hora de apertura" value={formulario.horarioApertura}
+            onChange={(hora) => cambiarValor('horarioApertura', hora)} />
+          <SelectorHora id="horarioCierre" etiqueta="Hora de cierre" value={formulario.horarioCierre}
+            onChange={(hora) => cambiarValor('horarioCierre', hora)} />
         </Seccion>
 
         <div className="flex justify-end">
@@ -256,21 +273,6 @@ const Campo = ({ etiqueta, name, ...props }) => (
       {...props}
       className="w-full rounded-xl border border-white/5 bg-[#111] px-4 py-3 text-white outline-none transition-all focus:border-red-600"
     />
-  </div>
-);
-
-const Selector = ({ etiqueta, name, value, onChange, opciones }) => (
-  <div>
-    <label htmlFor={name} className="mb-2 block text-xs font-bold uppercase text-gray-500">{etiqueta}</label>
-    <select
-      id={name}
-      name={name}
-      value={value}
-      onChange={onChange}
-      className="w-full cursor-pointer rounded-xl border border-white/5 bg-[#111] px-4 py-3 text-white outline-none transition-all focus:border-red-600"
-    >
-      {opciones.map((opcion) => <option key={opcion} value={opcion}>{opcion}</option>)}
-    </select>
   </div>
 );
 

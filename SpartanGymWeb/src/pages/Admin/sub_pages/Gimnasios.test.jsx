@@ -56,6 +56,12 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
     escribir('Clave temporal', 'Temporal123!');
     escribir('Ubicación', 'Managua');
     escribir('Capacidad (aforo)', '120');
+    // Horario elegido con selectores, sin escribir: abre de lunes a sábado de 5:30 AM a 9:00 PM.
+    fireEvent.click(screen.getByRole('button', { name: 'Lun a vie' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sábado' }));
+    escribir('Hora de apertura: hora', '5');
+    escribir('Hora de apertura: minutos', '30');
+    escribir('Hora de cierre: hora', '9');
 
     fireEvent.click(screen.getByRole('button', { name: /Registrar gimnasio/ }));
 
@@ -77,8 +83,9 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
         ubicacion: 'Managua',
         telefono: undefined,
         capacidad: 120,
-        horarioApertura: '06:00 AM',
-        horarioCierre: '10:00 PM',
+        horarioApertura: '05:30 AM',
+        horarioCierre: '09:00 PM',
+        diasAtencion: ['LU', 'MA', 'MI', 'JU', 'VI', 'SA'],
       },
     });
     const aviso = await screen.findByRole('status');
@@ -86,6 +93,18 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
     expect(aviso).toHaveTextContent('admin@ejemplo.com');
     expect(aviso).toHaveTextContent('Temporal123!');
     expect(mocks.listar).toHaveBeenCalledTimes(2);
+  });
+
+  it('no deja registrar una sucursal sin días de atención', async () => {
+    render(<Gimnasios />);
+    await screen.findByText('Spartan Gym');
+    ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
+      .forEach((dia) => fireEvent.click(screen.getByRole('button', { name: dia })));
+
+    expect(screen.getByText('Elige al menos un día.')).toBeInTheDocument();
+    fireEvent.submit(screen.getByRole('button', { name: /Registrar gimnasio/ }).closest('form'));
+    expect(await screen.findByText('Elige al menos un día en que abre la sucursal.')).toBeInTheDocument();
+    expect(mocks.registrar).not.toHaveBeenCalled();
   });
 
   it('muestra el error de la API (por ejemplo, slug repetido)', async () => {

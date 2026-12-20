@@ -116,8 +116,10 @@ public class RegistroGimnasioService {
         sucursal.setUbicacion(ValidacionCuenta.requerido(request.ubicacion(), "ubicación"));
         sucursal.setTelefono(request.telefono());
         sucursal.setCapacidad(request.capacidad());
-        sucursal.setHorarioApertura(request.horarioApertura());
-        sucursal.setHorarioCierre(request.horarioCierre());
+        String[] horario = ni.edu.uam.GimnasioAPI.util.HorarioSucursal.horario(request.horarioApertura(), request.horarioCierre());
+        sucursal.setHorarioApertura(horario[0]);
+        sucursal.setHorarioCierre(horario[1]);
+        sucursal.setDiasAtencion(ni.edu.uam.GimnasioAPI.util.HorarioSucursal.dias(request.diasAtencion()));
         sucursal.setPrincipal(true);
         return sucursal;
     }

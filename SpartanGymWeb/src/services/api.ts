@@ -516,15 +516,18 @@ export const ventasApi = {
   }),
 };
 
+/** Lo que se manda al crear o editar: los días van como lista (LU..DO); la API responde «LU,MA». */
+type SucursalPeticion = Partial<Omit<Sucursal, 'diasAtencion'>> & { diasAtencion?: string[] };
+
 export const sucursalesApi = {
   listar: () => apiRequest<Sucursal[]>('/sucursales'),
   /** Público (sin sesión): solo id y nombre, para el formulario de registro. */
   listarDisponibles: () => apiRequest<SucursalDisponible[]>('/sucursales/disponibles', { skipAuth: true }),
-  crear: (sucursal: Partial<Sucursal>) => apiRequest<Sucursal>('/sucursales', {
+  crear: (sucursal: SucursalPeticion) => apiRequest<Sucursal>('/sucursales', {
     method: 'POST',
     body: JSON.stringify(sucursal),
   }),
-  actualizar: (id: string, sucursal: Partial<Sucursal>) => apiRequest<Sucursal>(`/sucursales/${id}`, {
+  actualizar: (id: string, sucursal: SucursalPeticion) => apiRequest<Sucursal>(`/sucursales/${id}`, {
     method: 'PUT',
     body: JSON.stringify(sucursal),
   }),
@@ -562,6 +565,8 @@ export interface RegistroGimnasioRequest {
     capacidad: number;
     horarioApertura: string;
     horarioCierre: string;
+    /** Días que abre (LU..DO). */
+    diasAtencion?: string[];
   };
 }
 

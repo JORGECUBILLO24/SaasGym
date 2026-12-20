@@ -34,7 +34,7 @@ class SucursalServiceTest {
         when(repository.saveAndFlush(anterior)).thenReturn(anterior);
         when(repository.save(any(Sucursal.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        SucursalRequest request = new SucursalRequest();
+        SucursalRequest request = requestValido();
         request.setPrincipal(true);
         Sucursal creada = service.crear(request);
 
@@ -49,7 +49,7 @@ class SucursalServiceTest {
     void crearSinMarcarComoPrincipalLaDejaComoSecundaria() {
         when(repository.save(any(Sucursal.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Sucursal creada = service.crear(new SucursalRequest());
+        Sucursal creada = service.crear(requestValido());
 
         assertFalse(creada.isPrincipal());
     }
@@ -64,7 +64,7 @@ class SucursalServiceTest {
         when(repository.saveAndFlush(anterior)).thenReturn(anterior);
         when(repository.save(actualizada)).thenReturn(actualizada);
 
-        SucursalRequest request = new SucursalRequest();
+        SucursalRequest request = requestValido();
         request.setPrincipal(true);
         Sucursal resultado = service.actualizar(id, request);
 
@@ -82,7 +82,7 @@ class SucursalServiceTest {
         when(repository.findById(id)).thenReturn(Optional.of(principal));
         when(repository.save(principal)).thenReturn(principal);
 
-        service.actualizar(id, new SucursalRequest());
+        service.actualizar(id, requestValido());
 
         assertTrue(principal.isPrincipal());
         verify(repository, org.mockito.Mockito.never()).findByPrincipalTrue();
@@ -126,7 +126,7 @@ class SucursalServiceTest {
         UUID id = UUID.randomUUID();
         Sucursal principal = sucursal(id, true);
         when(repository.findById(id)).thenReturn(Optional.of(principal));
-        SucursalRequest request = new SucursalRequest();
+        SucursalRequest request = requestValido();
         request.setPrincipal(false);
 
         org.junit.jupiter.api.Assertions.assertThrows(
@@ -156,6 +156,61 @@ class SucursalServiceTest {
         service.eliminar(id);
 
         verify(repository).delete(secundaria);
+    }
+
+    @Test
+    void elHorarioYLosDiasSeGuardanNormalizados() {
+        when(repository.save(any(Sucursal.class))).thenAnswer(inv -> inv.getArgument(0));
+        SucursalRequest request = requestValido();
+        request.setHorarioApertura("6:30 am");
+        request.setHorarioCierre("22:00");
+        request.setDiasAtencion(java.util.List.of("sa", "LU", "MI", "LU"));
+
+        Sucursal creada = service.crear(request);
+
+        org.junit.jupiter.api.Assertions.assertEquals("06:30 AM", creada.getHorarioApertura());
+        org.junit.jupiter.api.Assertions.assertEquals("10:00 PM", creada.getHorarioCierre());
+        org.junit.jupiter.api.Assertions.assertEquals("LU,MI,SA", creada.getDiasAtencion());
+    }
+
+    @Test
+    void sinDiasAbreTodaLaSemanaYAlEditarSinDiasConservaLosQueTenia() {
+        when(repository.save(any(Sucursal.class))).thenAnswer(inv -> inv.getArgument(0));
+        org.junit.jupiter.api.Assertions.assertEquals("LU,MA,MI,JU,VI,SA,DO", service.crear(requestValido()).getDiasAtencion());
+
+        UUID id = UUID.randomUUID();
+        Sucursal existente = sucursal(id, false);
+        existente.setDiasAtencion("LU,MA");
+        when(repository.findById(id)).thenReturn(Optional.of(existente));
+        org.junit.jupiter.api.Assertions.assertEquals("LU,MA", service.actualizar(id, requestValido()).getDiasAtencion());
+    }
+
+    @Test
+    void rechazaHorasEscritasMalDiasInvalidosOSinDias() {
+        var regla = ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException.class;
+        SucursalRequest horaMala = requestValido();
+        horaMala.setHorarioApertura("a las seis");
+        org.junit.jupiter.api.Assertions.assertThrows(regla, () -> service.crear(horaMala));
+
+        SucursalRequest misma = requestValido();
+        misma.setHorarioCierre("06:00 AM");
+        org.junit.jupiter.api.Assertions.assertThrows(regla, () -> service.crear(misma));
+
+        SucursalRequest diaMalo = requestValido();
+        diaMalo.setDiasAtencion(java.util.List.of("LUNES"));
+        org.junit.jupiter.api.Assertions.assertThrows(regla, () -> service.crear(diaMalo));
+
+        SucursalRequest sinDias = requestValido();
+        sinDias.setDiasAtencion(java.util.List.of());
+        org.junit.jupiter.api.Assertions.assertThrows(regla, () -> service.crear(sinDias));
+        verify(repository, org.mockito.Mockito.never()).save(any(Sucursal.class));
+    }
+
+    private static SucursalRequest requestValido() {
+        SucursalRequest request = new SucursalRequest();
+        request.setHorarioApertura("06:00 AM");
+        request.setHorarioCierre("10:00 PM");
+        return request;
     }
 
     private Sucursal sucursal(UUID id, boolean principal) {
