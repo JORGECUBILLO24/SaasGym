@@ -4,21 +4,26 @@ import {
   Save, CheckCircle2, Activity, ShieldCheck, Dumbbell, AlertCircle, Trash2, Star
 } from 'lucide-react';
 import { sucursalesApi, imagenApi } from '../../../services/api';
+import { SelectorDias, SelectorHora } from '../../../components/SelectorHorario';
+import { TODOS_LOS_DIAS, diasDesdeApi, textoDias } from '../../../utils/horario';
 
 const imgGymCard = imagenApi('estadisticas.webp');
 
+const SUCURSAL_VACIA = {
+  nombreSucursal: '',
+  ubicacion: '',
+  telefono: '',
+  capacidad: '',
+  horarioApertura: '05:00 AM',
+  horarioCierre: '10:00 PM',
+  diasAtencion: TODOS_LOS_DIAS,
+  estado: 'Operativa',
+  principal: false
+};
+
 // Reutilizamos la imagen de estadísticas o laptop como fondo de tarjeta, o puedes cambiarla por una de la infraestructura
 const Sucursales = () => {
-  const [formData, setFormData] = useState({
-    nombreSucursal: '',
-    ubicacion: '',
-    telefono: '',
-    capacidad: '',
-    horarioApertura: '05:00 AM',
-    horarioCierre: '10:00 PM',
-    estado: 'Operativa',
-    principal: false
-  });
+  const [formData, setFormData] = useState(SUCURSAL_VACIA);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
@@ -41,8 +46,18 @@ const Sucursales = () => {
     setErrorApi('');
   };
 
+  // Los selectores de hora y días entregan el valor ya armado, no un evento.
+  const cambiarValor = (name, value) => {
+    setFormData((current) => ({ ...current, [name]: value }));
+    setErrorApi('');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!formData.diasAtencion.length) {
+      setErrorApi('Elige al menos un día en que abre la sucursal.');
+      return;
+    }
     setIsSubmitting(true);
     setErrorApi('');
     
@@ -54,22 +69,14 @@ const Sucursales = () => {
         capacidad: Number(formData.capacidad),
         horarioApertura: formData.horarioApertura,
         horarioCierre: formData.horarioCierre,
+        diasAtencion: formData.diasAtencion,
         estado: formData.estado,
         principal: formData.principal,
       });
       await cargarSucursales();
       setIsSaved(true);
       setTimeout(() => {
-        setFormData({
-          nombreSucursal: '',
-          ubicacion: '',
-          telefono: '',
-          capacidad: '',
-          horarioApertura: '05:00 AM',
-          horarioCierre: '10:00 PM',
-          estado: 'Operativa',
-          principal: false
-        });
+        setFormData(SUCURSAL_VACIA);
         setIsSaved(false);
       }, 3000);
     } catch (error) {
@@ -172,38 +179,18 @@ const Sucursales = () => {
 
             <hr className="border-white/5 my-6" />
 
-            {/* HORARIOS Y ESTADO */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div>
-                <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">Hora de Apertura</label>
-                <div className="relative">
-                  <Clock className="absolute left-4 top-3.5 text-gray-500 z-10" size={18} />
-                  <select 
-                    name="horarioApertura" value={formData.horarioApertura} onChange={handleChange}
-                    className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 transition-all appearance-none cursor-pointer relative z-0"
-                  >
-                    <option value="05:00 AM">05:00 AM</option>
-                    <option value="06:00 AM">06:00 AM</option>
-                    <option value="07:00 AM">07:00 AM</option>
-                  </select>
-                </div>
-              </div>
+            {/* DÍAS, HORARIOS Y ESTADO */}
+            <SelectorDias value={formData.diasAtencion} onChange={(dias) => cambiarValor('diasAtencion', dias)}
+              error={formData.diasAtencion.length ? '' : 'Elige al menos un día.'} />
 
-              <div>
-                <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">Hora de Cierre</label>
-                <div className="relative">
-                  <Clock className="absolute left-4 top-3.5 text-gray-500 z-10" size={18} />
-                  <select 
-                    name="horarioCierre" value={formData.horarioCierre} onChange={handleChange}
-                    className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 transition-all appearance-none cursor-pointer relative z-0"
-                  >
-                    <option value="09:00 PM">09:00 PM</option>
-                    <option value="10:00 PM">10:00 PM</option>
-                    <option value="11:00 PM">11:00 PM</option>
-                  </select>
-                </div>
-              </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <SelectorHora id="sucursal-apertura" etiqueta="Hora de apertura" value={formData.horarioApertura}
+                onChange={(hora) => cambiarValor('horarioApertura', hora)} />
+              <SelectorHora id="sucursal-cierre" etiqueta="Hora de cierre" value={formData.horarioCierre}
+                onChange={(hora) => cambiarValor('horarioCierre', hora)} />
+            </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
                 <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">Estado Inicial</label>
                 <div className="relative">
@@ -301,7 +288,7 @@ const Sucursales = () => {
               
               <div className="flex items-center gap-2.5 text-xs text-gray-400">
                 <Clock size={14} className="text-gray-500 shrink-0" />
-                <p>Lu - Do: <span className="text-white font-bold">{formData.horarioApertura} - {formData.horarioCierre}</span></p>
+                <p>{textoDias(formData.diasAtencion)}: <span className="text-white font-bold">{formData.horarioApertura} - {formData.horarioCierre}</span></p>
               </div>
             </div>
 
@@ -386,6 +373,9 @@ const Sucursales = () => {
                 <DatoSucursal etiqueta="Estado" valor={sucursal.estado} />
                 <DatoSucursal etiqueta="Apertura" valor={sucursal.horarioApertura} />
                 <DatoSucursal etiqueta="Cierre" valor={sucursal.horarioCierre} />
+                <div className="col-span-2">
+                  <DatoSucursal etiqueta="Abre" valor={textoDias(diasDesdeApi(sucursal.diasAtencion))} />
+                </div>
               </div>
             </article>
           ))}

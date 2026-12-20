@@ -8,6 +8,7 @@ import ni.edu.uam.GimnasioAPI.exceptions.RecursoNoEncontradoException;
 import ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException;
 import ni.edu.uam.GimnasioAPI.models.Sucursal;
 import ni.edu.uam.GimnasioAPI.repositories.SucursalRepository;
+import ni.edu.uam.GimnasioAPI.util.HorarioSucursal;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -74,8 +75,13 @@ public class SucursalService {
         sucursal.setUbicacion(request.getUbicacion());
         sucursal.setTelefono(request.getTelefono());
         sucursal.setCapacidad(request.getCapacidad());
-        sucursal.setHorarioApertura(request.getHorarioApertura());
-        sucursal.setHorarioCierre(request.getHorarioCierre());
+        String[] horario = HorarioSucursal.horario(request.getHorarioApertura(), request.getHorarioCierre());
+        sucursal.setHorarioApertura(horario[0]);
+        sucursal.setHorarioCierre(horario[1]);
+        // Al editar sin mandar días se conservan los que tenía.
+        if (!actualizacion || request.getDiasAtencion() != null) {
+            sucursal.setDiasAtencion(HorarioSucursal.dias(request.getDiasAtencion()));
+        }
         sucursal.setEstado(request.getEstado() == null || request.getEstado().isBlank()
                 ? "Operativa" : request.getEstado());
 

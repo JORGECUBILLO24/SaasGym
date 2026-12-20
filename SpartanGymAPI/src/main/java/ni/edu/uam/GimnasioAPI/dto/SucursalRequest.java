@@ -10,6 +10,8 @@ public class SucursalRequest {
     private Integer capacidad;
     private String horarioApertura;
     private String horarioCierre;
+    /** Días que abre (LU..DO); null = toda la semana. */
+    private java.util.List<String> diasAtencion;
     private String estado;
     private Boolean principal;
 }

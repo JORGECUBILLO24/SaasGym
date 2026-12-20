@@ -20,7 +20,7 @@ vi.mock('../../../services/api', () => ({
 
 const sucursal = (id, nombre, principal) => ({
   id, nombre, principal, ubicacion: 'Managua', capacidad: 100, estado: 'Operativa',
-  horarioApertura: '06:00 AM', horarioCierre: '10:00 PM',
+  horarioApertura: '06:00 AM', horarioCierre: '10:00 PM', diasAtencion: 'LU,MA,MI,JU,VI',
 });
 
 describe('sucursal principal', () => {
@@ -37,6 +37,12 @@ describe('sucursal principal', () => {
     expect(screen.queryByRole('button', { name: 'Eliminar Central' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hacer principal Central' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Eliminar Norte' })).toBeInTheDocument();
+  });
+
+  it('cada sucursal muestra los días que abre', async () => {
+    render(<Sucursales />);
+    await screen.findByText('Central');
+    expect(screen.getAllByText('Lunes a viernes')).toHaveLength(2);
   });
 
   it('«Hacer principal» llama a la API y recarga la lista', async () => {

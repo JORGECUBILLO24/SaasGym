@@ -44,6 +44,8 @@ export interface Sucursal {
   capacidad: number;
   horarioApertura: string;
   horarioCierre: string;
+  /** Días que abre, «LU,MA,MI,...» (toda la semana si falta). */
+  diasAtencion?: string;
   estado: string;
   principal: boolean;
   fechaCreacion?: string;

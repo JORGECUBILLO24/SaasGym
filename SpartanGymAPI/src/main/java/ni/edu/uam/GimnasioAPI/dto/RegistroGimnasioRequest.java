@@ -33,6 +33,8 @@ public record RegistroGimnasioRequest(
             @Size(max = 25) String telefono,
             @NotNull @Min(0) Integer capacidad,
             @NotBlank @Size(max = 20) String horarioApertura,
-            @NotBlank @Size(max = 20) String horarioCierre
+            @NotBlank @Size(max = 20) String horarioCierre,
+            /** Días que abre (LU..DO); null = toda la semana. */
+            java.util.List<String> diasAtencion
     ) {}
 }
