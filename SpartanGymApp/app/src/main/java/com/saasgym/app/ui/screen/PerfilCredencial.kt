@@ -79,7 +79,9 @@ internal fun CredencialSistemaCard(
      * Alto visible de la pantalla: la credencial lo ocupa entero y los botones bajan hasta el pie,
      * sin espacio vacío debajo. Si el teléfono es más pequeño, el contenido manda y se desplaza.
      */
-    altoMinimo: androidx.compose.ui.unit.Dp = 0.dp
+    altoMinimo: androidx.compose.ui.unit.Dp = 0.dp,
+    /** Segunda tarjeta destacada (p. ej. «Socios a cargo»); sin ella, el vencimiento o la sucursal. */
+    bloque2: Pair<String, String>? = null
 ) {
     val acento = remember(appConfig.accentColor) { colorDesdeHex(appConfig.accentColor, Color(0xFFE10613)) }
     val press = remember { MutableInteractionSource() }
@@ -141,8 +143,8 @@ internal fun CredencialSistemaCard(
             CredencialDatoPrincipal(bloqueTitulo, bloqueValor.ifBlank { "Sin asignar" }, Modifier.weight(1f))
             val fechaVence = vencimiento?.let { fechaMovil(it) }?.takeIf { it != "Sin fecha" }
             CredencialDatoPrincipal(
-                if (vencimiento != null) "Vence" else "Sucursal",
-                if (vencimiento != null) fechaVence ?: "Sin vencimiento" else sucursal.ifBlank { "Sin asignar" },
+                bloque2?.first ?: if (vencimiento != null) "Vence" else "Sucursal",
+                bloque2?.second ?: if (vencimiento != null) fechaVence ?: "Sin vencimiento" else sucursal.ifBlank { "Sin asignar" },
                 Modifier.weight(1f)
             )
         }
@@ -151,7 +153,7 @@ internal fun CredencialSistemaCard(
         Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF1B1B20), modifier = Modifier.fillMaxWidth().padding(top = 12.dp).padding(horizontal = 20.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 // Si la tarjeta de arriba ya muestra la sucursal (no hay vencimiento), no se repite aquí.
-                val otrasFilas = (if (vencimiento != null) listOf("Sucursal" to sucursal) else emptyList()) + filas.filterNot {
+                val otrasFilas = (if (vencimiento != null || bloque2 != null) listOf("Sucursal" to sucursal) else emptyList()) + filas.filterNot {
                     it.first.equals("Vencimiento", true) || it.first.equals("Sucursal", true) || it.first.equals("Estado", true)
                 }
                 otrasFilas.forEachIndexed { i, (titulo, valor) ->

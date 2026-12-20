@@ -283,7 +283,7 @@ fun PantallaEntrenador(
                             }
                             2 -> TabVenderEntrenador(appConfig, ap.accent)
                             3 -> TabRutinas(rutinas, { subPantalla = "crear_rutina" }, ::abrirRutina)
-                            4 -> TabPerfil(perfil, appConfig, ap, { confirmarSalida = true }, ::recargar)
+                            4 -> TabPerfil(perfil, appConfig, ap, { confirmarSalida = true }, ::recargar, dash, clientes.size)
                         }
                     }
                 }
@@ -768,7 +768,15 @@ private fun DetalleRutinaEntrenador(r: RutinaResumenResponse, ap: EntAp, onVolve
 //  TAB PERFIL
 // ═══════════════════════════════════════════════════════════════════════════
 @Composable
-private fun TabPerfil(perfil: EntrenadorPerfilResponse?, appConfig: AppConfigResponse, ap: EntAp, onCerrarSesion: () -> Unit, onRecargar: () -> Unit) {
+private fun TabPerfil(
+    perfil: EntrenadorPerfilResponse?,
+    appConfig: AppConfigResponse,
+    ap: EntAp,
+    onCerrarSesion: () -> Unit,
+    onRecargar: () -> Unit,
+    dash: EntrenadorDashboardResponse? = null,
+    clientesTotales: Int = 0
+) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var editando by remember { mutableStateOf(false) }
@@ -856,16 +864,20 @@ private fun TabPerfil(perfil: EntrenadorPerfilResponse?, appConfig: AppConfigRes
     val nombre   = listOfNotNull(perfil?.nombres, perfil?.apellidos).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Entrenador" }
     val correo   = perfil?.email?.ifBlank { null } ?: "—"
     val sucursal = perfil?.sucursal?.ifBlank { null } ?: sucursalPrincipalTexto(appConfig)
-    val detalles = listOfNotNull(
-        detalleCredencial("Teléfono",    perfil?.telefono),
-        detalleCredencial("Rutinas creadas", perfil?.rutinasCreadas?.toString()),
-        detalleCredencial("Estado",      if (perfil?.activo == true) "Activo" else if (perfil != null) "Inactivo" else null)
+    // Lista equivalente a la del socio: así el perfil queda equilibrado, sin huecos grandes.
+    val detalles = listOf(
+        "Teléfono" to (perfil?.telefono?.takeIf { it.isNotBlank() } ?: "Sin registrar"),
+        "Rol" to rolLegible(perfil?.rol).ifBlank { "Entrenador" },
+        "Rutinas creadas" to ((dash?.rutinasCreadas ?: perfil?.rutinasCreadas)?.toString() ?: "0"),
+        "Evaluaciones por hacer" to (dash?.evaluacionesPendientes?.toString() ?: "0"),
+        "Estado de la cuenta" to (if (perfil?.activo == false) "Inactiva" else "Activa")
     )
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
       val altoVisible = maxHeight
       Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         CredencialSistemaCard(
             altoMinimo = altoVisible,
+            bloque2 = "Socios a cargo" to (dash?.clientesAsignados ?: clientesTotales).toString(),
             nombre = nombre, correo = correo,
             bloqueTitulo = "Especialidad",
             bloqueValor  = perfil?.especialidad?.ifBlank { null } ?: "Sin especialidad",
