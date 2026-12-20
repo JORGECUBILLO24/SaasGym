@@ -41,6 +41,7 @@ public class PagoService {
     private final UsuarioRepository usuarioRepository;
     private final ni.edu.uam.GimnasioAPI.repositories.PersonalRepository personalRepository;
     private final ConfiguracionAppService configuracionAppService;
+    private final RachaService rachaService;
 
     // Renovacion desde el panel (recepcion/admin): el socio viene en el request.
     @Transactional
@@ -54,7 +55,22 @@ public class PagoService {
         String metodoPagoValidado = MembresiaService.validarMetodoPago(metodoPago);
         TipoMembresia tipoMembresia = tipoMembresiaRepository.findById(tipoMembresiaId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Tipo de membresía no encontrado"));
-        return activarMembresiaPagada(socio, tipoMembresia, metodoPagoValidado, tipoMembresia.getPrecio());
+        BigDecimal precio = tipoMembresia.getPrecio();
+        // Descuento por racha: se aplica en cada renovación mientras el socio mantenga la racha.
+        DescuentoRacha descuento = rachaService.descuentoVigente(socio.getUsuarioId())
+                .map(r -> DescuentoRacha.de(precio, r.getPorcentaje(), r.getTitulo()))
+                .orElse(null);
+        return activarMembresiaPagada(socio, tipoMembresia, metodoPagoValidado, precio, descuento);
+    }
+
+    /** Descuento por racha sobre el precio del plan: total = precio menos el porcentaje. */
+    public record DescuentoRacha(BigDecimal precioLista, int porcentaje, BigDecimal monto, BigDecimal total, String motivo) {
+        static DescuentoRacha de(BigDecimal precio, int porcentaje, String motivo) {
+            BigDecimal lista = precio.setScale(2, RoundingMode.HALF_UP);
+            BigDecimal monto = lista.multiply(BigDecimal.valueOf(porcentaje)).divide(CIEN, 2, RoundingMode.HALF_UP);
+            String motivoCorto = motivo != null && motivo.length() > 120 ? motivo.substring(0, 120) : motivo;
+            return new DescuentoRacha(lista, porcentaje, monto, lista.subtract(monto), motivoCorto);
+        }
     }
 
     /**
@@ -65,6 +81,15 @@ public class PagoService {
     @Transactional
     public FacturaMembresiaResponse activarMembresiaPagada(Socio socio, TipoMembresia tipoMembresia,
                                                            String metodoPagoValidado, BigDecimal montoCobrado) {
+        return activarMembresiaPagada(socio, tipoMembresia, metodoPagoValidado, montoCobrado, null);
+    }
+
+    private FacturaMembresiaResponse activarMembresiaPagada(Socio socio, TipoMembresia tipoMembresia,
+                                                            String metodoPagoValidado, BigDecimal montoCobrado,
+                                                            DescuentoRacha descuento) {
+        if (descuento != null) {
+            montoCobrado = descuento.total();
+        }
 
         LocalDate hoy = FechaNegocio.hoy();
         Optional<MembresiaSocio> membresiaActiva = membresiaSocioRepository.findBySocioUsuarioIdAndEstado(socio.getUsuarioId(), "Activa");
@@ -103,6 +128,11 @@ public class PagoService {
         pago.setMetodoPago(metodoPagoValidado);
         pago.setNumeroFactura(generarNumeroFactura());
         pago.setFechaTransaccion(LocalDateTime.now());
+        if (descuento != null) {
+            pago.setDescuentoPorcentaje(descuento.porcentaje());
+            pago.setDescuentoMonto(descuento.monto());
+            pago.setDescuentoMotivo(descuento.motivo());
+        }
         pago = pagoRepository.save(pago);
 
         MembresiaSocio nuevaMembresia = new MembresiaSocio();
@@ -137,6 +167,10 @@ public class PagoService {
                 .subtotal(subtotal)
                 .impuesto(impuesto)
                 .total(total)
+                .precioLista(descuento != null ? descuento.precioLista() : null)
+                .descuento(descuento != null ? descuento.monto() : null)
+                .descuentoPorcentaje(descuento != null ? descuento.porcentaje() : null)
+                .descuentoMotivo(descuento != null ? descuento.motivo() : null)
                 .metodoPago(pago.getMetodoPago())
                 .fechaInicio(guardada.getFechaInicio())
                 .fechaVencimiento(guardada.getFechaVencimiento())

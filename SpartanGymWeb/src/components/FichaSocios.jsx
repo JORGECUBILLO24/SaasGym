@@ -230,10 +230,16 @@ const RachaFicha = ({ racha }) => {
           {dias(racha.racha)} <span className={`text-sm font-bold ${nivel.color}`}>{nivel.texto}</span>
         </p>
         <p className="text-xs text-gray-500">
-          {racha.racha > 0 && !racha.fueHoy ? 'Aún no entra hoy; la racha sigue hasta mañana.' : null}
+          {racha.racha > 0 && !racha.fueHoy ? 'Aún no entra hoy.' : null}
           {racha.racha > 0 && racha.fueHoy ? 'Ya entró hoy.' : null}
         </p>
         <p className="text-xs text-gray-500">Mejor racha: {dias(racha.mejorRacha)}</p>
+        {racha.racha > 0 && racha.faltasPermitidasMes > 0 && (
+          <p className="text-xs text-gray-500">
+            Faltas este mes: {racha.faltasMes ?? 0} de {racha.faltasPermitidasMes}
+            {racha.faltasMes === racha.faltasPermitidasMes - 1 ? ' (una más y pierde la racha)' : ''}
+          </p>
+        )}
       </div>
       {racha.alcanzadas?.length > 0 && (
         <div className="mt-4 space-y-2">

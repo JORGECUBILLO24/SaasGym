@@ -36,4 +36,14 @@ public class Pago {
 
     @Column(name = "estado", nullable = false, length = 20)
     private String estado = "Confirmado";
+
+    /** Descuento por racha aplicado en este cobro (null si no hubo). monto ya lo descuenta. */
+    @Column(name = "descuento_porcentaje")
+    private Integer descuentoPorcentaje;
+
+    @Column(name = "descuento_monto", precision = 10, scale = 2)
+    private BigDecimal descuentoMonto;
+
+    @Column(name = "descuento_motivo", length = 120)
+    private String descuentoMotivo;
 }

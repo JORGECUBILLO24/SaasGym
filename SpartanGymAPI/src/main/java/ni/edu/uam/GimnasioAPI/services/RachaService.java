@@ -19,17 +19,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Racha de asistencia: días seguidos con al menos una entrada permitida al gimnasio. Se calcula con
+ * Racha de asistencia: días con al menos una entrada permitida al gimnasio; se pierde con tres
+ * días sin ir en el mismo mes. Se calcula con
  * las asistencias (no se guarda aparte), así siempre coincide con lo que registró recepción
  * o el QR. Las recompensas son opcionales: si el admin no define ninguna, solo hay llama.
  */
@@ -61,18 +65,35 @@ public class RachaService {
                 .filter(RecompensaSocio::alcanzada)
                 .map(RecompensaSocio::recompensa)
                 .toList();
-        return new RachaRecepcion(r.racha(), r.fueHoy(), r.mejorRacha(), r.nivel(), alcanzadas, r.siguiente());
+        return new RachaRecepcion(r.racha(), r.fueHoy(), r.mejorRacha(), r.nivel(), alcanzadas, r.siguiente(),
+                r.faltasMes(), r.faltasPermitidasMes());
+    }
+
+    /**
+     * El mayor descuento por racha que el socio tiene hoy, o vacío si no alcanzó ninguno. Se
+     * aplica en cada renovación mientras mantenga la racha (decisión del gimnasio).
+     */
+    @Transactional(readOnly = true)
+    public Optional<RecompensaRacha> descuentoVigente(UUID socioId) {
+        int racha = estado(diasConAsistencia(asistenciaRepository.findBySocioUsuarioIdOrderByFechaHoraDesc(socioId)),
+                FechaNegocio.hoy()).racha();
+        if (racha == 0) return Optional.empty();
+        return recompensaRepository.findByActivaTrueOrderByDiasAsc().stream()
+                .filter(r -> "DESCUENTO".equals(r.getTipo()) && r.getPorcentaje() != null && r.getDias() <= racha)
+                .max(Comparator.comparingInt(RecompensaRacha::getPorcentaje));
     }
 
     private MiRachaResponse calcular(UUID socioId) {
         Set<LocalDate> dias = diasConAsistencia(asistenciaRepository.findBySocioUsuarioIdOrderByFechaHoraDesc(socioId));
         LocalDate hoy = FechaNegocio.hoy();
-        int racha = racha(dias, hoy);
+        EstadoRacha estado = estado(dias, hoy);
+        int racha = estado.racha();
         List<RecompensaSocio> recompensas = recompensaRepository.findByActivaTrueOrderByDiasAsc().stream()
                 .map(r -> new RecompensaSocio(aRespuesta(r), racha >= r.getDias(), Math.max(0, r.getDias() - racha)))
                 .toList();
         RecompensaSocio siguiente = recompensas.stream().filter(r -> !r.alcanzada()).findFirst().orElse(null);
-        return new MiRachaResponse(racha, dias.contains(hoy), mejorRacha(dias), nivel(racha), recompensas, siguiente);
+        return new MiRachaResponse(racha, dias.contains(hoy), estado.mejor(), nivel(racha), recompensas, siguiente,
+                estado.faltasMes(), FALTAS_PERMITIDAS_MES);
     }
 
     /**
@@ -88,27 +109,52 @@ public class RachaService {
                 .collect(Collectors.toCollection(TreeSet::new));
     }
 
-    /** Días seguidos hasta hoy; si hoy aún no entró, hasta ayer (la racha no se pierde hasta mañana). */
-    static int racha(Set<LocalDate> dias, LocalDate hoy) {
-        LocalDate dia = dias.contains(hoy) ? hoy : hoy.minusDays(1);
-        int racha = 0;
-        while (dias.contains(dia)) {
-            racha++;
-            dia = dia.minusDays(1);
-        }
-        return racha;
+    /** Faltas que tolera la racha en un mes: con la tercera, la racha se pierde. */
+    static final int FALTAS_PERMITIDAS_MES = 3;
+
+    /**
+     * Estado de la racha.
+     *
+     * @param racha     días con entrada desde que empezó la racha actual
+     * @param mejor     la racha más larga que ha tenido
+     * @param faltasMes días sin entrada en el mes en curso desde que empezó la racha actual
+     */
+    record EstadoRacha(int racha, int mejor, int faltasMes) {
     }
 
-    static int mejorRacha(Set<LocalDate> dias) {
+    /**
+     * Regla del gimnasio: la racha cuenta los días que el socio entra y solo se pierde con
+     * {@value #FALTAS_PERMITIDAS_MES} días sin ir dentro del mismo mes. Las faltas vuelven a cero
+     * al empezar cada mes y al empezar una racha nueva. Hoy no cuenta como falta hasta que termina.
+     */
+    static EstadoRacha estado(Set<LocalDate> dias, LocalDate hoy) {
+        if (dias.isEmpty()) return new EstadoRacha(0, 0, 0);
+        LocalDate primero = new TreeSet<>(dias).first();
+        int racha = 0;
         int mejor = 0;
-        int actual = 0;
-        LocalDate previo = null;
-        for (LocalDate d : new TreeSet<>(dias)) {
-            actual = previo != null && previo.plusDays(1).equals(d) ? actual + 1 : 1;
-            mejor = Math.max(mejor, actual);
-            previo = d;
+        int faltas = 0;
+        YearMonth mes = YearMonth.from(primero);
+        for (LocalDate dia = primero; !dia.isAfter(hoy); dia = dia.plusDays(1)) {
+            if (!YearMonth.from(dia).equals(mes)) {
+                mes = YearMonth.from(dia);
+                faltas = 0;
+            }
+            if (dias.contains(dia)) {
+                racha++;
+                mejor = Math.max(mejor, racha);
+            } else if (!dia.equals(hoy) && racha > 0) {
+                faltas++;
+                if (faltas >= FALTAS_PERMITIDAS_MES) {
+                    racha = 0;
+                    faltas = 0;
+                }
+            }
         }
-        return mejor;
+        return new EstadoRacha(racha, mejor, faltas);
+    }
+
+    static int racha(Set<LocalDate> dias, LocalDate hoy) {
+        return estado(dias, hoy).racha();
     }
 
     /** Niveles de la llama (como las rachas de TikTok): cambia de tamaño y color a los 15 y 30 días. */

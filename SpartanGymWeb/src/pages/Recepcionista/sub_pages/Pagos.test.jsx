@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   pagos: vi.fn(),
   listarSocios: vi.fn(),
   tipos: vi.fn(),
+  ficha: vi.fn(),
 }));
 
 vi.mock('../../../utils/configuracionApp', () => ({
@@ -20,7 +21,7 @@ vi.mock('../../../services/api', () => ({
   membresiasApi: { tipos: mocks.tipos },
   operacionApi: { pagos: mocks.pagos },
   pagosApi: { renovar: mocks.renovar },
-  sociosApi: { listar: mocks.listarSocios },
+  sociosApi: { listar: mocks.listarSocios, ficha: mocks.ficha },
 }));
 
 describe('pagos de recepción', () => {
@@ -41,6 +42,7 @@ describe('pagos de recepción', () => {
       { id: 2, nombre: 'Plan Plus', precio: 20 },
     ]);
     mocks.renovar.mockResolvedValue({});
+    mocks.ficha.mockResolvedValue({ racha: { racha: 2, alcanzadas: [] } });
   });
 
   it('preselecciona el plan solicitado y lo registra al cobrar', async () => {
@@ -60,5 +62,30 @@ describe('pagos de recepción', () => {
         metodoPago: 'Efectivo',
       });
     });
+  });
+
+  it('avisa del descuento por racha antes de cobrar y confirma lo cobrado', async () => {
+    mocks.ficha.mockResolvedValue({
+      racha: {
+        racha: 16,
+        alcanzadas: [
+          { id: 'r1', dias: 7, titulo: 'Batido gratis', tipo: 'PREMIO', porcentaje: null },
+          { id: 'r2', dias: 10, titulo: '5 % en tu mensualidad', tipo: 'DESCUENTO', porcentaje: 5 },
+          { id: 'r3', dias: 15, titulo: '10 % en tu mensualidad', tipo: 'DESCUENTO', porcentaje: 10 },
+        ],
+      },
+    });
+    mocks.renovar.mockResolvedValue({ total: 18, precioLista: 20, descuento: 2, descuentoPorcentaje: 10 });
+    render(<Pagos />);
+
+    const selects = await screen.findAllByRole('combobox');
+    fireEvent.change(selects[0], { target: { value: 'socio-1' } });
+
+    const aviso = await screen.findByRole('status', { name: 'Descuento por racha' });
+    expect(aviso).toHaveTextContent('Descuento por racha: 10 % (10 % en tu mensualidad).');
+    expect(aviso).toHaveTextContent('Se cobrará C$ 18 en vez de C$ 20.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar pago' }));
+    expect(await screen.findByText(/Se aplicó el descuento por racha: cobrado C\$ 18 en vez de C\$ 20/)).toBeInTheDocument();
   });
 });

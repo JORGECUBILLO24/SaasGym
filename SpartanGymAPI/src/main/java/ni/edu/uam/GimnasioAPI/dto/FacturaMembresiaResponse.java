@@ -19,6 +19,13 @@ public class FacturaMembresiaResponse {
     private BigDecimal subtotal;
     private BigDecimal impuesto;
     private BigDecimal total;
+    /** Precio del plan antes del descuento por racha; null si no hubo descuento. */
+    private BigDecimal precioLista;
+    /** Monto descontado por racha; null si no hubo descuento. */
+    private BigDecimal descuento;
+    private Integer descuentoPorcentaje;
+    /** Recompensa que dio el descuento, por ejemplo «10 % en tu mensualidad». */
+    private String descuentoMotivo;
     private String metodoPago;
     private LocalDate fechaInicio;
     private LocalDate fechaVencimiento;

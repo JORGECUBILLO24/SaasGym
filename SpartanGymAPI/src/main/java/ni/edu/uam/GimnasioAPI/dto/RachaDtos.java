@@ -21,7 +21,8 @@ public final class RachaDtos {
     }
 
     /**
-     * La racha del socio, calculada con sus asistencias.
+     * La racha del socio, calculada con sus asistencias: los días que entró desde que empezó.
+     * Se pierde al llegar a faltasPermitidasMes días sin ir dentro del mismo mes.
      *
      * @param nivel     APAGADA (0), ENCENDIDA (1-14), EPICA (15-29) o LEGENDARIA (30 o más)
      * @param siguiente la próxima recompensa por alcanzar; null si no hay reglas o ya las tiene todas
@@ -32,7 +33,9 @@ public final class RachaDtos {
             int mejorRacha,
             String nivel,
             List<RecompensaSocio> recompensas,
-            RecompensaSocio siguiente
+            RecompensaSocio siguiente,
+            int faltasMes,
+            int faltasPermitidasMes
     ) {
     }
 
@@ -46,7 +49,9 @@ public final class RachaDtos {
             int mejorRacha,
             String nivel,
             List<RecompensaResponse> alcanzadas,
-            RecompensaSocio siguiente
+            RecompensaSocio siguiente,
+            int faltasMes,
+            int faltasPermitidasMes
     ) {
     }
 }

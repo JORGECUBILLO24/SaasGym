@@ -230,6 +230,9 @@ export interface RachaRecepcion {
   nivel: 'APAGADA' | 'ENCENDIDA' | 'EPICA' | 'LEGENDARIA';
   alcanzadas: RecompensaRachaRecepcion[];
   siguiente: { recompensa: RecompensaRachaRecepcion; alcanzada: boolean; diasFaltantes: number } | null;
+  /** Días sin ir este mes desde que empezó la racha; con faltasPermitidasMes se pierde. */
+  faltasMes: number;
+  faltasPermitidasMes: number;
 }
 
 export interface RecompensaRachaRecepcion {

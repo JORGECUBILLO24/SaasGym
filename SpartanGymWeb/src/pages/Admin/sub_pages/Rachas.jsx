@@ -102,13 +102,13 @@ const Rachas = () => {
             <p className="text-[10px] font-black uppercase tracking-[0.22em] text-red-400">Rachas · opcional</p>
             <h2 className="mt-1 text-xl font-black text-white">{editandoId ? 'Editar recompensa' : 'Nueva recompensa'}</h2>
             <p className="mt-2 text-sm leading-6 text-gray-400">
-              Premia a quien entrena días seguidos. Si no defines ninguna, la app solo muestra la llama de la racha.
+              Premia la constancia: la racha cuenta los días que el socio entra y se pierde con 3 faltas en un mismo mes. Si no defines ninguna recompensa, la app solo muestra la llama de la racha.
             </p>
           </div>
 
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="block text-xs font-semibold text-gray-300">Días seguidos
+              <label className="block text-xs font-semibold text-gray-300">Días de racha
                 <input required type="number" min="1" max="365" inputMode="numeric" value={form.dias}
                   className="campo-sistema mt-2 w-full rounded-xl border border-white/10 bg-[#151515] p-3 text-white outline-none"
                   onChange={(e) => setForm({ ...form, dias: e.target.value })} />
@@ -184,7 +184,7 @@ const Rachas = () => {
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1.5 truncate text-sm font-bold text-white"><Icono size={14} className="text-red-400" /> {r.titulo}</p>
                     <p className="truncate text-xs text-gray-400">
-                      {r.dias} días seguidos · Llama {nivel.nombre}{r.tipo === 'DESCUENTO' ? ` · ${r.porcentaje} %` : ''}{r.activa ? '' : ' · Inactiva'}
+                      {r.dias} días de racha · Llama {nivel.nombre}{r.tipo === 'DESCUENTO' ? ` · ${r.porcentaje} %` : ''}{r.activa ? '' : ' · Inactiva'}
                     </p>
                   </div>
                   <button type="button" onClick={() => editar(r)} aria-label={`Editar recompensa de ${r.dias} días`} className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-white/15 text-gray-300 hover:bg-white/10 hover:text-white"><Pencil size={17} /></button>

@@ -81,12 +81,67 @@ class RachaServiceTest {
         return r;
     }
 
+    private static Set<LocalDate> diasDe(LocalDate... dias) {
+        return new java.util.TreeSet<>(List.of(dias));
+    }
+
+    private static Set<LocalDate> rango(LocalDate desde, LocalDate hasta, LocalDate... sinIr) {
+        Set<LocalDate> dias = new java.util.TreeSet<>();
+        for (LocalDate d = desde; !d.isAfter(hasta); d = d.plusDays(1)) dias.add(d);
+        dias.removeAll(List.of(sinIr));
+        return dias;
+    }
+
     @Test
-    void laRachaCuentaDiasSeguidosYNoSePierdeHastaManana() {
-        Set<LocalDate> dias = Set.of(HOY.minusDays(1), HOY.minusDays(2), HOY.minusDays(4));
-        assertThat(RachaService.racha(dias, HOY)).isEqualTo(2);           // hoy aún no entra: cuenta hasta ayer
-        assertThat(RachaService.racha(Set.of(HOY.minusDays(2)), HOY)).isZero();
-        assertThat(RachaService.mejorRacha(Set.of(HOY, HOY.minusDays(1), HOY.minusDays(5), HOY.minusDays(6), HOY.minusDays(7)))).isEqualTo(3);
+    void dosFaltasEnElMesNoCortanLaRacha() {
+        // Del 1 al 19 de diciembre, faltó el 5 y el 12: cuenta los 17 días que fue.
+        Set<LocalDate> dias = rango(LocalDate.of(2026, 12, 1), HOY, LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 12));
+        var estado = RachaService.estado(dias, HOY);
+        assertThat(estado.racha()).isEqualTo(17);
+        assertThat(estado.faltasMes()).isEqualTo(2);
+    }
+
+    @Test
+    void conLaTerceraFaltaDelMesSePierdeLaRacha() {
+        // Faltó el 5, el 12 y el 15: la racha vuelve a empezar el 16.
+        Set<LocalDate> dias = rango(LocalDate.of(2026, 12, 1), HOY,
+                LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 12), LocalDate.of(2026, 12, 15));
+        var estado = RachaService.estado(dias, HOY);
+        assertThat(estado.racha()).isEqualTo(4);          // 16, 17, 18 y 19
+        assertThat(estado.mejor()).isEqualTo(12);         // del 1 al 14 sin el 5 ni el 12
+        assertThat(estado.faltasMes()).isZero();
+    }
+
+    @Test
+    void tresFaltasSeguidasTambienLaCortan() {
+        Set<LocalDate> dias = diasDe(HOY.minusDays(5), HOY.minusDays(4), HOY);
+        assertThat(RachaService.racha(dias, HOY)).isEqualTo(1);
+    }
+
+    @Test
+    void lasFaltasVuelvenACeroAlEmpezarElMes() {
+        // Dos faltas a fines de noviembre y dos a inicios de diciembre: nunca son tres en un mes.
+        LocalDate hoy = LocalDate.of(2026, 12, 10);
+        Set<LocalDate> dias = rango(LocalDate.of(2026, 11, 20), hoy,
+                LocalDate.of(2026, 11, 25), LocalDate.of(2026, 11, 28),
+                LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 6));
+        var estado = RachaService.estado(dias, hoy);
+        assertThat(estado.racha()).isEqualTo(17);         // 21 días del 20 nov al 10 dic, menos 4 faltas
+        assertThat(estado.faltasMes()).isEqualTo(2);
+    }
+
+    @Test
+    void hoyNoCuentaComoFaltaHastaQueTermina() {
+        Set<LocalDate> dias = diasDe(HOY.minusDays(3), HOY.minusDays(1));   // faltó anteayer (1 falta)
+        var estado = RachaService.estado(dias, HOY);
+        assertThat(estado.racha()).isEqualTo(2);
+        assertThat(estado.faltasMes()).isEqualTo(1);
+        assertThat(RachaService.estado(Set.of(), HOY).racha()).isZero();
+    }
+
+    @Test
+    void losDiasAntesDeLaPrimeraEntradaNoSonFaltas() {
+        assertThat(RachaService.estado(diasDe(HOY.minusDays(1)), HOY).faltasMes()).isZero();
     }
 
     @Test
@@ -136,8 +191,10 @@ class RachaServiceTest {
         when(asistencias.findBySocioUsuarioIdOrderByFechaHoraDesc(SOCIO_ID)).thenReturn(lista);
         when(recompensas.findByActivaTrueOrderByDiasAsc()).thenReturn(List.of());
         MiRachaResponse r = servicio.miRacha(auth);
-        assertThat(r.racha()).isEqualTo(3);
-        assertThat(r.mejorRacha()).isEqualTo(3);
+        // El día rechazado (16) es una falta, no un día de racha: 15, 17, 18 y 19.
+        assertThat(r.racha()).isEqualTo(4);
+        assertThat(r.faltasMes()).isEqualTo(1);
+        assertThat(r.faltasPermitidasMes()).isEqualTo(3);
     }
 
     @Test
@@ -194,6 +251,26 @@ class RachaServiceTest {
         assertThat(r.siguiente().recompensa().titulo()).isEqualTo("Mes gratis");
         // No usa la sesión: recepción consulta la racha de otro.
         verifyNoInteractions(socioDeSesion);
+    }
+
+    @Test
+    void elDescuentoVigenteEsElMayorQueAlcanzoConSuRachaActual() {
+        when(asistencias.findBySocioUsuarioIdOrderByFechaHoraDesc(SOCIO_ID)).thenReturn(diasSeguidos(16, HOY));
+        when(recompensas.findByActivaTrueOrderByDiasAsc()).thenReturn(List.of(
+                recompensa(7, "5 % en tu mensualidad", "DESCUENTO", 5),
+                recompensa(10, "Batido gratis", "PREMIO", null),
+                recompensa(15, "10 % en tu mensualidad", "DESCUENTO", 10),
+                recompensa(30, "20 % en tu mensualidad", "DESCUENTO", 20)));
+
+        assertThat(servicio.descuentoVigente(SOCIO_ID)).get()
+                .extracting(RecompensaRacha::getPorcentaje).isEqualTo(10);
+    }
+
+    @Test
+    void sinRachaNoHayDescuento() {
+        when(asistencias.findBySocioUsuarioIdOrderByFechaHoraDesc(SOCIO_ID)).thenReturn(List.of());
+        when(recompensas.findByActivaTrueOrderByDiasAsc()).thenReturn(List.of(recompensa(1, "5 %", "DESCUENTO", 5)));
+        assertThat(servicio.descuentoVigente(SOCIO_ID)).isEmpty();
     }
 
     @Test

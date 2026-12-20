@@ -23,6 +23,16 @@ const pagoVacio = {
 
 const metodosPago = ['Efectivo', 'Tarjeta', 'Transferencia'];
 
+// El mayor descuento por racha que el socio ya alcanzó (la API lo aplica igual al cobrar).
+export const descuentoDeRacha = (racha) => (racha?.alcanzadas ?? [])
+  .filter((r) => r.tipo === 'DESCUENTO' && Number(r.porcentaje) > 0)
+  .reduce((mayor, r) => (!mayor || r.porcentaje > mayor.porcentaje ? r : mayor), null);
+
+const precioConDescuento = (precio, porcentaje) => {
+  const lista = Number(precio || 0);
+  return Math.round((lista - (lista * porcentaje) / 100) * 100) / 100;
+};
+
 const Pagos = () => {
   const [historialPagos, setHistorialPagos] = useState([]);
   const [socios, setSocios] = useState([]);
@@ -31,6 +41,7 @@ const Pagos = () => {
   const [terminoBusqueda, setTerminoBusqueda] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
+  const [descuento, setDescuento] = useState(null);
   const configuracion = useConfiguracionApp();
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
 
@@ -53,19 +64,33 @@ const Pagos = () => {
       });
   }, []);
 
+  // Al elegir socio, recepción ve si su racha le da descuento antes de cobrar.
+  useEffect(() => {
+    if (!datosPago.idSocio) return undefined;
+    let vigente = true;
+    sociosApi.ficha(datosPago.idSocio)
+      .then((ficha) => { if (vigente) setDescuento(descuentoDeRacha(ficha?.racha)); })
+      .catch(() => { if (vigente) setDescuento(null); });
+    return () => { vigente = false; };
+  }, [datosPago.idSocio]);
+
   const registrarPago = async (evento) => {
     evento.preventDefault();
     setGuardando(true);
     setMensaje(null);
 
     try {
-      await pagosApi.renovar({
+      const factura = await pagosApi.renovar({
         idSocio: datosPago.idSocio,
         idTipoMembresia: Number(datosPago.idTipoMembresia),
         metodoPago: datosPago.metodoPago,
       });
       setDatosPago(pagoVacio);
-      setMensaje({ tipo: 'exito', texto: 'Pago y membresia guardados en la base de datos.' });
+      setDescuento(null);
+      const conDescuento = factura?.descuento != null && Number(factura.descuento) > 0
+        ? ` Se aplicó el descuento por racha: cobrado ${formatearMonto(factura.total)} en vez de ${formatearMonto(factura.precioLista)}.`
+        : '';
+      setMensaje({ tipo: 'exito', texto: `Pago y membresia guardados en la base de datos.${conDescuento}` });
       await cargarDatos();
     } catch (error) {
       setMensaje({ tipo: 'error', texto: error.message || 'No se pudo registrar el pago.' });
@@ -83,6 +108,8 @@ const Pagos = () => {
     [historialPagos]
   );
   const socioSeleccionado = socios.find((socio) => String(socio.id) === datosPago.idSocio);
+  const planSeleccionado = tiposMembresia.find((tipo) => String(tipo.id) === String(datosPago.idTipoMembresia));
+  const descuentoVisible = datosPago.idSocio ? descuento : null;
   const nombrePlanSiguiente = socioSeleccionado?.tipoMembresiaSiguiente
     || tiposMembresia.find((tipo) => String(tipo.id) === String(socioSeleccionado?.tipoMembresiaSiguienteId))?.nombre;
 
@@ -236,6 +263,13 @@ const Pagos = () => {
                 ))}
               </select>
             </label>
+
+            {descuentoVisible && (
+              <p role="status" aria-label="Descuento por racha" className="rounded-xl border border-green-500/20 bg-green-500/10 px-3 py-2 text-xs font-bold text-green-300">
+                Descuento por racha: {descuentoVisible.porcentaje} % ({descuentoVisible.titulo}).
+                {planSeleccionado && ` Se cobrará ${formatearMonto(precioConDescuento(planSeleccionado.precio, descuentoVisible.porcentaje))} en vez de ${formatearMonto(planSeleccionado.precio)}.`}
+              </p>
+            )}
 
             <label className="block">
               <span className="mb-2 block text-xs font-bold uppercase text-gray-500">Metodo</span>
