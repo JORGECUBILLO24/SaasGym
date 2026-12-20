@@ -438,21 +438,53 @@ export const rachasApi = {
     body: JSON.stringify(datos),
   }),
   eliminar: (id: string) => apiRequest(`/rachas/recompensas/${id}`, { method: 'DELETE' }),
-  /** Días en que el gimnasio cierra: no cuentan como falta para la racha. */
-  diasCierre: () => apiRequest<DiaCierre[]>('/rachas/dias-cierre'),
-  agregarDiaCierre: (datos: { fecha: string; motivo?: string | null }) => apiRequest<DiaCierre>('/rachas/dias-cierre', {
-    method: 'POST',
-    body: JSON.stringify(datos),
-  }),
-  quitarDiaCierre: (id: string) => apiRequest(`/rachas/dias-cierre/${id}`, { method: 'DELETE' }),
 };
 
-export interface DiaCierre {
-  id: string;
-  /** «2026-12-25», como lo devuelve el cuadro de fecha. */
-  fecha: string;
-  motivo?: string | null;
+/** Horario general del gimnasio. Horas en 24 h («06:00»), meses «2026-12», días LU..DO. */
+export interface HorarioGeneral {
+  diasSemana: string[];
+  apertura: string;
+  cierre: string;
+  meses: string[];
 }
+
+/** Cómo queda un día del calendario (el día especial manda sobre el horario general). */
+export interface DiaHorario {
+  fecha: string;
+  estado: 'ABIERTO' | 'CERRADO' | 'SIN_HORARIO';
+  apertura?: string | null;
+  cierre?: string | null;
+  nota?: string | null;
+  especial: boolean;
+}
+
+export interface HorarioResponse {
+  general: HorarioGeneral | null;
+  dias: DiaHorario[];
+}
+
+export interface DiaEspecialRequest {
+  cerrado: boolean;
+  apertura?: string | null;
+  cierre?: string | null;
+  nota?: string | null;
+}
+
+export const horarioApi = {
+  /** Cómo queda cada día del rango (máximo 400 días). */
+  consultar: (desde: string, hasta: string) =>
+    apiRequest<HorarioResponse>(`/horario?desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}`),
+  guardarGeneral: (datos: HorarioGeneral) => apiRequest<HorarioGeneral>('/horario/general', {
+    method: 'PUT',
+    body: JSON.stringify(datos),
+  }),
+  guardarDia: (fecha: string, datos: DiaEspecialRequest) => apiRequest<DiaHorario>(`/horario/dias/${fecha}`, {
+    method: 'PUT',
+    body: JSON.stringify(datos),
+  }),
+  /** Quita lo especial de ese día: vuelve al horario general. */
+  quitarDia: (fecha: string) => apiRequest(`/horario/dias/${fecha}`, { method: 'DELETE' }),
+};
 
 export const pagosApi = {
   renovar: ({ idSocio, idTipoMembresia, metodoPago }: { idSocio: string; idTipoMembresia: number; metodoPago: string }) => apiRequest('/pagos/renovar', {

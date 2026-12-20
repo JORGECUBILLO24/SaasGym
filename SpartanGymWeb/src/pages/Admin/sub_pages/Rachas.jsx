@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, AlertTriangle, Flame, Gift, MessageSquare, Pencil, Percent, Save, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, AlertTriangle, CalendarClock, Flame, Gift, MessageSquare, Pencil, Percent, Save, Trash2 } from 'lucide-react';
 import { rachasApi } from '../../../services/api';
-import DiasCierre from '../../../components/DiasCierre';
 
 const TIPOS = [
   { valor: 'DESCUENTO', etiqueta: 'Descuento', icono: Percent, ayuda: 'Un porcentaje menos en la mensualidad u otro cobro.' },
@@ -103,7 +103,7 @@ const Rachas = () => {
             <p className="text-[10px] font-black uppercase tracking-[0.22em] text-red-400">Rachas · opcional</p>
             <h2 className="mt-1 text-xl font-black text-white">{editandoId ? 'Editar recompensa' : 'Nueva recompensa'}</h2>
             <p className="mt-2 text-sm leading-6 text-gray-400">
-              Premia la constancia: la racha cuenta los días que el socio entra, se gana con una semana (7 días) de ir y se pierde con 3 faltas en un mismo mes. Los días cerrados que marques abajo no cuentan como falta. Si no defines ninguna recompensa, la app solo muestra la llama de la racha.
+              Premia la constancia: la racha cuenta los días que el socio entra, se gana con una semana (7 días) de ir y se pierde con 3 faltas en un mismo mes. Los días que el gimnasio no abre (según su horario) no cuentan como falta. Si no defines ninguna recompensa, la app solo muestra la llama de la racha.
             </p>
           </div>
 
@@ -203,7 +203,20 @@ const Rachas = () => {
         </section>
       </div>
 
-      <DiasCierre />
+      <section className="tarjeta-sistema flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#0a0a0a] p-5 shadow-2xl sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="flex items-start gap-3">
+          <CalendarClock size={20} className="mt-0.5 shrink-0 text-red-400" aria-hidden="true" />
+          <div>
+            <h3 className="text-base font-black text-white">Días que el gimnasio no abre</h3>
+            <p className="mt-1 text-sm text-gray-400">
+              Los días fuera del horario y los que marques cerrados en el calendario no cuentan como falta para la racha.
+            </p>
+          </div>
+        </div>
+        <Link to="/admin/horario" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-white/15 px-4 text-sm font-bold text-gray-200 hover:bg-white/10">
+          Abrir horario
+        </Link>
+      </section>
 
       {porEliminar && (
         <div role="dialog" aria-modal="true" aria-labelledby="titulo-eliminar-racha" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">

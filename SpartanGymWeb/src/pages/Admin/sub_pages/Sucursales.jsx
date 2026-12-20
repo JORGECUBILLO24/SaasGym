@@ -4,7 +4,8 @@ import {
   Save, CheckCircle2, Activity, ShieldCheck, Dumbbell, AlertCircle, Trash2, Star
 } from 'lucide-react';
 import { sucursalesApi, imagenApi } from '../../../services/api';
-import { SelectorDias, SelectorHora } from '../../../components/SelectorHorario';
+import { SelectorDias } from '../../../components/SelectorHorario';
+import { CampoHora } from '../../../components/SelectorFechaHora';
 import { TODOS_LOS_DIAS, diasDesdeApi, textoDias } from '../../../utils/horario';
 
 const imgGymCard = imagenApi('estadisticas.webp');
@@ -184,9 +185,9 @@ const Sucursales = () => {
               error={formData.diasAtencion.length ? '' : 'Elige al menos un día.'} />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <SelectorHora id="sucursal-apertura" etiqueta="Hora de apertura" value={formData.horarioApertura}
+              <CampoHora formato12 id="sucursal-apertura" etiqueta="Hora de apertura" value={formData.horarioApertura}
                 onChange={(hora) => cambiarValor('horarioApertura', hora)} />
-              <SelectorHora id="sucursal-cierre" etiqueta="Hora de cierre" value={formData.horarioCierre}
+              <CampoHora formato12 id="sucursal-cierre" etiqueta="Hora de cierre" value={formData.horarioCierre}
                 onChange={(hora) => cambiarValor('horarioCierre', hora)} />
             </div>
 

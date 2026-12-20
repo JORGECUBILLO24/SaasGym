@@ -59,9 +59,15 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
     // Horario elegido con selectores, sin escribir: abre de lunes a sábado de 5:30 AM a 9:00 PM.
     fireEvent.click(screen.getByRole('button', { name: 'Lun a vie' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sábado' }));
-    escribir('Hora de apertura: hora', '5');
-    escribir('Hora de apertura: minutos', '30');
-    escribir('Hora de cierre: hora', '9');
+    // La hora se elige en el reloj: toca la hora, luego los minutos, y Ok.
+    fireEvent.click(screen.getByLabelText('Hora de apertura'));
+    fireEvent.click(screen.getByRole('button', { name: '5 en punto' }));
+    fireEvent.click(screen.getByRole('button', { name: '30 minutos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ok' }));
+    expect(screen.getByLabelText('Hora de apertura')).toHaveTextContent('05:30 AM');
+    fireEvent.click(screen.getByLabelText('Hora de cierre'));
+    fireEvent.click(screen.getByRole('button', { name: '9 en punto' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ok' }));
 
     fireEvent.click(screen.getByRole('button', { name: /Registrar gimnasio/ }));
 

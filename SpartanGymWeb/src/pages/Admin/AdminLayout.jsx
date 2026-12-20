@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, CreditCard, DollarSign, Box,
   BarChart3, Settings, Bell, UserPlus, ShoppingCart,
   Menu, X, Building2, UserCircle, LogOut, Dumbbell,
-  PanelLeftClose, PanelLeftOpen, Landmark, IdCard, QrCode, Flame,
+  PanelLeftClose, PanelLeftOpen, Landmark, IdCard, QrCode, Flame, CalendarClock,
 } from 'lucide-react';
 
 import ControlSesion from '../../components/ControlSesion';
@@ -75,6 +75,7 @@ const AdminLayout = () => {
       case '/admin/sucursales': return 'Gestión de Sucursales';
       case '/admin/membresias': return 'Gestión de Membresías';
       case '/admin/rachas': return 'Rachas y recompensas';
+      case '/admin/horario': return 'Horario del gimnasio';
       case '/admin/registrar-socio': return 'Registro de Socio';
       case '/admin/socios': return 'Ficha del socio';
       case '/admin/mensajes': return 'Mensajes Globales';
@@ -143,6 +144,7 @@ const AdminLayout = () => {
           <ElementoNavegacion compacto={menuCompacto} to="/admin/usuarios" icono={<Users size={18} />} etiqueta="Personal" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/rutinas" icono={<Dumbbell size={18} />} etiqueta="Rutinas" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/sucursales" icono={<Building2 size={18} />} etiqueta="Sucursales" />
+          <ElementoNavegacion compacto={menuCompacto} to="/admin/horario" icono={<CalendarClock size={18} />} etiqueta="Horario" />
 
           <GrupoNavegacion compacto={menuCompacto} titulo="Tienda" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/ventas" icono={<ShoppingCart size={18} />} etiqueta="Ventas" />
