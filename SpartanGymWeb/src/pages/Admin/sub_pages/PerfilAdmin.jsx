@@ -350,18 +350,16 @@ const PerfilAdmin = () => {
 
   return (
     <div className="perfil-admin flex min-h-screen flex-col gap-6 pb-10 text-white">
-      <section
-        aria-label="Resumen del perfil y la cuenta"
-        className="grid grid-cols-1 gap-4 2xl:grid-cols-[minmax(17rem,0.84fr)_minmax(0,2.16fr)]"
-      >
-        <aside className="tarjeta-perfil rounded-2xl border border-white/10 bg-[#090909] p-4 sm:p-5">
-          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 text-center sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:text-left 2xl:grid-cols-1 2xl:text-center">
-            <Avatar fotoUrl={fotoUrl} nombre={perfil.nombre} email={perfil.correo} tamano={88} respaldo="AD" />
+      {/* Resumen: una franja con la persona y sus datos, y debajo las cifras en una fila compacta. */}
+      <section aria-label="Resumen del perfil y la cuenta" className="flex flex-col gap-4">
+        <aside className="tarjeta-perfil rounded-2xl border border-white/10 bg-[#090909] p-4 sm:p-6">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+            <Avatar fotoUrl={fotoUrl} nombre={perfil.nombre} email={perfil.correo} tamano={76} respaldo="AD" />
             <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-black text-white">{perfil.nombre || 'Administrador'}</h2>
+              <h2 className="truncate text-xl font-black text-white">{perfil.nombre || 'Administrador'}</h2>
               <p className="mt-1 text-xs font-bold uppercase tracking-widest text-red-500">{perfil.cargo}</p>
             </div>
-            <div className="col-span-2 flex shrink-0 items-center justify-center gap-2 sm:col-span-1 sm:justify-start 2xl:col-span-1 2xl:justify-center">
+            <div className="col-span-2 flex shrink-0 items-center gap-2 sm:col-span-1">
               <label className={`rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-gray-200 transition-colors hover:bg-white/10 ${
                 subiendoFoto ? 'pointer-events-none cursor-wait opacity-50' : 'cursor-pointer'
               }`}>
@@ -382,7 +380,7 @@ const PerfilAdmin = () => {
           </div>
           {errorFoto && <p role="alert" className="mt-3 text-sm text-red-400">{errorFoto}</p>}
 
-          <div role="group" aria-label="Datos de contacto y acceso" className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 2xl:grid-cols-1">
+          <div role="group" aria-label="Datos de contacto y acceso" className="mt-5 grid grid-cols-1 gap-2 border-t border-white/5 pt-5 sm:grid-cols-2 xl:grid-cols-4">
             <DatoPerfil icono={Mail} etiqueta="Correo" valor={perfil.correo} />
             <DatoPerfil icono={Phone} etiqueta="Teléfono" valor={perfil.telefono} />
             <DatoPerfil icono={Building2} etiqueta="Sucursal" valor={perfil.sucursal} />
@@ -390,16 +388,12 @@ const PerfilAdmin = () => {
           </div>
         </aside>
 
-        <div role="group" aria-label="Métricas de la cuenta" className="grid grid-cols-2 gap-3 sm:grid-cols-12 sm:gap-4 2xl:grid-cols-5">
+        <div role="group" aria-label="Métricas de la cuenta" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
           {resumenPerfil.map((item, index) => (
             <TarjetaResumenPerfil
               key={item.titulo}
               {...item}
-              className={index < 3
-                ? 'sm:col-span-4 2xl:col-span-1'
-                : index === 3
-                  ? 'sm:col-span-4 sm:col-start-3 2xl:col-span-1 2xl:col-start-auto'
-                  : 'col-span-2 sm:col-span-4 sm:col-start-7 2xl:col-span-1 2xl:col-start-auto'}
+              className={index === resumenPerfil.length - 1 ? 'col-span-2 sm:col-span-1' : ''}
               style={{ '--perfil-resumen-delay': `${index * 24}ms` }}
             />
           ))}
@@ -718,7 +712,7 @@ const CampoPerfil = ({ icono: Icono, etiqueta, nombre, valor, onChange, type = '
 const TarjetaResumenPerfil = ({ titulo, valor, detalle, icono: Icono, color, className = '', style }) => (
   <article
     style={style}
-    className={`tarjeta-resumen-perfil perfil-resumen-animado flex min-h-[112px] items-center justify-between rounded-2xl border border-white/10 bg-[#090909] p-4 ${className}`}
+    className={`tarjeta-resumen-perfil perfil-resumen-animado flex items-center justify-between rounded-2xl border border-white/10 bg-[#090909] px-4 py-3.5 ${className}`}
   >
     <div className="min-w-0">
       <p className="text-[10px] font-bold uppercase leading-tight tracking-wide text-gray-400">{titulo}</p>
