@@ -264,6 +264,8 @@ public class AsistenciaService {
         asistencia.setSocio(socio);
         asistencia.setFechaHora(LocalDateTime.now());
         asistencia.setQrTokenHash(qrTokenHash);
+        // Se guarda la decisión de ese momento: la racha solo cuenta las entradas permitidas.
+        asistencia.setEstadoAcceso(decidirAcceso(socio).estado());
 
         Asistencia asistenciaGuardada = asistenciaRepository.save(asistencia);
         if (qrTokenHash != null) {

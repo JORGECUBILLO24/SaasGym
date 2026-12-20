@@ -18,7 +18,7 @@ public class AsistenciaResponse {
     private UUID socioId;
     private String socio;
     private LocalDateTime fechaHora;
-    /** Solo en el check-in: Permitido, Sin membresia, Suspendido o Denegado. */
+    /** Decisión de acceso de esa entrada: Permitido, Sin membresia, Suspendido o Denegado (null en entradas antiguas). */
     private String estado;
     private String mensaje;
 
@@ -28,6 +28,7 @@ public class AsistenciaResponse {
                 .socioId(asistencia.getSocio().getUsuarioId())
                 .socio(asistencia.getSocio().getNombres() + " " + asistencia.getSocio().getApellidos())
                 .fechaHora(asistencia.getFechaHora())
+                .estado(asistencia.getEstadoAcceso())
                 .build();
     }
 }

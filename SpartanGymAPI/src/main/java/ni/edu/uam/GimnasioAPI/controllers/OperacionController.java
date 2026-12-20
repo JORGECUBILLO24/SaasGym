@@ -306,6 +306,7 @@ public class OperacionController {
         data.put("socioId", asistencia.getSocio().getUsuarioId());
         data.put("socio", asistencia.getSocio().getNombres() + " " + asistencia.getSocio().getApellidos());
         data.put("fechaHora", asistencia.getFechaHora());
+        data.put("estado", asistencia.getEstadoAcceso());
         return data;
     }
 

@@ -26,4 +26,16 @@ public class Asistencia {
 
     @Column(name = "qr_token_hash", length = 64, unique = true)
     private String qrTokenHash;
+
+    /**
+     * Decisión de acceso al momento de la entrada: Permitido, Sin membresia, Suspendido o
+     * Denegado. NULL en entradas registradas antes de guardar este dato.
+     */
+    @Column(name = "estado_acceso", length = 20, updatable = false)
+    private String estadoAcceso;
+
+    /** Solo una entrada permitida (o anterior a guardar la decisión) cuenta para la racha. */
+    public boolean contabilizable() {
+        return estadoAcceso == null || "Permitido".equals(estadoAcceso);
+    }
 }
