@@ -21,8 +21,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,15 +70,18 @@ internal fun CredencialSistemaCard(
     subiendoFoto: Boolean = false,
     fotoUrl: String? = null,
     appConfig: AppConfigResponse = AppConfigResponse(),
-    modifier: Modifier = Modifier.fillMaxWidth()
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    /** Botones al pie (editar, cerrar sesión): van dentro para que todo quepa en una pantalla. */
+    acciones: (@Composable () -> Unit)? = null
 ) {
     val acento = remember(appConfig.accentColor) { colorDesdeHex(appConfig.accentColor, Color(0xFFE10613)) }
     val press = remember { MutableInteractionSource() }
     val filas = detalles.distinctBy { it.first.lowercase() }
     val vencimiento = filas.firstOrNull { it.first.equals("Vencimiento", true) }?.second
-    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        PortadaMovil(appConfig.fondoLogin, Modifier.fillMaxWidth().height(224.dp)) {
-            Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+    // Compacta a propósito: el perfil se ve completo, sin desplazarse.
+    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PortadaMovil(appConfig.fondoLogin, Modifier.fillMaxWidth().height(172.dp)) {
+            Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Mi perfil", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Surface(shape = RoundedCornerShape(50), color = Color.Black.copy(alpha = 0.56f)) {
@@ -83,7 +90,7 @@ internal fun CredencialSistemaCard(
                 }
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(
-                        Modifier.size(108.dp).escalaAlPresionar(press)
+                        Modifier.size(84.dp).escalaAlPresionar(press)
                             .then(
                                 if (onCambiarFoto != null) Modifier.clickable(
                                     enabled = !subiendoFoto, interactionSource = press, indication = null,
@@ -92,20 +99,20 @@ internal fun CredencialSistemaCard(
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Surface(Modifier.size(100.dp), shape = CircleShape, color = Color(0xFF303038), border = BorderStroke(3.dp, Color.White.copy(alpha = 0.88f))) {
+                        Surface(Modifier.size(78.dp), shape = CircleShape, color = Color(0xFF303038), border = BorderStroke(2.5.dp, Color.White.copy(alpha = 0.88f))) {
                             FotoPerfilCredencial(fotoUrl, Modifier.fillMaxSize()) {
-                                Text(iniciales(nombre), color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+                                Text(iniciales(nombre), color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
-                        if (onCambiarFoto != null) Surface(Modifier.align(Alignment.BottomEnd).size(30.dp), shape = CircleShape, color = acento, border = BorderStroke(2.dp, Color(0xFF0A0A0C))) {
+                        if (onCambiarFoto != null) Surface(Modifier.align(Alignment.BottomEnd).size(28.dp), shape = CircleShape, color = acento, border = BorderStroke(2.dp, Color(0xFF0A0A0C))) {
                             Box(contentAlignment = Alignment.Center) {
                                 if (subiendoFoto) CircularProgressIndicator(Modifier.size(15.dp), color = Color.White, strokeWidth = 2.dp)
                                 else Icon(Icons.Outlined.CameraAlt, "Cambiar foto", Modifier.size(16.dp), tint = Color.White)
                             }
                         }
                     }
-                    Column(Modifier.weight(1f).padding(bottom = 6.dp)) {
-                        Text(nombre.ifBlank { "Mi perfil" }, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.weight(1f).padding(bottom = 4.dp)) {
+                        Text(nombre.ifBlank { "Mi perfil" }, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(correo.takeUnless { it.isBlank() || it == "—" } ?: "Sin correo registrado", color = Color(0xFFE0E0E4), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -120,20 +127,44 @@ internal fun CredencialSistemaCard(
                 Modifier.weight(1f)
             )
         }
-        Text("Tu información", color = Color(0xFFAEAEB8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
+        // La lista de datos como antes, sin el título «Tu información» y con filas un poco más
+        // bajas: así el perfil se ve completo, sin desplazarse.
         Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF1B1B20), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                val otrasFilas = listOf("Sucursal" to sucursal) + filas.filterNot {
+                // Si la tarjeta de arriba ya muestra la sucursal (no hay vencimiento), no se repite aquí.
+                val otrasFilas = (if (vencimiento != null) listOf("Sucursal" to sucursal) else emptyList()) + filas.filterNot {
                     it.first.equals("Vencimiento", true) || it.first.equals("Sucursal", true) || it.first.equals("Estado", true)
                 }
                 otrasFilas.forEachIndexed { i, (titulo, valor) ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(titulo, color = Color(0xFFAEAEB8), fontSize = 13.sp, modifier = Modifier.weight(0.42f))
-                        Text(valor.ifBlank { "Sin asignar" }, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End, modifier = Modifier.weight(0.58f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(valor.ifBlank { "Sin asignar" }, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.End, modifier = Modifier.weight(0.58f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (i < otrasFilas.lastIndex) HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
                 }
             }
+        }
+        acciones?.invoke()
+    }
+}
+
+/** Pie del perfil, como antes: la acción a todo el ancho y «Cerrar sesión» debajo, en rojo suave para que se lea. */
+@Composable
+internal fun AccionesPerfil(textoEditar: String, onEditar: () -> Unit, onCerrarSesion: () -> Unit) {
+    Column {
+        OutlinedButton(
+            onClick = onEditar,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+        ) {
+            Text(textoEditar, color = Color.White, fontWeight = FontWeight.Bold)
+        }
+        TextButton(onClick = onCerrarSesion, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+            Icon(Icons.AutoMirrored.Rounded.Logout, null, tint = PaletaMovil.Error, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text("Cerrar sesión", color = PaletaMovil.Error, fontWeight = FontWeight.Bold)
         }
     }
 }

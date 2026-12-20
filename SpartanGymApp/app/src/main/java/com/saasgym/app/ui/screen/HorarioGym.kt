@@ -12,6 +12,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -40,6 +42,7 @@ private val SEMANA = listOf("D" to "Domingo", "L" to "Lunes", "MX" to "Martes", 
     "J" to "Jueves", "V" to "Viernes", "S" to "Sábado")
 private val MESES_HORARIO = arrayOf("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
     "septiembre", "octubre", "noviembre", "diciembre")
+private val MESES_CORTOS_HORARIO = arrayOf("Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic")
 private val CODIGOS = listOf("LU", "MA", "MI", "JU", "VI", "SA", "DO")
 private val CORTOS = mapOf("LU" to "Lu", "MA" to "Ma", "MI" to "Mi", "JU" to "Ju", "VI" to "Vi", "SA" to "Sa", "DO" to "Do")
 
@@ -103,6 +106,7 @@ fun HorarioGymUsuario(onVolver: () -> Unit) {
     var dias by remember { mutableStateOf<Map<String, DiaHorarioResponse>>(emptyMap()) }
     var diaHoy by remember { mutableStateOf<DiaHorarioResponse?>(null) }
     var seleccionado by remember { mutableStateOf<String?>(null) }
+    var eligiendoMes by remember { mutableStateOf(false) }
     var cargando by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     val celdas = remember(anio, mes) { celdasMes(anio, mes) }
@@ -167,15 +171,33 @@ fun HorarioGymUsuario(onVolver: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = {
-                        if (mes == 0) { mes = 11; anio-- } else mes--
+                        if (eligiendoMes) anio-- else if (mes == 0) { mes = 11; anio-- } else mes--
                         seleccionado = null
-                    }) { Icon(Icons.Rounded.ChevronLeft, "Mes anterior", tint = Color.White) }
-                    Text(tituloMes(anio, mes).replaceFirstChar { it.uppercase() }, color = Color.White, fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    }) { Icon(Icons.Rounded.ChevronLeft, if (eligiendoMes) "Año anterior" else "Mes anterior", tint = Color.White) }
+                    // Al tocar el mes salen los meses del año para ir a cualquiera (solo consulta).
+                    Row(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.Button, onClickLabel = "Elegir otro mes") { eligiendoMes = !eligiendoMes }
+                            .padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(if (eligiendoMes) "$anio" else tituloMes(anio, mes).replaceFirstChar { it.uppercase() },
+                            color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Icon(if (eligiendoMes) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null,
+                            tint = PaletaMovil.TextoSecundario, modifier = Modifier.padding(start = 4.dp).size(20.dp))
+                    }
                     IconButton(onClick = {
-                        if (mes == 11) { mes = 0; anio++ } else mes++
+                        if (eligiendoMes) anio++ else if (mes == 11) { mes = 0; anio++ } else mes++
                         seleccionado = null
-                    }) { Icon(Icons.Rounded.ChevronRight, "Mes siguiente", tint = Color.White) }
+                    }) { Icon(Icons.Rounded.ChevronRight, if (eligiendoMes) "Año siguiente" else "Mes siguiente", tint = Color.White) }
+                }
+                if (eligiendoMes) {
+                    SelectorMeses(anio, mesElegido = mes, esteAnio = anio == inicio.get(Calendar.YEAR)) { m ->
+                        mes = m
+                        eligiendoMes = false
+                        seleccionado = null
+                    }
+                    return@Column
                 }
                 Row(Modifier.fillMaxWidth()) {
                     SEMANA.forEach { (corto, _) ->
@@ -259,6 +281,33 @@ private fun CeldaDia(iso: String, dia: DiaHorarioResponse?, esHoy: Boolean, eleg
         }, fontSize = 13.sp, fontWeight = if (esHoy) FontWeight.Bold else FontWeight.Normal)
         if (dia?.especial == true) {
             Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp).size(5.dp).clip(CircleShape).background(PaletaMovil.Ambar))
+        }
+    }
+}
+
+/** Los 12 meses del año en una cuadrícula de 3 columnas, como el selector de Android. */
+@Composable
+private fun SelectorMeses(anio: Int, mesElegido: Int, esteAnio: Boolean, onElegir: (Int) -> Unit) {
+    val primario = MaterialTheme.colorScheme.primary
+    val mesActual = remember { Calendar.getInstance().get(Calendar.MONTH) }
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MESES_CORTOS_HORARIO.toList().chunked(3).forEachIndexed { fila, meses ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                meses.forEachIndexed { columna, corto ->
+                    val m = fila * 3 + columna
+                    val elegido = m == mesElegido
+                    Box(
+                        Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(23.dp))
+                            .background(if (elegido) primario else Color.Transparent)
+                            .then(if (esteAnio && m == mesActual && !elegido) Modifier.border(1.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(23.dp)) else Modifier)
+                            .clickable(role = Role.Button, onClickLabel = "Ver ${MESES_HORARIO[m]} de $anio") { onElegir(m) }
+                            .semantics { contentDescription = "${MESES_HORARIO[m]} de $anio" },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(corto, color = Color.White, fontSize = 14.sp, fontWeight = if (elegido) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+            }
         }
     }
 }
