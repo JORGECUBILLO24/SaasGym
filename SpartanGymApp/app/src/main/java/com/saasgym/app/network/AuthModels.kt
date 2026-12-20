@@ -490,3 +490,5 @@ data class ActualizarFotoResponse(
 
 /** El token de identidad de Google (ID token) que la API verifica. */
 data class GoogleLoginRequest(val credential: String)
+
+data class VerificarCorreoRequest(val email: String, val codigo: String)

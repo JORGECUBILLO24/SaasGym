@@ -240,7 +240,8 @@ class CriteriosSprint2Test {
                 passwordEncoder, jwtService,
                 org.mockito.Mockito.mock(org.springframework.security.authentication.AuthenticationManager.class),
                 org.mockito.Mockito.mock(ni.edu.uam.GimnasioAPI.services.NotificacionService.class),
-                tenantLookupService, personalRepository);
+                tenantLookupService, personalRepository,
+                org.mockito.Mockito.mock(ni.edu.uam.GimnasioAPI.services.VerificacionCorreoService.class));
         ni.edu.uam.GimnasioAPI.dto.RegisterRequest request = new ni.edu.uam.GimnasioAPI.dto.RegisterRequest();
         request.setNombres("Socio");
         request.setApellidos("De Prueba");

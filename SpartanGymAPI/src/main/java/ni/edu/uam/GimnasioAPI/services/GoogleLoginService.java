@@ -98,6 +98,11 @@ public class GoogleLoginService {
                 .orElseThrow(() -> new NoAutenticadoException(
                         "No hay una cuenta activa en este gimnasio con el correo " + correo
                                 + ". Usa la cuenta de Google con el correo que registraste en el gimnasio."));
+        // Google ya comprobó que ese correo es de esta persona: cuenta como verificado.
+        if (!Boolean.TRUE.equals(usuario.getCorreoVerificado()) && correo.equalsIgnoreCase(correoGoogle.trim())) {
+            usuario.setCorreoVerificado(true);
+            usuario = usuarios.save(usuario);
+        }
         return authService.iniciarSesion(usuario);
     }
 }

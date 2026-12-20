@@ -207,6 +207,19 @@ fun PantallaInicio(
         )
     }
 
+    loginViewModel.correoPorVerificar?.let { correoPendiente ->
+        DialogoCodigoCorreo(
+            correo = correoPendiente,
+            acento = acentoMarca,
+            cargando = loginViewModel.isLoading,
+            errorServidor = loginViewModel.errorMessage,
+            aviso = loginViewModel.avisoVerificacion,
+            onConfirmar = { codigo -> loginViewModel.verificarCorreo(codigo) },
+            onReenviar = { loginViewModel.reenviarCodigo() },
+            onCancelar = { loginViewModel.cancelarVerificacion() }
+        )
+    }
+
     LaunchedEffect(loginViewModel.loginSuccess) {
         if (loginViewModel.loginSuccess) {
             val correoAutenticado = loginViewModel.userEmail.ifBlank { correo }
@@ -366,7 +379,7 @@ fun PantallaInicio(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    loginViewModel.errorMessage?.takeIf { !loginViewModel.requiereCambioClave }?.let { message ->
+                    loginViewModel.errorMessage?.takeIf { !loginViewModel.requiereCambioClave && loginViewModel.correoPorVerificar == null }?.let { message ->
                         Surface(
                             color = Color(0xFF2A1215),
                             border = BorderStroke(1.dp, Color(0xFFFFB4AB).copy(alpha = 0.35f)),
@@ -634,38 +647,38 @@ fun PantallaInicio(
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (conHuella) {
                                 OutlinedButton(
-                                    onClick = {
-                                    val cipher = runCatching { CredencialesBiometricasStore.prepararDescifrado(context) }.getOrElse {
-                                        CredencialesBiometricasStore.borrar(context)
-                                        huellaConfigurada = false
-                                        Toast.makeText(context, "Vuelve a iniciar sesión para activar la huella.", Toast.LENGTH_LONG).show()
-                                        return@OutlinedButton
-                                    }
-                                    accionHuella = AccionHuella.INICIAR_SESION
-                                    mostrarPromptHuella(
-                                        cipher,
-                                        "Entrar con huella o rostro",
-                                        "Confirma tu identidad para acceder a ${appConfig.nombreVisibleApp()}"
-                                    ) { cipherAutenticado ->
-                                        runCatching {
-                                            val credenciales = CredencialesBiometricasStore.leer(context, cipherAutenticado)
-                                            correo = credenciales.correo
-                                            contrasena = credenciales.contrasena
-                                            gimnasioSlug = credenciales.gimnasioSlug
-                                            loginPorHuella = true
-                                            accionHuella = AccionHuella.NINGUNA
-                                            loginViewModel.iniciarSesion(
-                                                credenciales.correo,
-                                                credenciales.contrasena,
-                                                credenciales.gimnasioSlug
-                                            )
-                                        }.onFailure {
-                                            CredencialesBiometricasStore.borrar(context)
-                                            huellaConfigurada = false
-                                            accionHuella = AccionHuella.NINGUNA
-                                            Toast.makeText(context, "Vuelve a iniciar sesión y activa la huella otra vez.", Toast.LENGTH_LONG).show()
-                                        }
-                                    }
+                                    onClick = {
+                                    val cipher = runCatching { CredencialesBiometricasStore.prepararDescifrado(context) }.getOrElse {
+                                        CredencialesBiometricasStore.borrar(context)
+                                        huellaConfigurada = false
+                                        Toast.makeText(context, "Vuelve a iniciar sesión para activar la huella.", Toast.LENGTH_LONG).show()
+                                        return@OutlinedButton
+                                    }
+                                    accionHuella = AccionHuella.INICIAR_SESION
+                                    mostrarPromptHuella(
+                                        cipher,
+                                        "Entrar con huella o rostro",
+                                        "Confirma tu identidad para acceder a ${appConfig.nombreVisibleApp()}"
+                                    ) { cipherAutenticado ->
+                                        runCatching {
+                                            val credenciales = CredencialesBiometricasStore.leer(context, cipherAutenticado)
+                                            correo = credenciales.correo
+                                            contrasena = credenciales.contrasena
+                                            gimnasioSlug = credenciales.gimnasioSlug
+                                            loginPorHuella = true
+                                            accionHuella = AccionHuella.NINGUNA
+                                            loginViewModel.iniciarSesion(
+                                                credenciales.correo,
+                                                credenciales.contrasena,
+                                                credenciales.gimnasioSlug
+                                            )
+                                        }.onFailure {
+                                            CredencialesBiometricasStore.borrar(context)
+                                            huellaConfigurada = false
+                                            accionHuella = AccionHuella.NINGUNA
+                                            Toast.makeText(context, "Vuelve a iniciar sesión y activa la huella otra vez.", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
                                 },
                                     modifier = Modifier.weight(1f).height(50.dp).escalaAlPresionar(huellaInteractionSource),
                                     interactionSource = huellaInteractionSource,
@@ -823,6 +836,97 @@ private fun DialogoClaveTemporal(
         dismissButton = {
             TextButton(enabled = !cargando, onClick = onCancelar) { Text("Cancelar") }
         }
+    )
+}
+
+/**
+ * Cuenta nueva: la contraseña fue correcta pero falta confirmar el correo con el código de 6
+ * dígitos que la API acaba de enviar. Al confirmarlo se entra como siempre.
+ */
+@Composable
+private fun DialogoCodigoCorreo(
+    correo: String,
+    acento: Color,
+    cargando: Boolean,
+    errorServidor: String?,
+    aviso: String?,
+    onConfirmar: (String) -> Unit,
+    onReenviar: () -> Unit,
+    onCancelar: () -> Unit
+) {
+    var codigo by remember { mutableStateOf("") }
+    var espera by remember { mutableIntStateOf(60) }
+    LaunchedEffect(espera) {
+        if (espera > 0) {
+            kotlinx.coroutines.delay(1000)
+            espera -= 1
+        }
+    }
+    val gris = Color(0xFFA1A1AA)
+
+    AlertDialog(
+        onDismissRequest = { if (!cargando) onCancelar() },
+        icon = { Icon(Icons.Outlined.Email, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp)) },
+        title = { Text("Confirma tu correo", color = Color.White, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Enviamos un código de 6 dígitos a $correo. Escríbelo para activar tu cuenta. Vence en 15 minutos.",
+                    color = gris
+                )
+                OutlinedTextField(
+                    value = codigo,
+                    onValueChange = { nuevo -> codigo = nuevo.filter { it.isDigit() }.take(6) },
+                    label = { Text("Código") },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.headlineSmall.copy(
+                        color = Color.White, letterSpacing = 8.sp, textAlign = TextAlign.Center
+                    ),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (codigo.length == 6 && !cargando) onConfirmar(codigo) }),
+                    // Blanco y gris: el acento de algunos gimnasios es muy oscuro sobre el fondo del diálogo.
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.White,
+                        unfocusedBorderColor = gris,
+                        focusedLabelColor = Color.White,
+                        unfocusedLabelColor = gris,
+                        cursorColor = Color.White
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                errorServidor?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                aviso?.let { Text(it, color = gris, style = MaterialTheme.typography.bodySmall) }
+                TextButton(
+                    enabled = espera == 0 && !cargando,
+                    onClick = {
+                        codigo = ""
+                        espera = 60
+                        onReenviar()
+                    },
+                    contentPadding = PaddingValues(0.dp)
+                ) {
+                    Text(
+                        if (espera > 0) "Reenviar código en $espera s" else "Reenviar código",
+                        color = if (espera > 0) gris else Color.White
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = codigo.length == 6 && !cargando,
+                onClick = { onConfirmar(codigo) },
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = acento)
+            ) { Text(if (cargando) "Confirmando..." else "Confirmar") }
+        },
+        dismissButton = {
+            TextButton(enabled = !cargando, onClick = onCancelar) { Text("Cancelar", color = gris) }
+        },
+        containerColor = Color(0xFF1B1B1F),
+        shape = RoundedCornerShape(16.dp)
     )
 }
 

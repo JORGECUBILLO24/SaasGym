@@ -52,6 +52,32 @@ class GoogleLoginServiceTest {
     }
 
     @Test
+    void entrarConGoogleConfirmaUnCorreoPendiente() {
+        Usuario pendiente = cuenta("leo@gmail.com", true);
+        pendiente.setCorreoVerificado(false);
+        when(usuarios.findByEmailIgnoreCase("leo@gmail.com")).thenReturn(Optional.of(pendiente));
+        when(usuarios.save(pendiente)).thenReturn(pendiente);
+
+        servicio(identidad("9", "leo@gmail.com"), "").login("c");
+
+        assertThat(pendiente.getCorreoVerificado()).isTrue();
+        verify(usuarios).save(pendiente);
+        verify(authService).iniciarSesion(pendiente);
+    }
+
+    @Test
+    void unaVinculacionManualNoConfirmaOtroCorreo() {
+        Usuario pendiente = cuenta("caja@gimnasio.com", true);
+        pendiente.setCorreoVerificado(false);
+        when(usuarios.findByEmailIgnoreCase("caja@gimnasio.com")).thenReturn(Optional.of(pendiente));
+
+        servicio(identidad("sub-caja", "personal@gmail.com"), "sub-caja=caja@gimnasio.com").login("c");
+
+        assertThat(pendiente.getCorreoVerificado()).isFalse();
+        verify(usuarios, never()).save(any());
+    }
+
+    @Test
     void sinCuentaOConLaCuentaDesactivadaNoEntra() {
         when(usuarios.findByEmailIgnoreCase("otro@gmail.com")).thenReturn(Optional.empty());
         assertThatThrownBy(() -> servicio(identidad("1", "otro@gmail.com"), "").login("c"))

@@ -58,6 +58,15 @@ public class Usuario {
     @Column(name = "debe_cambiar_password", nullable = false)
     private Boolean debeCambiarPassword = false;
 
+    /**
+     * El dueño del correo lo confirmó con el código que le enviamos (o entrando con Google). Las
+     * cuentas que se crean solas desde la web nacen sin verificar y no pueden entrar hasta hacerlo;
+     * las que crea el personal del gimnasio y las anteriores a V22 ya cuentan como verificadas.
+     */
+    @JsonIgnore
+    @Column(name = "correo_verificado", nullable = false)
+    private Boolean correoVerificado = true;
+
     @Column(name = "fecha_creacion", updatable = false)
     private LocalDateTime fechaCreacion = LocalDateTime.now();
 }

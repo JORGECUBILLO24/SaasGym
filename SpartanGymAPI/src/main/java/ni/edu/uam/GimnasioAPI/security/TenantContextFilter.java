@@ -162,6 +162,8 @@ public class TenantContextFilter extends OncePerRequestFilter {
         return HttpMethod.POST.matches(request.getMethod())
                 && ("/api/auth/google".equals(path)
                 || "/api/auth/register".equals(path)
+                || "/api/auth/verificar-correo".equals(path)
+                || "/api/auth/reenviar-codigo".equals(path)
                 || "/api/auth/forgot-password".equals(path)
                 || "/api/auth/reset-password".equals(path));
     }
@@ -175,6 +177,8 @@ public class TenantContextFilter extends OncePerRequestFilter {
         return HttpMethod.POST.matches(request.getMethod())
                 && ("/api/auth/google".equals(path)
                 || "/api/auth/register".equals(path)
+                || "/api/auth/verificar-correo".equals(path)
+                || "/api/auth/reenviar-codigo".equals(path)
                 || "/api/auth/forgot-password".equals(path)
                 || "/api/auth/reset-password".equals(path));
     }

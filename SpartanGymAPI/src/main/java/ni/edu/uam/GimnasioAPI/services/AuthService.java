@@ -39,9 +39,20 @@ public class AuthService {
     private final NotificacionService notificacionService;
     private final TenantLookupService tenantLookupService;
     private final PersonalRepository personalRepository;
+    private final VerificacionCorreoService verificacionCorreo;
 
+    /** Registro hecho por el personal (recepción o administración): la cuenta queda lista. */
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        return register(request, false);
+    }
+
+    /**
+     * @param autoRegistro la persona crea su propia cuenta: el correo queda sin verificar, se le
+     *                     envía un código de 6 dígitos y no recibe sesión hasta confirmarlo.
+     */
+    @Transactional
+    public AuthResponse register(RegisterRequest request, boolean autoRegistro) {
         String email = ValidacionCuenta.email(request.getEmail());
         String password = ValidacionCuenta.password(request.getPassword());
         String nombres = ValidacionCuenta.requerido(request.getNombres(), "nombres");
@@ -62,6 +73,7 @@ public class AuthService {
         usuario.setPasswordHash(passwordEncoder.encode(password));
         usuario.setRol(rolSocio);
         usuario.setActivo(true);
+        usuario.setCorreoVerificado(!autoRegistro);
         // Hibernate asigna @TenantId recién en el INSERT; sin esto el JWT y el correo de
         // bienvenida veían el usuario sin gimnasio.
         usuario.setGimnasioId(TenantContext.requireTenantId());
@@ -82,6 +94,18 @@ public class AuthService {
         }
 
         socioRepository.save(socio);
+
+        if (autoRegistro) {
+            // Sin sesión todavía: primero confirma su correo con el código. La bienvenida
+            // se envía al verificar.
+            verificacionCorreo.enviarCodigo(usuario);
+            return AuthResponse.builder()
+                    .id(usuario.getId().toString())
+                    .email(usuario.getEmail())
+                    .rol(rolSocio.getNombre())
+                    .verificacionPendiente(true)
+                    .build();
+        }
 
         // Generamos el Token JWT
         UserDetailsImpl userDetails = new UserDetailsImpl(usuario);
@@ -111,8 +135,24 @@ public class AuthService {
 
         Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new IllegalStateException("Usuario no encontrado tras autenticación."));
+        // Solo después de comprobar la contraseña: así no revela qué correos están pendientes.
+        if (!Boolean.TRUE.equals(usuario.getCorreoVerificado())) {
+            // Le llega un código vigente (respeta la espera de 60 s entre envíos).
+            verificacionCorreo.reenviar(email);
+            throw new CorreoNoVerificadoException();
+        }
 
         return iniciarSesion(usuario);
+    }
+
+    /** Confirma el correo con el código y abre la sesión, como un inicio de sesión normal. */
+    @Transactional(noRollbackFor = ReglaNegocioException.class)
+    public AuthResponse verificarCorreo(String email, String codigo) {
+        return iniciarSesion(verificacionCorreo.verificar(email, codigo));
+    }
+
+    public void reenviarCodigo(String email) {
+        verificacionCorreo.reenviar(email);
     }
 
     AuthResponse iniciarSesion(Usuario usuario) {
