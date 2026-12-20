@@ -20,6 +20,7 @@ const VentaProductosAdmin = lazy(() => import('./pages/Admin/sub_pages/VentaProd
 const Reportes = lazy(() => import('./pages/Admin/sub_pages/Reportes.jsx'));
 const Sucursales = lazy(() => import('./pages/Admin/sub_pages/Sucursales.jsx'));
 const MembresiasAdmin = lazy(() => import('./pages/Admin/sub_pages/Membresias.jsx'));
+const RachasAdmin = lazy(() => import('./pages/Admin/sub_pages/Rachas.jsx'));
 const Configuracion = lazy(() => import('./pages/Admin/sub_pages/Configuracion.jsx'));
 const Gimnasios = lazy(() => import('./pages/Admin/sub_pages/Gimnasios.jsx'));
 const SocioAdm = lazy(() => import('./pages/Admin/sub_pages/Socioadm.jsx'));
@@ -131,6 +132,7 @@ function App() {
               <Route path="reportes" element={<Reportes />} />
               <Route path="sucursales" element={<Sucursales />} />
               <Route path="membresias" element={<MembresiasAdmin />} />
+              <Route path="rachas" element={<RachasAdmin />} />
               <Route path="configuracion" element={<Configuracion />} />
               <Route path="gimnasios" element={<SoloSuperadmin><Gimnasios /></SoloSuperadmin>} />
               <Route path="registrar-socio" element={<SocioAdm />} />

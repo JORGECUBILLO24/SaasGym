@@ -1,0 +1,38 @@
+package ni.edu.uam.GimnasioAPI.dto;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Contrato de /api/rachas: la racha del socio y las recompensas que define el admin. */
+public final class RachaDtos {
+
+    private RachaDtos() {
+    }
+
+    /** @param tipo DESCUENTO (requiere porcentaje), PREMIO o MENSAJE */
+    public record RecompensaRequest(Integer dias, String titulo, String descripcion, String tipo, Integer porcentaje, Boolean activa) {
+    }
+
+    public record RecompensaResponse(UUID id, int dias, String titulo, String descripcion, String tipo, Integer porcentaje, boolean activa) {
+    }
+
+    /** Una recompensa vista por el socio: si ya la alcanzó con su racha actual. */
+    public record RecompensaSocio(RecompensaResponse recompensa, boolean alcanzada, int diasFaltantes) {
+    }
+
+    /**
+     * La racha del socio, calculada con sus asistencias.
+     *
+     * @param nivel     APAGADA (0), ENCENDIDA (1-14), EPICA (15-29) o LEGENDARIA (30 o más)
+     * @param siguiente la próxima recompensa por alcanzar; null si no hay reglas o ya las tiene todas
+     */
+    public record MiRachaResponse(
+            int racha,
+            boolean fueHoy,
+            int mejorRacha,
+            String nivel,
+            List<RecompensaSocio> recompensas,
+            RecompensaSocio siguiente
+    ) {
+    }
+}

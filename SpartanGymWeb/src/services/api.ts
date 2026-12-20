@@ -384,6 +384,32 @@ export const membresiasApi = {
   }),
 };
 
+/** Recompensa por racha de asistencia (opcional): "15 días seguidos: 10 % en tu mensualidad". */
+export interface RecompensaRacha {
+  id: string;
+  dias: number;
+  titulo: string;
+  descripcion?: string | null;
+  tipo: 'DESCUENTO' | 'PREMIO' | 'MENSAJE';
+  porcentaje?: number | null;
+  activa: boolean;
+}
+
+export type RecompensaRachaRequest = Omit<RecompensaRacha, 'id'>;
+
+export const rachasApi = {
+  recompensas: () => apiRequest<RecompensaRacha[]>('/rachas/recompensas'),
+  crear: (datos: RecompensaRachaRequest) => apiRequest<RecompensaRacha>('/rachas/recompensas', {
+    method: 'POST',
+    body: JSON.stringify(datos),
+  }),
+  actualizar: (id: string, datos: RecompensaRachaRequest) => apiRequest<RecompensaRacha>(`/rachas/recompensas/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(datos),
+  }),
+  eliminar: (id: string) => apiRequest(`/rachas/recompensas/${id}`, { method: 'DELETE' }),
+};
+
 export const pagosApi = {
   renovar: ({ idSocio, idTipoMembresia, metodoPago }: { idSocio: string; idTipoMembresia: number; metodoPago: string }) => apiRequest('/pagos/renovar', {
     method: 'POST',

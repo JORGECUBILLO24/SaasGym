@@ -311,94 +311,93 @@ const RegistroSocioCompartido = ({
             </div>
           )}
 
-          <table className="w-full text-left text-sm">
+          {/* Ancho mínimo: en pantallas angostas la tabla se desplaza de lado en vez de apretar
+              las columnas (antes el estado y el correo se partían en tres líneas). */}
+          <table className="w-full min-w-[920px] text-left text-sm">
             <thead>
               <tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-gray-500">
-                <th className="pb-3 pr-4 font-bold">Socio</th>
-                <th className="pb-3 pr-4 font-bold">Membresia</th>
-                <th className="pb-3 pr-4 font-bold">Sucursal</th>
-                <th className="pb-3 pr-4 font-bold">Vencimiento</th>
-                <th className="pb-3 font-bold">Estado</th>
-                <th className="pb-3 font-bold">Acciones</th>
+                <th className="pb-3 pr-6 font-bold">Socio</th>
+                <th className="pb-3 pr-6 font-bold">Membresía</th>
+                <th className="pb-3 pr-6 font-bold">Sucursal</th>
+                <th className="pb-3 pr-6 font-bold">Vencimiento</th>
+                <th className="pb-3 pr-6 font-bold">Estado</th>
+                <th className="pb-3 text-right font-bold">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {socios.map((socio) => (
-                <tr key={socio.id} className="hover:bg-white/[0.03]">
-                  <td className="py-3 pr-4">
-                    <div className="flex items-center gap-3">
-                      <Avatar
-                        fotoUrl={socio.fotoUrl}
-                        nombre={`${socio.nombres || ''} ${socio.apellidos || ''}`.trim()}
-                        email={socio.email}
-                        tamano={36}
-                        respaldo="SC"
-                      />
-                      <div>
-                        <p className="font-black text-white">{socio.nombres} {socio.apellidos}</p>
-                        <p className="text-[10px] text-gray-500">{socio.email || socio.telefono || 'Sin contacto'}</p>
-                        {socio.cedula && <p className="text-[10px] text-gray-600">Cédula {socio.cedula}</p>}
+              {socios.map((socio) => {
+                const nombre = nombreSocio(socio);
+                const contacto = socio.email || socio.telefono || 'Sin contacto';
+                return (
+                  <tr key={socio.id} className="align-middle hover:bg-white/[0.03]">
+                    <td className="py-4 pr-6">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Avatar
+                          fotoUrl={socio.fotoUrl}
+                          nombre={`${socio.nombres || ''} ${socio.apellidos || ''}`.trim()}
+                          email={socio.email}
+                          tamano={36}
+                          respaldo="SC"
+                        />
+                        <div className="min-w-0 max-w-[16rem]">
+                          <p className="truncate font-black text-white" title={nombre}>{nombre}</p>
+                          <p className="truncate text-xs text-gray-500" title={contacto}>{contacto}</p>
+                          {socio.cedula && <p className="truncate text-[11px] text-gray-600">Cédula {socio.cedula}</p>}
+                        </div>
                       </div>
-                    </div>
-                  </td>
-                  <td className="py-3 pr-4 text-gray-400">{socio.tipoMembresia}</td>
-                  <td className="py-3 pr-4 text-gray-400">{socio.sucursal || 'Sin sucursal'}</td>
-                  <td className="py-3 pr-4 text-gray-400">{socio.fechaVencimiento || 'N/A'}</td>
-                  <td className="py-3">
-                    <span className={`rounded-full border px-2 py-1 text-[10px] font-black uppercase ${claseEstadoAcceso(socio.estadoAcceso)}`}>
-                      {socio.estadoAcceso}
-                    </span>
-                  </td>
-                  <td className="py-3">
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSocioEditar(socio);
-                          setMensajeGestion(null);
-                        }}
-                        aria-label={`Editar datos de ${nombreSocio(socio)}`}
-                        className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-[10px] font-black uppercase text-gray-200 transition-all hover:bg-white hover:text-black"
-                      >
-                        <Pencil size={13} />
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => enviarEnlacePassword(socio)}
-                        className="inline-flex items-center gap-2 rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-[10px] font-black uppercase text-blue-300 transition-all hover:bg-blue-600 hover:text-white"
-                      >
-                        <Send size={13} />
-                        Enlace
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSocioPassword(socio);
-                          setPasswordTemporal('');
-                          setMensajeGestion(null);
-                        }}
-                        className="inline-flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[10px] font-black uppercase text-amber-300 transition-all hover:bg-amber-500 hover:text-black"
-                      >
-                        <KeyRound size={13} />
-                        Cambiar
-                      </button>
-                      {puedeDesbloquear && (
-                        <button
-                          type="button"
-                          onClick={() => desbloquearSocio(socio)}
-                          title="Quitar la espera por intentos fallidos de inicio de sesión"
-                          aria-label={`Desbloquear la cuenta de ${nombreSocio(socio)}`}
-                          className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-[10px] font-black uppercase text-emerald-300 transition-all hover:bg-emerald-600 hover:text-white"
-                        >
-                          <Unlock size={13} />
-                          Desbloquear
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="whitespace-nowrap py-4 pr-6 text-gray-400">{socio.tipoMembresia}</td>
+                    <td className="whitespace-nowrap py-4 pr-6 text-gray-400">{socio.sucursal || 'Sin sucursal'}</td>
+                    <td className="whitespace-nowrap py-4 pr-6 text-gray-400">{socio.fechaVencimiento || 'N/A'}</td>
+                    <td className="py-4 pr-6">
+                      <span className={`inline-block whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-black uppercase leading-none ${claseEstadoAcceso(socio.estadoAcceso)}`}>
+                        {socio.estadoAcceso}
+                      </span>
+                    </td>
+                    <td className="py-4">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <BotonAccion
+                          titulo="Editar datos"
+                          etiqueta={`Editar datos de ${nombre}`}
+                          icono={Pencil}
+                          clase="border-white/10 bg-white/5 text-gray-200 hover:bg-white hover:text-black"
+                          onClick={() => {
+                            setSocioEditar(socio);
+                            setMensajeGestion(null);
+                          }}
+                        />
+                        <BotonAccion
+                          titulo="Enviar enlace para restablecer la contraseña"
+                          etiqueta={`Enviar enlace de contraseña a ${nombre}`}
+                          icono={Send}
+                          clase="border-blue-500/20 bg-blue-500/10 text-blue-300 hover:bg-blue-600 hover:text-white"
+                          onClick={() => enviarEnlacePassword(socio)}
+                        />
+                        <BotonAccion
+                          titulo="Cambiar la contraseña"
+                          etiqueta={`Cambiar la contraseña de ${nombre}`}
+                          icono={KeyRound}
+                          clase="border-amber-500/20 bg-amber-500/10 text-amber-300 hover:bg-amber-500 hover:text-black"
+                          onClick={() => {
+                            setSocioPassword(socio);
+                            setPasswordTemporal('');
+                            setMensajeGestion(null);
+                          }}
+                        />
+                        {puedeDesbloquear && (
+                          <BotonAccion
+                            titulo="Desbloquear: quita la espera por intentos fallidos de inicio de sesión"
+                            etiqueta={`Desbloquear la cuenta de ${nombre}`}
+                            icono={Unlock}
+                            clase="border-emerald-500/20 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-600 hover:text-white"
+                            onClick={() => desbloquearSocio(socio)}
+                          />
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -522,6 +521,22 @@ const CampoRegistro = ({
       />
     </span>
   </label>
+);
+
+/**
+ * Acción de una fila: botón cuadrado solo con icono, para que las cuatro quepan en una línea.
+ * El texto va en el tooltip (title) y en aria-label para los lectores de pantalla.
+ */
+const BotonAccion = ({ titulo, etiqueta, icono: Icono, clase, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    title={titulo}
+    aria-label={etiqueta}
+    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${clase}`}
+  >
+    <Icono size={15} aria-hidden="true" />
+  </button>
 );
 
 export default RegistroSocioCompartido;

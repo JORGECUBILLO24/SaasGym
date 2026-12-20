@@ -1518,7 +1518,8 @@ input,select,textarea{
 }
 @container workspace (min-width: 68rem) {
   .workspace-grid--split-wide { grid-template-columns: minmax(0, 1.8fr) minmax(20rem, 1fr); }
-  .workspace-page.workspace-registration-layout { grid-template-columns: minmax(0, 1.1fr) minmax(25rem, 1fr); }
+  /* Registrar socio: el formulario y la lista van uno debajo del otro. La lista tiene seis
+     columnas y acciones; al lado del formulario le quedaba ~40 % del ancho y se apretaba. */
 }
 @container workspace (min-width: 76rem) {
   .workspace-grid--sidebar-main { grid-template-columns: minmax(14rem, 17rem) minmax(0, 1fr); }

@@ -38,6 +38,8 @@ import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
@@ -242,6 +244,8 @@ fun PantallaUsuario(
 ) {
     var seccionActual by rememberSaveable { mutableStateOf(0) }
     var subPantalla by rememberSaveable { mutableStateOf("") }
+    // Día que se abre en Comidas cuando se llega desde el archivo de Progreso.
+    var fechaComidas by rememberSaveable { mutableStateOf<String?>(null) }
     var rutinaSeleccionada by rememberSaveable { mutableStateOf(0) }
 
     val rutinas = remember { mutableStateListOf<RutinaSocio>() }
@@ -502,11 +506,22 @@ fun PantallaUsuario(
                             },
                             onVolver = { subPantalla = "" }
                         )
-                    subPantalla == "progreso" -> ProgresoUsuario(
+                    subPantalla == "progreso" -> ProgresoSocio(
                         progreso = progreso,
                         socioId = socioId,
-                        onActualizado = { progreso = it },
+                        onAbrirDia = { dia -> fechaComidas = dia; subPantalla = "comidas" },
+                        onIrAObjetivo = { subPantalla = "objetivo" },
                         onVolver = { subPantalla = "" }
+                    )
+                    subPantalla == "comidas" -> ComidasUsuario(
+                        onVolver = { subPantalla = if (fechaComidas != null) "progreso" else ""; fechaComidas = null },
+                        onIrAObjetivo = { subPantalla = "objetivo" },
+                        fechaInicial = fechaComidas
+                    )
+                    subPantalla == "objetivo" -> ObjetivoFisicoUsuario(
+                        onVolver = { subPantalla = "" },
+                        // El objetivo también registra el peso: se recarga para el "Peso reciente".
+                        onRegistrado = { refreshKey++ }
                     )
                     subPantalla == "productos" -> ProductosUsuario(
                         productos = productos,
@@ -545,7 +560,9 @@ fun PantallaUsuario(
                             onRutina = { if (rutinas.isNotEmpty()) subPantalla = "rutina_detalle" else seccionActual = 1 },
                             onProgreso = { subPantalla = "progreso" },
                             onPago = { seccionActual = 2; subPantalla = "" },
-                            onProductos = { subPantalla = "productos" }
+                            onProductos = { subPantalla = "productos" },
+                            onComidas = { subPantalla = "comidas" },
+                            onObjetivo = { subPantalla = "objetivo" }
                         )
                         1 -> TabRutinas(
                             rutinas = rutinas,
@@ -652,7 +669,9 @@ private fun TabInicio(
     onRutina: () -> Unit,
     onProgreso: () -> Unit,
     onPago: () -> Unit,
-    onProductos: () -> Unit
+    onProductos: () -> Unit,
+    onComidas: () -> Unit,
+    onObjetivo: () -> Unit
 ) {
     val nombreCorto = nombre.trim().substringBefore(" ").ifBlank { "Socio" }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -694,6 +713,10 @@ private fun TabInicio(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AccionRapida("Pagos", Icons.Rounded.Payments, Modifier.weight(1f), onPago)
             AccionRapida("Tienda", Icons.Rounded.ShoppingCart, Modifier.weight(1f), onProductos)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AccionRapida("Comidas", Icons.Rounded.Restaurant, Modifier.weight(1f), onComidas)
+            AccionRapida("Mi objetivo", Icons.Rounded.Flag, Modifier.weight(1f), onObjetivo)
         }
         ResumenMembresia(dashboard?.tipoMembresia.apiValor(), fechaMovil(dashboard?.fechaVencimiento), dashboard?.nombreEntrenador.apiValor(), onMembresia)
     }
@@ -1118,173 +1141,6 @@ private fun DetalleRutinaUsuario(
 }
 
 
-@Composable
-private fun ProgresoUsuario(
-    progreso: List<ControlBiometricoResponse>,
-    socioId: String,
-    onActualizado: (List<ControlBiometricoResponse>) -> Unit,
-    onVolver: () -> Unit
-) {
-    val scope = rememberCoroutineScope()
-    var peso by remember { mutableStateOf("") }
-    var notas by remember { mutableStateOf("") }
-    var guardando by remember { mutableStateOf(false) }
-    var mensaje by remember { mutableStateOf<String?>(null) }
-    var registroExitoso by remember { mutableStateOf(false) }
-
-    fun registrar() {
-        val pesoNum = peso.trim().replace(',', '.').toDoubleOrNull()
-        if (pesoNum == null || pesoNum < 20 || pesoNum > 400) {
-            registroExitoso = false
-            mensaje = "Ingresa un peso válido en kg (entre 20 y 400)."
-            return
-        }
-        if (guardando) return
-        guardando = true
-        mensaje = null
-        registroExitoso = false
-        scope.launch {
-            try {
-                val respuesta = RetrofitClient.apiService.registrarProgreso(
-                    RegistroProgresoRequest(idSocio = socioId, pesoKg = pesoNum, medidasNotas = notas.trim().ifBlank { null })
-                )
-                if (!respuesta.isSuccessful || respuesta.body() == null) {
-                    mensaje = mensajeDeError(respuesta.errorBody()?.string())
-                        ?: "No se pudo registrar el progreso (${respuesta.code()})."
-                    return@launch
-                }
-                peso = ""
-                notas = ""
-                registroExitoso = true
-                mensaje = "Progreso registrado"
-                // La medición ya quedó guardada: si la recarga falla se agrega la respuesta a mano.
-                val nuevo = respuesta.body()!!
-                val recarga = runCatching { RetrofitClient.apiService.obtenerProgresoSocio(socioId) }.getOrNull()
-                onActualizado(recarga?.body()?.takeIf { recarga.isSuccessful } ?: (progreso + nuevo))
-            } catch (e: Exception) {
-                mensaje = motivoFallo(null)
-            } finally {
-                guardando = false
-            }
-        }
-    }
-
-    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
-        BotonVolver(onVolver)
-        Spacer(Modifier.height(16.dp))
-        SeccionHeader("Progreso", "Registra y sigue tu peso")
-        Spacer(Modifier.height(16.dp))
-
-        // Formulario para que el socio registre su propio progreso
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = Superficie,
-            border = BorderStroke(1.dp, BordeSutil)
-        ) {
-            Column(Modifier.padding(18.dp)) {
-                Text("Registrar medición", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = peso,
-                    onValueChange = { peso = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6) },
-                    label = { Text("Peso (kg)") },
-                    singleLine = true,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary, unfocusedBorderColor = BordeSutil,
-                        focusedLabelColor = MaterialTheme.colorScheme.primary, unfocusedLabelColor = GrisTexto,
-                        cursorColor = MaterialTheme.colorScheme.primary
-                    )
-                )
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = notas,
-                    onValueChange = { notas = it },
-                    label = { Text("Notas / medidas (opcional)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    maxLines = 3,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary, unfocusedBorderColor = BordeSutil,
-                        focusedLabelColor = MaterialTheme.colorScheme.primary, unfocusedLabelColor = GrisTexto,
-                        cursorColor = MaterialTheme.colorScheme.primary
-                    )
-                )
-                mensaje?.let {
-                    Spacer(Modifier.height(10.dp))
-                    Text(it, color = if (registroExitoso) VerdeEstado else MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = { registrar() },
-                    enabled = !guardando,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    if (guardando) {
-                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(10.dp))
-                    }
-                    Text(if (guardando) "Guardando" else "Registrar progreso", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        if (progreso.isEmpty()) {
-            EstadoVacio("Sin mediciones", "Registra tu primer peso arriba para empezar a ver tu progreso.")
-        } else {
-            val ordenado = progreso.sortedByDescending { it.fechaRegistro ?: "" }
-            val ultimo = ordenado.first()
-            val primero = ordenado.last()
-            val delta = if (ultimo.pesoKg != null && primero.pesoKg != null) ultimo.pesoKg - primero.pesoKg else null
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Superficie)
-                    .padding(20.dp)
-            ) {
-                Column {
-                    Text("Peso actual", color = GrisTexto, fontSize = 12.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text(ultimo.pesoKg.apiValor("kg"), color = Color.White, fontSize = 36.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
-                    if (delta != null) {
-                        val signo = if (delta > 0) "+" else ""
-                        Text(
-                            "$signo${"%.1f".format(delta)} kg desde tu primera medición",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    Text("${progreso.size} mediciones registradas", color = GrisTexto, fontSize = 12.sp)
-                }
-            }
-
-            Spacer(Modifier.height(24.dp))
-            Text("Historial", color = GrisTexto, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(10.dp))
-
-            ordenado.forEach { registro ->
-                val notas = registro.medidasNotas?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
-                FilaDato(
-                    titulo = fechaMovil(registro.fechaRegistro),
-                    valor = registro.pesoKg.apiValor(" kg") + notas
-                )
-            }
-        }
-    }
-}
 
 // ─── Renovar / pagar membresia (socio desde la app) ─────────────────────────
 // El pago desde la app es solo por transferencia: el socio elige el plan y la cuenta del

@@ -56,7 +56,9 @@ class AvisosScreenInstrumentedTest {
         composeRule.onNodeWithText("Rutina").assertIsDisplayed()
         composeRule.onNodeWithText("Nueva rutina").assertIsDisplayed()
         composeRule.onNodeWithText("Tu entrenador agregó una rutina.").assertIsDisplayed()
-        composeRule.onNodeWithText("2026-12-03 23:33").assertIsDisplayed()
+        // La fecha va en el cuadro del día y cada aviso muestra solo su hora.
+        composeRule.onNodeWithText("Jueves 3 de diciembre", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("11:33 p. m.").assertIsDisplayed()
         composeRule.onNodeWithText("Nuevo").assertIsDisplayed()
         composeRule.onNodeWithText("Nueva rutina").performClick()
         composeRule.runOnIdle { assertTrue(avisoAbierto) }

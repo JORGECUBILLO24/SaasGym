@@ -125,6 +125,10 @@ fun PantallaEntrenador(
     var seccion     by rememberSaveable { mutableIntStateOf(0) }
     var subPantalla by rememberSaveable { mutableStateOf("") }
     var rutinaSeleccionada by remember { mutableStateOf<RutinaResumenResponse?>(null) }
+    // Rutina nueva desde la ficha del socio: ya va con el socio y su objetivo físico.
+    var socioParaRutina by rememberSaveable { mutableStateOf<String?>(null) }
+    var objetivoParaRutina by rememberSaveable { mutableStateOf<String?>(null) }
+    var generoParaRutina by rememberSaveable { mutableStateOf<String?>(null) }
 
     var dash      by remember { mutableStateOf<EntrenadorDashboardResponse?>(null) }
     var clientes  by remember { mutableStateOf<List<EntrenadorClienteResponse>>(emptyList()) }
@@ -202,8 +206,11 @@ fun PantallaEntrenador(
             clientes   = clientes,
             ejercicios = ejercicios,
             ap         = ap,
-            onVolver   = { subPantalla = if (subPantalla == "editar_rutina") "detalle_rutina" else "" },
-            onGuardado = { subPantalla = ""; recargar() }
+            socioInicial = if (subPantalla == "crear_rutina") socioParaRutina else null,
+            objetivoInicial = if (subPantalla == "crear_rutina") objetivoParaRutina else null,
+            generoInicial = if (subPantalla == "crear_rutina") generoParaRutina else null,
+            onVolver   = { socioParaRutina = null; objetivoParaRutina = null; generoParaRutina = null; subPantalla = if (subPantalla == "editar_rutina") "detalle_rutina" else "" },
+            onGuardado = { socioParaRutina = null; objetivoParaRutina = null; generoParaRutina = null; subPantalla = ""; recargar() }
         )
         return
     }
@@ -259,7 +266,12 @@ fun PantallaEntrenador(
                                 onIrA = { seccion = it },
                                 onAbrirRutina = ::abrirRutina
                             )
-                            1 -> TabClientes(clientes, ap)
+                            1 -> TabClientes(clientes, ap) { socioId, o ->
+                                socioParaRutina = socioId
+                                objetivoParaRutina = textoObjetivoRutina(o)
+                                generoParaRutina = if (o.sexo == "FEMENINO") "Mujeres" else if (o.sexo == "MASCULINO") "Hombres" else null
+                                subPantalla = "crear_rutina"
+                            }
                             2 -> TabVenderEntrenador(appConfig, ap.accent)
                             3 -> TabRutinas(rutinas, { subPantalla = "crear_rutina" }, ::abrirRutina)
                             4 -> TabPerfil(perfil, appConfig, ap, { confirmarSalida = true }, ::recargar)
@@ -389,7 +401,7 @@ private fun TabInicio(
 //  TAB CLIENTES
 // ═══════════════════════════════════════════════════════════════════════════
 @Composable
-private fun TabClientes(clientes: List<EntrenadorClienteResponse>, ap: EntAp) {
+private fun TabClientes(clientes: List<EntrenadorClienteResponse>, ap: EntAp, onCrearRutina: (String, ObjetivoFisicoResponse) -> Unit) {
     var elegido by remember { mutableStateOf<EntrenadorClienteResponse?>(null) }
     var consulta by rememberSaveable { mutableStateOf("") }
     val terminos = terminosBusqueda(consulta)
@@ -427,12 +439,23 @@ private fun TabClientes(clientes: List<EntrenadorClienteResponse>, ap: EntAp) {
             }
         }
     }
-    elegido?.let { socio -> DetalleSocioEntrenador(socio, ap) { elegido = null } }
+    elegido?.let { socio ->
+        DetalleSocioEntrenador(socio, ap, onCerrar = { elegido = null }, onCrearRutina = { id, objetivo ->
+            elegido = null
+            onCrearRutina(id, objetivo)
+        })
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DetalleSocioEntrenador(socio: EntrenadorClienteResponse, ap: EntAp, onCerrar: () -> Unit) {
+private fun DetalleSocioEntrenador(
+    socio: EntrenadorClienteResponse,
+    ap: EntAp,
+    onCerrar: () -> Unit,
+    onCrearRutina: (String, ObjetivoFisicoResponse) -> Unit
+) {
+    var objetivoFisico by remember(socio.id) { mutableStateOf<ObjetivoSocioEntrenadorResponse?>(null) }
     var rutinas by remember(socio.id) { mutableStateOf<List<RutinaResumenResponse>>(emptyList()) }
     var asistencias by remember(socio.id) { mutableStateOf<List<AsistenciaHistorialResponse>>(emptyList()) }
     var error by remember(socio.id) { mutableStateOf<String?>(null) }
@@ -447,6 +470,8 @@ private fun DetalleSocioEntrenador(socio: EntrenadorClienteResponse, ap: EntAp, 
             } else {
                 val r = RetrofitClient.apiService.obtenerRutinasSocio(id)
                 val a = RetrofitClient.apiService.obtenerAsistenciasSocio(id)
+                // El objetivo es opcional: si falla, la ficha sigue mostrando rutinas y asistencia.
+                objetivoFisico = runCatching { RetrofitClient.apiService.objetivoFisicoDeSocio(id).body() }.getOrNull()
                 val cuerpoRutinas = r.body()
                 val cuerpoAsistencias = a.body()
                 when {
@@ -491,6 +516,8 @@ private fun DetalleSocioEntrenador(socio: EntrenadorClienteResponse, ap: EntAp, 
                     TextButton(onClick = { intento++ }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reintentar", color = ap.accent) }
                 }
                 else -> {
+                    ObjetivoFisicoEntrenador(objetivoFisico, ap) { objetivo -> socio.id?.let { onCrearRutina(it, objetivo) } }
+                    Spacer(Modifier.height(18.dp))
                     EntL("RUTINAS")
                     Spacer(Modifier.height(6.dp))
                     if (rutinas.isEmpty()) Text("Aún no tiene rutinas asignadas.", color = ENT_GRIS, fontSize = 13.sp)
@@ -513,6 +540,86 @@ private fun DetalleSocioEntrenador(socio: EntrenadorClienteResponse, ap: EntAp, 
             }
             Spacer(Modifier.height(32.dp))
         }
+    }
+}
+
+/** Texto que se copia al campo "objetivo" de la rutina: lo que el entrenador necesita a la vista. */
+/** Tipo de rutina que corresponde al objetivo del socio (el entrenador puede cambiarlo). */
+internal fun tipoParaObjetivo(textoObjetivo: String?): String = when {
+    textoObjetivo == null -> "Hipertrofia"
+    textoObjetivo.startsWith(nombreObjetivo("BAJAR_PESO")) -> "Definición"
+    textoObjetivo.startsWith(nombreObjetivo("CUERPO_ATLETICO")) -> "Resistencia"
+    else -> "Hipertrofia"
+}
+
+internal fun textoObjetivoRutina(o: ObjetivoFisicoResponse): String = listOfNotNull(
+    nombreObjetivo(o.objetivo),
+    o.grasaCorporalPct?.let { "grasa ${numeroCorto(it)} %" },
+    o.caloriasObjetivoKcal?.let { "$it kcal/día" }
+).joinToString(" · ")
+
+/**
+ * Objetivo físico del socio: los datos y lo que la IA vio en la foto (la foto nunca llega
+ * aquí). Desde aquí el entrenador crea la rutina con base en ese objetivo.
+ */
+@Composable
+private fun ObjetivoFisicoEntrenador(datos: ObjetivoSocioEntrenadorResponse?, ap: EntAp, onCrearRutina: (ObjetivoFisicoResponse) -> Unit) {
+    EntL("OBJETIVO FÍSICO")
+    Spacer(Modifier.height(6.dp))
+    val o = datos?.objetivo
+    if (o == null) {
+        Text("Todavía no registra su objetivo en la app.", color = ENT_GRIS, fontSize = 13.sp)
+        return
+    }
+    val asignada = datos.rutinaAsignada == true
+    Surface(shape = RoundedCornerShape(14.dp), color = ENT_BG, border = BorderStroke(1.dp, if (asignada) ENT_BORDE else ap.accent.copy(alpha = .5f))) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(nombreObjetivo(o.objetivo), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Registrado ${fechaHoraLegible(o.fecha) ?: ""}", color = ENT_GRIS, fontSize = 11.sp)
+                }
+                Surface(shape = RoundedCornerShape(50), color = (if (asignada) Color(0xFF22C55E) else Color(0xFFF5A524)).copy(alpha = .15f)) {
+                    Text(if (asignada) "Rutina asignada" else "Pendiente de rutina", color = if (asignada) Color(0xFF22C55E) else Color(0xFFF5A524),
+                        fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                DatoObjetivo("Peso", "${numeroCorto(o.pesoKg)} kg")
+                DatoObjetivo("Altura", "${numeroCorto(o.alturaCm)} cm")
+                DatoObjetivo("IMC", numeroCorto(o.imc))
+                DatoObjetivo("Grasa", "${numeroCorto(o.grasaCorporalPct)} %")
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                DatoObjetivo("Brazo", o.brazoCm?.let { "${numeroCorto(it)} cm" } ?: "—")
+                DatoObjetivo("Cintura", o.cinturaCm?.let { "${numeroCorto(it)} cm" } ?: "—")
+                DatoObjetivo("Masa magra", "${numeroCorto(o.masaMagraKg)} kg")
+                DatoObjetivo("Meta", "${o.caloriasObjetivoKcal ?: "—"} kcal")
+            }
+            Text("${o.sexo?.let { if (it == "FEMENINO") "Mujer" else "Hombre" } ?: ""}, ${o.edad ?: "—"} años · " +
+                "${ACTIVIDADES.firstOrNull { it.first == o.actividad }?.second ?: ""} · ${o.categoriaImc ?: ""} · grasa ${textoMetodoGrasa(o.metodoGrasa).replace("tu ", "su ")}",
+                color = ENT_GRIS, fontSize = 12.sp)
+            o.analisisFoto?.let { a ->
+                a.observaciones?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color.White, fontSize = 13.sp) }
+                a.zonasPrioritarias.orEmpty().takeIf { it.isNotEmpty() }?.let {
+                    Text("Priorizar: " + it.joinToString(", "), color = ap.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Button(
+                onClick = { onCrearRutina(o) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ap.accent),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text(if (asignada) "Crear otra rutina para este objetivo" else "Crear rutina para este objetivo", color = Color.White, fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+@Composable
+private fun DatoObjetivo(nombre: String, valor: String) {
+    Column {
+        Text(valor, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(nombre, color = ENT_GRIS, fontSize = 11.sp)
     }
 }
 
@@ -820,17 +927,20 @@ private fun PantallaCrearRutina(
     clientes:   List<EntrenadorClienteResponse>,
     ejercicios: androidx.compose.runtime.snapshots.SnapshotStateList<EjercicioCatalogoResponse>,
     ap:         EntAp,
+    socioInicial: String? = null,
+    objetivoInicial: String? = null,
+    generoInicial: String? = null,
     onVolver:   () -> Unit,
     onGuardado: () -> Unit
 ) {
     val ctx = LocalContext.current
 
     var esGlobal   by remember { mutableStateOf(rutinaInicial?.esGlobal == true) }
-    var clienteId  by remember { mutableStateOf(rutinaInicial?.socioId.orEmpty()) }
-    var nombre     by remember { mutableStateOf(rutinaInicial?.nombre.orEmpty()) }
-    var tipo       by remember { mutableStateOf(rutinaInicial?.tipoRutina ?: TIPOS_RUTINA[0]) }
-    var genero     by remember { mutableStateOf(rutinaInicial?.generoObjetivo ?: GENEROS[2]) }
-    var objetivo   by remember { mutableStateOf(rutinaInicial?.objetivo.orEmpty()) }
+    var clienteId  by remember { mutableStateOf(rutinaInicial?.socioId ?: socioInicial.orEmpty()) }
+    var nombre     by remember { mutableStateOf(rutinaInicial?.nombre ?: objetivoInicial?.substringBefore(" ·")?.let { "Plan: $it" }.orEmpty()) }
+    var tipo       by remember { mutableStateOf(rutinaInicial?.tipoRutina ?: tipoParaObjetivo(objetivoInicial)) }
+    var genero     by remember { mutableStateOf(rutinaInicial?.generoObjetivo ?: generoInicial ?: GENEROS[2]) }
+    var objetivo   by remember { mutableStateOf(rutinaInicial?.objetivo ?: objetivoInicial.orEmpty()) }
     var notasRut   by remember { mutableStateOf(rutinaInicial?.notas.orEmpty()) }
     var fInicio    by remember { mutableStateOf(rutinaInicial?.fechaInicio ?: calToIso(calHoy())) }
     var fFin       by remember { mutableStateOf(rutinaInicial?.fechaFin ?: calMas(28)) }
