@@ -46,13 +46,34 @@ class ProgresoArchivoTest {
     }
 
     @Test
-    fun laRachaSeActualizaConLaAsistencia() {
+    fun laRachaSeGanaConUnaSemanaYSePierdeConTresFaltasEnElMes() {
         val visitas = diasConAsistencia(entradas)
-        assertEquals(2, rachaAsistencia(visitas, hoy))           // vie 18 y sáb 19 (el jue 17 fue rechazado)
-        assertEquals(2, rachaAsistencia(visitas, "2026-12-20"))  // domingo aún sin entrar: cuenta hasta ayer
-        assertEquals(0, rachaAsistencia(visitas, "2026-12-21"))  // ayer no fue: se apagó
-        // Al registrar la entrada de hoy, la racha sube.
-        assertEquals(3, rachaAsistencia(visitas + "2026-12-20", "2026-12-20"))
+        // Fue el 9 y faltó el 10, 11 y 12: se cortó. Desde el 16 lleva 3 días (el 17 fue rechazado), sin ganarla aún.
+        assertEquals(0, rachaAsistencia(visitas, hoy))
+        val semana = (1..7).map { "2026-12-%02d".format(it) }.toSet()
+        assertEquals(7, rachaAsistencia(semana, "2026-12-07"))   // 7 días de ir: se gana
+        assertEquals(0, rachaAsistencia(semana - "2026-12-07", "2026-12-07"))  // hoy aún no va: lleva 6
+        assertEquals(7, rachaAsistencia(semana, "2026-12-10"))   // dos faltas (8 y 9): la conserva
+        assertEquals(0, rachaAsistencia(semana, "2026-12-11"))   // tercera falta del mes (10): la pierde
+        // Las faltas vuelven a cero al empezar el mes: 2 en noviembre y 2 en diciembre no la cortan.
+        val cambioDeMes = setOf("2026-11-24", "2026-11-25", "2026-11-26", "2026-11-28", "2026-11-30", "2026-12-03", "2026-12-04")
+        assertEquals(7, rachaAsistencia(cambioDeMes, "2026-12-04"))
+    }
+
+    @Test
+    fun elMensajeDeLaRachaHablaDeFaltasNoDeDiasSeguidos() {
+        assertEquals("Te faltan 3 días de ir para encender tu llama.", mensajeRacha(0, false, 0, 3, 3))
+        assertEquals("Ve una semana al gym para encender tu llama.", mensajeRacha(0, false, null, null, null))
+        assertEquals("Si hoy no vienes, cuenta como falta.", mensajeRacha(9, false, 0, 3, 0))
+        assertEquals("Si hoy no vienes, pierdes tu racha a fin de día.", mensajeRacha(9, false, 2, 3, 0))
+        assertEquals("Hoy ya entrenaste. ¡Sigue así!", mensajeRacha(9, true, 2, 3, 0))
+    }
+
+    @Test
+    fun elPrecioConDescuentoRedondeaComoLaApi() {
+        assertEquals(1035.0, com.saasgym.app.network.precioConDescuento(1150.0, 10)!!, 0.001)
+        assertEquals(283.33, com.saasgym.app.network.precioConDescuento(333.33, 15)!!, 0.001)
+        assertEquals(1150.0, com.saasgym.app.network.precioConDescuento(1150.0, null)!!, 0.001)
     }
 
     @Test

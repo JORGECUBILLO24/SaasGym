@@ -119,15 +119,38 @@ internal fun diasConAsistencia(asistencias: List<AsistenciaHistorialResponse>): 
     asistencias.filter { it.estado == null || it.estado.equals("Permitido", ignoreCase = true) }
         .mapNotNull { diaDe(it.fechaHora) }.toSet()
 
-/** Días seguidos yendo al gimnasio, contando hasta hoy (o hasta ayer si hoy aún no ha ido). */
+/** Faltas que tolera la racha en un mes y días de ir para ganarla: las mismas reglas que la API. */
+internal const val FALTAS_PERMITIDAS_MES = 3
+internal const val DIAS_PARA_ENCENDER = 7
+
+/**
+ * Racha como la calcula la API, para cuando no responde: cuenta los días que fue desde que
+ * empezó, se gana con una semana de ir y se pierde con la tercera falta dentro del mismo mes.
+ * Las faltas vuelven a cero al empezar el mes; hoy no es falta hasta que termina.
+ */
 internal fun rachaAsistencia(dias: Set<String>, hoy: String): Int {
-    var dia = if (hoy in dias) hoy else sumarDias(hoy, -1)
-    var racha = 0
-    while (dia in dias) {
-        racha++
-        dia = sumarDias(dia, -1)
+    val primero = dias.filter { it <= hoy }.minOrNull() ?: return 0
+    var asistidos = 0
+    var faltas = 0
+    var mes = primero.take(7)
+    var dia = primero
+    while (dia <= hoy) {
+        if (dia.take(7) != mes) {
+            mes = dia.take(7)
+            faltas = 0
+        }
+        if (dia in dias) {
+            asistidos++
+        } else if (dia != hoy && asistidos > 0) {
+            faltas++
+            if (faltas >= FALTAS_PERMITIDAS_MES) {
+                asistidos = 0
+                faltas = 0
+            }
+        }
+        dia = sumarDias(dia, 1)
     }
-    return racha
+    return if (asistidos >= DIAS_PARA_ENCENDER) asistidos else 0
 }
 
 /** Visitas por semana que pide su nivel de actividad (lo que eligió en Mi objetivo). */
@@ -249,7 +272,10 @@ internal fun ProgresoSocio(
 
         val racha = miRacha?.racha ?: rachaAsistencia(asistencia, hoy)
         val fueHoy = miRacha?.fueHoy ?: (hoy in asistencia)
-        Entrada(0) { RachaDestacada(racha, fueHoy, miRacha?.mejorRacha) }
+        Entrada(0) {
+            RachaDestacada(racha, fueHoy, miRacha?.mejorRacha, miRacha?.faltasMes,
+                miRacha?.faltasPermitidasMes, miRacha?.diasParaEncender)
+        }
         miRacha?.recompensas?.takeIf { it.isNotEmpty() }?.let { lista -> Entrada(1) { RecompensasRacha(racha, lista, miRacha?.siguiente) } }
         Entrada(2) { CalendarioAsistencia(asistencia, hoy, meta, semanas.firstOrNull()?.visitas ?: 0, racha) }
         Entrada(3) { AntesYAhora(ordenados, onIrAObjetivo) }

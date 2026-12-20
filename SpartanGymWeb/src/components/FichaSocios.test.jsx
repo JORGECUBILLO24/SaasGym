@@ -81,6 +81,20 @@ describe('HU-07: ficha del socio', () => {
     expect(within(ficha).getByText('Rechazada: Sin membresia')).toBeInTheDocument();
   });
 
+  it('mientras gana la racha dice cuántos días le faltan', async () => {
+    mocks.ficha.mockResolvedValue({
+      socio: SOCIOS[0], membresia: null, ultimasAsistencias: [],
+      racha: { racha: 0, fueHoy: true, mejorRacha: 0, nivel: 'APAGADA', alcanzadas: [], siguiente: null, faltasMes: 0, faltasPermitidasMes: 3, diasParaEncender: 3 },
+    });
+    render(<FichaSocios />);
+    await vi.waitFor(() => expect(mocks.listar).toHaveBeenCalled());
+
+    buscar('ana');
+    fireEvent.click(await screen.findByRole('button', { name: /Ana López/ }));
+    const racha = await screen.findByRole('article', { name: 'Racha de asistencia' });
+    expect(within(racha).getByText('Le faltan 3 días de asistencia para ganar la racha.')).toBeInTheDocument();
+  });
+
   it('sin resultados muestra un mensaje (CA3)', async () => {
     render(<FichaSocios />);
     await vi.waitFor(() => expect(mocks.listar).toHaveBeenCalled());

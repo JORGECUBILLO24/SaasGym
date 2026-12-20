@@ -94,6 +94,9 @@ const TransferenciasPendientes = ({ onAprobada }) => {
             <div className="min-w-0 space-y-0.5">
               <p className="text-sm font-bold text-white">{solicitud.socio} <span className="font-normal text-gray-400">· {solicitud.tipoMembresia}</span></p>
               <p className="text-xs text-gray-300">{monto(solicitud)} a {solicitud.banco} {solicitud.tipoCuenta} {solicitud.moneda} <span className="font-mono">{solicitud.numeroCuenta}</span></p>
+              {solicitud.descuentoPorcentaje != null && (
+                <p className="text-xs font-semibold text-green-400">Incluye su descuento por racha de {solicitud.descuentoPorcentaje} %</p>
+              )}
               <p className="text-xs text-gray-400">Referencia <span className="font-mono font-semibold text-white">{solicitud.referencia}</span> · {formatearFecha(solicitud.fechaCreacion)}{solicitud.sucursal ? ` · ${solicitud.sucursal}` : ''}</p>
               {solicitud.comprobanteUrl && (
                 <button type="button" onClick={() => setComprobante(solicitud.comprobanteUrl)} className="text-xs font-semibold text-red-500 underline">Ver comprobante</button>

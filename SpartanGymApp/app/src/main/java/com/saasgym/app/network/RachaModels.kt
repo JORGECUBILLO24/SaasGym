@@ -26,5 +26,20 @@ data class MiRachaResponse(
     /** APAGADA, ENCENDIDA, EPICA o LEGENDARIA */
     val nivel: String? = null,
     val recompensas: List<RecompensaSocioResponse>? = null,
-    val siguiente: RecompensaSocioResponse? = null
+    val siguiente: RecompensaSocioResponse? = null,
+    /** Días sin ir este mes desde que empezó la racha; con faltasPermitidasMes se pierde. */
+    val faltasMes: Int? = null,
+    val faltasPermitidasMes: Int? = null,
+    /** Días de asistencia que faltan para ganar la racha (se gana con una semana de ir). */
+    val diasParaEncender: Int? = null,
+    /** El mayor descuento ganado: se aplica al renovar, en recepción o por transferencia. */
+    val descuentoVigente: RecompensaRachaResponse? = null
 )
+
+/** Precio con el descuento por racha, redondeado a centavos como lo cobra la API. */
+fun precioConDescuento(precio: Double?, porcentaje: Int?): Double? {
+    if (precio == null) return null
+    if (porcentaje == null || porcentaje <= 0) return precio
+    val descuento = Math.round(precio * porcentaje) / 100.0
+    return Math.round((precio - descuento) * 100) / 100.0
+}

@@ -110,13 +110,37 @@ internal fun diasParaSiguienteNivel(racha: Int): Int? = when {
     else -> null
 }
 
+/**
+ * Lo que la tarjeta dice debajo de la racha. La racha se gana con una semana de ir y se pierde
+ * con la tercera falta del mes, así que un día sin ir no la apaga: solo suma una falta.
+ */
+internal fun mensajeRacha(racha: Int, fueHoy: Boolean, faltasMes: Int?, faltasPermitidas: Int?, diasParaEncender: Int?): String {
+    val restantes = if (faltasPermitidas != null) faltasPermitidas - (faltasMes ?: 0) else null
+    return when {
+        racha == 0 && diasParaEncender != null && diasParaEncender in 1..6 ->
+            if (diasParaEncender == 1) "Te falta 1 día de ir para encender tu llama."
+            else "Te faltan $diasParaEncender días de ir para encender tu llama."
+        racha == 0 -> "Ve una semana al gym para encender tu llama."
+        fueHoy -> "Hoy ya entrenaste. ¡Sigue así!"
+        restantes == 1 -> "Si hoy no vienes, pierdes tu racha a fin de día."
+        else -> "Si hoy no vienes, cuenta como falta."
+    }
+}
+
 /** Justo hoy subió de nivel (cumplió 15 o 30 y ya entró): se celebra. */
 internal fun subioDeNivelHoy(racha: Int, fueHoy: Boolean): Boolean = fueHoy && (racha == 15 || racha == 30)
 
 // ─── Tarjeta principal ──────────────────────────────────────────────────────
 
 @Composable
-internal fun RachaDestacada(racha: Int, fueHoy: Boolean, mejorRacha: Int?) {
+internal fun RachaDestacada(
+    racha: Int,
+    fueHoy: Boolean,
+    mejorRacha: Int?,
+    faltasMes: Int? = null,
+    faltasPermitidas: Int? = null,
+    diasParaEncender: Int? = null
+) {
     val nivel = nivelDeRacha(racha)
     val acento = if (nivel == NivelLlama.APAGADA) PaletaMovil.TextoSecundario else nivel.brillo
     Surface(shape = RoundedCornerShape(22.dp), color = Color.Transparent, border = BorderStroke(1.dp, acento.copy(alpha = 0.35f))) {
@@ -146,13 +170,13 @@ internal fun RachaDestacada(racha: Int, fueHoy: Boolean, mejorRacha: Int?) {
                 }
             }
             Text(
-                when {
-                    racha == 0 -> "Ve al gym para encender tu llama."
-                    fueHoy -> "Hoy ya entrenaste. ¡Sigue así!"
-                    else -> "Entra hoy para no perder tu racha."
-                },
+                mensajeRacha(racha, fueHoy, faltasMes, faltasPermitidas, diasParaEncender),
                 color = if (fueHoy) PaletaMovil.Verde else PaletaMovil.TextoSuave, fontSize = 14.sp, fontWeight = FontWeight.Bold
             )
+            if (racha > 0 && faltasPermitidas != null && faltasPermitidas > 0) {
+                Text("Faltas este mes: ${faltasMes ?: 0} de $faltasPermitidas",
+                    color = PaletaMovil.TextoSecundario, fontSize = 12.sp)
+            }
             diasParaSiguienteNivel(racha)?.let { faltan ->
                 val siguiente = nivelDeRacha(racha + faltan)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

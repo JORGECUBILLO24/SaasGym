@@ -61,6 +61,7 @@ public class TransferenciaService {
     private final PagoService pagoService;
     private final NotificacionService notificacionService;
     private final AlcanceSucursal alcanceSucursal;
+    private final RachaService rachaService;
 
     @Transactional
     public SolicitudPagoResponse solicitar(String emailSocio, SolicitudTransferenciaRequest request) {
@@ -99,7 +100,16 @@ public class TransferenciaService {
         solicitud.setSocio(socio);
         solicitud.setTipoMembresia(tipo);
         solicitud.setCuentaBancaria(cuenta);
-        solicitud.setMonto(tipo.getPrecio());
+        // El socio transfiere el precio con su descuento por racha, el mismo que le muestra la app.
+        PagoService.DescuentoRacha descuento = rachaService.descuentoVigente(socio.getUsuarioId())
+                .map(r -> PagoService.DescuentoRacha.de(tipo.getPrecio(), r.getPorcentaje(), r.getTitulo()))
+                .orElse(null);
+        solicitud.setMonto(descuento != null ? descuento.total() : tipo.getPrecio());
+        if (descuento != null) {
+            solicitud.setDescuentoPorcentaje(descuento.porcentaje());
+            solicitud.setDescuentoMonto(descuento.monto());
+            solicitud.setDescuentoMotivo(descuento.motivo());
+        }
         solicitud.setReferencia(referencia);
         solicitud.setComprobanteUrl(FotoPerfilValidator.validar(request.getComprobanteUrl()));
         solicitud.setEstado(SolicitudPagoMembresia.PENDIENTE);
@@ -139,8 +149,15 @@ public class TransferenciaService {
         exigirAlcance(actor, solicitud);
         exigirPendiente(solicitud);
 
+        // Se respeta el descuento con el que el socio reportó la transferencia, aunque su racha
+        // haya cambiado mientras recepción la revisaba: es lo que el socio pagó.
+        PagoService.DescuentoRacha descuento = solicitud.getDescuentoMonto() == null || solicitud.getDescuentoPorcentaje() == null
+                ? null
+                : new PagoService.DescuentoRacha(solicitud.getMonto().add(solicitud.getDescuentoMonto()),
+                        solicitud.getDescuentoPorcentaje(), solicitud.getDescuentoMonto(), solicitud.getMonto(),
+                        solicitud.getDescuentoMotivo());
         FacturaMembresiaResponse factura = pagoService.activarMembresiaPagada(
-                solicitud.getSocio(), solicitud.getTipoMembresia(), "Transferencia", solicitud.getMonto());
+                solicitud.getSocio(), solicitud.getTipoMembresia(), "Transferencia", solicitud.getMonto(), descuento);
         Pago pago = pagoRepository.findById(factura.getId()).orElse(null);
 
         solicitud.setEstado(SolicitudPagoMembresia.APROBADA);
