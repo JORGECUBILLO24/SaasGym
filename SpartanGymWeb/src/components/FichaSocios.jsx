@@ -29,6 +29,15 @@ const fechaHora = (iso) => {
   return Number.isNaN(valor.getTime()) ? String(iso ?? '—') : formatoFechaHora.format(valor);
 };
 
+// La API da el número de la falta que apaga la racha (3): el socio puede faltar uno menos.
+const textoFaltas = (faltasMes, faltasPermitidas) => {
+  const hechas = faltasMes ?? 0;
+  const margen = Math.max(0, faltasPermitidas - 1 - hechas);
+  if (margen === 0) return 'No puede faltar más este mes: una falta y pierde la racha.';
+  const unidad = margen === 1 ? 'día' : 'días';
+  return hechas === 0 ? `Puede faltar ${margen} ${unidad} este mes.` : `Puede faltar ${margen} ${unidad} más este mes.`;
+};
+
 const colorEstado = (estado) => {
   if (estado === 'Activo') return 'border-green-500/30 bg-green-500/10 text-green-400';
   if (estado === 'Pendiente de primer pago') return 'border-amber-400/30 bg-amber-400/10 text-amber-300';
@@ -238,10 +247,7 @@ const RachaFicha = ({ racha }) => {
         </p>
         <p className="text-xs text-gray-500">Mejor racha: {dias(racha.mejorRacha)}</p>
         {racha.racha > 0 && racha.faltasPermitidasMes > 0 && (
-          <p className="text-xs text-gray-500">
-            Faltas este mes: {racha.faltasMes ?? 0} de {racha.faltasPermitidasMes}
-            {racha.faltasMes === racha.faltasPermitidasMes - 1 ? ' (una más y pierde la racha)' : ''}
-          </p>
+          <p className="text-xs text-gray-500">{textoFaltas(racha.faltasMes, racha.faltasPermitidasMes)}</p>
         )}
       </div>
       {racha.alcanzadas?.length > 0 && (

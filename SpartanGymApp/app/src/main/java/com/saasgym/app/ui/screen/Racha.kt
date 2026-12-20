@@ -127,6 +127,19 @@ internal fun mensajeRacha(racha: Int, fueHoy: Boolean, faltasMes: Int?, faltasPe
     }
 }
 
+/**
+ * Cuántos días más puede faltar este mes sin perder la racha. La API da el número de la falta que
+ * la apaga (3), así que el margen es uno menos: "Puedes faltar 2 días este mes".
+ */
+internal fun textoFaltas(faltasMes: Int?, faltasPermitidas: Int): String {
+    val margen = (faltasPermitidas - 1 - (faltasMes ?: 0)).coerceAtLeast(0)
+    return when {
+        margen == 0 -> "No puedes faltar más este mes: una falta y pierdes tu racha."
+        (faltasMes ?: 0) == 0 -> "Puedes faltar $margen ${if (margen == 1) "día" else "días"} este mes."
+        else -> "Puedes faltar $margen ${if (margen == 1) "día" else "días"} más este mes."
+    }
+}
+
 /** Justo hoy subió de nivel (cumplió 15 o 30 y ya entró): se celebra. */
 internal fun subioDeNivelHoy(racha: Int, fueHoy: Boolean): Boolean = fueHoy && (racha == 15 || racha == 30)
 
@@ -174,7 +187,7 @@ internal fun RachaDestacada(
                 color = if (fueHoy) PaletaMovil.Verde else PaletaMovil.TextoSuave, fontSize = 14.sp, fontWeight = FontWeight.Bold
             )
             if (racha > 0 && faltasPermitidas != null && faltasPermitidas > 0) {
-                Text("Faltas este mes: ${faltasMes ?: 0} de $faltasPermitidas",
+                Text(textoFaltas(faltasMes, faltasPermitidas),
                     color = PaletaMovil.TextoSecundario, fontSize = 12.sp)
             }
             diasParaSiguienteNivel(racha)?.let { faltan ->
