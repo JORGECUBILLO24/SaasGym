@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import com.saasgym.app.network.CambiarPasswordRequest
+import com.saasgym.app.network.GoogleLoginRequest
 import com.saasgym.app.network.LoginRequest
 import com.saasgym.app.network.PasswordRecoveryRequest
 import com.saasgym.app.network.RetrofitClient
@@ -99,6 +100,54 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                         // 404: no existe un gimnasio activo con ese código; 429: demasiados intentos.
                         else -> detalle ?: "No se pudo iniciar sesión (${response.code()}). Inténtalo de nuevo."
                     }
+                }
+            } catch (e: Exception) {
+                errorMessage = mensajeSinConexion(e)
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    /**
+     * Entrar con la cuenta de Google del teléfono: la API acepta el token si el correo verificado
+     * de Google es el mismo de la cuenta del gimnasio. No se crean cuentas desde aquí.
+     */
+    fun iniciarSesionConGoogle(idToken: String, gimnasioSlug: String) {
+        viewModelScope.launch {
+            isLoading = true
+            errorMessage = null
+            loginSuccess = false
+            credencialesRechazadas = false
+            if (gimnasioSlug.isBlank()) {
+                errorMessage = "Escribe primero el código de tu gimnasio."
+                isLoading = false
+                return@launch
+            }
+            try {
+                RetrofitClient.setGimnasioSlug(gimnasioSlug)
+                val response = RetrofitClient.apiService.loginGoogle(GoogleLoginRequest(idToken))
+                val sesion = response.body()
+                if (response.isSuccessful && sesion != null) {
+                    val role = sesion.rol.orEmpty().uppercase().removePrefix("ROLE_")
+                    if (role !in setOf("SOCIO", "ENTRENADOR")) {
+                        RetrofitClient.setAuthToken(null)
+                        errorMessage = "Esta cuenta debe ingresar desde el panel web. La app móvil es para socios y entrenadores."
+                        return@launch
+                    }
+                    RetrofitClient.setGimnasioSlug(gimnasioSlug, recordar = true)
+                    userEmail = sesion.email.orEmpty()
+                    userRole = sesion.rol.orEmpty()
+                    userId = sesion.id.orEmpty()
+                    RetrofitClient.setAuthToken(sesion.token)
+                    SessionStore.guardar(
+                        getApplication(),
+                        SesionGuardada(token = sesion.token.orEmpty(), email = userEmail, role = userRole, userId = userId)
+                    )
+                    loginSuccess = true
+                } else {
+                    errorMessage = mensajeDeError(response.errorBody()?.string())
+                        ?: "No se pudo entrar con Google (${response.code()})."
                 }
             } catch (e: Exception) {
                 errorMessage = mensajeSinConexion(e)

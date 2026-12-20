@@ -19,6 +19,12 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // ID del cliente OAuth «Web» de Google Cloud (el mismo GOOGLE_CLIENT_ID de la API).
+        // Vacío: el botón «Continuar con Google» no aparece. Se pasa con
+        // -PSAASGYM_GOOGLE_WEB_CLIENT_ID=… o en gradle.properties.
+        val googleWebClientId = project.findProperty("SAASGYM_GOOGLE_WEB_CLIENT_ID") as String? ?: ""
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${googleWebClientId}\"")
     }
 
     buildTypes {
@@ -55,6 +61,10 @@ dependencies {
     // 2. Dependencias de UI y Material 3 originales
     implementation(libs.androidx.activity.compose)
     implementation("androidx.biometric:biometric:1.1.0")
+    // Entrar con la cuenta de Google del teléfono (Credential Manager).
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation("androidx.fragment:fragment-ktx:1.8.9")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-gif:2.7.0")

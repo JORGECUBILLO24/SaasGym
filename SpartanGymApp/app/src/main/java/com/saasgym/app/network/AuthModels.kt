@@ -487,3 +487,6 @@ data class ActualizarFotoRequest(
 data class ActualizarFotoResponse(
     val fotoUrl: String? = null
 )
+
+/** El token de identidad de Google (ID token) que la API verifica. */
+data class GoogleLoginRequest(val credential: String)
