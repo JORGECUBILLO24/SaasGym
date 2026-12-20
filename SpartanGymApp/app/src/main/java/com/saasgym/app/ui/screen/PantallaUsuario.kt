@@ -520,6 +520,7 @@ fun PantallaUsuario(
                         onIrAObjetivo = { subPantalla = "objetivo" },
                         fechaInicial = fechaComidas
                     )
+                    subPantalla == "horario" -> HorarioGymUsuario(onVolver = { subPantalla = "" })
                     subPantalla == "objetivo" -> ObjetivoFisicoUsuario(
                         onVolver = { subPantalla = "" },
                         // El objetivo también registra el peso: se recarga para el "Peso reciente".
@@ -564,7 +565,8 @@ fun PantallaUsuario(
                             onPago = { seccionActual = 2; subPantalla = "" },
                             onProductos = { subPantalla = "productos" },
                             onComidas = { subPantalla = "comidas" },
-                            onObjetivo = { subPantalla = "objetivo" }
+                            onObjetivo = { subPantalla = "objetivo" },
+                            onHorario = { subPantalla = "horario" }
                         )
                         1 -> TabRutinas(
                             rutinas = rutinas,
@@ -673,7 +675,8 @@ private fun TabInicio(
     onPago: () -> Unit,
     onProductos: () -> Unit,
     onComidas: () -> Unit,
-    onObjetivo: () -> Unit
+    onObjetivo: () -> Unit,
+    onHorario: () -> Unit
 ) {
     val nombreCorto = nombre.trim().substringBefore(" ").ifBlank { "Socio" }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -720,6 +723,7 @@ private fun TabInicio(
             AccionRapida("Comidas", Icons.Rounded.Restaurant, Modifier.weight(1f), onComidas)
             AccionRapida("Mi objetivo", Icons.Rounded.Flag, Modifier.weight(1f), onObjetivo)
         }
+        TarjetaHorarioHoy(onHorario)
         ResumenMembresia(dashboard?.tipoMembresia.apiValor(), fechaMovil(dashboard?.fechaVencimiento), dashboard?.nombreEntrenador.apiValor(), onMembresia)
     }
 }
