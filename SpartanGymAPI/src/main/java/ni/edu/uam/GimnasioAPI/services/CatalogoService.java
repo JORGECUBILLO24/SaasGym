@@ -19,6 +19,8 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class CatalogoService {
 
+    private static final java.util.regex.Pattern GIF_DE_LA_API = java.util.regex.Pattern.compile("^/gifs/[0-9]{4}\\.gif$");
+
     private final GrupoMuscularRepository grupoMuscularRepository;
     private final EjercicioRepository ejercicioRepository;
 
@@ -53,6 +55,18 @@ public class CatalogoService {
         // edicion de un ejercicio de la biblioteca.
         ejercicio.setId(null);
         ejercicio.setNombre(ejercicio.getNombre().trim());
+        if (ejercicio.getNombre().length() > 120) {
+            throw new ReglaNegocioException("El nombre del ejercicio es demasiado largo");
+        }
+        if (ejercicio.getDescripcion() != null && ejercicio.getDescripcion().length() > 2000) {
+            throw new ReglaNegocioException("La descripción del ejercicio es demasiado larga");
+        }
+        // La biblioteca la ven todos los gimnasios: el GIF solo puede ser uno de los que sirve la
+        // API. Una URL de otro sitio se mostraría en la web y la app de todos (rastreo o una
+        // imagen falsa con instrucciones engañosas).
+        if (ejercicio.getGifUrl() != null && !GIF_DE_LA_API.matcher(ejercicio.getGifUrl().trim()).matches()) {
+            ejercicio.setGifUrl(null);
+        }
         ejercicio.setGrupoMuscular(grupo);
         return ejercicioRepository.save(ejercicio);
     }

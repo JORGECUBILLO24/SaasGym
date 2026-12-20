@@ -34,32 +34,22 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun ImagenMarca(
     source: String?,
-    fallbackResource: Int?,
+    /** Imagen de la API que se usa si el gimnasio no configuró una ("/imagenes/..."). */
+    respaldo: String?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop
 ) {
-    var bitmap by remember(source) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var bitmap by remember(source, respaldo) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
 
-    LaunchedEffect(source) {
+    LaunchedEffect(source, respaldo) {
         bitmap = withContext(Dispatchers.IO) {
-            cargarImagenConfiguracion(source)?.asImageBitmap()
+            (cargarImagenConfiguracion(source) ?: cargarImagenConfiguracion(respaldo))?.asImageBitmap()
         }
     }
 
-    when {
-        bitmap != null -> Image(
-            bitmap = bitmap!!,
-            contentDescription = contentDescription,
-            contentScale = contentScale,
-            modifier = modifier
-        )
-        fallbackResource != null -> Image(
-            painter = painterResource(fallbackResource),
-            contentDescription = contentDescription,
-            contentScale = contentScale,
-            modifier = modifier
-        )
+    bitmap?.let {
+        Image(bitmap = it, contentDescription = contentDescription, contentScale = contentScale, modifier = modifier)
     }
 }
 
@@ -78,11 +68,14 @@ internal fun MarcaAplicacion(
         appConfig.logoAccesoActual() ?: appConfig.logoPrincipalActual()
     } else null
     var bitmap by remember(source) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    // El logo viene de la API; el del APK (el mismo del ícono del lanzador) solo aparece sin conexión.
+    var sinConexion by remember(source) { mutableStateOf(false) }
 
     LaunchedEffect(source) {
         bitmap = withContext(Dispatchers.IO) {
-            cargarImagenConfiguracion(source)?.asImageBitmap()
+            (cargarImagenConfiguracion(source) ?: cargarImagenConfiguracion(IMAGEN_LOGO_SISTEMA))?.asImageBitmap()
         }
+        sinConexion = bitmap == null
     }
 
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -93,6 +86,7 @@ internal fun MarcaAplicacion(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxWidth().height(alturaLogo)
             )
+            !sinConexion -> Spacer(Modifier.fillMaxWidth().height(alturaLogo))
             else -> Image(
                 painter = painterResource(R.drawable.logo_marca_sistema),
                 contentDescription = contentDescription,

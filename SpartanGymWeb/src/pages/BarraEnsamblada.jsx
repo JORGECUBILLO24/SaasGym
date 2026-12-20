@@ -1,7 +1,9 @@
+import { imagenApi } from '../services/api';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
-import equipo from '../assets/barra-discos.png';
 import { usePrefersReducedMotion } from '../utils/useParallax';
+
+const equipo = imagenApi('barra-discos.png');
 
 // Pares de discos de 20 kg, del más cercano al manguito al exterior.
 const pares = [

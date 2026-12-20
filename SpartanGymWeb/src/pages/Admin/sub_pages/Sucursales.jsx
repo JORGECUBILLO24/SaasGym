@@ -3,11 +3,11 @@ import {
   Building2, MapPin, Clock, Users2, Phone, 
   Save, CheckCircle2, Activity, ShieldCheck, Dumbbell, AlertCircle, Trash2, Star
 } from 'lucide-react';
-import { sucursalesApi } from '../../../services/api';
+import { sucursalesApi, imagenApi } from '../../../services/api';
+
+const imgGymCard = imagenApi('estadisticas.webp');
 
 // Reutilizamos la imagen de estadísticas o laptop como fondo de tarjeta, o puedes cambiarla por una de la infraestructura
-import imgGymCard from "../../../assets/Estadisticas.webp";
-
 const Sucursales = () => {
   const [formData, setFormData] = useState({
     nombreSucursal: '',

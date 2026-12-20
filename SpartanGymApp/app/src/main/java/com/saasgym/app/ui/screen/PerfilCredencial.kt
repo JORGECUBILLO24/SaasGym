@@ -218,6 +218,24 @@ private val cacheImagenes = object : LruCache<String, android.graphics.Bitmap>(2
     override fun sizeOf(key: String, value: android.graphics.Bitmap): Int = value.byteCount
 }
 
+private const val MAXIMO_IMAGEN_BYTES = 8 * 1024 * 1024
+
+/** Descarga con tiempo límite y tope de tamaño: una URL lenta o enorme no cuelga ni llena la memoria. */
+private fun descargarImagen(url: String): ByteArray? {
+    val conexion = URL(url).openConnection().apply { connectTimeout = 8_000; readTimeout = 15_000 }
+    return conexion.getInputStream().use { entrada ->
+        val salida = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        while (true) {
+            val leidos = entrada.read(buffer)
+            if (leidos < 0) break
+            salida.write(buffer, 0, leidos)
+            if (salida.size() > MAXIMO_IMAGEN_BYTES) return null
+        }
+        salida.toByteArray()
+    }
+}
+
 internal fun cargarImagenConfiguracion(source: String?): android.graphics.Bitmap? {
     val value = source?.trim()?.takeIf { it.isNotBlank() } ?: return null
     cacheImagenes.get(value)?.let { return it }
@@ -229,7 +247,10 @@ internal fun cargarImagenConfiguracion(source: String?): android.graphics.Bitmap
             }
 
             value.startsWith("http://", ignoreCase = true) ||
-                value.startsWith("https://", ignoreCase = true) -> URL(value).openStream().use { it.readBytes() }
+                value.startsWith("https://", ignoreCase = true) -> descargarImagen(value)
+
+            // Ruta de la API ("/imagenes/fondo_login.webp").
+            value.startsWith("/") -> urlArchivoApi(value)?.let(::descargarImagen)
 
             value.length > 80 && !value.contains("/") -> Base64.decode(value, Base64.DEFAULT)
             else -> null

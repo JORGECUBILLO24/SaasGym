@@ -1,8 +1,9 @@
+import { imagenApi } from '../services/api';
 import { CalendarCheck, Dumbbell, UsersRound } from 'lucide-react';
-import ImagenEntrenador from '../assets/gym-youngla-coach.webp';
-import ImagenInstalaciones from '../assets/gym-aesthetic-workout.webp';
-import ImagenComunidad from '../assets/gym-youngla-athlete.webp';
 
+const ImagenEntrenador = imagenApi('gym-youngla-coach.webp');
+const ImagenInstalaciones = imagenApi('gym-aesthetic-workout.webp');
+const ImagenComunidad = imagenApi('gym-youngla-athlete.webp');
 export const beneficiosInicio = [
   {
     ruta: 'entrenamiento',

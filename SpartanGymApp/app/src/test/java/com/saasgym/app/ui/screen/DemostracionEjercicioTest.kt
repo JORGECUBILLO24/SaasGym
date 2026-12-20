@@ -15,6 +15,12 @@ class DemostracionEjercicioTest {
     }
 
     @Test
+    fun lasImagenesFijasVienenDeLaApi() {
+        assertEquals("https://api.gym.com/imagenes/fondo_login.webp", urlArchivoApi(IMAGEN_FONDO_LOGIN, "https://api.gym.com/"))
+        assertEquals("https://api.gym.com/imagenes/logo-marca-sistema.webp", urlArchivoApi(IMAGEN_LOGO_SISTEMA, "https://api.gym.com"))
+    }
+
+    @Test
     fun urlAbsoluta_seRespeta_yVaciaEsNula() {
         assertEquals("https://cdn.ejemplo.com/a.gif", urlDeGif("https://cdn.ejemplo.com/a.gif"))
         assertNull(urlDeGif(null))
