@@ -174,7 +174,7 @@ fun PantallaEntrenador(
     LaunchedEffect(seccion) { if (cargadoUnaVez && !cargando) recargar() }
 
     // Igual que en la pantalla del socio: atrás cierra el detalle y luego vuelve a Inicio.
-    BackHandler(enabled = subPantalla == "detalle_rutina" || (subPantalla.isEmpty() && seccion != 0)) {
+    BackHandler(enabled = subPantalla == "detalle_rutina" || subPantalla == "horario" || (subPantalla.isEmpty() && seccion != 0)) {
         if (subPantalla.isNotEmpty()) subPantalla = "" else seccion = 0
     }
 
@@ -252,6 +252,10 @@ fun PantallaEntrenador(
                     val rutinaAbierta = rutinaSeleccionada
                     when {
                         !cargadoUnaVez -> PantallaCargando("Preparando tu panel en ${appConfig.nombreVisibleApp()}…")
+                        // El horario del gimnasio: el entrenador lo consulta, no lo edita.
+                        subPantalla == "horario" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                            HorarioGymUsuario(onVolver = { subPantalla = "" })
+                        }
                         subPantalla == "detalle_rutina" && rutinaAbierta != null -> DetalleRutinaEntrenador(
                             rutinaAbierta, ap, { subPantalla = "" }, { subPantalla = "editar_rutina" }
                         )
@@ -264,7 +268,8 @@ fun PantallaEntrenador(
                                 appConfig = appConfig,
                                 onCrearRutina = { subPantalla = "crear_rutina" },
                                 onIrA = { seccion = it },
-                                onAbrirRutina = ::abrirRutina
+                                onAbrirRutina = ::abrirRutina,
+                                onHorario = { subPantalla = "horario" }
                             )
                             1 -> TabClientes(clientes, ap) { socioId, o ->
                                 socioParaRutina = socioId
@@ -314,7 +319,8 @@ private fun TabInicio(
     appConfig: AppConfigResponse,
     onCrearRutina: () -> Unit,
     onIrA: (Int) -> Unit,
-    onAbrirRutina: (RutinaResumenResponse) -> Unit
+    onAbrirRutina: (RutinaResumenResponse) -> Unit,
+    onHorario: () -> Unit
 ) {
     val nombreCompleto = listOfNotNull(perfil?.nombres?.trim(), perfil?.apellidos?.trim())
         .filter { it.isNotBlank() }
@@ -383,6 +389,7 @@ private fun TabInicio(
             AccionRapida("Vender", Icons.Rounded.ShoppingCart, Modifier.weight(1f)) { onIrA(2) }
             AccionRapida("Mi perfil", Icons.Rounded.Person, Modifier.weight(1f)) { onIrA(4) }
         }
+        TarjetaHorarioHoy(onHorario)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Rutinas recientes", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (recientes.isNotEmpty()) Text("${recientes.size}", color = ENT_GRIS, fontSize = 12.sp)
@@ -859,30 +866,12 @@ private fun TabPerfil(perfil: EntrenadorPerfilResponse?, appConfig: AppConfigRes
             detalles = detalles, appConfig = appConfig,
             fotoUrl = fotoLocal ?: perfil?.fotoUrl,
             subiendoFoto = subiendoFoto,
-            onCambiarFoto = { foto.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+            onCambiarFoto = { foto.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            acciones = {
+                errorPerfil?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 13.sp) }
+                AccionesPerfil("Editar perfil", { errorEdicion = null; editando = true }, onCerrarSesion)
+            }
         )
-        Column(Modifier.padding(horizontal = 20.dp)) {
-            errorPerfil?.let {
-                Text(it, color = Color(0xFFFF8A8A), fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
-            }
-            OutlinedButton(
-                onClick = { errorEdicion = null; editando = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, ENT_BORDE)
-            ) {
-                Icon(Icons.Rounded.Edit, null, tint = Color.White, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Editar perfil", color = Color.White, fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.height(4.dp))
-            TextButton(onClick = onCerrarSesion, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.Logout, null, tint = ap.accent, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Cerrar sesión", color = ap.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            }
-            Spacer(Modifier.height(16.dp))
-        }
     }
 }
 

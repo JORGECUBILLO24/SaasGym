@@ -2129,42 +2129,13 @@ private fun TabPerfilCredencial(
             subiendoFoto = subiendoFoto,
             fotoUrl = fotoUrl,
             appConfig = appConfig,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            // HU-37: el socio cambia su correo, teléfono o dirección sin pasar por recepción.
+            acciones = {
+                mensajeFoto?.let { Text(it, color = PaletaMovil.TextoSuave, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                AccionesPerfil("Editar mis datos de contacto", onEditarContacto, onCerrarSesion)
+            }
         )
-        // HU-37: el socio cambia su correo, teléfono o dirección sin pasar por recepción.
-        OutlinedButton(
-            onClick = onEditarContacto,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
-                .heightIn(min = 48.dp),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, BordeSutil)
-        ) {
-            Text("Editar mis datos de contacto", color = Color.White, fontWeight = FontWeight.Bold)
-        }
-        mensajeFoto?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                it,
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 20.dp)
-            )
-        }
-        TextButton(
-            onClick = onCerrarSesion,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .heightIn(min = 48.dp)
-        ) {
-            Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Cerrar sesión", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(16.dp))
     }
 }
 

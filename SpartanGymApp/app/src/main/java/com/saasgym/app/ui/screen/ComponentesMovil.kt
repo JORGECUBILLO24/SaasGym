@@ -80,7 +80,8 @@ internal fun BarraInferior(items: List<ItemNavegacion>, seleccionado: Int, onSel
                     },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = Color.White,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        // Blanco y no el acento: el acento de algunos gimnasios es tan oscuro que no se leía.
+                        selectedTextColor = Color.White,
                         unselectedIconColor = PaletaMovil.TextoSecundario,
                         unselectedTextColor = PaletaMovil.TextoSecundario,
                         indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
@@ -101,7 +102,8 @@ internal fun SeccionHeader(titulo: String, subtitulo: String) {
 @Composable
 internal fun BotonVolver(onVolver: () -> Unit) {
     TextButton(onClick = onVolver, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 48.dp)) {
-        Text("← Volver", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        // Texto claro: con un acento oscuro del gimnasio, «Volver» no se veía.
+        Text("← Volver", color = PaletaMovil.TextoSuave, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     }
 }
 
