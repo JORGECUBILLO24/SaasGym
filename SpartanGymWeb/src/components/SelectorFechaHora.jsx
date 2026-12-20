@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock } from 'lucide-react';
 import {
-  MESES_LARGOS, SEMANA_CALENDARIO, a12, a24, cabeceraFecha, fechaDesdeIso, fechaLarga, isoDesdeFecha, semanasDelMes,
+  MESES_CORTOS, MESES_LARGOS, SEMANA_CALENDARIO, a12, a24, cabeceraFecha, fechaDesdeIso, fechaLarga, isoDesdeFecha, semanasDelMes,
 } from '../utils/horario';
 import './SelectorFechaHora.css';
 
@@ -37,6 +37,8 @@ export const DialogoFechaHora = ({ modo = 'fecha', fecha, hora, min, max, titulo
   const [minutoSel, setMinutoSel] = useState(mm - (mm % 5));
   const [periodo, setPeriodo] = useState(hh < 12 ? 'AM' : 'PM');
   const [paso, setPaso] = useState('hora');
+  // Al tocar «Diciembre de 2026» se eligen los meses (con el año y sus flechas); luego vuelven los días.
+  const [eligiendoMes, setEligiendoMes] = useState(false);
   const dialogo = useRef(null);
   const cancelar = useRef(onCancelar);
   useEffect(() => { cancelar.current = onCancelar; }, [onCancelar]);
@@ -100,11 +102,43 @@ export const DialogoFechaHora = ({ modo = 'fecha', fecha, hora, min, max, titulo
         </div>
 
         <div className="sfh-cuerpo">
-          {vista === 'fecha' ? (
+          {vista === 'fecha' && eligiendoMes ? (
+            <>
+              <div className="sfh-mes">
+                <button type="button" className="sfh-flecha" aria-label="Año anterior"
+                  onClick={() => setMes(({ anio, mes: m }) => ({ anio: anio - 1, mes: m }))}><ChevronLeft size={20} /></button>
+                <button type="button" className="sfh-titulo-mes" aria-label={`Año ${mes.anio}: volver a los días`}
+                  onClick={() => setEligiendoMes(false)}>
+                  {mes.anio} <ChevronUp size={16} aria-hidden="true" />
+                </button>
+                <button type="button" className="sfh-flecha" aria-label="Año siguiente"
+                  onClick={() => setMes(({ anio, mes: m }) => ({ anio: anio + 1, mes: m }))}><ChevronRight size={20} /></button>
+              </div>
+              <div className="sfh-meses" role="group" aria-label={`Meses de ${mes.anio}`}>
+                {MESES_CORTOS.map((corto, m) => {
+                  const primero = `${mes.anio}-${String(m + 1).padStart(2, '0')}-01`;
+                  const ultimo = isoDesdeFecha(new Date(mes.anio, m + 1, 0));
+                  const sinDias = (min && ultimo < min) || (max && primero > max);
+                  const elegido = dia.slice(0, 7) === primero.slice(0, 7);
+                  return (
+                    <button key={corto} type="button" className="sfh-mes-opcion" aria-pressed={elegido}
+                      aria-label={`${MESES_LARGOS[m]} de ${mes.anio}`} disabled={sinDias}
+                      onClick={() => { setMes({ anio: mes.anio, mes: m }); setEligiendoMes(false); }}>
+                      {corto}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : vista === 'fecha' ? (
             <>
               <div className="sfh-mes">
                 <button type="button" className="sfh-flecha" aria-label="Mes anterior" onClick={() => moverMes(-1)}><ChevronLeft size={20} /></button>
-                <span aria-live="polite">{MESES_LARGOS[mes.mes].replace(/^./, (l) => l.toUpperCase())} de {mes.anio}</span>
+                <button type="button" className="sfh-titulo-mes" aria-live="polite" aria-haspopup="true"
+                  aria-label={`${MESES_LARGOS[mes.mes]} de ${mes.anio}: elegir otro mes`}
+                  onClick={() => setEligiendoMes(true)}>
+                  {MESES_LARGOS[mes.mes].replace(/^./, (l) => l.toUpperCase())} de {mes.anio} <ChevronDown size={16} aria-hidden="true" />
+                </button>
                 <button type="button" className="sfh-flecha" aria-label="Mes siguiente" onClick={() => moverMes(1)}><ChevronRight size={20} /></button>
               </div>
               <div className="sfh-semana" aria-hidden="true">
