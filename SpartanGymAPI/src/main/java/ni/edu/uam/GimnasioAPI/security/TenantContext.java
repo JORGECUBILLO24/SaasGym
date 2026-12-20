@@ -31,6 +31,14 @@ public final class TenantContext {
         return context.gimnasioId();
     }
 
+    /**
+     * El gimnasio de esta solicitud, o el UUID cero si no hay sesión (no coincide con ningún gimnasio).
+     * Sirve para filtrar a mano cuando el acceso raíz del superadmin apaga el filtro de Hibernate.
+     */
+    public static UUID gimnasioActual() {
+        return tenantIdForHibernate();
+    }
+
     static UUID tenantIdForHibernate() {
         Context context = CURRENT.get();
         return context == null ? new UUID(0L, 0L) : context.gimnasioId();
