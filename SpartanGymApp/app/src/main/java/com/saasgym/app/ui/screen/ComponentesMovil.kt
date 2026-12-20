@@ -41,6 +41,8 @@ internal object PaletaMovil {
     val Borde = Color(0xFF242424)
     val TextoSecundario = Color(0xFF8A8A8A)
     val TextoSuave = Color(0xFFD0D0D6)
+    /** Texto apagado pero legible (días que aún no llegan): 3.3:1 sobre la tarjeta. */
+    val TextoFuturo = Color(0xFF6E6E76)
     val Verde = Color(0xFF22C55E)
     val Ambar = Color(0xFFF5A524)
     val Error = Color(0xFFFF8A8A)

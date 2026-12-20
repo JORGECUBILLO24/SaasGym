@@ -14,6 +14,14 @@ class RachaVistasTest {
     }
 
     @Test
+    fun elResumenDiceLaProximaOQueGanasteTodas() {
+        val camiseta = com.saasgym.app.network.RecompensaSocioResponse(
+            recompensa = com.saasgym.app.network.RecompensaRachaResponse(titulo = "Camiseta del gym", dias = 15), diasFaltantes = 8)
+        assertEquals("Próxima: Camiseta del gym", resumenRecompensas(camiseta))
+        assertEquals("¡Ganaste todas las recompensas!", resumenRecompensas(null))
+    }
+
+    @Test
     fun losDiasSeguidosSeUnenEnUnaBanda() {
         val semana = listOf(null, "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06")
         val fue = setOf("2026-12-02", "2026-12-03", "2026-12-04", "2026-12-06")

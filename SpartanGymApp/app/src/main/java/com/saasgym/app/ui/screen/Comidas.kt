@@ -312,7 +312,7 @@ private fun SelectorFecha(fecha: String, hoy: String, dias: Map<String, DiaComid
         Column(Modifier.padding(horizontal = 10.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { onElegir(maxOf(sumarDias(fecha, -7), minimo)) }, enabled = semana.first() > minimo) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Semana anterior", tint = if (semana.first() > minimo) Color.White else PaletaMovil.Borde)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Semana anterior", tint = if (semana.first() > minimo) Color.White else PaletaMovil.TextoFuturo)
                 }
                 Row(
                     Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(onClick = ::abrirCalendario).padding(vertical = 8.dp),
@@ -325,7 +325,7 @@ private fun SelectorFecha(fecha: String, hoy: String, dias: Map<String, DiaComid
                     }
                 }
                 IconButton(onClick = { onElegir(minOf(sumarDias(fecha, 7), hoy)) }, enabled = semana.last() < hoy) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Semana siguiente", tint = if (semana.last() < hoy) Color.White else PaletaMovil.Borde)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Semana siguiente", tint = if (semana.last() < hoy) Color.White else PaletaMovil.TextoFuturo)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -415,11 +415,11 @@ private fun CeldaDia(iso: String, elegido: Boolean, esHoy: Boolean, habilitado: 
     ) {
         val colorTexto = when {
             elegido -> Color.White
-            !habilitado -> PaletaMovil.Borde
+            !habilitado -> PaletaMovil.TextoFuturo
             else -> PaletaMovil.TextoSecundario
         }
         Text(diaCorto(iso), color = colorTexto, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Text(numeroDia(iso), color = if (habilitado) Color.White else PaletaMovil.Borde, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(numeroDia(iso), color = if (habilitado) Color.White else PaletaMovil.TextoFuturo, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         // Punto: gris si no hay comidas; de verde a rojo según el % de la meta.
         val punto = when {
             comidas == 0 -> if (esHoy && !elegido) acento else Color.Transparent
