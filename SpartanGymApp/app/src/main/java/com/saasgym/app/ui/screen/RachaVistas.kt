@@ -1,6 +1,17 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -94,22 +105,31 @@ internal fun RecompensasRacha(racha: Int, recompensas: List<RecompensaSocioRespo
     val latido = rememberInfiniteTransition(label = "latido")
     val pulso by latido.animateFloat(1f, 1.25f, infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulso")
 
+    var verGanadas by rememberSaveable { mutableStateOf(false) }
+    val giro by animateFloatAsState(if (verGanadas) 180f else 0f, tween(250), label = "giro")
+
     Tarjeta {
+        // Encabezado como el de los paneles: icono, título y una sola línea de resumen.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(36.dp).clip(CircleShape).background(acento.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.CardGiftcard, null, tint = acento, modifier = Modifier.size(20.dp))
+            Box(Modifier.size(38.dp).clip(CircleShape).background(acento.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                Icon(iconoRecompensa(siguiente?.recompensa), null, tint = acento, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("Recompensas", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("Premios de tu gimnasio por tu racha", color = PaletaMovil.TextoSecundario, fontSize = 12.sp)
+                Text(resumenRecompensas(siguiente), color = if (siguiente == null) PaletaMovil.Verde else PaletaMovil.TextoSuave,
+                    fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text("$ganadas de ${ordenadas.size}", color = if (ganadas > 0) PaletaMovil.Verde else PaletaMovil.TextoSecundario,
-                fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            siguiente?.diasFaltantes?.let { faltan ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    NumeroAnimado(faltan, TextStyle(fontSize = 22.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold))
+                    Text(if (faltan == 1) "día" else "días", color = PaletaMovil.TextoSecundario, fontSize = 11.sp)
+                }
+            }
         }
 
         // La ruta: línea que se llena y una parada por recompensa.
-        BoxWithConstraints(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 18.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp)) {
             val ancho = maxWidth
             val maximo = (paradas.maxOrNull() ?: 1).coerceAtLeast(1)
             Box(Modifier.fillMaxWidth().height(6.dp).align(Alignment.CenterStart).offset(y = (-8).dp).clip(RoundedCornerShape(3.dp)).background(PaletaMovil.TarjetaOscura))
@@ -121,7 +141,7 @@ internal fun RecompensasRacha(racha: Int, recompensas: List<RecompensaSocioRespo
                 val r = item.recompensa ?: return@forEachIndexed
                 val ganada = item.alcanzada == true
                 val esSiguiente = item.recompensa?.id == siguiente?.recompensa?.id
-                val nodo = 34.dp
+                val nodo = 30.dp
                 val x = ancho * ((r.dias ?: 0).toFloat() / maximo) - nodo / 2
                 val aparece by animateFloatAsState(if (iniciado) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = 260f), label = "nodo$i")
                 Column(
@@ -146,51 +166,53 @@ internal fun RecompensasRacha(racha: Int, recompensas: List<RecompensaSocioRespo
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(if (ganada) Icons.Rounded.Check else iconoRecompensa(r), null,
-                            tint = if (ganada || esSiguiente) Color.White else PaletaMovil.TextoSecundario, modifier = Modifier.size(18.dp))
+                            tint = if (ganada || esSiguiente) Color.White else PaletaMovil.TextoSecundario, modifier = Modifier.size(16.dp))
                     }
                     Text("${r.dias}d", color = if (ganada) PaletaMovil.Verde else PaletaMovil.TextoSecundario, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
 
-        // La próxima recompensa, destacada.
-        siguiente?.recompensa?.let { r ->
-            val faltan = siguiente.diasFaltantes ?: 0
-            Surface(shape = RoundedCornerShape(14.dp), color = Color.Transparent, border = BorderStroke(1.dp, acento.copy(alpha = 0.35f))) {
+        // Las ganadas quedan plegadas: una línea que se abre si las quieres ver.
+        if (ganadas > 0) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(PaletaMovil.Borde))
+            Column(Modifier.fillMaxWidth().animateContentSize()) {
                 Row(
-                    Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(acento.copy(alpha = 0.18f), Color.Transparent))).padding(14.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { verGanadas = !verGanadas }
+                        .semantics { stateDescription = if (verGanadas) "Abierto" else "Cerrado" }.padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(iconoRecompensa(r), null, tint = acento, modifier = Modifier.size(26.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Próxima", color = PaletaMovil.TextoSecundario, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text(r.titulo.orEmpty(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        r.descripcion?.takeIf { it.isNotBlank() }?.let { Text(it, color = PaletaMovil.TextoSuave, fontSize = 12.sp, maxLines = 2) }
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        NumeroAnimado(faltan, TextStyle(fontSize = 28.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold))
-                        Text(if (faltan == 1) "día" else "días", color = PaletaMovil.TextoSecundario, fontSize = 11.sp)
+                    Icon(Icons.Rounded.Check, null, tint = PaletaMovil.Verde, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Ganadas", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(6.dp))
+                    Text("$ganadas de ${ordenadas.size}", color = PaletaMovil.TextoSecundario, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Icon(Icons.Rounded.ExpandMore, if (verGanadas) "Cerrar" else "Abrir", tint = PaletaMovil.TextoSecundario, modifier = Modifier.rotate(giro))
+                }
+                AnimatedVisibility(visible = verGanadas, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ordenadas.filter { it.alcanzada == true }.forEach { item ->
+                            val r = item.recompensa ?: return@forEach
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(iconoRecompensa(r), null, tint = PaletaMovil.Verde, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Text(r.titulo.orEmpty(), color = PaletaMovil.TextoSuave, fontSize = 14.sp, modifier = Modifier.weight(1f),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${r.dias} días", color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
+                            }
+                        }
+                        Text("Muéstralas en recepción para reclamarlas.", color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
                     }
                 }
             }
-        } ?: Text("¡Ganaste todas las recompensas!", color = PaletaMovil.Verde, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-
-        // Las ganadas, compactas.
-        ordenadas.filter { it.alcanzada == true }.forEach { item ->
-            val r = item.recompensa ?: return@forEach
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(PaletaMovil.Verde.copy(alpha = 0.07f)).padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Icon(iconoRecompensa(r), null, tint = PaletaMovil.Verde, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(r.titulo.orEmpty(), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Icon(Icons.Rounded.Check, "Ganada", tint = PaletaMovil.Verde, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Ganada", color = PaletaMovil.Verde, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
         }
-        if (ganadas > 0) Text("Muestra esta pantalla en recepción para reclamarlas.", color = PaletaMovil.TextoSecundario, fontSize = 12.sp)
     }
+}
+
+/** Una línea: la próxima recompensa, o que ya se ganaron todas. */
+internal fun resumenRecompensas(siguiente: RecompensaSocioResponse?): String {
+    val titulo = siguiente?.recompensa?.titulo?.takeIf { it.isNotBlank() } ?: return "¡Ganaste todas las recompensas!"
+    return "Próxima: $titulo"
 }
 
 // ─── Calendario: los días seguidos se unen en una banda ─────────────────────
@@ -299,7 +321,7 @@ internal fun CalendarioAsistencia(asistencia: Set<String>, hoy: String, metaSema
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (fue) Icon(Icons.Rounded.LocalFireDepartment, null, tint = Color.White, modifier = Modifier.size(17.dp))
-                                else Text(numeroDia(dia), color = if (dia > hoy) PaletaMovil.Borde else PaletaMovil.TextoSecundario,
+                                else Text(numeroDia(dia), color = if (dia > hoy) PaletaMovil.TextoFuturo else PaletaMovil.TextoSecundario,
                                     fontSize = 13.sp, fontWeight = if (esHoy) FontWeight.Bold else FontWeight.Normal)
                             }
                         }

@@ -251,6 +251,15 @@ const VentaProductosCompartida = ({
     (esEfectivo && (!formulario.montoRecibido || montoRecibidoNumerico <= 0)) ||
     (requiereTipoCambio && (!formulario.tipoCambio || tipoCambioNumerico <= 0)) ||
     (esEfectivo && cambioEstimado < 0);
+  // Por qué no se puede facturar todavía: un botón apagado sin explicación parece roto.
+  const motivoBloqueo = guardando ? null
+    : !carrito.length ? 'Agrega al menos un producto.'
+      : !formulario.sucursalId ? 'Elige la sucursal.'
+        : (!formulario.clienteEventual && !formulario.socioId) ? 'Elige el socio o marca cliente eventual.'
+          : (esEfectivo && (!formulario.montoRecibido || montoRecibidoNumerico <= 0)) ? 'Escribe el monto recibido.'
+            : (requiereTipoCambio && (!formulario.tipoCambio || tipoCambioNumerico <= 0)) ? 'Escribe el tipo de cambio.'
+              : (esEfectivo && cambioEstimado < 0) ? 'El monto recibido no alcanza para el total.'
+                : null;
   const cantidadCarrito = carrito.reduce((total, item) => total + item.cantidad, 0);
 
   return (
@@ -521,10 +530,11 @@ const VentaProductosCompartida = ({
             <LineaTotal etiqueta="Total" valor={formatearMonto(totalEstimado)} fuerte />
           </section>
 
-          <button type="submit" disabled={ventaDeshabilitada} className="sales-submit-button">
+          <button type="submit" disabled={ventaDeshabilitada} aria-describedby={motivoBloqueo ? 'motivo-bloqueo-venta' : undefined} className="sales-submit-button">
             {guardando ? <RefreshCw size={16} className="animate-spin" /> : <FileText size={16} />}
             {guardando ? 'Generando factura…' : 'Generar factura'}
           </button>
+          {motivoBloqueo && <p id="motivo-bloqueo-venta" className="sales-submit-hint">{motivoBloqueo}</p>}
         </form>
       </div>
 
@@ -612,7 +622,7 @@ const MensajeVenta = ({ tipo, texto }) => (
 const LineaTotal = ({ etiqueta, valor, fuerte = false }) => (
   <div className={`sales-total-row ${fuerte ? 'is-strong' : ''}`}>
     <span>{etiqueta}</span>
-    <span className={fuerte ? 'text-white' : 'font-bold text-gray-200'}>{valor}</span>
+    <span className={fuerte ? undefined : 'font-bold'}>{valor}</span>
   </div>
 );
 
