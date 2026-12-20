@@ -13,6 +13,7 @@ import {
   UserRound,
   Users,
 } from 'lucide-react';
+import { CampoFecha as SelectorFecha } from '../../../components/SelectorFechaHora';
 import { prepararImagen } from '../../../utils/imagen';
 import { catalogoApi, personalApi, rutinasApi, sociosApi } from '../../../services/api';
 import SelectorEjercicio from '../../../components/SelectorEjercicio';
@@ -805,19 +806,9 @@ const CampoArea = ({ label, value, onChange, placeholder }) => (
   </label>
 );
 
+// La fecha se elige en el calendario (mismo selector que el horario del gimnasio), no se escribe.
 const CampoFecha = ({ label, value, onChange, min, max }) => (
-  <label className="block">
-    <span className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">{label}</span>
-    <input
-      type="date"
-      required
-      value={value || ''}
-      min={min}
-      max={max}
-      onChange={(evento) => onChange(evento.target.value)}
-      className="campo-sistema w-full rounded-xl border border-white/10 bg-[#050505] px-4 py-3 text-sm text-white outline-none transition-all focus:border-red-600"
-    />
-  </label>
+  <SelectorFecha id={`fecha-${String(label).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} etiqueta={label} value={value} onChange={onChange} min={min} max={max} />
 );
 
 const CampoSelect = ({ label, icono: Icono, value, onChange, disabled, children }) => {

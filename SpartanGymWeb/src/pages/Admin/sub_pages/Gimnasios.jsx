@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, Building2, CheckCircle2, KeyRound, Mail, RefreshCw, Save, ShieldCheck } from 'lucide-react';
 import { gimnasiosApi } from '../../../services/api';
-import { SelectorDias, SelectorHora } from '../../../components/SelectorHorario';
+import { SelectorDias } from '../../../components/SelectorHorario';
+import { CampoHora } from '../../../components/SelectorFechaHora';
 import { TODOS_LOS_DIAS } from '../../../utils/horario';
 
 // HU-01: el superadministrador da de alta un gimnasio con su administrador y su sucursal
@@ -210,9 +211,9 @@ const Gimnasios = () => {
             <SelectorDias value={formulario.diasAtencion} onChange={(dias) => cambiarValor('diasAtencion', dias)}
               error={formulario.diasAtencion.length ? '' : 'Elige al menos un día.'} />
           </div>
-          <SelectorHora id="horarioApertura" etiqueta="Hora de apertura" value={formulario.horarioApertura}
+          <CampoHora formato12 id="horarioApertura" etiqueta="Hora de apertura" value={formulario.horarioApertura}
             onChange={(hora) => cambiarValor('horarioApertura', hora)} />
-          <SelectorHora id="horarioCierre" etiqueta="Hora de cierre" value={formulario.horarioCierre}
+          <CampoHora formato12 id="horarioCierre" etiqueta="Hora de cierre" value={formulario.horarioCierre}
             onChange={(hora) => cambiarValor('horarioCierre', hora)} />
         </Seccion>
 
