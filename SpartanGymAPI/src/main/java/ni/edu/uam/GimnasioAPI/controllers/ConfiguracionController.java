@@ -2,6 +2,7 @@ package ni.edu.uam.GimnasioAPI.controllers;
 
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.services.ConfiguracionAppService;
+import ni.edu.uam.GimnasioAPI.util.ValidadorConfiguracion;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -54,6 +55,7 @@ public class ConfiguracionController {
             });
         }
 
+        ValidadorConfiguracion.validar(cambios, actual);
         return ResponseEntity.ok(service.guardar(cambios));
     }
 }

@@ -29,6 +29,7 @@ public class TenantContextFilter extends OncePerRequestFilter {
 
     static final String SLUG_HEADER = "X-Gimnasio-Slug";
     private static final String PREFIJO_BEARER = "Bearer ";
+    static final int MAXIMO_CUERPO_LOGIN = 16 * 1024;
 
     private final JwtService jwtService;
     private final TenantLookupService tenantLookupService;
@@ -65,6 +66,13 @@ public class TenantContextFilter extends OncePerRequestFilter {
             throws IOException {
         if (esLogin(request)) {
             CachedBodyRequest cachedRequest = new CachedBodyRequest(request);
+            // El login se lee entero en memoria para sacar el slug: con tope, para que un cuerpo
+            // enorme (sin iniciar sesión) no se pueda usar para llenar la memoria de la API.
+            if (cachedRequest.body.length > MAXIMO_CUERPO_LOGIN) {
+                respuestaError.escribir(response, HttpStatus.PAYLOAD_TOO_LARGE,
+                        "CUERPO_DEMASIADO_GRANDE", "La solicitud de inicio de sesión es demasiado grande.", request);
+                return null;
+            }
             String slug = slugEnBody(cachedRequest);
             return resolverPorSlug(slug, request, response, cachedRequest);
         }
@@ -176,7 +184,7 @@ public class TenantContextFilter extends OncePerRequestFilter {
 
         private CachedBodyRequest(HttpServletRequest request) throws IOException {
             super(request);
-            this.body = request.getInputStream().readAllBytes();
+            this.body = request.getInputStream().readNBytes(MAXIMO_CUERPO_LOGIN + 1);
         }
 
         private byte[] body() {

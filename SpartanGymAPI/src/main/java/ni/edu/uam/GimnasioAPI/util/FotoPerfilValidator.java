@@ -37,13 +37,18 @@ public final class FotoPerfilValidator {
     }
 
     public static String validar(String fotoUrl) {
+        return validar(fotoUrl, LONGITUD_MAXIMA);
+    }
+
+    /** Igual que {@link #validar(String)} con otro tope (el fondo del login es más grande que una foto). */
+    public static String validar(String fotoUrl, int longitudMaxima) {
         if (fotoUrl == null || fotoUrl.isBlank()) {
             return null;
         }
         if (!fotoUrl.startsWith("data:image/")) {
             throw new ReglaNegocioException("La foto debe ser una imagen válida.");
         }
-        if (fotoUrl.length() > LONGITUD_MAXIMA) {
+        if (fotoUrl.length() > longitudMaxima) {
             throw new ReglaNegocioException("La imagen es demasiado grande.");
         }
 

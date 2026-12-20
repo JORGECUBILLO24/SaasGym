@@ -37,6 +37,9 @@ export const urlArchivoApi = (ruta: string | null | undefined): string | null =>
   return `${raiz}/${valor.replace(/^\/+/, '')}`;
 };
 
+/** Imagen fija de la interfaz: todas las sirve la API en /imagenes (no van dentro del build). */
+export const imagenApi = (nombre: string): string => urlArchivoApi(`imagenes/${nombre}`) as string;
+
 /**
  * La sesión del web vive en una cookie HttpOnly que pone la API (el JavaScript no la puede leer).
  * Aquí solo se guardan los datos visibles del usuario (id, correo, rol) para pintar la interfaz.

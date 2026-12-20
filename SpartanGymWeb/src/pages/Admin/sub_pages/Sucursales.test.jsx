@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../services/api', () => ({
+  imagenApi: (nombre) => `/imagenes/${nombre}`,
   sucursalesApi: {
     listar: mocks.listar,
     marcarPrincipal: mocks.marcarPrincipal,

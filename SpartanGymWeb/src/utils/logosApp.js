@@ -1,7 +1,9 @@
-import LogoAccesoDefecto from '../assets/logo-saasgym.svg';
-import LogoPrincipalDefecto from '../assets/logo-saasgym-horizontal.svg';
-import FondoLoginDefecto from '../assets/fondo_login.webp';
+import { imagenApi } from '../services/api';
 import { obtenerNombreGimnasio, useConfiguracionApp } from './configuracionApp';
+
+const LogoAccesoDefecto = imagenApi('logo-saasgym.svg');
+const LogoPrincipalDefecto = imagenApi('logo-saasgym-horizontal.svg');
+const FondoLoginDefecto = imagenApi('fondo_login.webp');
 
 export const LOGOS_APP_DEFECTO = {
   principal: LogoPrincipalDefecto,

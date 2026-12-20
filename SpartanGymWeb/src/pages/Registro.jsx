@@ -13,9 +13,9 @@ import {
 } from 'lucide-react';
 import { useLogosApp } from '../utils/logosApp';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuracionApp';
-import { authApi, authStorage, sucursalesApi } from '../services/api';
-import showcaseImage from '../assets/gym-youngla-athlete.webp';
+import { authApi, authStorage, sucursalesApi, imagenApi } from '../services/api';
 
+const showcaseImage = imagenApi('gym-youngla-athlete.webp');
 const Registro = () => {
   const navigate = useNavigate();
   const logos = useLogosApp();

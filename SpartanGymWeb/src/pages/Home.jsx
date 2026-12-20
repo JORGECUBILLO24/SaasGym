@@ -1,11 +1,8 @@
+import { imagenApi } from '../services/api';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowUpRight, Check, Menu, X } from 'lucide-react';
-import atleta from '../assets/gym-training-poster.webp';
 import videoTecnica from '../assets/gym-training-loop.mp4';
-import escenaAestheticEspacio from '../assets/gym-aesthetic-workout.webp';
-import escenaAestheticPhysique from '../assets/gym-youngla-physique.webp';
-import escenaAestheticFuerza from '../assets/gym-aesthetic-coach.webp';
 import VideoGimnasio from './VideoGimnasio';
 import BarraEnsamblada from './BarraEnsamblada';
 import GaleriaGimnasio from './GaleriaGimnasio';
@@ -13,6 +10,11 @@ import { beneficiosInicio } from '../data/homeBenefits';
 import { useLogosApp } from '../utils/logosApp';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuracionApp';
 import './Home.css';
+
+const atleta = imagenApi('gym-training-poster.webp');
+const escenaAestheticEspacio = imagenApi('gym-aesthetic-workout.webp');
+const escenaAestheticPhysique = imagenApi('gym-youngla-physique.webp');
+const escenaAestheticFuerza = imagenApi('gym-aesthetic-coach.webp');
 
 const secciones = [
   ['instalaciones', 'El espacio'],

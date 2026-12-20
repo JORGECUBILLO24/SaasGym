@@ -38,6 +38,10 @@
       "destination": "https://spartangym-api.onrender.com/gifs/:path*"
     },
     {
+      "source": "/imagenes/:path*",
+      "destination": "https://spartangym-api.onrender.com/imagenes/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

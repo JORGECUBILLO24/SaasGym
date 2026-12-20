@@ -17,6 +17,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: process.env.VITE_API_PROXY || 'http://localhost:8080', changeOrigin: true },
       '/gifs': { target: process.env.VITE_API_PROXY || 'http://localhost:8080', changeOrigin: true },
+      '/imagenes': { target: process.env.VITE_API_PROXY || 'http://localhost:8080', changeOrigin: true },
     },
   },
   preview: {

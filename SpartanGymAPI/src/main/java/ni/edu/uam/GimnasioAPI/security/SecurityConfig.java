@@ -59,6 +59,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/salud").permitAll()
                         // GIFs de demostración de ejercicios: contenido público y sin datos de usuarios.
                         .requestMatchers(HttpMethod.GET, "/gifs/**").permitAll()
+                        // Imágenes fijas de la web y la app (fondos, portadas, logo por defecto).
+                        .requestMatchers(HttpMethod.GET, "/imagenes/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session

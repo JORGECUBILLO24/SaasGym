@@ -255,7 +255,7 @@ fun PantallaInicio(
     Box(modifier = Modifier.fillMaxSize()) {
         ImagenMarca(
             source = appConfig.fondoLogin,
-            fallbackResource = R.drawable.fondo_login,
+            respaldo = IMAGEN_FONDO_LOGIN,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().graphicsLayer {

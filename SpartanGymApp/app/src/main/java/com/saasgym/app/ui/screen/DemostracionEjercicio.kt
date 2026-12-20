@@ -402,11 +402,18 @@ internal fun pasosUtiles(instrucciones: List<String>): List<String> {
 }
 
 /** La API devuelve rutas relativas ("/gifs/0025.gif"); se completan con la URL base del build. */
-internal fun urlDeGif(gifUrl: String?): String? {
-    val ruta = gifUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    if (ruta.startsWith("http://") || ruta.startsWith("https://")) return ruta
-    return BuildConfig.API_BASE_URL.trimEnd('/') + "/" + ruta.trimStart('/')
+internal fun urlDeGif(gifUrl: String?): String? = urlArchivoApi(gifUrl)
+
+/** Archivo que sirve la API ("/gifs/...", "/imagenes/..."): se completa con la URL base del build. */
+internal fun urlArchivoApi(ruta: String?, base: String = BuildConfig.API_BASE_URL): String? {
+    val valor = ruta?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    if (valor.startsWith("http://") || valor.startsWith("https://")) return valor
+    return base.trimEnd('/') + "/" + valor.trimStart('/')
 }
+
+/** Imágenes fijas de la interfaz: las sirve la API, no van dentro del APK. */
+internal const val IMAGEN_FONDO_LOGIN = "/imagenes/fondo_login.webp"
+internal const val IMAGEN_LOGO_SISTEMA = "/imagenes/logo-marca-sistema.webp"
 
 /** Series, repeticiones, peso y tiempo asignados por el entrenador, solo los que existen. */
 internal fun datosEjercicio(

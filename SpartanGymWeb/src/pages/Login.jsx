@@ -12,10 +12,10 @@ import {
 import { guardarCuentaActual } from '../utils/cuentaActual';
 import { useLogosApp } from '../utils/logosApp';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuracionApp';
-import { authApi, authStorage } from '../services/api';
+import { authApi, authStorage, imagenApi } from '../services/api';
 import AccesoGoogle from '../components/AccesoGoogle';
-import showcaseImage from '../assets/gym-youngla-physique.webp';
 
+const showcaseImage = imagenApi('gym-youngla-physique.webp');
 const clienteGoogle = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
 
 const roleRoutes = {

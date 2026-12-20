@@ -29,7 +29,7 @@ internal fun movimientoReducido(): Boolean {
 internal fun PortadaMovil(
     imagen: String?,
     modifier: Modifier = Modifier,
-    fallbackResource: Int = R.drawable.fondo_login,
+    respaldo: String = IMAGEN_FONDO_LOGIN,
     mostrarImagenFallback: Boolean = true,
     desplazamiento: () -> Float = { 0f },
     content: @Composable BoxScope.() -> Unit
@@ -39,7 +39,7 @@ internal fun PortadaMovil(
         if (!imagen.isNullOrBlank() || mostrarImagenFallback) {
             ImagenMarca(
                 source = imagen,
-                fallbackResource = fallbackResource,
+                respaldo = if (mostrarImagenFallback) respaldo else null,
                 contentDescription = null,
                 modifier = Modifier.matchParentSize().graphicsLayer {
                     scaleX = 1.16f
