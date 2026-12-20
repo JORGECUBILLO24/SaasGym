@@ -55,6 +55,43 @@ interface SaasGymApi {
         @Body request: RegistroProgresoRequest
     ): Response<ControlBiometricoResponse>
 
+    // ─── Comidas: foto → cantidades → calorías (solo el propio socio) ───
+    @POST("api/comidas/analizar")
+    suspend fun analizarComida(@Body request: AnalizarComidaRequest): Response<PropuestaComidaResponse>
+
+    @POST("api/comidas")
+    suspend fun registrarComida(@Body request: RegistrarComidaRequest): Response<ComidaRegistradaResponse>
+
+    @GET("api/comidas/dia")
+    suspend fun comidasDelDia(@retrofit2.http.Query("fecha") fecha: String? = null): Response<ResumenDiaComidasResponse>
+
+    /** Calorías por día entre dos fechas (yyyy-MM-dd), para la tira de días. */
+    @GET("api/comidas/dias")
+    suspend fun diasDeComidas(
+        @retrofit2.http.Query("desde") desde: String,
+        @retrofit2.http.Query("hasta") hasta: String
+    ): Response<List<DiaComidasResponse>>
+
+    @DELETE("api/comidas/{id}")
+    suspend fun eliminarComida(@Path("id") id: String): Response<Unit>
+
+    // ─── Objetivo físico: datos → objetivo → foto (socio) y vista del entrenador ───
+    @GET("api/objetivo-fisico")
+    suspend fun estadoObjetivoFisico(): Response<EstadoObjetivoResponse>
+
+    @GET("api/objetivo-fisico/historial")
+    suspend fun historialObjetivoFisico(): Response<List<ObjetivoFisicoResponse>>
+
+    /** Racha de asistencia calculada en el servidor y las recompensas (opcionales) del admin. */
+    @GET("api/rachas/mia")
+    suspend fun miRacha(): Response<MiRachaResponse>
+
+    @POST("api/objetivo-fisico")
+    suspend fun registrarObjetivoFisico(@Body request: ObjetivoFisicoRequest): Response<ObjetivoFisicoResponse>
+
+    @GET("api/entrenador/socios/{socioId}/objetivo-fisico")
+    suspend fun objetivoFisicoDeSocio(@Path("socioId") socioId: String): Response<ObjetivoSocioEntrenadorResponse>
+
     // Reporta la transferencia del pago de la membresía: queda "Pendiente" hasta que
     // recepción la confirma en el banco; recién ahí se activa el plan.
     @POST("api/pagos/mi-membresia")

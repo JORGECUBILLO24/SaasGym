@@ -30,6 +30,9 @@ public class DashboardService {
     private final RutinaRepository rutinaRepository;
     private final EjercicioCompletadoService ejercicioCompletadoService;
 
+    // Transacción de lectura: con open-in-view apagado, sin ella r.getDetalles() (perezosa)
+    // lanzaba LazyInitializationException y el inicio del socio fallaba si tenía una rutina.
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public DashboardResponse obtenerDashboardInicio(UUID socioId) {
         DashboardResponse response = new DashboardResponse();
 

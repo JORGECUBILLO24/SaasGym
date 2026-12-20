@@ -49,6 +49,18 @@ services:
       # El servidor corre en UTC; sin esto se usa America/Managua.
       - key: APP_ZONA_HORARIA
         value: America/Managua
+      # IA de Comidas y Mi objetivo (opcional). Cualquier API compatible con OpenAI; sin
+      # IA_API_KEY el apartado funciona solo con cálculos. Por defecto: Groq (plan gratis).
+      - key: IA_API_KEY
+        sync: false
+      - key: IA_API_URL
+        value: https://api.groq.com/openai/v1
+      - key: IA_MODELO
+        value: qwen/qwen3.8-27b
+      # Calorías de las comidas con USDA FoodData Central. Clave gratis en
+      # https://fdc.nal.usda.gov/api-key-signup ; sin ella se usa DEMO_KEY (límite bajo).
+      - key: USDA_API_KEY
+        sync: false
       # Opcionales para que funcionen los correos.
       # Render bloquea SMTP: usar MAIL_PROVIDER=brevo o resend con MAIL_API_KEY y MAIL_FROM.
       # Con smtp se usan MAIL_HOST/MAIL_USERNAME/MAIL_PASSWORD (solo sirve fuera de Render).

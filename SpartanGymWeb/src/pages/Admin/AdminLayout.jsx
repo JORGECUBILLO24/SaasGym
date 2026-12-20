@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, CreditCard, DollarSign, Box,
   BarChart3, Settings, Bell, UserPlus, ShoppingCart,
   Menu, X, Building2, UserCircle, LogOut, Dumbbell,
-  PanelLeftClose, PanelLeftOpen, Landmark, IdCard, QrCode,
+  PanelLeftClose, PanelLeftOpen, Landmark, IdCard, QrCode, Flame,
 } from 'lucide-react';
 
 import ControlSesion from '../../components/ControlSesion';
@@ -74,6 +74,7 @@ const AdminLayout = () => {
       case '/admin/configuracion': return 'Ajustes del Sistema';
       case '/admin/sucursales': return 'Gestión de Sucursales';
       case '/admin/membresias': return 'Gestión de Membresías';
+      case '/admin/rachas': return 'Rachas y recompensas';
       case '/admin/registrar-socio': return 'Registro de Socio';
       case '/admin/socios': return 'Ficha del socio';
       case '/admin/mensajes': return 'Mensajes Globales';
@@ -135,6 +136,7 @@ const AdminLayout = () => {
           <ElementoNavegacion compacto={menuCompacto} to="/admin/registrar-socio" icono={<UserPlus size={18} />} etiqueta="Registrar socio" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/socios" icono={<IdCard size={18} />} etiqueta="Fichas de socios" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/membresias" icono={<CreditCard size={18} />} etiqueta="Membresías" />
+          <ElementoNavegacion compacto={menuCompacto} to="/admin/rachas" icono={<Flame size={18} />} etiqueta="Rachas" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/check-in" icono={<QrCode size={18} />} etiqueta="Validación QR" />
 
           <GrupoNavegacion compacto={menuCompacto} titulo="Equipo" />
