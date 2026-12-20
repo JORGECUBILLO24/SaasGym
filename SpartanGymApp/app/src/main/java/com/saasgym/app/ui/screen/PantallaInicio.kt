@@ -49,6 +49,14 @@ import com.saasgym.app.util.CredencialesBiometricasStore
 import com.saasgym.app.network.AppConfigResponse
 import com.saasgym.app.viewmodel.LoginViewModel
 import javax.crypto.Cipher
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import kotlinx.coroutines.launch
 
 private enum class AccionHuella { NINGUNA, INICIAR_SESION, GUARDAR_CREDENCIALES }
 
@@ -81,10 +89,44 @@ fun PantallaInicio(
     val textLabel = Color(0xFFE0E0E0)
     val textPlaceholder = Color(0xFFA6A6A6)
     val actividad = context as? FragmentActivity
+    // Huella o rostro: cualquier biometría segura del teléfono (Android la llama «fuerte»). El
+    // desbloqueo facial seguro (p. ej. Pixel 8 en adelante) entra aquí igual que la huella.
     val huellaDisponible = remember(context) {
-        context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_FINGERPRINT) &&
-                BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
+        BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
                 BiometricManager.BIOMETRIC_SUCCESS
+    }
+    val googleDisponible = com.saasgym.app.BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
+    val scopeLogin = rememberCoroutineScope()
+
+    /** Elige la cuenta de Google del teléfono y manda su token a la API. */
+    fun entrarConGoogle() {
+        if (gimnasioSlug.isBlank()) {
+            Toast.makeText(context, "Escribe primero el código de tu gimnasio.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        scopeLogin.launch {
+            try {
+                val opcion = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setServerClientId(com.saasgym.app.BuildConfig.GOOGLE_WEB_CLIENT_ID)
+                    .setAutoSelectEnabled(false)
+                    .build()
+                val pedido = GetCredentialRequest.Builder().addCredentialOption(opcion).build()
+                val resultado = CredentialManager.create(context).getCredential(context, pedido)
+                val credencial = resultado.credential
+                if (credencial is CustomCredential && credencial.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                    val google = GoogleIdTokenCredential.createFrom(credencial.data)
+                    loginPorHuella = false
+                    loginViewModel.iniciarSesionConGoogle(google.idToken, gimnasioSlug)
+                } else {
+                    Toast.makeText(context, "No se recibió una cuenta de Google.", Toast.LENGTH_SHORT).show()
+                }
+            } catch (_: GetCredentialCancellationException) {
+                // La persona cerró el selector de cuentas: no es un error.
+            } catch (e: GetCredentialException) {
+                Toast.makeText(context, "No se pudo abrir Google. Inténtalo de nuevo.", Toast.LENGTH_LONG).show()
+            }
+        }
     }
     val loginInteractionSource = remember { MutableInteractionSource() }
     val huellaInteractionSource = remember { MutableInteractionSource() }
@@ -129,7 +171,7 @@ fun PantallaInicio(
                     val accionCancelada = accionHuella
                     accionHuella = AccionHuella.NINGUNA
                     if (accionCancelada == AccionHuella.GUARDAR_CREDENCIALES) {
-                        Toast.makeText(context, "Puedes activar la huella más tarde.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Puedes activarlo más tarde.", Toast.LENGTH_SHORT).show()
                         completarAcceso()
                     } else if (accionCancelada == AccionHuella.INICIAR_SESION &&
                         errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
@@ -204,10 +246,10 @@ fun PantallaInicio(
             icon = {
                 Icon(Icons.Outlined.Fingerprint, contentDescription = null, tint = acentoMarca, modifier = Modifier.size(28.dp))
             },
-            title = { Text("Acceso con huella", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = { Text("Acceso con huella o rostro", color = Color.White, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "¿Quieres proteger este acceso en este dispositivo? La contraseña se guarda cifrada y solo se abre después de confirmar tu huella.",
+                    "¿Quieres proteger este acceso en este dispositivo? La contraseña se guarda cifrada y solo se abre después de confirmar tu huella o tu rostro.",
                     color = textPlaceholder
                 )
             },
@@ -222,7 +264,7 @@ fun PantallaInicio(
                         accionHuella = AccionHuella.GUARDAR_CREDENCIALES
                         mostrarPromptHuella(
                             cipher,
-                            "Activar acceso con huella",
+                            "Activar huella o rostro",
                             "Confirma para cifrar tus credenciales en este dispositivo"
                         ) { cipherAutenticado ->
                             runCatching {
@@ -425,6 +467,8 @@ fun PantallaInicio(
                         }
                     )
 
+                    // Enlace secundario pegado a la contraseña (patrón habitual): discreto, legible y con
+                    // área táctil cómoda, sin competir con el botón principal.
                     TextButton(
                         onClick = {
                             mostrarRecuperacion = !mostrarRecuperacion
@@ -432,12 +476,14 @@ fun PantallaInicio(
                                 correoRecuperacion = correo
                             }
                         },
-                        modifier = Modifier.align(Alignment.End)
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                        modifier = Modifier.align(Alignment.End).offset(y = (-8).dp).heightIn(min = 36.dp)
                     ) {
                         Text(
-                            text = "Recuperar contraseña",
-                            color = acentoMarca,
-                            fontWeight = FontWeight.Bold
+                            text = "¿Olvidaste tu contraseña?",
+                            color = textLabel,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
                         )
                     }
 
@@ -577,53 +623,75 @@ fun PantallaInicio(
                         }
                     }
 
-                    if (huellaConfigurada && huellaDisponible) {
-                        OutlinedButton(
-                            onClick = {
-                                val cipher = runCatching { CredencialesBiometricasStore.prepararDescifrado(context) }.getOrElse {
-                                    CredencialesBiometricasStore.borrar(context)
-                                    huellaConfigurada = false
-                                    Toast.makeText(context, "Vuelve a iniciar sesión para activar la huella.", Toast.LENGTH_LONG).show()
-                                    return@OutlinedButton
+                    val conHuella = huellaConfigurada && huellaDisponible
+                    if (conHuella || googleDisponible) {
+                        // «o continúa con»: separa la entrada con contraseña de las alternativas.
+                        Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            HorizontalDivider(Modifier.weight(1f), color = Color.White.copy(alpha = 0.12f))
+                            Text("o continúa con", color = textPlaceholder, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp))
+                            HorizontalDivider(Modifier.weight(1f), color = Color.White.copy(alpha = 0.12f))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (conHuella) {
+                                OutlinedButton(
+                                    onClick = {
+                                    val cipher = runCatching { CredencialesBiometricasStore.prepararDescifrado(context) }.getOrElse {
+                                        CredencialesBiometricasStore.borrar(context)
+                                        huellaConfigurada = false
+                                        Toast.makeText(context, "Vuelve a iniciar sesión para activar la huella.", Toast.LENGTH_LONG).show()
+                                        return@OutlinedButton
+                                    }
+                                    accionHuella = AccionHuella.INICIAR_SESION
+                                    mostrarPromptHuella(
+                                        cipher,
+                                        "Entrar con huella o rostro",
+                                        "Confirma tu identidad para acceder a ${appConfig.nombreVisibleApp()}"
+                                    ) { cipherAutenticado ->
+                                        runCatching {
+                                            val credenciales = CredencialesBiometricasStore.leer(context, cipherAutenticado)
+                                            correo = credenciales.correo
+                                            contrasena = credenciales.contrasena
+                                            gimnasioSlug = credenciales.gimnasioSlug
+                                            loginPorHuella = true
+                                            accionHuella = AccionHuella.NINGUNA
+                                            loginViewModel.iniciarSesion(
+                                                credenciales.correo,
+                                                credenciales.contrasena,
+                                                credenciales.gimnasioSlug
+                                            )
+                                        }.onFailure {
+                                            CredencialesBiometricasStore.borrar(context)
+                                            huellaConfigurada = false
+                                            accionHuella = AccionHuella.NINGUNA
+                                            Toast.makeText(context, "Vuelve a iniciar sesión y activa la huella otra vez.", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                },
+                                    modifier = Modifier.weight(1f).height(50.dp).escalaAlPresionar(huellaInteractionSource),
+                                    interactionSource = huellaInteractionSource,
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                                ) {
+                                    Icon(Icons.Outlined.Fingerprint, contentDescription = null, modifier = Modifier.size(19.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Huella o rostro", fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 }
-                                accionHuella = AccionHuella.INICIAR_SESION
-                                mostrarPromptHuella(
-                                    cipher,
-                                    "Iniciar con huella",
-                                    "Confirma tu identidad para acceder a ${appConfig.nombreVisibleApp()}"
-                                ) { cipherAutenticado ->
-                                    runCatching {
-                                        val credenciales = CredencialesBiometricasStore.leer(context, cipherAutenticado)
-                                        correo = credenciales.correo
-                                        contrasena = credenciales.contrasena
-                                        gimnasioSlug = credenciales.gimnasioSlug
-                                        loginPorHuella = true
-                                        accionHuella = AccionHuella.NINGUNA
-                                        loginViewModel.iniciarSesion(
-                                            credenciales.correo,
-                                            credenciales.contrasena,
-                                            credenciales.gimnasioSlug
-                                        )
-                                    }.onFailure {
-                                        CredencialesBiometricasStore.borrar(context)
-                                        huellaConfigurada = false
-                                        accionHuella = AccionHuella.NINGUNA
-                                        Toast.makeText(context, "Vuelve a iniciar sesión y activa la huella otra vez.", Toast.LENGTH_LONG).show()
-                                    }
+                            }
+                            if (googleDisponible) {
+                                OutlinedButton(
+                                    onClick = { entrarConGoogle() },
+                                    enabled = !loginViewModel.isLoading,
+                                    modifier = Modifier.weight(1f).height(50.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                                ) {
+                                    LogoGoogle()
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Google", fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .escalaAlPresionar(huellaInteractionSource),
-                            interactionSource = huellaInteractionSource,
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-                        ) {
-                            Icon(Icons.Outlined.Fingerprint, contentDescription = null, modifier = Modifier.size(19.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Continuar con huella", fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }
@@ -756,4 +824,15 @@ private fun DialogoClaveTemporal(
             TextButton(enabled = !cargando, onClick = onCancelar) { Text("Cancelar") }
         }
     )
+}
+
+/** La «G» de Google sobre un círculo blanco, para el botón de acceso. */
+@Composable
+private fun LogoGoogle() {
+    Box(
+        Modifier.size(20.dp).background(Color.White, androidx.compose.foundation.shape.CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("G", color = Color(0xFF4285F4), fontSize = 13.sp, fontWeight = FontWeight.Black)
+    }
 }

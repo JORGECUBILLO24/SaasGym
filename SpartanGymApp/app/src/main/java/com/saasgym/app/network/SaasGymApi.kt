@@ -12,6 +12,10 @@ import retrofit2.http.Path
 
 interface SaasGymApi {
 
+    /** Entrar con Google: el gimnasio va en la cabecera X-Gimnasio-Slug. */
+    @POST("api/auth/google")
+    suspend fun loginGoogle(@Body request: GoogleLoginRequest): Response<AuthResponse>
+
     @POST("api/auth/login")
     suspend fun login(
         @Body request: LoginRequest
