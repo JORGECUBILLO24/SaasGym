@@ -35,6 +35,9 @@ public class AuthController {
     static final Regla RECUPERAR_CUENTA = new Regla(3, 15 * 60);
     static final Regla RECUPERAR_IP = new Regla(30, 15 * 60);
     static final Regla RESTABLECER_IP = new Regla(30, 15 * 60);
+    static final Regla VERIFICAR_CUENTA = new Regla(10, 15 * 60);
+    static final Regla VERIFICAR_IP = new Regla(60, 15 * 60);
+    static final Regla REENVIAR_CUENTA = new Regla(5, 60 * 60);
 
     private final AuthService authService;
     private final PasswordResetService passwordResetService;
@@ -73,7 +76,12 @@ public class AuthController {
     public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest request,
                                                  HttpServletRequest http, HttpServletResponse respuesta) {
         limitador.registrar("registro-ip:" + LimitadorIntentos.ipCliente(http), REGISTRO_IP);
-        AuthResponse creado = authService.register(request);
+        // Sin sesión abierta es la persona creando su cuenta: debe confirmar su correo con un código.
+        boolean autoRegistro = !haySesionAbierta();
+        AuthResponse creado = authService.register(request, autoRegistro);
+        if (autoRegistro) {
+            return ResponseEntity.ok(creado);
+        }
         // Recepción y administración registran socios desde el panel con este mismo endpoint.
         // Si ya hay una sesión abierta, NO se reemplaza por la del socio nuevo: antes la cookie
         // del empleado quedaba pisada y el panel pasaba a operar como el socio.
@@ -118,6 +126,28 @@ public class AuthController {
     public ResponseEntity<MensajeResponse> logout(HttpServletResponse respuesta) {
         cookieSesion.borrar(respuesta);
         return ResponseEntity.ok(new MensajeResponse("Sesión cerrada."));
+    }
+
+    public record VerificarCorreoRequest(String email, String codigo) {}
+
+    public record ReenviarCodigoRequest(String email) {}
+
+    /** Confirma el correo de una cuenta nueva con el código de 6 dígitos y abre la sesión. */
+    @PostMapping("/verificar-correo")
+    public ResponseEntity<AuthResponse> verificarCorreo(@RequestBody VerificarCorreoRequest request,
+                                                        HttpServletRequest http, HttpServletResponse respuesta) {
+        limitador.registrar("verificar-ip:" + LimitadorIntentos.ipCliente(http), VERIFICAR_IP);
+        limitador.registrar("verificar:" + LimitadorIntentos.normalizarEmail(request.email()), VERIFICAR_CUENTA);
+        return ResponseEntity.ok(entregarSesion(authService.verificarCorreo(request.email(), request.codigo()), http, respuesta));
+    }
+
+    /** Envía un código nuevo. Responde igual exista o no la cuenta, para no revelar correos. */
+    @PostMapping("/reenviar-codigo")
+    public ResponseEntity<MensajeResponse> reenviarCodigo(@RequestBody ReenviarCodigoRequest request, HttpServletRequest http) {
+        limitador.registrar("reenviar-ip:" + LimitadorIntentos.ipCliente(http), RECUPERAR_IP);
+        limitador.registrar("reenviar:" + LimitadorIntentos.normalizarEmail(request.email()), REENVIAR_CUENTA);
+        authService.reenviarCodigo(request.email());
+        return ResponseEntity.ok(new MensajeResponse("Si la cuenta está pendiente de confirmar, te enviamos un código nuevo."));
     }
 
     @PostMapping("/forgot-password")

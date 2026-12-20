@@ -306,7 +306,24 @@ export const authApi = {
     });
   },
   logout: () => apiRequest('/auth/logout', { method: 'POST', skipAuth: true }),
-  registerSocio: ({ nombres, apellidos, email, password, telefono, sucursalId, cedula }: RegistroSocioRequest) => apiRequest('/auth/register', {
+  /** Confirma el correo de una cuenta nueva con el código de 6 dígitos; devuelve la sesión. */
+  verificarCorreo: (email: string, codigo: string, gimnasioSlug = authStorage.getGymSlug()) => {
+    authStorage.setGymSlug(gimnasioSlug);
+    return apiRequest<SesionUsuario>('/auth/verificar-correo', {
+      method: 'POST',
+      skipAuth: true,
+      body: JSON.stringify({ email, codigo }),
+    });
+  },
+  reenviarCodigo: (email: string, gimnasioSlug = authStorage.getGymSlug()) => {
+    authStorage.setGymSlug(gimnasioSlug);
+    return apiRequest('/auth/reenviar-codigo', {
+      method: 'POST',
+      skipAuth: true,
+      body: JSON.stringify({ email }),
+    });
+  },
+  registerSocio: ({ nombres, apellidos, email, password, telefono, sucursalId, cedula }: RegistroSocioRequest) => apiRequest<{ verificacionPendiente?: boolean; email?: string }>('/auth/register', {
     method: 'POST',
     skipAuth: true,
     body: JSON.stringify({ nombres, apellidos, email, password, telefono, sucursalId, cedula }),

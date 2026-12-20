@@ -108,6 +108,49 @@ public class NotificacionService {
         }
     }
 
+    /**
+     * Código de 6 dígitos para confirmar el correo de una cuenta nueva. Nunca va al log, salvo
+     * en el perfil local cuando no hay correo configurado (para poder probar el registro).
+     */
+    @Async
+    public void enviarCodigoVerificacion(UUID gimnasioId, String correoDestino, String nombre, String codigo, int minutosValidez) {
+        if (!correoDisponible(correoDestino)) {
+            if (environment.acceptsProfiles(Profiles.of("local"))) {
+                log.warn("[solo perfil local] Código de verificación para {}: {}", correoDestino, codigo);
+            }
+            return;
+        }
+        try {
+            EmailBrand marca = obtenerMarcaCorreo(gimnasioId);
+            enviar(marca, correoDestino,
+                    codigo + " es tu código de " + marca.nombreGimnasio(),
+                    "Hola " + textoPlano(nombre, "Atleta") + ", para activar tu cuenta en " + marca.nombreGimnasio()
+                            + " escribe este código en la pantalla de registro:\n\n" + codigo + "\n\n"
+                            + "Vence en " + minutosValidez + " minutos. Si no creaste una cuenta, ignora este mensaje.",
+                    construirCorreoCodigoHtml(nombre, codigo, minutosValidez, marca));
+            log.info("Código de verificación enviado a: {}", correoDestino);
+        } catch (Exception e) {
+            // Sin la traza: la excepción del transporte podría arrastrar el cuerpo con el código.
+            log.error("Error al enviar el código de verificación a {}: {}", correoDestino, e.getMessage());
+        }
+    }
+
+    private String construirCorreoCodigoHtml(String nombre, String codigo, int minutosValidez, EmailBrand marca) {
+        String nombreSeguro = escapeHtml(textoPlano(nombre, "Atleta"));
+        String intro = "Hola <strong style=\"color:#ffffff;\">" + nombreSeguro + "</strong>, ya casi está lista tu cuenta. Confirma que este correo es tuyo.";
+        String contenido = """
+                <tr>
+                  <td class="email-content-padding" style="padding:26px 30px;">
+                    <p style="margin:0 0 14px;color:#c4c4cc;font-size:14px;line-height:1.7;">Escribe este código en la pantalla de registro:</p>
+                    <p style="margin:0;padding:16px;background:#09090b;border:1px solid rgba(255,255,255,.12);border-radius:12px;color:#ffffff;font-size:34px;font-weight:900;letter-spacing:10px;text-align:center;">%CODIGO%</p>
+                    <p style="margin:18px 0 0;color:#a1a1aa;font-size:12px;line-height:1.6;">Vence en %MINUTOS% minutos. Nadie del gimnasio te pedirá este código. Si no creaste una cuenta, ignora este mensaje.</p>
+                  </td>
+                </tr>
+                """.replace("%CODIGO%", escapeHtml(codigo))
+                .replace("%MINUTOS%", String.valueOf(minutosValidez));
+        return construirTarjetaCorreoHtml("Confirma tu correo", intro, contenido, marca);
+    }
+
     @Async
     public void enviarCorreoBienvenida(UUID gimnasioId, String correoDestino, String nombreSocio) {
         if (!correoDisponible(correoDestino)) {

@@ -14,6 +14,7 @@ import { useLogosApp } from '../utils/logosApp';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuracionApp';
 import { authApi, authStorage, imagenApi } from '../services/api';
 import AccesoGoogle from '../components/AccesoGoogle';
+import VerificarCorreo from '../components/VerificarCorreo';
 
 const showcaseImage = imagenApi('gym-youngla-physique.webp');
 const clienteGoogle = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
@@ -50,6 +51,8 @@ const Login = () => {
   const [recoveryError, setRecoveryError] = useState('');
   const [recoveryLoading, setRecoveryLoading] = useState(false);
   const [loading, setLoading] = useState(false);
+  // La contraseña es correcta pero falta confirmar el correo: se pide el código.
+  const [verificandoCorreo, setVerificandoCorreo] = useState(false);
   // La API está en el plan gratuito de Render: tras un rato sin uso se apaga y la primera
   // petición tarda hasta un minuto en despertarla. Si el ingreso tarda, se explica por qué.
   const [servidorLento, setServidorLento] = useState(false);
@@ -112,6 +115,10 @@ const Login = () => {
       const session = await authApi.login(email.trim(), password, gimnasioSlug);
       completarSesion(session);
     } catch (err) {
+      if (err.codigo === 'CORREO_NO_VERIFICADO') {
+        setVerificandoCorreo(true);
+        return;
+      }
       setError(
         err.status
           ? err.message
@@ -202,6 +209,17 @@ const Login = () => {
             </Link>
           </div>
 
+          {verificandoCorreo ? (
+            <VerificarCorreo
+              email={email.trim()}
+              gimnasioSlug={gimnasioSlug}
+              onVerificado={(session) => {
+                setVerificandoCorreo(false);
+                completarSesion(session);
+              }}
+              onCancelar={() => setVerificandoCorreo(false)}
+            />
+          ) : (
           <form onSubmit={handleLogin} className="space-y-3.5" aria-busy={loading}>
             <div>
               <label htmlFor="login-gym-slug" className="block text-xs font-bold uppercase tracking-wider text-neutral-400 mb-1">
@@ -331,8 +349,9 @@ const Login = () => {
               </p>
             )}
           </form>
+          )}
 
-          {clienteGoogle && (
+          {clienteGoogle && !verificandoCorreo && (
             <div className="mt-3.5">
               <AccesoGoogle cliente={clienteGoogle} recibirCredencial={handleGoogle} ocupado={loading} />
             </div>

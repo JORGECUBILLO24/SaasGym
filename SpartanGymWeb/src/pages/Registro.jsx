@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
+  BadgeCheck,
   Building2,
   Eye,
   EyeOff,
@@ -14,6 +15,7 @@ import {
 import { useLogosApp } from '../utils/logosApp';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuracionApp';
 import { authApi, authStorage, sucursalesApi, imagenApi } from '../services/api';
+import VerificarCorreo from '../components/VerificarCorreo';
 
 const showcaseImage = imagenApi('gym-youngla-athlete.webp');
 const Registro = () => {
@@ -36,6 +38,8 @@ const Registro = () => {
   const [cargandoSucursales, setCargandoSucursales] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+  // 'formulario' → 'codigo' (confirmar el correo) → 'activada'.
+  const [paso, setPaso] = useState('formulario');
 
   useEffect(() => {
     sucursalesApi
@@ -69,14 +73,32 @@ const Registro = () => {
     setIsSubmitting(true);
 
     try {
-      await authApi.registerSocio(formData);
+      const respuesta = await authApi.registerSocio(formData);
       authStorage.clear();
+      if (respuesta?.verificacionPendiente) {
+        setPaso('codigo');
+        return;
+      }
       navigate('/login');
-    } catch {
-      setError('No se pudo completar el registro. Verifica los datos y que la API esté activa.');
+    } catch (err) {
+      setError(err?.status && err.message
+        ? err.message
+        : 'No se pudo completar el registro. Verifica los datos y que la API esté activa.');
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  // El panel web es para el personal: la persona socia usa la app. Tras confirmar el correo se
+  // cierra la sesión que abrió la API y se le indica que ya puede entrar.
+  const cuentaVerificada = async () => {
+    try {
+      await authApi.logout();
+    } catch {
+      // Sin conexión la cookie vence sola; la cuenta ya quedó activa.
+    }
+    authStorage.clear();
+    setPaso('activada');
   };
 
   return (
@@ -126,6 +148,27 @@ const Registro = () => {
             </span>
           </div>
 
+          {paso === 'codigo' && (
+            <VerificarCorreo
+              email={formData.email.trim()}
+              gimnasioSlug={authStorage.getGymSlug()}
+              onVerificado={cuentaVerificada}
+              onCancelar={() => setPaso('formulario')}
+            />
+          )}
+
+          {paso === 'activada' && (
+            <div role="status" className="flex flex-col items-center gap-3 rounded-3xl border border-white/10 bg-white/[0.04] p-6 text-center">
+              <BadgeCheck className="h-10 w-10 text-white" />
+              <h2 className="text-lg font-black uppercase tracking-tight text-white">¡Cuenta activada!</h2>
+              <p className="text-sm text-neutral-400">
+                Tu correo quedó confirmado. Ya puedes iniciar sesión con tu correo y contraseña en la app de {nombreGimnasio}.
+              </p>
+              <Link to="/login" className="mt-1 text-xs font-bold text-white hover:underline">Ir a iniciar sesión</Link>
+            </div>
+          )}
+
+          {paso === 'formulario' && (
           <form onSubmit={handleRegister} className="space-y-3">
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <CampoRegistro
@@ -253,6 +296,7 @@ const Registro = () => {
               )}
             </button>
           </form>
+          )}
 
           <div className="mt-4 text-center text-xs text-neutral-500">
             ¿Ya tienes una cuenta registrada?{' '}

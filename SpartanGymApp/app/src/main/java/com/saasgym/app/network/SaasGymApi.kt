@@ -26,6 +26,13 @@ interface SaasGymApi {
         @Body request: CambiarPasswordRequest
     ): Response<AuthResponse>
 
+    /** Confirma el correo de una cuenta nueva con el código de 6 dígitos; devuelve la sesión. */
+    @POST("api/auth/verificar-correo")
+    suspend fun verificarCorreo(@Body request: VerificarCorreoRequest): Response<AuthResponse>
+
+    @POST("api/auth/reenviar-codigo")
+    suspend fun reenviarCodigo(@Body request: PasswordRecoveryRequest): Response<MessageResponse>
+
     @POST("api/auth/forgot-password")
     suspend fun solicitarRestablecimiento(
         @Body request: PasswordRecoveryRequest

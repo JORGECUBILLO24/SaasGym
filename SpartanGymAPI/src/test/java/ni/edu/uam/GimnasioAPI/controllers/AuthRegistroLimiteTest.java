@@ -21,12 +21,12 @@ class AuthRegistroLimiteTest {
         LimitadorIntentos limitador = mock(LimitadorIntentos.class);
         AuthController controller = new AuthController(servicio, mock(PasswordResetService.class),
                 mock(GoogleLoginService.class), limitador, mock(CookieSesion.class));
-        when(servicio.register(any())).thenReturn(AuthResponse.builder().email("socio@ejemplo.com").build());
+        when(servicio.register(any(), anyBoolean())).thenReturn(AuthResponse.builder().email("socio@ejemplo.com").build());
 
         controller.register(new RegisterRequest(), new MockHttpServletRequest(), new MockHttpServletResponse());
 
         var orden = inOrder(limitador, servicio);
         orden.verify(limitador).registrar(startsWith("registro-ip:"), eq(AuthController.REGISTRO_IP));
-        orden.verify(servicio).register(any());
+        orden.verify(servicio).register(any(), anyBoolean());
     }
 }

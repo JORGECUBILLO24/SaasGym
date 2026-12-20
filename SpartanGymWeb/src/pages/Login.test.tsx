@@ -174,3 +174,40 @@ describe('Login: API en arranque en frío', () => {
     await waitFor(() => expect(screen.queryByText(/servidor se está activando/)).not.toBeInTheDocument());
   }, 15000);
 });
+
+describe('Login: correo sin confirmar', () => {
+  it('pide el código de 6 dígitos y al confirmarlo entra', async () => {
+    fetchMock
+      .mockResolvedValueOnce(problema('Confirma tu correo: escribe el código de 6 dígitos que te enviamos.', 403, 'CORREO_NO_VERIFICADO'))
+      .mockResolvedValueOnce(json({ id: '1', email: 'admin@saasgym.com', rol: 'ROLE_ADMIN' }));
+
+    renderizar();
+    await completarYEnviar();
+
+    const campo = await screen.findByLabelText('Código de verificación');
+    const usuario = userEvent.setup();
+    await usuario.type(campo, '12a3456');
+    expect(campo).toHaveProperty('value', '123456');
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar y activar cuenta' }));
+
+    expect(await screen.findByText('Panel de administración')).toBeTruthy();
+    const [url, opciones] = fetchMock.mock.calls[1];
+    expect(String(url)).toContain('/auth/verificar-correo');
+    expect(JSON.parse(String(opciones.body))).toEqual({ email: 'admin@saasgym.com', codigo: '123456' });
+  });
+
+  it('un código incorrecto muestra el mensaje de la API y deja intentar de nuevo', async () => {
+    fetchMock
+      .mockResolvedValueOnce(problema('Confirma tu correo.', 403, 'CORREO_NO_VERIFICADO'))
+      .mockResolvedValueOnce(problema('El código no es correcto. Te quedan 4 intentos.', 400, 'REGLA_NEGOCIO'));
+
+    renderizar();
+    await completarYEnviar();
+    const usuario = userEvent.setup();
+    await usuario.type(await screen.findByLabelText('Código de verificación'), '000000');
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar y activar cuenta' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Te quedan 4 intentos');
+    expect(screen.getByLabelText('Código de verificación')).toHaveProperty('value', '');
+  });
+});

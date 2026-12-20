@@ -20,7 +20,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /** Registrar un socio desde el panel no debe cambiar la sesión del empleado por la del socio. */
@@ -35,7 +37,7 @@ class AuthRegistroSesionPersonalTest {
     @BeforeEach
     void preparar() {
         peticionWeb.addHeader(CookieSesion.HEADER_WEB, "XMLHttpRequest");
-        when(servicio.register(any())).thenReturn(AuthResponse.builder()
+        when(servicio.register(any(), anyBoolean())).thenReturn(AuthResponse.builder()
                 .id("1").email("socio.nuevo@ejemplo.com").rol("ROLE_SOCIO").token("token-del-socio").build());
     }
 
@@ -57,13 +59,25 @@ class AuthRegistroSesionPersonalTest {
     }
 
     @Test
-    void elAutoregistroSinSesionSiInicia() {
-        controller.register(new RegisterRequest(), peticionWeb, new MockHttpServletResponse());
+    void elAutoregistroNoAbreSesionHastaVerificarElCorreo() {
+        when(servicio.register(any(), eq(true))).thenReturn(AuthResponse.builder()
+                .id("1").email("socio.nuevo@ejemplo.com").rol("ROLE_SOCIO").verificacionPendiente(true).build());
 
-        verify(cookieSesion).escribir(any(), eq("token-del-socio"));
+        AuthResponse respuesta = controller.register(new RegisterRequest(), peticionWeb, new MockHttpServletResponse()).getBody();
+
+        verify(servicio).register(any(), eq(true));
+        verify(cookieSesion, never()).escribir(any(), anyString());
+        assertThat(respuesta.getToken()).isNull();
+        assertThat(respuesta.getVerificacionPendiente()).isTrue();
     }
 
-    private static String eq(String valor) {
-        return org.mockito.ArgumentMatchers.eq(valor);
+    @Test
+    void elPersonalRegistraSinPedirVerificacion() {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                "recepcion@ejemplo.com", null, List.of(new SimpleGrantedAuthority("ROLE_RECEPCIONISTA"))));
+
+        controller.register(new RegisterRequest(), peticionWeb, new MockHttpServletResponse());
+
+        verify(servicio).register(any(), eq(false));
     }
 }

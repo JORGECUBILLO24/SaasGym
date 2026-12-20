@@ -11,6 +11,7 @@ import com.saasgym.app.network.PasswordRecoveryRequest
 import com.saasgym.app.network.RetrofitClient
 import com.saasgym.app.network.SessionStore
 import com.saasgym.app.network.SesionGuardada
+import com.saasgym.app.network.VerificarCorreoRequest
 import com.saasgym.app.network.mensajeDeError
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -31,6 +32,16 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
     /** La API rechazó el correo o la contraseña (no un fallo de red ni del gimnasio). */
     var credencialesRechazadas by mutableStateOf(false)
         private set
+
+    /**
+     * Correo de una cuenta nueva que todavía no se confirmó: la pantalla pide el código de 6
+     * dígitos que la API envió al iniciar sesión. Null cuando no hay nada pendiente.
+     */
+    var correoPorVerificar by mutableStateOf<String?>(null)
+        private set
+    var avisoVerificacion by mutableStateOf<String?>(null)
+        private set
+    private var slugPorVerificar: String = ""
 
     var userRole by mutableStateOf("")
     var userEmail by mutableStateOf("")
@@ -91,7 +102,15 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
 
                     loginSuccess = true
                 } else {
-                    val detalle = mensajeDeError(response.errorBody()?.string())
+                    val cuerpo = response.errorBody()?.string()
+                    if (response.code() == 403 && cuerpo?.contains("CORREO_NO_VERIFICADO") == true) {
+                        // Contraseña correcta, pero falta confirmar el correo con el código.
+                        slugPorVerificar = gimnasioSlug
+                        avisoVerificacion = null
+                        correoPorVerificar = email.trim()
+                        return@launch
+                    }
+                    val detalle = mensajeDeError(cuerpo)
                     errorMessage = when (response.code()) {
                         400, 401 -> {
                             credencialesRechazadas = true
@@ -155,6 +174,65 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                 isLoading = false
             }
         }
+    }
+
+    fun verificarCorreo(codigo: String) {
+        val correo = correoPorVerificar ?: return
+        viewModelScope.launch {
+            isLoading = true
+            errorMessage = null
+            avisoVerificacion = null
+            try {
+                RetrofitClient.setGimnasioSlug(slugPorVerificar)
+                val response = RetrofitClient.apiService.verificarCorreo(VerificarCorreoRequest(correo, codigo.trim()))
+                val sesion = response.body()
+                if (response.isSuccessful && sesion != null) {
+                    RetrofitClient.setGimnasioSlug(slugPorVerificar, recordar = true)
+                    userEmail = sesion.email ?: correo
+                    userRole = sesion.rol.orEmpty()
+                    userId = sesion.id.orEmpty()
+                    RetrofitClient.setAuthToken(sesion.token)
+                    SessionStore.guardar(
+                        getApplication(),
+                        SesionGuardada(token = sesion.token.orEmpty(), email = userEmail, role = userRole, userId = userId)
+                    )
+                    correoPorVerificar = null
+                    loginSuccess = true
+                } else {
+                    errorMessage = mensajeDeError(response.errorBody()?.string())
+                        ?: "No se pudo confirmar el código (${response.code()})."
+                }
+            } catch (e: Exception) {
+                errorMessage = mensajeSinConexion(e)
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    fun reenviarCodigo() {
+        val correo = correoPorVerificar ?: return
+        viewModelScope.launch {
+            errorMessage = null
+            try {
+                RetrofitClient.setGimnasioSlug(slugPorVerificar)
+                val response = RetrofitClient.apiService.reenviarCodigo(PasswordRecoveryRequest(email = correo))
+                if (response.isSuccessful) {
+                    avisoVerificacion = "Te enviamos un código nuevo. El anterior ya no sirve."
+                } else {
+                    errorMessage = mensajeDeError(response.errorBody()?.string())
+                        ?: "No se pudo reenviar el código (${response.code()})."
+                }
+            } catch (e: Exception) {
+                errorMessage = mensajeSinConexion(e)
+            }
+        }
+    }
+
+    fun cancelarVerificacion() {
+        correoPorVerificar = null
+        avisoVerificacion = null
+        errorMessage = null
     }
 
     fun cambiarClaveTemporal(nueva: String, onExito: () -> Unit) {
