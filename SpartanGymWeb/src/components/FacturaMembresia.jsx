@@ -36,7 +36,15 @@ const escaparHtml = (valor) =>
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#039;');
 
+// Descuento por racha aplicado en el cobro: «10 % (115.00 menos sobre 1,150.00)». null si no hubo.
+export const textoDescuentoRacha = (factura, formatearMonto) => {
+  if (factura?.descuento == null || Number(factura.descuento) <= 0) return null;
+  const porcentaje = factura.descuentoPorcentaje != null ? `${factura.descuentoPorcentaje} %, ` : '';
+  return `${porcentaje}-${formatearMonto(factura.descuento)} sobre ${formatearMonto(factura.precioLista)}`;
+};
+
 const crearHtmlFacturaMembresia = (factura, configuracion, formatearMonto) => {
+  const descuentoRacha = textoDescuentoRacha(factura, formatearMonto);
   const logos = obtenerLogosApp(configuracion);
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
   const logoFactura = logos.principal;
@@ -137,6 +145,7 @@ const crearHtmlFacturaMembresia = (factura, configuracion, formatearMonto) => {
               <div class="pay-row"><span>Metodo de pago</span><strong>${escaparHtml(factura.metodoPago || 'No especificado')}</strong></div>
               <div class="pay-row"><span>Estado de pago</span><strong>Pagado</strong></div>
               <div class="pay-row"><span>Tipo de membresia</span><strong>${escaparHtml(factura.tipoMembresia || '—')}</strong></div>
+              ${descuentoRacha ? `<div class="pay-row"><span>Descuento por racha</span><strong>${escaparHtml(descuentoRacha)}</strong></div>` : ''}
             </div>
             <div class="box">
               <div class="total-row"><span>Subtotal</span><strong>${escaparHtml(formatearMonto(factura.subtotal))}</strong></div>
@@ -305,6 +314,8 @@ export const descargarFacturaMembresiaPdf = async (factura, configuracion, forma
     ['Estado de pago', 'Pagado'],
     ['Inicio', formatearFecha(factura.fechaInicio)],
   ];
+  const descuentoRachaPdf = textoDescuentoRacha(factura, formatearMonto);
+  if (descuentoRachaPdf) detallesPago.push(['Descuento por racha', descuentoRachaPdf]);
   detallesPago.forEach(([etiqueta, valor], indice) => {
     const filaY = y + 24 + indice * 16;
     pdf.text(`${etiqueta}:`, margen, filaY);
@@ -449,6 +460,12 @@ export const FacturaMembresiaModal = ({
                     <span className="text-neutral-600">Tipo de membresia</span>
                     <strong className="text-right text-neutral-950">{factura.tipoMembresia || '—'}</strong>
                   </div>
+                  {textoDescuentoRacha(factura, formatearMonto) && (
+                    <div className="flex items-start justify-between gap-5">
+                      <span className="text-neutral-600">Descuento por racha</span>
+                      <strong className="text-right text-neutral-950">{textoDescuentoRacha(factura, formatearMonto)}</strong>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="border border-neutral-200 bg-neutral-50 p-5">

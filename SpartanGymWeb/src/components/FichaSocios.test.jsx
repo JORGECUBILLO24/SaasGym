@@ -59,7 +59,7 @@ describe('HU-07: ficha del socio', () => {
         { id: 'a3', fechaHora: '2026-12-01T07:30:00' },
       ],
       racha: {
-        racha: 16, fueHoy: false, mejorRacha: 20, nivel: 'EPICA',
+        racha: 16, fueHoy: false, mejorRacha: 20, nivel: 'EPICA', faltasMes: 2, faltasPermitidasMes: 3,
         alcanzadas: [{ id: 'r1', dias: 15, titulo: '10 % en tu mensualidad', tipo: 'DESCUENTO', porcentaje: 10, activa: true }],
         siguiente: { recompensa: { id: 'r2', dias: 30, titulo: 'Mes gratis', tipo: 'PREMIO', activa: true }, alcanzada: false, diasFaltantes: 14 },
       },
@@ -74,6 +74,7 @@ describe('HU-07: ficha del socio', () => {
     expect(within(racha).getByText('Épica')).toBeInTheDocument();
     expect(within(racha).getByText(/10 % en tu mensualidad/)).toBeInTheDocument();
     expect(within(racha).getByText(/Mes gratis, le faltan 14 días/)).toBeInTheDocument();
+    expect(within(racha).getByText(/Faltas este mes: 2 de 3/)).toHaveTextContent('una más y pierde la racha');
 
     const ficha = screen.getByRole('region', { name: 'Ficha de Ana López' });
     expect(within(ficha).getAllByText(/Rechazada/)).toHaveLength(1);

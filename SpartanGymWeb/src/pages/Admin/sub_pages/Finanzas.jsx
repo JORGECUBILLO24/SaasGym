@@ -121,7 +121,10 @@ const Finanzas = () => {
       setFacturaMembresia(factura);
       setFacturaModalAbierta(true);
       setRenovacion(renovacionInicial);
-      setMensajeRenovacion({ tipo: 'exito', texto: `Membresía renovada. Factura ${factura.numeroFactura} generada.` });
+      const conDescuento = factura?.descuento != null && Number(factura.descuento) > 0
+        ? ` Se aplicó el descuento por racha de ${factura.descuentoPorcentaje} %.`
+        : '';
+      setMensajeRenovacion({ tipo: 'exito', texto: `Membresía renovada. Factura ${factura.numeroFactura} generada.${conDescuento}` });
       await cargarTransacciones();
     } catch (error) {
       setMensajeRenovacion({ tipo: 'error', texto: error.message || 'No se pudo renovar la membresía.' });

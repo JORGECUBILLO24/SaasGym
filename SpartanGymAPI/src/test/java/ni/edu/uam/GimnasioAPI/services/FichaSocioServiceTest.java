@@ -58,7 +58,7 @@ class FichaSocioServiceTest {
         when(membresias.findBySocioUsuarioIdAndEstado(socioId, "Activa")).thenReturn(Optional.empty());
         when(asistencias.findTop10BySocioUsuarioIdOrderByFechaHoraDesc(socioId)).thenReturn(List.of());
         RecompensaResponse descuento = new RecompensaResponse(UUID.randomUUID(), 15, "10 % en tu mensualidad", null, "DESCUENTO", 10, true);
-        when(rachas.rachaDeSocio(socioId)).thenReturn(new RachaRecepcion(16, true, 16, "EPICA", List.of(descuento), null));
+        when(rachas.rachaDeSocio(socioId)).thenReturn(new RachaRecepcion(16, true, 16, "EPICA", List.of(descuento), null, 1, 3));
 
         FichaSocioResponse ficha = servicio.ficha(socioId, hoy);
 

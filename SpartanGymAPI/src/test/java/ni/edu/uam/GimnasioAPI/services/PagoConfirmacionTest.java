@@ -57,7 +57,7 @@ class PagoConfirmacionTest {
 
         PagoService servicio = new PagoService(
                 socios, mock(TipoMembresiaRepository.class), pagos, membresias,
-                mock(UsuarioRepository.class), mock(PersonalRepository.class), configuracion);
+                mock(UsuarioRepository.class), mock(PersonalRepository.class), configuracion, mock(RachaService.class));
         servicio.activarMembresiaPagada(socio, planSiguiente, "Efectivo", planSiguiente.getPrecio());
 
         assertThat(actual.getEstado()).isEqualTo("Activa");
@@ -99,7 +99,7 @@ class PagoConfirmacionTest {
 
         PagoService servicio = new PagoService(
                 socios, mock(TipoMembresiaRepository.class), pagos, membresias,
-                mock(UsuarioRepository.class), mock(PersonalRepository.class), mock(ConfiguracionAppService.class));
+                mock(UsuarioRepository.class), mock(PersonalRepository.class), mock(ConfiguracionAppService.class), mock(RachaService.class));
 
         servicio.confirmarPago(idPago);
 
