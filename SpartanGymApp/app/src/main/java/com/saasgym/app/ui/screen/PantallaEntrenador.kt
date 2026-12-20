@@ -857,8 +857,11 @@ private fun TabPerfil(perfil: EntrenadorPerfilResponse?, appConfig: AppConfigRes
         detalleCredencial("Rutinas creadas", perfil?.rutinasCreadas?.toString()),
         detalleCredencial("Estado",      if (perfil?.activo == true) "Activo" else if (perfil != null) "Inactivo" else null)
     )
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+      val altoVisible = maxHeight
+      Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         CredencialSistemaCard(
+            altoMinimo = altoVisible,
             nombre = nombre, correo = correo,
             bloqueTitulo = "Especialidad",
             bloqueValor  = perfil?.especialidad?.ifBlank { null } ?: "Sin especialidad",
@@ -872,6 +875,7 @@ private fun TabPerfil(perfil: EntrenadorPerfilResponse?, appConfig: AppConfigRes
                 AccionesPerfil("Editar perfil", { errorEdicion = null; editando = true }, onCerrarSesion)
             }
         )
+      }
     }
 }
 

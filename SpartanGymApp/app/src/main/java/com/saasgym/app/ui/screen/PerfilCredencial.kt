@@ -72,14 +72,24 @@ internal fun CredencialSistemaCard(
     appConfig: AppConfigResponse = AppConfigResponse(),
     modifier: Modifier = Modifier.fillMaxWidth(),
     /** Botones al pie (editar, cerrar sesión): van dentro para que todo quepa en una pantalla. */
-    acciones: (@Composable () -> Unit)? = null
+    acciones: (@Composable () -> Unit)? = null,
+    /**
+     * Alto visible de la pantalla: la credencial lo ocupa entero y los botones bajan hasta el pie,
+     * sin espacio vacío debajo. Si el teléfono es más pequeño, el contenido manda y se desplaza.
+     */
+    altoMinimo: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val acento = remember(appConfig.accentColor) { colorDesdeHex(appConfig.accentColor, Color(0xFFE10613)) }
     val press = remember { MutableInteractionSource() }
     val filas = detalles.distinctBy { it.first.lowercase() }
     val vencimiento = filas.firstOrNull { it.first.equals("Vencimiento", true) }?.second
-    // Compacta a propósito: el perfil se ve completo, sin desplazarse.
-    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Compacta a propósito: el perfil se ve completo, sin desplazarse. Los datos arriba y los
+    // botones al pie del alto visible (SpaceBetween reparte lo que sobra entre ambos).
+    Column(
+        modifier.fillMaxWidth().heightIn(min = altoMinimo).padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PortadaMovil(appConfig.fondoLogin, Modifier.fillMaxWidth().height(172.dp)) {
             Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -145,7 +155,8 @@ internal fun CredencialSistemaCard(
                 }
             }
         }
-        acciones?.invoke()
+      }
+        acciones?.let { Column(Modifier.padding(top = 12.dp)) { it() } }
     }
 }
 
