@@ -429,10 +429,12 @@ fun PantallaUsuario(
             )
         }
     ) { padding ->
-        Box(
+        // Con el alto visible (sin la barra inferior) el perfil ocupa la pantalla justa.
+        androidx.compose.foundation.layout.BoxWithConstraints(
             Modifier.fillMaxSize().padding(padding).background(Negro),
             contentAlignment = Alignment.TopCenter
         ) {
+            val altoVisible = maxHeight
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -624,6 +626,7 @@ fun PantallaUsuario(
                             }
                         )
                         5 -> TabPerfilCredencial(
+                            altoMinimo = altoVisible,
                             nombre = nombreMostrar,
                             correo = perfilActual?.email.apiValor(),
                             telefono = perfilActual?.telefono.apiValor(),
@@ -2104,7 +2107,8 @@ private fun TabPerfilCredencial(
     subiendoFoto: Boolean = false,
     onEditarContacto: () -> Unit = {},
     onCerrarSesion: () -> Unit = {},
-    onCambiarFoto: () -> Unit = {}
+    onCambiarFoto: () -> Unit = {},
+    altoMinimo: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     fun vacio(valor: String) = valor.isBlank() || valor == "—" || valor.equals("N/A", ignoreCase = true)
     fun dato(valor: String) = valor.takeUnless(::vacio) ?: "Sin registrar"
@@ -2130,6 +2134,7 @@ private fun TabPerfilCredencial(
             fotoUrl = fotoUrl,
             appConfig = appConfig,
             modifier = Modifier.fillMaxWidth(),
+            altoMinimo = altoMinimo,
             // HU-37: el socio cambia su correo, teléfono o dirección sin pasar por recepción.
             acciones = {
                 mensajeFoto?.let { Text(it, color = PaletaMovil.TextoSuave, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
