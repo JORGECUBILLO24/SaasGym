@@ -40,6 +40,8 @@ class RachaServiceTest {
     private final RecompensaRachaRepository recompensas = mock(RecompensaRachaRepository.class);
     private final AsistenciaRepository asistencias = mock(AsistenciaRepository.class);
     private final SocioDeSesion socioDeSesion = mock(SocioDeSesion.class);
+    private final ni.edu.uam.GimnasioAPI.repositories.DiaCierreRepository diasCierre =
+            mock(ni.edu.uam.GimnasioAPI.repositories.DiaCierreRepository.class);
     private final Authentication auth = new UsernamePasswordAuthenticationToken("socio@ejemplo.com", null, List.of());
     private RachaService servicio;
 
@@ -50,7 +52,7 @@ class RachaServiceTest {
         socio.setUsuarioId(SOCIO_ID);
         when(socioDeSesion.obtener(auth)).thenReturn(socio);
         when(recompensas.save(any())).thenAnswer(i -> i.getArgument(0));
-        servicio = new RachaService(recompensas, asistencias, socioDeSesion);
+        servicio = new RachaService(recompensas, asistencias, socioDeSesion, diasCierre);
     }
 
     @AfterEach
@@ -175,6 +177,57 @@ class RachaServiceTest {
         assertThat(r.recompensas()).extracting(x -> x.alcanzada()).containsExactly(false);
         assertThat(r.descuentoVigente()).isNull();
         assertThat(servicio.descuentoVigente(SOCIO_ID)).isEmpty();
+    }
+
+    private static ni.edu.uam.GimnasioAPI.models.DiaCierre cerrado(LocalDate fecha) {
+        var d = new ni.edu.uam.GimnasioAPI.models.DiaCierre();
+        d.setId(UUID.randomUUID());
+        d.setFecha(fecha);
+        return d;
+    }
+
+    @Test
+    void losDiasQueElGimnasioCierraNoSonFaltas() {
+        // Del 1 al 19 de diciembre sin ir el 5, el 8 (feriado) y el 12: el 8 estaba cerrado, así que son 2 faltas.
+        Set<LocalDate> dias = rango(LocalDate.of(2026, 12, 1), HOY,
+                LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 12));
+        assertThat(RachaService.estado(dias, HOY).racha()).isEqualTo(7);   // sin el cierre, el 12 era la 3.a falta: vuelve a empezar el 13
+        var estado = RachaService.estado(dias, Set.of(LocalDate.of(2026, 12, 8)), HOY);
+        assertThat(estado.racha()).isEqualTo(16);
+        assertThat(estado.faltasMes()).isEqualTo(2);
+    }
+
+    @Test
+    void miRachaUsaLosDiasCerradosDelGimnasio() {
+        List<Asistencia> lista = new ArrayList<>(diasSeguidos(8, HOY));
+        lista.addAll(diasSeguidos(7, HOY.minusDays(11)));   // del 2 al 8; faltó 9, 10 y 11, pero el 10 cerró
+        when(asistencias.findBySocioUsuarioIdOrderByFechaHoraDesc(SOCIO_ID)).thenReturn(lista);
+        when(recompensas.findByActivaTrueOrderByDiasAsc()).thenReturn(List.of());
+        when(diasCierre.findAllByOrderByFechaAsc()).thenReturn(List.of(cerrado(HOY.minusDays(9))));
+
+        MiRachaResponse r = servicio.miRacha(auth);
+
+        assertThat(r.racha()).isEqualTo(15);
+        assertThat(r.faltasMes()).isEqualTo(2);
+    }
+
+    @Test
+    void elAdminMarcaYQuitaDiasCerrados() {
+        when(diasCierre.save(any())).thenAnswer(i -> i.getArgument(0));
+        var creado = servicio.agregarDiaCierre(new ni.edu.uam.GimnasioAPI.dto.RachaDtos.DiaCierreRequest(LocalDate.of(2026, 12, 25), " Navidad "));
+        assertThat(creado.fecha()).isEqualTo(LocalDate.of(2026, 12, 25));
+        assertThat(creado.motivo()).isEqualTo("Navidad");
+
+        assertThatThrownBy(() -> servicio.agregarDiaCierre(new ni.edu.uam.GimnasioAPI.dto.RachaDtos.DiaCierreRequest(null, null)))
+                .hasMessageContaining("fecha");
+        when(diasCierre.existsByFecha(LocalDate.of(2026, 12, 25))).thenReturn(true);
+        assertThatThrownBy(() -> servicio.agregarDiaCierre(new ni.edu.uam.GimnasioAPI.dto.RachaDtos.DiaCierreRequest(LocalDate.of(2026, 12, 25), null)))
+                .hasMessageContaining("ya está marcado");
+
+        var existente = cerrado(LocalDate.of(2026, 12, 25));
+        when(diasCierre.findById(existente.getId())).thenReturn(java.util.Optional.of(existente));
+        servicio.quitarDiaCierre(existente.getId());
+        verify(diasCierre).delete(existente);
     }
 
     @Test

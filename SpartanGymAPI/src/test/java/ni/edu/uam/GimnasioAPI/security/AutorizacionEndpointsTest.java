@@ -134,4 +134,18 @@ class AutorizacionEndpointsTest {
         mockMvc.perform(get("/api/operacion/pagos/socio/" + ID_OTRO_SOCIO))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    @WithMockUser(username = "socio@ejemplo.com", roles = "SOCIO")
+    void socio_noPuedeVerNiCambiarLosDiasCerrados() throws Exception {
+        mockMvc.perform(get("/api/rachas/dias-cierre"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "recepcion@ejemplo.com", roles = "RECEPCIONISTA")
+    void recepcion_noPuedeCambiarLosDiasCerrados() throws Exception {
+        mockMvc.perform(get("/api/rachas/dias-cierre"))
+                .andExpect(status().isForbidden());
+    }
 }

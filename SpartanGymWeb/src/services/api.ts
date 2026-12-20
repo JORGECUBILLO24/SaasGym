@@ -438,7 +438,21 @@ export const rachasApi = {
     body: JSON.stringify(datos),
   }),
   eliminar: (id: string) => apiRequest(`/rachas/recompensas/${id}`, { method: 'DELETE' }),
+  /** Días en que el gimnasio cierra: no cuentan como falta para la racha. */
+  diasCierre: () => apiRequest<DiaCierre[]>('/rachas/dias-cierre'),
+  agregarDiaCierre: (datos: { fecha: string; motivo?: string | null }) => apiRequest<DiaCierre>('/rachas/dias-cierre', {
+    method: 'POST',
+    body: JSON.stringify(datos),
+  }),
+  quitarDiaCierre: (id: string) => apiRequest(`/rachas/dias-cierre/${id}`, { method: 'DELETE' }),
 };
+
+export interface DiaCierre {
+  id: string;
+  /** «2026-12-25», como lo devuelve el cuadro de fecha. */
+  fecha: string;
+  motivo?: string | null;
+}
 
 export const pagosApi = {
   renovar: ({ idSocio, idTipoMembresia, metodoPago }: { idSocio: string; idTipoMembresia: number; metodoPago: string }) => apiRequest('/pagos/renovar', {
