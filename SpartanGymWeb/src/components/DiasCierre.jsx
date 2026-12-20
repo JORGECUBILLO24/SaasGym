@@ -8,7 +8,9 @@ const formatoFecha = new Intl.DateTimeFormat('es-NI', { weekday: 'long', day: 'n
 const fechaLarga = (iso) => {
   const [anio, mes, dia] = String(iso).slice(0, 10).split('-').map(Number);
   if (!anio || !mes || !dia) return String(iso ?? '—');
-  return formatoFecha.format(new Date(anio, mes - 1, dia));
+  const texto = formatoFecha.format(new Date(anio, mes - 1, dia));
+  // Solo la primera letra en mayúscula: «Viernes, 25 de diciembre de 2026».
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
 };
 
 /**
@@ -91,7 +93,7 @@ const DiasCierre = () => {
           {dias.map((dia) => (
             <li key={dia.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold capitalize text-white">{fechaLarga(dia.fecha)}</p>
+                <p className="text-sm font-bold text-white">{fechaLarga(dia.fecha)}</p>
                 {dia.motivo && <p className="truncate text-xs text-gray-400">{dia.motivo}</p>}
               </div>
               <button type="button" onClick={() => quitar(dia)} aria-label={`Quitar el cierre del ${fechaLarga(dia.fecha)}`}
