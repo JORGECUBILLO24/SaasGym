@@ -86,6 +86,10 @@ interface SaasGymApi {
     @GET("api/rachas/mia")
     suspend fun miRacha(): Response<MiRachaResponse>
 
+    /** Horario del gimnasio y cómo queda cada día entre [desde] y [hasta] («2026-12-01»). */
+    @GET("api/horario")
+    suspend fun horario(@retrofit2.http.Query("desde") desde: String, @retrofit2.http.Query("hasta") hasta: String): Response<HorarioResponse>
+
     @POST("api/objetivo-fisico")
     suspend fun registrarObjetivoFisico(@Body request: ObjetivoFisicoRequest): Response<ObjetivoFisicoResponse>
 
