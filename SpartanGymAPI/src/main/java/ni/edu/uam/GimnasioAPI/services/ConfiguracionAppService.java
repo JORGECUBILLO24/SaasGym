@@ -24,7 +24,7 @@ public class ConfiguracionAppService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> obtener() {
-        return repository.findById(CONFIG_ID)
+        return delGimnasioActual()
                 .map(ConfiguracionApp::getConfiguracionJson)
                 .map(this::leerJson)
                 .orElseGet(LinkedHashMap::new);
@@ -36,12 +36,17 @@ public class ConfiguracionAppService {
                 ? new LinkedHashMap<>()
                 : new LinkedHashMap<>(configuracion);
 
-        ConfiguracionApp entidad = repository.findById(CONFIG_ID).orElseGet(ConfiguracionApp::new);
+        ConfiguracionApp entidad = delGimnasioActual().orElseGet(ConfiguracionApp::new);
         entidad.setId(CONFIG_ID);
         entidad.setConfiguracionJson(escribirJson(normalizada));
         repository.save(entidad);
 
         return normalizada;
+    }
+
+    // Siempre la del gimnasio de la sesión, también para el superadmin (que ve todos los gimnasios).
+    private java.util.Optional<ConfiguracionApp> delGimnasioActual() {
+        return repository.findByGimnasioIdAndId(ni.edu.uam.GimnasioAPI.security.TenantContext.gimnasioActual(), CONFIG_ID);
     }
 
     private Map<String, Object> leerJson(String json) {
