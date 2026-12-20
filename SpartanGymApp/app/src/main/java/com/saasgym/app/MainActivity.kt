@@ -58,11 +58,15 @@ class MainActivity : FragmentActivity() {
                     logoAcceso = configuracionLocal.getString("logo_acceso", null),
                     logoAccesoNombre = configuracionLocal.getString("logo_acceso_nombre", null),
                     fondoLogin = configuracionLocal.getString("fondo_login", null),
-                    accentColor = configuracionLocal.getString("accent_color", null)
+                    accentColor = configuracionLocal.getString("accent_color", null),
+                    accentSoftColor = configuracionLocal.getString("accent_soft_color", null)
                 )
             }
             var accentColor by remember {
                 mutableStateOf(colorFromHex(configuracionLocal.getString("accent_color", null)))
+            }
+            var accentSoftColor by remember {
+                mutableStateOf(colorOpcional(configuracionLocal.getString("accent_soft_color", null)))
             }
             var appConfig by remember { mutableStateOf(appConfigInicial) }
 
@@ -94,9 +98,11 @@ class MainActivity : FragmentActivity() {
                                 .putString("logo_acceso_nombre", configuracionActualizada.logoAccesoNombre)
                                 .putString("fondo_login", configuracionActualizada.fondoLogin)
                                 .putString("accent_color", configuracionActualizada.accentColor)
+                                .putString("accent_soft_color", configuracionActualizada.accentSoftColor)
                                 .apply()
                             appConfig = configuracionActualizada
                             config.accentColor?.takeIf { it.isNotBlank() }?.let { accentColor = colorFromHex(it) }
+                            accentSoftColor = colorOpcional(config.accentSoftColor)
                         }
                     } catch (_: Exception) {
                         // Mantiene el nombre guardado para que la app siga identificada sin red.
@@ -106,11 +112,17 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            SaasGymAppTheme(accentColor = accentColor) {
+            SaasGymAppTheme(accentColor = accentColor, accentSoftColor = accentSoftColor) {
                 SaasGymNavigation(appConfig = appConfig, sesionGuardada = sesionGuardada)
             }
         }
     }
+}
+
+/** Color de la paleta solo si llega un hexadecimal válido; si no, el tema lo calcula. */
+private fun colorOpcional(hex: String?): Color? {
+    val limpio = hex?.trim()?.removePrefix("#")?.takeIf { Regex("[0-9a-fA-F]{6}").matches(it) } ?: return null
+    return Color(("ff$limpio").toLong(16))
 }
 
 private fun colorFromHex(hex: String?): Color {

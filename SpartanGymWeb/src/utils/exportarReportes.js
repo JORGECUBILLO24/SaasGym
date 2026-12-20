@@ -1,4 +1,4 @@
-import { convertirTextoMoneda, leerConfiguracionApp, obtenerNombreGimnasio } from './configuracionApp';
+import { convertirTextoMoneda, crearPaletaApariencia, leerConfiguracionApp, obtenerNombreGimnasio } from './configuracionApp';
 import { obtenerEtiquetaCuentaActual } from './cuentaActual';
 
 export { leerCuentaActual, obtenerEtiquetaCuentaActual } from './cuentaActual';
@@ -141,6 +141,9 @@ const agregarPiePdf = (pdf, nombreGimnasio) => {
   }
 };
 
+// Color de acento de la paleta (Configuración → Apariencia) en RGB, para jsPDF.
+const rgbAcento = () => crearPaletaApariencia(leerConfiguracionApp()).accentRgb.split(',').map(Number);
+
 const asegurarPagina = (pdf, y, altoNecesario, altoPagina) => {
   if (y + altoNecesario <= altoPagina - 58) return y;
 
@@ -234,7 +237,7 @@ const dibujarTablaPdf = (pdf, { titulo, headers = [], rows = [], yInicial, marge
     y = asegurarPagina(pdf, y, 30, altoPagina);
     pdf.setFillColor(24, 24, 27);
     pdf.rect(margen, y, anchoDisponible, 28, 'F');
-    pdf.setFillColor(229, 9, 20);
+    pdf.setFillColor(...rgbAcento());
     pdf.rect(margen, y + 26, anchoDisponible, 2, 'F');
     pdf.setTextColor(255, 255, 255);
     pdf.setFont('helvetica', 'bold');
@@ -294,7 +297,7 @@ export const exportarReportePdf = async (reporte, logoUrl) => {
 
   pdf.setFillColor(8, 8, 9);
   pdf.rect(0, 0, anchoPagina, 94, 'F');
-  pdf.setFillColor(229, 9, 20);
+  pdf.setFillColor(...rgbAcento());
   pdf.rect(0, 92, anchoPagina, 3, 'F');
 
   if (logo) {
@@ -429,22 +432,25 @@ export const exportarReporteExcel = (reporte) => {
     }))
     .join('');
 
+  // Los colores de marca salen de la paleta elegida en Configuración → Apariencia.
+  const paleta = crearPaletaApariencia(leerConfiguracionApp());
+
   const html = `
     <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
       <head>
         <meta charset="UTF-8" />
         <style>
           body { font-family: Aptos, Calibri, sans-serif; color: #111827; }
-          .encabezado { background: #080809; color: #ffffff; padding: 18px; border-bottom: 4px solid #e50914; }
+          .encabezado { background: #080809; color: #ffffff; padding: 18px; border-bottom: 4px solid ${paleta.accentColor}; }
           .encabezado h1 { margin: 0; font-size: 22px; }
           .encabezado p { margin: 6px 0 0; color: #d1d5db; font-size: 12px; }
           table { border-collapse: collapse; margin: 16px 0 22px; width: 100%; min-width: 720px; }
           th, td { border: 1px solid #d9dde5; padding: 9px 10px; mso-number-format:"\\@"; font-size: 12px; }
           th { background: #171717; color: #ffffff; font-weight: 700; text-transform: uppercase; }
-          .titulo-tabla td { border-top: 3px solid #e50914; background: #f3f4f6; color: #111827; font-size: 14px; font-weight: 700; }
+          .titulo-tabla td { border-top: 3px solid ${paleta.accentColor}; background: #f3f4f6; color: #111827; font-size: 14px; font-weight: 700; }
           .tabla-meta th { background: #262626; }
           .tabla-meta td:first-child, .tabla-resumen td:first-child { background: #f3f4f6; font-weight: 700; }
-          .tabla-resumen th { background: #8f1118; }
+          .tabla-resumen th { background: ${paleta.accentHoverColor}; }
           .tabla-datos tr:nth-child(even) td { background: #f9fafb; }
           .nota { color: #6b7280; font-size: 11px; margin-top: 12px; }
         </style>

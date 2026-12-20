@@ -862,7 +862,7 @@ private fun DialogoCodigoCorreo(
             espera -= 1
         }
     }
-    val gris = Color(0xFFA1A1AA)
+    val gris = PaletaMovil.TextoSuave
 
     AlertDialog(
         onDismissRequest = { if (!cargando) onCancelar() },
@@ -925,7 +925,7 @@ private fun DialogoCodigoCorreo(
         dismissButton = {
             TextButton(enabled = !cargando, onClick = onCancelar) { Text("Cancelar", color = gris) }
         },
-        containerColor = Color(0xFF1B1B1F),
+        containerColor = PaletaMovil.Tarjeta,
         shape = RoundedCornerShape(16.dp)
     )
 }

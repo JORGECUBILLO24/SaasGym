@@ -14,11 +14,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 val SaasGymDefaultRed = Color(0xFFE10613)
 val LocalSaasGymAccent = staticCompositionLocalOf { SaasGymDefaultRed }
+
+/**
+ * Acento suave de la paleta que se elige en la web (Configuración → Apariencia). Si la web no
+ * lo manda se calcula igual que allá: el acento mezclado con 62 % de negro.
+ */
+val LocalSaasGymAccentSoft = staticCompositionLocalOf { acentoSuaveDe(SaasGymDefaultRed) }
+
+fun acentoSuaveDe(acento: Color): Color = lerp(acento, Color.Black, 0.62f)
 
 private fun darkSaasGymColorScheme(accentColor: Color) = darkColorScheme(
     primary = accentColor,
@@ -65,6 +74,7 @@ fun SaasGymAppTheme(
     darkTheme: Boolean = true,
     dynamicColor: Boolean = false,
     accentColor: Color = SaasGymDefaultRed,
+    accentSoftColor: Color? = null,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -77,7 +87,10 @@ fun SaasGymAppTheme(
         else -> lightSaasGymColorScheme(accentColor)
     }
 
-    CompositionLocalProvider(LocalSaasGymAccent provides accentColor) {
+    CompositionLocalProvider(
+        LocalSaasGymAccent provides accentColor,
+        LocalSaasGymAccentSoft provides (accentSoftColor ?: acentoSuaveDe(accentColor))
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
