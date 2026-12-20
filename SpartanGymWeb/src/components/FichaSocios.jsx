@@ -229,6 +229,9 @@ const RachaFicha = ({ racha }) => {
         <p className="text-2xl font-black">
           {dias(racha.racha)} <span className={`text-sm font-bold ${nivel.color}`}>{nivel.texto}</span>
         </p>
+        {racha.racha === 0 && racha.diasParaEncender > 0 && racha.diasParaEncender < 7 && (
+          <p className="text-xs text-gray-500">Le faltan {dias(racha.diasParaEncender)} de asistencia para ganar la racha.</p>
+        )}
         <p className="text-xs text-gray-500">
           {racha.racha > 0 && !racha.fueHoy ? 'Aún no entra hoy.' : null}
           {racha.racha > 0 && racha.fueHoy ? 'Ya entró hoy.' : null}

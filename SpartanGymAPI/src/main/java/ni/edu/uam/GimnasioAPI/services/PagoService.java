@@ -65,7 +65,7 @@ public class PagoService {
 
     /** Descuento por racha sobre el precio del plan: total = precio menos el porcentaje. */
     public record DescuentoRacha(BigDecimal precioLista, int porcentaje, BigDecimal monto, BigDecimal total, String motivo) {
-        static DescuentoRacha de(BigDecimal precio, int porcentaje, String motivo) {
+        public static DescuentoRacha de(BigDecimal precio, int porcentaje, String motivo) {
             BigDecimal lista = precio.setScale(2, RoundingMode.HALF_UP);
             BigDecimal monto = lista.multiply(BigDecimal.valueOf(porcentaje)).divide(CIEN, 2, RoundingMode.HALF_UP);
             String motivoCorto = motivo != null && motivo.length() > 120 ? motivo.substring(0, 120) : motivo;
@@ -84,9 +84,11 @@ public class PagoService {
         return activarMembresiaPagada(socio, tipoMembresia, metodoPagoValidado, montoCobrado, null);
     }
 
-    private FacturaMembresiaResponse activarMembresiaPagada(Socio socio, TipoMembresia tipoMembresia,
-                                                            String metodoPagoValidado, BigDecimal montoCobrado,
-                                                            DescuentoRacha descuento) {
+    /** Como el anterior, pero registra en el pago el descuento por racha (null si no hubo). */
+    @Transactional
+    public FacturaMembresiaResponse activarMembresiaPagada(Socio socio, TipoMembresia tipoMembresia,
+                                                           String metodoPagoValidado, BigDecimal montoCobrado,
+                                                           DescuentoRacha descuento) {
         if (descuento != null) {
             montoCobrado = descuento.total();
         }

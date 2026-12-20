@@ -102,7 +102,7 @@ const Rachas = () => {
             <p className="text-[10px] font-black uppercase tracking-[0.22em] text-red-400">Rachas · opcional</p>
             <h2 className="mt-1 text-xl font-black text-white">{editandoId ? 'Editar recompensa' : 'Nueva recompensa'}</h2>
             <p className="mt-2 text-sm leading-6 text-gray-400">
-              Premia la constancia: la racha cuenta los días que el socio entra y se pierde con 3 faltas en un mismo mes. Si no defines ninguna recompensa, la app solo muestra la llama de la racha.
+              Premia la constancia: la racha cuenta los días que el socio entra, se gana con una semana (7 días) de ir y se pierde con 3 faltas en un mismo mes. Si no defines ninguna recompensa, la app solo muestra la llama de la racha.
             </p>
           </div>
 

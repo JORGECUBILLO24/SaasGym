@@ -18,6 +18,10 @@ public class SolicitudPagoResponse {
     private Integer tipoMembresiaId;
     private String tipoMembresia;
     private BigDecimal monto;
+    /** Descuento por racha incluido en monto (null si no hubo). */
+    private Integer descuentoPorcentaje;
+    private BigDecimal descuento;
+    private String descuentoMotivo;
     private UUID cuentaBancariaId;
     private String banco;
     private String tipoCuenta;
@@ -41,6 +45,9 @@ public class SolicitudPagoResponse {
                 .tipoMembresiaId(s.getTipoMembresia().getId())
                 .tipoMembresia(s.getTipoMembresia().getNombre())
                 .monto(s.getMonto())
+                .descuentoPorcentaje(s.getDescuentoPorcentaje())
+                .descuento(s.getDescuentoMonto())
+                .descuentoMotivo(s.getDescuentoMotivo())
                 .cuentaBancariaId(s.getCuentaBancaria().getId())
                 .banco(s.getCuentaBancaria().getBanco())
                 .tipoCuenta(s.getCuentaBancaria().getTipoCuenta())

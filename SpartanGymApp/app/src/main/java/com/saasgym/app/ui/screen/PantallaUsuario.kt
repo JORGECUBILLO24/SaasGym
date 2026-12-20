@@ -69,6 +69,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.saasgym.app.R
+import com.saasgym.app.network.RecompensaRachaResponse
+import com.saasgym.app.network.precioConDescuento
 import com.saasgym.app.network.ActualizarFotoRequest
 import com.saasgym.app.network.ContactoSocioRequest
 import com.saasgym.app.network.AppConfigResponse
@@ -1170,6 +1172,9 @@ private fun RenovarMembresiaUsuario(
     var enviada by remember { mutableStateOf<SolicitudPagoAppResponse?>(null) }
     var copiado by remember { mutableStateOf<String?>(null) }
     var intentoCarga by remember { mutableIntStateOf(0) }
+    // Descuento por racha ganado: el socio transfiere el precio con descuento, el mismo que
+    // registra la API al reportar la transferencia. Si la racha no carga, se muestra el precio normal.
+    var descuentoRacha by remember { mutableStateOf<RecompensaRachaResponse?>(null) }
 
     LaunchedEffect(intentoCarga) {
         cargando = true; errorCarga = null
@@ -1191,6 +1196,11 @@ private fun RenovarMembresiaUsuario(
             errorCarga = motivoFallo(null)
         } finally {
             cargando = false
+        }
+        descuentoRacha = try {
+            RetrofitClient.apiService.miRacha().body()?.descuentoVigente
+        } catch (e: Exception) {
+            null
         }
     }
 
@@ -1250,6 +1260,7 @@ private fun RenovarMembresiaUsuario(
                     Spacer(Modifier.height(10.dp))
                     FilaDato("Plan", pendiente.tipoMembresia.apiValor())
                     FilaDato("Monto", "${simboloMoneda(appConfig.currency)}${"%.2f".format(pendiente.monto ?: 0.0)}")
+                    pendiente.descuentoPorcentaje?.let { FilaDato("Descuento", "$it % por tu racha") }
                     FilaDato("Cuenta", "${pendiente.banco.apiValor()} ${pendiente.numeroCuenta.orEmpty()}")
                     FilaDato("Referencia", pendiente.referencia.apiValor())
                 }
@@ -1291,6 +1302,11 @@ private fun RenovarMembresiaUsuario(
             }
 
             Text("1. Elige tu plan", color = GrisTexto, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            descuentoRacha?.let { d ->
+                Spacer(Modifier.height(6.dp))
+                Text("Tu racha te da ${d.porcentaje ?: 0} % de descuento: transfiere el precio con descuento.",
+                    color = Color(0xFF68D9A4), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
             Spacer(Modifier.height(10.dp))
             tipos.forEach { tipo ->
                 val sel = seleccionId == tipo.id
@@ -1307,12 +1323,23 @@ private fun RenovarMembresiaUsuario(
                                 Text(tipo.nombre.apiValor(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 Text("${tipo.duracionDias ?: 0} días", color = GrisTexto, fontSize = 12.sp)
                             }
-                            Text(
-                                "${simboloMoneda(appConfig.currency)}${"%.2f".format(tipo.precio ?: 0.0)}",
-                                color = Color.White,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Black
-                            )
+                            val precioFinal = precioConDescuento(tipo.precio, descuentoRacha?.porcentaje) ?: 0.0
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    "${simboloMoneda(appConfig.currency)}${"%.2f".format(precioFinal)}",
+                                    color = Color.White,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                                if (descuentoRacha != null && tipo.precio != null && precioFinal < tipo.precio) {
+                                    Text(
+                                        "${simboloMoneda(appConfig.currency)}${"%.2f".format(tipo.precio)}",
+                                        color = GrisTexto,
+                                        fontSize = 12.sp,
+                                        textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
+                                    )
+                                }
+                            }
                         }
                         if (sel) {
                             val beneficios = tipo.beneficios.orEmpty().lines().map { it.trim() }.filter { it.isNotBlank() }

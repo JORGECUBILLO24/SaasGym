@@ -69,4 +69,14 @@ public class SolicitudPagoMembresia {
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "pago_id")
     private Pago pago;
+
+    /** Descuento por racha que tenía el socio al reportar la transferencia; monto ya lo descuenta. */
+    @Column(name = "descuento_porcentaje")
+    private Integer descuentoPorcentaje;
+
+    @Column(name = "descuento_monto", precision = 10, scale = 2)
+    private BigDecimal descuentoMonto;
+
+    @Column(name = "descuento_motivo", length = 120)
+    private String descuentoMotivo;
 }

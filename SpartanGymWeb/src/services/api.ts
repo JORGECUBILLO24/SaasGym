@@ -233,6 +233,8 @@ export interface RachaRecepcion {
   /** Días sin ir este mes desde que empezó la racha; con faltasPermitidasMes se pierde. */
   faltasMes: number;
   faltasPermitidasMes: number;
+  /** Días de asistencia que le faltan para ganar la racha (se gana con una semana de ir). */
+  diasParaEncender: number;
 }
 
 export interface RecompensaRachaRecepcion {

@@ -27,7 +27,7 @@ class TransferenciaSeguridadTest {
         when(socios.findById(usuario.getId())).thenReturn(Optional.of(socio));
         TransferenciaService servicio = new TransferenciaService(solicitudes, mock(CuentaBancariaRepository.class),
                 mock(TipoMembresiaRepository.class), socios, usuarios, pagos, mock(PagoService.class),
-                mock(NotificacionService.class), mock(AlcanceSucursal.class));
+                mock(NotificacionService.class), mock(AlcanceSucursal.class), mock(RachaService.class));
         SolicitudTransferenciaRequest request = new SolicitudTransferenciaRequest();
         request.setCuentaBancariaId(UUID.randomUUID());
         request.setMetodoPago("Efectivo");

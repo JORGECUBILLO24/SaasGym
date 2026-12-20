@@ -199,6 +199,8 @@ data class SolicitudPagoAppResponse(
     val id: String? = null,
     val tipoMembresia: String? = null,
     val monto: Double? = null,
+    /** Descuento por racha incluido en monto (null si no hubo). */
+    val descuentoPorcentaje: Int? = null,
     val banco: String? = null,
     val tipoCuenta: String? = null,
     val numeroCuenta: String? = null,

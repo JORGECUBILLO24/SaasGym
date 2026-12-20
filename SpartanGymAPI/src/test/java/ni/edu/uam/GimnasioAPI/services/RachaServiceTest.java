@@ -107,15 +107,22 @@ class RachaServiceTest {
         Set<LocalDate> dias = rango(LocalDate.of(2026, 12, 1), HOY,
                 LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 12), LocalDate.of(2026, 12, 15));
         var estado = RachaService.estado(dias, HOY);
-        assertThat(estado.racha()).isEqualTo(4);          // 16, 17, 18 y 19
+        // 16, 17, 18 y 19: 4 días, todavía no gana la racha nueva (le faltan 3).
+        assertThat(estado.racha()).isZero();
+        assertThat(estado.diasParaEncender()).isEqualTo(3);
         assertThat(estado.mejor()).isEqualTo(12);         // del 1 al 14 sin el 5 ni el 12
         assertThat(estado.faltasMes()).isZero();
     }
 
     @Test
     void tresFaltasSeguidasTambienLaCortan() {
-        Set<LocalDate> dias = diasDe(HOY.minusDays(5), HOY.minusDays(4), HOY);
-        assertThat(RachaService.racha(dias, HOY)).isEqualTo(1);
+        // Del 1 al 10 fue todos los días; faltó el 11, 12 y 13: empieza de cero.
+        Set<LocalDate> dias = rango(LocalDate.of(2026, 12, 1), HOY,
+                LocalDate.of(2026, 12, 11), LocalDate.of(2026, 12, 12), LocalDate.of(2026, 12, 13));
+        var estado = RachaService.estado(dias, HOY);
+        assertThat(estado.racha()).isZero();              // 14 al 19: 6 días
+        assertThat(estado.diasParaEncender()).isEqualTo(1);
+        assertThat(estado.mejor()).isEqualTo(10);
     }
 
     @Test
@@ -132,11 +139,42 @@ class RachaServiceTest {
 
     @Test
     void hoyNoCuentaComoFaltaHastaQueTermina() {
-        Set<LocalDate> dias = diasDe(HOY.minusDays(3), HOY.minusDays(1));   // faltó anteayer (1 falta)
+        // Fue del 10 al 18 salvo el 17; hoy (19) aún no entra y no es falta.
+        Set<LocalDate> dias = rango(LocalDate.of(2026, 12, 10), HOY.minusDays(1), LocalDate.of(2026, 12, 17));
         var estado = RachaService.estado(dias, HOY);
-        assertThat(estado.racha()).isEqualTo(2);
+        assertThat(estado.racha()).isEqualTo(8);
         assertThat(estado.faltasMes()).isEqualTo(1);
         assertThat(RachaService.estado(Set.of(), HOY).racha()).isZero();
+    }
+
+    @Test
+    void laRachaSeGanaConUnaSemanaDeIr() {
+        var seisDias = RachaService.estado(rango(HOY.minusDays(5), HOY), HOY);
+        assertThat(seisDias.racha()).isZero();
+        assertThat(seisDias.diasParaEncender()).isEqualTo(1);
+        assertThat(RachaService.nivel(seisDias.racha())).isEqualTo("APAGADA");
+
+        var sieteDias = RachaService.estado(rango(HOY.minusDays(6), HOY), HOY);
+        assertThat(sieteDias.racha()).isEqualTo(7);
+        assertThat(sieteDias.diasParaEncender()).isZero();
+        assertThat(sieteDias.mejor()).isEqualTo(7);
+
+        // Con una falta en medio también se gana: lo que cuenta son 7 días de ir.
+        var conFalta = RachaService.estado(rango(HOY.minusDays(7), HOY, HOY.minusDays(3)), HOY);
+        assertThat(conFalta.racha()).isEqualTo(7);
+        assertThat(RachaService.estado(Set.of(), HOY).diasParaEncender()).isEqualTo(7);
+    }
+
+    @Test
+    void antesDeGanarLaRachaNoHayRecompensasNiDescuento() {
+        when(asistencias.findBySocioUsuarioIdOrderByFechaHoraDesc(SOCIO_ID)).thenReturn(diasSeguidos(5, HOY));
+        when(recompensas.findByActivaTrueOrderByDiasAsc()).thenReturn(List.of(recompensa(3, "5 %", "DESCUENTO", 5)));
+        MiRachaResponse r = servicio.miRacha(auth);
+        assertThat(r.racha()).isZero();
+        assertThat(r.diasParaEncender()).isEqualTo(2);
+        assertThat(r.recompensas()).extracting(x -> x.alcanzada()).containsExactly(false);
+        assertThat(r.descuentoVigente()).isNull();
+        assertThat(servicio.descuentoVigente(SOCIO_ID)).isEmpty();
     }
 
     @Test
@@ -185,14 +223,14 @@ class RachaServiceTest {
 
     @Test
     void miRachaNoCuentaLosDiasRechazados() {
-        List<Asistencia> lista = new ArrayList<>(diasSeguidos(3, HOY));
-        lista.add(entrada(HOY.minusDays(3), 18, "Sin membresia"));
-        lista.add(entrada(HOY.minusDays(4), 18, "Permitido"));
+        List<Asistencia> lista = new ArrayList<>(diasSeguidos(8, HOY));
+        lista.add(entrada(HOY.minusDays(8), 18, "Sin membresia"));
+        lista.add(entrada(HOY.minusDays(9), 18, "Permitido"));
         when(asistencias.findBySocioUsuarioIdOrderByFechaHoraDesc(SOCIO_ID)).thenReturn(lista);
         when(recompensas.findByActivaTrueOrderByDiasAsc()).thenReturn(List.of());
         MiRachaResponse r = servicio.miRacha(auth);
-        // El día rechazado (16) es una falta, no un día de racha: 15, 17, 18 y 19.
-        assertThat(r.racha()).isEqualTo(4);
+        // El día rechazado (11) es una falta, no un día de racha: el 10 y del 12 al 19.
+        assertThat(r.racha()).isEqualTo(9);
         assertThat(r.faltasMes()).isEqualTo(1);
         assertThat(r.faltasPermitidasMes()).isEqualTo(3);
     }
@@ -208,10 +246,10 @@ class RachaServiceTest {
 
     @Test
     void sinReglasSoloHayLlama() {
-        when(asistencias.findBySocioUsuarioIdOrderByFechaHoraDesc(SOCIO_ID)).thenReturn(diasSeguidos(3, HOY));
+        when(asistencias.findBySocioUsuarioIdOrderByFechaHoraDesc(SOCIO_ID)).thenReturn(diasSeguidos(8, HOY));
         when(recompensas.findByActivaTrueOrderByDiasAsc()).thenReturn(List.of());
         MiRachaResponse r = servicio.miRacha(auth);
-        assertThat(r.racha()).isEqualTo(3);
+        assertThat(r.racha()).isEqualTo(8);
         assertThat(r.fueHoy()).isTrue();
         assertThat(r.recompensas()).isEmpty();
         assertThat(r.siguiente()).isNull();
@@ -231,6 +269,8 @@ class RachaServiceTest {
         assertThat(r.recompensas()).extracting(x -> x.alcanzada()).containsExactly(true, true, false);
         assertThat(r.siguiente().recompensa().titulo()).isEqualTo("Mes gratis");
         assertThat(r.siguiente().diasFaltantes()).isEqualTo(14);
+        // La app usa este descuento para mostrar el precio a transferir.
+        assertThat(r.descuentoVigente().porcentaje()).isEqualTo(10);
     }
 
     @Test

@@ -22,7 +22,9 @@ public final class RachaDtos {
 
     /**
      * La racha del socio, calculada con sus asistencias: los días que entró desde que empezó.
-     * Se pierde al llegar a faltasPermitidasMes días sin ir dentro del mismo mes.
+     * Se gana con una semana de ir (antes vale 0 y diasParaEncender dice cuántos días faltan) y se
+     * pierde al llegar a faltasPermitidasMes días sin ir dentro del mismo mes.
+     * descuentoVigente es el mayor descuento ganado, el que se aplica al renovar (null si no hay).
      *
      * @param nivel     APAGADA (0), ENCENDIDA (1-14), EPICA (15-29) o LEGENDARIA (30 o más)
      * @param siguiente la próxima recompensa por alcanzar; null si no hay reglas o ya las tiene todas
@@ -35,7 +37,9 @@ public final class RachaDtos {
             List<RecompensaSocio> recompensas,
             RecompensaSocio siguiente,
             int faltasMes,
-            int faltasPermitidasMes
+            int faltasPermitidasMes,
+            int diasParaEncender,
+            RecompensaResponse descuentoVigente
     ) {
     }
 
@@ -51,7 +55,8 @@ public final class RachaDtos {
             List<RecompensaResponse> alcanzadas,
             RecompensaSocio siguiente,
             int faltasMes,
-            int faltasPermitidasMes
+            int faltasPermitidasMes,
+            int diasParaEncender
     ) {
     }
 }
