@@ -28,7 +28,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Racha de asistencia: días seguidos con al menos una entrada al gimnasio. Se calcula con
+ * Racha de asistencia: días seguidos con al menos una entrada permitida al gimnasio. Se calcula con
  * las asistencias (no se guarda aparte), así siempre coincide con lo que registró recepción
  * o el QR. Las recompensas son opcionales: si el admin no define ninguna, solo hay llama.
  */
@@ -57,10 +57,14 @@ public class RachaService {
         return new MiRachaResponse(racha, dias.contains(hoy), mejorRacha(dias), nivel(racha), recompensas, siguiente);
     }
 
-    /** Días (en la hora del gimnasio) con alguna entrada registrada. */
+    /**
+     * Días (en la hora del gimnasio) con alguna entrada permitida. Una entrada rechazada
+     * (sin membresía, suspendido o cuenta desactivada) queda en el historial pero no suma.
+     */
     static Set<LocalDate> diasConAsistencia(Collection<Asistencia> asistencias) {
         return asistencias.stream()
                 .filter(a -> a.getFechaHora() != null)
+                .filter(Asistencia::contabilizable)
                 // La entrada guarda la hora del servidor (UTC en Render): el día cuenta en la zona del gimnasio.
                 .map(a -> a.getFechaHora().atZone(ZoneId.systemDefault()).withZoneSameInstant(FechaNegocio.zona()).toLocalDate())
                 .collect(Collectors.toCollection(TreeSet::new));

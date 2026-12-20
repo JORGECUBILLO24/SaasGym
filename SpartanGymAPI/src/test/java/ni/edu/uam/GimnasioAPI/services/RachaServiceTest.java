@@ -95,6 +95,51 @@ class RachaServiceTest {
                 .containsExactly(HOY.minusDays(1), HOY);
     }
 
+    private static Asistencia entrada(LocalDate dia, int hora, String estado) {
+        Asistencia a = entrada(dia, hora);
+        a.setEstadoAcceso(estado);
+        return a;
+    }
+
+    @Test
+    void lasEntradasRechazadasNoSumanALaRacha() {
+        // Ayer entró sin membresía, anteayer estaba suspendido: solo hoy cuenta.
+        assertThat(RachaService.diasConAsistencia(List.of(
+                entrada(HOY, 7, "Permitido"),
+                entrada(HOY.minusDays(1), 8, "Sin membresia"),
+                entrada(HOY.minusDays(2), 8, "Suspendido"),
+                entrada(HOY.minusDays(3), 8, "Denegado"))))
+                .containsExactly(HOY);
+    }
+
+    @Test
+    void unRechazoYUnaEntradaPermitidaElMismoDiaCuentanComoUnDia() {
+        // Lo rechazan en la mañana, renueva y entra en la tarde: el día cuenta.
+        assertThat(RachaService.diasConAsistencia(List.of(
+                entrada(HOY, 7, "Sin membresia"),
+                entrada(HOY, 17, "Permitido"))))
+                .containsExactly(HOY);
+    }
+
+    @Test
+    void lasEntradasAntiguasSinEstadoSeSiguenContando() {
+        // Antes de guardar la decisión no se sabe si fueron permitidas: no se corta la racha.
+        assertThat(RachaService.diasConAsistencia(List.of(entrada(HOY, 7), entrada(HOY.minusDays(1), 8, "Permitido"))))
+                .containsExactly(HOY.minusDays(1), HOY);
+    }
+
+    @Test
+    void miRachaNoCuentaLosDiasRechazados() {
+        List<Asistencia> lista = new ArrayList<>(diasSeguidos(3, HOY));
+        lista.add(entrada(HOY.minusDays(3), 18, "Sin membresia"));
+        lista.add(entrada(HOY.minusDays(4), 18, "Permitido"));
+        when(asistencias.findBySocioUsuarioIdOrderByFechaHoraDesc(SOCIO_ID)).thenReturn(lista);
+        when(recompensas.findByActivaTrueOrderByDiasAsc()).thenReturn(List.of());
+        MiRachaResponse r = servicio.miRacha(auth);
+        assertThat(r.racha()).isEqualTo(3);
+        assertThat(r.mejorRacha()).isEqualTo(3);
+    }
+
     @Test
     void laLlamaSubeDeNivelALos15YA30() {
         assertThat(RachaService.nivel(0)).isEqualTo("APAGADA");
