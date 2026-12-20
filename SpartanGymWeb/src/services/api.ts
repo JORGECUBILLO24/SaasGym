@@ -217,7 +217,29 @@ export interface FichaSocio {
     fechaVencimiento: string | null;
     diasRestantes: number;
   } | null;
-  ultimasAsistencias: { id: string; fechaHora: string }[];
+  /** estado: decisión de acceso de esa entrada (null en entradas antiguas). */
+  ultimasAsistencias: { id: string; fechaHora: string; estado?: string | null }[];
+  /** Racha de asistencia del socio y las recompensas que ya alcanzó (por ejemplo, un descuento). */
+  racha?: RachaRecepcion | null;
+}
+
+export interface RachaRecepcion {
+  racha: number;
+  fueHoy: boolean;
+  mejorRacha: number;
+  nivel: 'APAGADA' | 'ENCENDIDA' | 'EPICA' | 'LEGENDARIA';
+  alcanzadas: RecompensaRachaRecepcion[];
+  siguiente: { recompensa: RecompensaRachaRecepcion; alcanzada: boolean; diasFaltantes: number } | null;
+}
+
+export interface RecompensaRachaRecepcion {
+  id: string;
+  dias: number;
+  titulo: string;
+  descripcion?: string | null;
+  tipo: 'DESCUENTO' | 'PREMIO' | 'MENSAJE';
+  porcentaje?: number | null;
+  activa: boolean;
 }
 
 export interface RegistroPersonalRequest extends RegistroSocioRequest {

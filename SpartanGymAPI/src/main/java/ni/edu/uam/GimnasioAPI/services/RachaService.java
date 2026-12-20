@@ -2,6 +2,7 @@ package ni.edu.uam.GimnasioAPI.services;
 
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.RachaDtos.MiRachaResponse;
+import ni.edu.uam.GimnasioAPI.dto.RachaDtos.RachaRecepcion;
 import ni.edu.uam.GimnasioAPI.dto.RachaDtos.RecompensaRequest;
 import ni.edu.uam.GimnasioAPI.dto.RachaDtos.RecompensaResponse;
 import ni.edu.uam.GimnasioAPI.dto.RachaDtos.RecompensaSocio;
@@ -47,7 +48,24 @@ public class RachaService {
     @Transactional(readOnly = true)
     public MiRachaResponse miRacha(Authentication auth) {
         Socio socio = socioDeSesion.obtener(auth);
-        Set<LocalDate> dias = diasConAsistencia(asistenciaRepository.findBySocioUsuarioIdOrderByFechaHoraDesc(socio.getUsuarioId()));
+        return calcular(socio.getUsuarioId());
+    }
+
+    // ─── Recepción ─────────────────────────────────────────────────────────
+
+    /** Racha de un socio para su ficha en recepción. Quién puede verla lo decide el controlador. */
+    @Transactional(readOnly = true)
+    public RachaRecepcion rachaDeSocio(UUID socioId) {
+        MiRachaResponse r = calcular(socioId);
+        List<RecompensaResponse> alcanzadas = r.recompensas().stream()
+                .filter(RecompensaSocio::alcanzada)
+                .map(RecompensaSocio::recompensa)
+                .toList();
+        return new RachaRecepcion(r.racha(), r.fueHoy(), r.mejorRacha(), r.nivel(), alcanzadas, r.siguiente());
+    }
+
+    private MiRachaResponse calcular(UUID socioId) {
+        Set<LocalDate> dias = diasConAsistencia(asistenciaRepository.findBySocioUsuarioIdOrderByFechaHoraDesc(socioId));
         LocalDate hoy = FechaNegocio.hoy();
         int racha = racha(dias, hoy);
         List<RecompensaSocio> recompensas = recompensaRepository.findByActivaTrueOrderByDiasAsc().stream()

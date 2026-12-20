@@ -177,6 +177,26 @@ class RachaServiceTest {
     }
 
     @Test
+    void recepcionVeLaRachaDeUnSocioConLoQueYaAlcanzo() {
+        UUID otro = UUID.randomUUID();
+        when(asistencias.findBySocioUsuarioIdOrderByFechaHoraDesc(otro)).thenReturn(diasSeguidos(16, HOY));
+        when(recompensas.findByActivaTrueOrderByDiasAsc()).thenReturn(List.of(
+                recompensa(7, "Batido gratis", "PREMIO", null),
+                recompensa(15, "10 % en tu mensualidad", "DESCUENTO", 10),
+                recompensa(30, "Mes gratis", "PREMIO", null)));
+
+        var r = servicio.rachaDeSocio(otro);
+
+        assertThat(r.racha()).isEqualTo(16);
+        assertThat(r.fueHoy()).isTrue();
+        assertThat(r.nivel()).isEqualTo("EPICA");
+        assertThat(r.alcanzadas()).extracting(x -> x.titulo()).containsExactly("Batido gratis", "10 % en tu mensualidad");
+        assertThat(r.siguiente().recompensa().titulo()).isEqualTo("Mes gratis");
+        // No usa la sesión: recepción consulta la racha de otro.
+        verifyNoInteractions(socioDeSesion);
+    }
+
+    @Test
     void elAdminCreaReglasValidas() {
         when(recompensas.existsByDiasAndActivaTrue(anyInt())).thenReturn(false);
         var creada = servicio.crear(new RecompensaRequest(15, " 10 % en tu mensualidad ", null, "descuento", 10, null));

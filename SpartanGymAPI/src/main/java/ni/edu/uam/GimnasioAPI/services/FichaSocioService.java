@@ -25,6 +25,7 @@ public class FichaSocioService {
     private final SocioService socioService;
     private final MembresiaSocioRepository membresiaRepository;
     private final AsistenciaRepository asistenciaRepository;
+    private final RachaService rachaService;
 
     @Transactional(readOnly = true)
     public FichaSocioResponse ficha(UUID socioId) {
@@ -40,7 +41,7 @@ public class FichaSocioService {
         var asistencias = asistenciaRepository.findTop10BySocioUsuarioIdOrderByFechaHoraDesc(socioId).stream()
                 .map(AsistenciaResponse::desde)
                 .toList();
-        return new FichaSocioResponse(socio, membresia, asistencias);
+        return new FichaSocioResponse(socio, membresia, asistencias, rachaService.rachaDeSocio(socioId));
     }
 
     private static FichaSocioResponse.Membresia membresia(MembresiaSocio m, LocalDate hoy) {

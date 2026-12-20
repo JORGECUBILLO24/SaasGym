@@ -35,4 +35,18 @@ public final class RachaDtos {
             RecompensaSocio siguiente
     ) {
     }
+
+    /**
+     * La racha de un socio vista por recepción en su ficha: los días seguidos, las recompensas
+     * que ya alcanzó (por ejemplo, un descuento que recepción aplica al cobrar) y la siguiente.
+     */
+    public record RachaRecepcion(
+            int racha,
+            boolean fueHoy,
+            int mejorRacha,
+            String nivel,
+            List<RecompensaResponse> alcanzadas,
+            RecompensaSocio siguiente
+    ) {
+    }
 }
