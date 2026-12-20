@@ -34,6 +34,14 @@ class RachaVistasTest {
     }
 
     @Test
+    fun lasFaltasDicenCuantosDiasPuedesFaltarTodavia() {
+        assertEquals("Puedes faltar 2 días este mes.", textoFaltas(0, 3))
+        assertEquals("Puedes faltar 1 día más este mes.", textoFaltas(1, 3))
+        assertEquals("No puedes faltar más este mes: una falta y pierdes tu racha.", textoFaltas(2, 3))
+        assertEquals("Puedes faltar 2 días este mes.", textoFaltas(null, 3))
+    }
+
+    @Test
     fun laSemanaSeLeeSinCuentasRaras() {
         assertEquals("6 visitas · meta cumplida", textoSemana(6, 3))
         assertEquals("1 de 3 esta semana", textoSemana(1, 3))

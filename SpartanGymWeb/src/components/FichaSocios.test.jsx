@@ -74,7 +74,7 @@ describe('HU-07: ficha del socio', () => {
     expect(within(racha).getByText('Épica')).toBeInTheDocument();
     expect(within(racha).getByText(/10 % en tu mensualidad/)).toBeInTheDocument();
     expect(within(racha).getByText(/Mes gratis, le faltan 14 días/)).toBeInTheDocument();
-    expect(within(racha).getByText(/Faltas este mes: 2 de 3/)).toHaveTextContent('una más y pierde la racha');
+    expect(within(racha).getByText('No puede faltar más este mes: una falta y pierde la racha.')).toBeInTheDocument();
 
     const ficha = screen.getByRole('region', { name: 'Ficha de Ana López' });
     expect(within(ficha).getAllByText(/Rechazada/)).toHaveLength(1);
