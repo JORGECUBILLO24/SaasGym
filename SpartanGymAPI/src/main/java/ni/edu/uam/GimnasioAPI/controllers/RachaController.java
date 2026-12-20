@@ -1,6 +1,8 @@
 package ni.edu.uam.GimnasioAPI.controllers;
 
 import lombok.RequiredArgsConstructor;
+import ni.edu.uam.GimnasioAPI.dto.RachaDtos.DiaCierreRequest;
+import ni.edu.uam.GimnasioAPI.dto.RachaDtos.DiaCierreResponse;
 import ni.edu.uam.GimnasioAPI.dto.RachaDtos.MiRachaResponse;
 import ni.edu.uam.GimnasioAPI.dto.RachaDtos.RecompensaRequest;
 import ni.edu.uam.GimnasioAPI.dto.RachaDtos.RecompensaResponse;
@@ -54,6 +56,26 @@ public class RachaController {
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
     public RecompensaResponse actualizar(@PathVariable UUID id, @RequestBody RecompensaRequest request) {
         return rachaService.actualizar(id, request);
+    }
+
+    // Días en que el gimnasio cierra: no cuentan como falta para la racha.
+    @GetMapping("/dias-cierre")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    public List<DiaCierreResponse> diasCierre() {
+        return rachaService.diasCierre();
+    }
+
+    @PostMapping("/dias-cierre")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    public DiaCierreResponse agregarDiaCierre(@RequestBody DiaCierreRequest request) {
+        return rachaService.agregarDiaCierre(request);
+    }
+
+    @DeleteMapping("/dias-cierre/{id}")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    public ResponseEntity<Void> quitarDiaCierre(@PathVariable UUID id) {
+        rachaService.quitarDiaCierre(id);
+        return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/recompensas/{id}")

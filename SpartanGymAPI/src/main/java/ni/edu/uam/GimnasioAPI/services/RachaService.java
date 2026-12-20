@@ -1,6 +1,8 @@
 package ni.edu.uam.GimnasioAPI.services;
 
 import lombok.RequiredArgsConstructor;
+import ni.edu.uam.GimnasioAPI.dto.RachaDtos.DiaCierreRequest;
+import ni.edu.uam.GimnasioAPI.dto.RachaDtos.DiaCierreResponse;
 import ni.edu.uam.GimnasioAPI.dto.RachaDtos.MiRachaResponse;
 import ni.edu.uam.GimnasioAPI.dto.RachaDtos.RachaRecepcion;
 import ni.edu.uam.GimnasioAPI.dto.RachaDtos.RecompensaRequest;
@@ -9,9 +11,11 @@ import ni.edu.uam.GimnasioAPI.dto.RachaDtos.RecompensaSocio;
 import ni.edu.uam.GimnasioAPI.exceptions.RecursoNoEncontradoException;
 import ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException;
 import ni.edu.uam.GimnasioAPI.models.Asistencia;
+import ni.edu.uam.GimnasioAPI.models.DiaCierre;
 import ni.edu.uam.GimnasioAPI.models.RecompensaRacha;
 import ni.edu.uam.GimnasioAPI.models.Socio;
 import ni.edu.uam.GimnasioAPI.repositories.AsistenciaRepository;
+import ni.edu.uam.GimnasioAPI.repositories.DiaCierreRepository;
 import ni.edu.uam.GimnasioAPI.repositories.RecompensaRachaRepository;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import org.springframework.security.core.Authentication;
@@ -46,6 +50,7 @@ public class RachaService {
     private final RecompensaRachaRepository recompensaRepository;
     private final AsistenciaRepository asistenciaRepository;
     private final SocioDeSesion socioDeSesion;
+    private final DiaCierreRepository diaCierreRepository;
 
     // ─── Socio ─────────────────────────────────────────────────────────────
 
@@ -76,7 +81,7 @@ public class RachaService {
     @Transactional(readOnly = true)
     public Optional<RecompensaRacha> descuentoVigente(UUID socioId) {
         int racha = estado(diasConAsistencia(asistenciaRepository.findBySocioUsuarioIdOrderByFechaHoraDesc(socioId)),
-                FechaNegocio.hoy()).racha();
+                diasCerrados(), FechaNegocio.hoy()).racha();
         if (racha == 0) return Optional.empty();
         return recompensaRepository.findByActivaTrueOrderByDiasAsc().stream()
                 .filter(r -> "DESCUENTO".equals(r.getTipo()) && r.getPorcentaje() != null && r.getDias() <= racha)
@@ -86,7 +91,7 @@ public class RachaService {
     private MiRachaResponse calcular(UUID socioId) {
         Set<LocalDate> dias = diasConAsistencia(asistenciaRepository.findBySocioUsuarioIdOrderByFechaHoraDesc(socioId));
         LocalDate hoy = FechaNegocio.hoy();
-        EstadoRacha estado = estado(dias, hoy);
+        EstadoRacha estado = estado(dias, diasCerrados(), hoy);
         int racha = estado.racha();
         List<RecompensaSocio> recompensas = recompensaRepository.findByActivaTrueOrderByDiasAsc().stream()
                 .map(r -> new RecompensaSocio(aRespuesta(r), racha >= r.getDias(), Math.max(0, r.getDias() - racha)))
@@ -136,9 +141,14 @@ public class RachaService {
      * Reglas del gimnasio: la racha cuenta los días que el socio entra, se gana al llegar a
      * {@value #DIAS_PARA_ENCENDER} días de asistencia y se pierde con {@value #FALTAS_PERMITIDAS_MES}
      * días sin ir dentro del mismo mes (también mientras la está ganando). Las faltas vuelven a cero
-     * al empezar cada mes y al empezar una racha nueva. Hoy no cuenta como falta hasta que termina.
+     * al empezar cada mes y al empezar una racha nueva. Hoy no cuenta como falta hasta que termina,
+     * y un día en que el gimnasio cerró (lo marca el admin) tampoco es falta.
      */
     static EstadoRacha estado(Set<LocalDate> dias, LocalDate hoy) {
+        return estado(dias, Set.of(), hoy);
+    }
+
+    static EstadoRacha estado(Set<LocalDate> dias, Set<LocalDate> cerrados, LocalDate hoy) {
         if (dias.isEmpty()) return new EstadoRacha(0, 0, 0, DIAS_PARA_ENCENDER);
         LocalDate primero = new TreeSet<>(dias).first();
         int asistidos = 0;
@@ -153,7 +163,7 @@ public class RachaService {
             if (dias.contains(dia)) {
                 asistidos++;
                 if (asistidos >= DIAS_PARA_ENCENDER) mejor = Math.max(mejor, asistidos);
-            } else if (!dia.equals(hoy) && asistidos > 0) {
+            } else if (!dia.equals(hoy) && asistidos > 0 && !cerrados.contains(dia)) {
                 faltas++;
                 if (faltas >= FALTAS_PERMITIDAS_MES) {
                     asistidos = 0;
@@ -177,7 +187,45 @@ public class RachaService {
         return "LEGENDARIA";
     }
 
+    private Set<LocalDate> diasCerrados() {
+        return diaCierreRepository.findAllByOrderByFechaAsc().stream()
+                .map(DiaCierre::getFecha)
+                .collect(Collectors.toSet());
+    }
+
     // ─── Admin ─────────────────────────────────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public List<DiaCierreResponse> diasCierre() {
+        return diaCierreRepository.findAllByOrderByFechaAsc().stream().map(RachaService::aRespuesta).toList();
+    }
+
+    @Transactional
+    public DiaCierreResponse agregarDiaCierre(DiaCierreRequest request) {
+        if (request == null || request.fecha() == null) {
+            throw new ReglaNegocioException("Elige la fecha en que el gimnasio cierra.");
+        }
+        String motivo = request.motivo() == null || request.motivo().isBlank() ? null : request.motivo().strip();
+        if (motivo != null && motivo.length() > 80) throw new ReglaNegocioException("El motivo admite hasta 80 caracteres.");
+        if (diaCierreRepository.existsByFecha(request.fecha())) {
+            throw new ReglaNegocioException("Ese día ya está marcado como cerrado.");
+        }
+        DiaCierre dia = new DiaCierre();
+        dia.setFecha(request.fecha());
+        dia.setMotivo(motivo);
+        return aRespuesta(diaCierreRepository.save(dia));
+    }
+
+    @Transactional
+    public void quitarDiaCierre(UUID id) {
+        DiaCierre dia = diaCierreRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Ese día cerrado no existe."));
+        diaCierreRepository.delete(dia);
+    }
+
+    static DiaCierreResponse aRespuesta(DiaCierre d) {
+        return new DiaCierreResponse(d.getId(), d.getFecha(), d.getMotivo());
+    }
 
     @Transactional(readOnly = true)
     public List<RecompensaResponse> listar() {

@@ -43,6 +43,13 @@ public final class RachaDtos {
     ) {
     }
 
+    /** Día en que el gimnasio cierra; no cuenta como falta para la racha. */
+    public record DiaCierreRequest(java.time.LocalDate fecha, String motivo) {
+    }
+
+    public record DiaCierreResponse(UUID id, java.time.LocalDate fecha, String motivo) {
+    }
+
     /**
      * La racha de un socio vista por recepción en su ficha: los días seguidos, las recompensas
      * que ya alcanzó (por ejemplo, un descuento que recepción aplica al cobrar) y la siguiente.
