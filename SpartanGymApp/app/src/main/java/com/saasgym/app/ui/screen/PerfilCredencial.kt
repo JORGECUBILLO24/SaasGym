@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
@@ -83,15 +85,22 @@ internal fun CredencialSistemaCard(
     val press = remember { MutableInteractionSource() }
     val filas = detalles.distinctBy { it.first.lowercase() }
     val vencimiento = filas.firstOrNull { it.first.equals("Vencimiento", true) }?.second
-    // Compacta a propósito: el perfil se ve completo, sin desplazarse. Los datos arriba y los
-    // botones al pie del alto visible (SpaceBetween reparte lo que sobra entre ambos).
+    // El perfil ocupa el alto visible sin desplazarse: lo que sobra se reparte por igual entre la
+    // portada, las tarjetas, la lista y los botones (estos quedan al pie). Cada bloque guarda al
+    // menos 12 dp de separación cuando no sobra espacio.
+    // La portada va de borde a borde y sube por detrás de la barra de estado, fundida con el fondo
+    // como el login; el resto lleva sus márgenes laterales.
+    val barraEstado = androidx.compose.foundation.layout.WindowInsets.statusBars
+        .asPaddingValues().calculateTopPadding()
     Column(
-        modifier.fillMaxWidth().heightIn(min = altoMinimo).padding(horizontal = 20.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().heightIn(min = altoMinimo).padding(bottom = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PortadaMovil(appConfig.fondoLogin, Modifier.fillMaxWidth().height(172.dp)) {
-            Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        PortadaMovil(appConfig.fondoLogin, Modifier.fillMaxWidth().height(204.dp + barraEstado), bordeABorde = true) {
+            Column(
+                Modifier.fillMaxSize().padding(top = barraEstado).padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Mi perfil", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Surface(shape = RoundedCornerShape(50), color = Color.Black.copy(alpha = 0.56f)) {
@@ -128,7 +137,7 @@ internal fun CredencialSistemaCard(
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.padding(top = 4.dp).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CredencialDatoPrincipal(bloqueTitulo, bloqueValor.ifBlank { "Sin asignar" }, Modifier.weight(1f))
             val fechaVence = vencimiento?.let { fechaMovil(it) }?.takeIf { it != "Sin fecha" }
             CredencialDatoPrincipal(
@@ -139,7 +148,7 @@ internal fun CredencialSistemaCard(
         }
         // La lista de datos como antes, sin el título «Tu información» y con filas un poco más
         // bajas: así el perfil se ve completo, sin desplazarse.
-        Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF1B1B20), modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF1B1B20), modifier = Modifier.fillMaxWidth().padding(top = 12.dp).padding(horizontal = 20.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 // Si la tarjeta de arriba ya muestra la sucursal (no hay vencimiento), no se repite aquí.
                 val otrasFilas = (if (vencimiento != null) listOf("Sucursal" to sucursal) else emptyList()) + filas.filterNot {
@@ -155,8 +164,7 @@ internal fun CredencialSistemaCard(
                 }
             }
         }
-      }
-        acciones?.let { Column(Modifier.padding(top = 12.dp)) { it() } }
+        acciones?.let { Column(Modifier.padding(top = 12.dp).padding(horizontal = 20.dp)) { it() } }
     }
 }
 

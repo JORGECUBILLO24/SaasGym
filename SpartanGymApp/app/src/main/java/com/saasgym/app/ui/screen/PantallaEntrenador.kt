@@ -220,8 +220,11 @@ fun PantallaEntrenador(
         subPantalla = "detalle_rutina"
     }
 
+    // En Perfil la portada sube por detrás de la barra de estado; el resto la respeta.
+    val perfilABordes = cargadoUnaVez && seccion == 4 && subPantalla.isEmpty()
     Scaffold(
         containerColor = ENT_BG,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             BarraInferior(
                 items = listOf(
@@ -240,7 +243,8 @@ fun PantallaEntrenador(
             Modifier.fillMaxSize().padding(scaffoldPad).background(ENT_BG),
             contentAlignment = Alignment.TopCenter
         ) {
-            Column(Modifier.fillMaxWidth().widthIn(max = 640.dp).fillMaxHeight()) {
+            Column(Modifier.fillMaxWidth().widthIn(max = 640.dp).fillMaxHeight()
+                .then(if (perfilABordes) Modifier else Modifier.statusBarsPadding())) {
                 if (cargadoUnaVez && !cargando && erroresSeccion.isNotEmpty()) {
                     AvisoCargaParcial(
                         secciones = erroresSeccion.keys.sorted().mapNotNull { SECCIONES_ENTRENADOR[it] },

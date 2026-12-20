@@ -32,10 +32,16 @@ internal fun PortadaMovil(
     respaldo: String = IMAGEN_FONDO_LOGIN,
     mostrarImagenFallback: Boolean = true,
     desplazamiento: () -> Float = { 0f },
+    /**
+     * De borde a borde, como el fondo del login: sin esquinas ni márgenes, y el degradado termina
+     * en el color del fondo para que la foto se funda con la pantalla, sin línea de separación.
+     */
+    bordeABorde: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val reducir = movimientoReducido()
-    Box(modifier.clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(Color(0xFF321316), Color(0xFF1B1B20), Color(0xFF0C0C0F))))) {
+    Box(modifier.clip(if (bordeABorde) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(16.dp))
+        .background(Brush.linearGradient(listOf(Color(0xFF321316), Color(0xFF1B1B20), Color(0xFF0C0C0F))))) {
         if (!imagen.isNullOrBlank() || mostrarImagenFallback) {
             ImagenMarca(
                 source = imagen,
@@ -48,7 +54,10 @@ internal fun PortadaMovil(
                 }
             )
         }
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.06f), Color.Black.copy(alpha = 0.28f), Color(0xF20D0D12)))))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+            if (bordeABorde) listOf(Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.12f), Color.Black.copy(alpha = 0.35f), PaletaMovil.Fondo)
+            else listOf(Color.Black.copy(alpha = 0.06f), Color.Black.copy(alpha = 0.28f), Color(0xF20D0D12))
+        )))
         content()
     }
 }

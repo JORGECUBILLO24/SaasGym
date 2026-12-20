@@ -412,8 +412,11 @@ fun PantallaUsuario(
 
     val scrollPantalla = rememberScrollState()
     LaunchedEffect(seccionActual, subPantalla) { scrollPantalla.scrollTo(0) }
+    // En Perfil la portada sube por detrás de la barra de estado; el resto la respeta.
+    val perfilABordes = cargadoUnaVez && seccionActual == 5 && subPantalla.isEmpty()
     Scaffold(
         containerColor = Negro,
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         bottomBar = {
             BarraInferior(
                 items = listOf(
@@ -440,6 +443,7 @@ fun PantallaUsuario(
                     .fillMaxWidth()
                     .widthIn(max = 640.dp)
                     .fillMaxHeight()
+                    .then(if (perfilABordes) Modifier else Modifier.statusBarsPadding())
                     .verticalScroll(scrollPantalla)
             ) {
                 if (erroresCarga.isNotEmpty() && !cargando) {
