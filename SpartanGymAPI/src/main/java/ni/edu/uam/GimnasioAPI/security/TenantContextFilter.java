@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.exceptions.RespuestaError;
+import ni.edu.uam.GimnasioAPI.models.Gimnasio;
 import ni.edu.uam.GimnasioAPI.services.TenantLookupService;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -64,7 +65,7 @@ public class TenantContextFilter extends OncePerRequestFilter {
 
     private HttpServletRequest resolverTenant(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
-        if (esLogin(request)) {
+        if (esLogin(request) || esLoginPlataforma(request)) {
             CachedBodyRequest cachedRequest = new CachedBodyRequest(request);
             // El login se lee entero en memoria para sacar el slug: con tope, para que un cuerpo
             // enorme (sin iniciar sesión) no se pueda usar para llenar la memoria de la API.
@@ -72,6 +73,11 @@ public class TenantContextFilter extends OncePerRequestFilter {
                 respuestaError.escribir(response, HttpStatus.PAYLOAD_TOO_LARGE,
                         "CUERPO_DEMASIADO_GRANDE", "La solicitud de inicio de sesión es demasiado grande.", request);
                 return null;
+            }
+            if (esLoginPlataforma(request)) {
+                // Aquí el gimnasio no se elige: si el cuerpo trae un slug, no se mira.
+                TenantContext.setTenant(Gimnasio.PLATAFORMA_ID);
+                return cachedRequest;
             }
             String slug = slugEnBody(cachedRequest);
             return resolverPorSlug(slug, request, response, cachedRequest);
@@ -155,6 +161,11 @@ public class TenantContextFilter extends OncePerRequestFilter {
     private static boolean esLogin(HttpServletRequest request) {
         return HttpMethod.POST.matches(request.getMethod())
                 && "/api/auth/login".equals(request.getRequestURI());
+    }
+
+    private static boolean esLoginPlataforma(HttpServletRequest request) {
+        return HttpMethod.POST.matches(request.getMethod())
+                && "/api/auth/plataforma/login".equals(request.getRequestURI());
     }
 
     private static boolean usaSlugParaAutenticacionPublica(HttpServletRequest request) {

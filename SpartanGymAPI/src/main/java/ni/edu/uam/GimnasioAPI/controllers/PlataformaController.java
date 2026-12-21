@@ -1,0 +1,68 @@
+package ni.edu.uam.GimnasioAPI.controllers;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import lombok.RequiredArgsConstructor;
+import ni.edu.uam.GimnasioAPI.dto.AdministradorGimnasioResponse;
+import ni.edu.uam.GimnasioAPI.dto.EnlaceAcceso;
+import ni.edu.uam.GimnasioAPI.dto.GimnasioPlataformaResponse;
+import ni.edu.uam.GimnasioAPI.dto.RegistroGimnasioRequest;
+import ni.edu.uam.GimnasioAPI.dto.RegistroGimnasioResponse;
+import ni.edu.uam.GimnasioAPI.security.UserDetailsImpl;
+import ni.edu.uam.GimnasioAPI.services.PlataformaService;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Administración de gimnasios. Solo SUPERADMIN: lo exige SecurityConfig para toda la ruta. */
+@RestController
+@RequestMapping("/api/plataforma/gimnasios")
+@RequiredArgsConstructor
+public class PlataformaController {
+
+    private final PlataformaService plataformaService;
+
+    public record EstadoRequest(@NotNull(message = "Indica si el gimnasio queda activo.") Boolean activo) {}
+
+    public record EstadoResponse(UUID id, boolean activo) {}
+
+    @GetMapping
+    public List<GimnasioPlataformaResponse> listar() {
+        return plataformaService.listarGimnasios();
+    }
+
+    @PatchMapping("/{id}/estado")
+    public EstadoResponse cambiarEstado(@PathVariable UUID id, @Valid @RequestBody EstadoRequest request,
+                                        @AuthenticationPrincipal UserDetailsImpl sesion) {
+        return new EstadoResponse(id, plataformaService.cambiarEstado(id, request.activo(), sesion.getUsuario()));
+    }
+
+    /** Da de alta un gimnasio con su primer administrador y devuelve el enlace para que entre. */
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public RegistroGimnasioResponse registrar(@Valid @RequestBody RegistroGimnasioRequest request,
+                                              @AuthenticationPrincipal UserDetailsImpl sesion) {
+        return plataformaService.registrar(request, sesion.getUsuario());
+    }
+
+    @GetMapping("/{id}/administradores")
+    public List<AdministradorGimnasioResponse> administradores(@PathVariable UUID id) {
+        return plataformaService.administradores(id);
+    }
+
+    @PostMapping("/{id}/administradores/{usuarioId}/enlace-acceso")
+    public EnlaceAcceso generarEnlaceAcceso(@PathVariable UUID id, @PathVariable UUID usuarioId,
+                                            @AuthenticationPrincipal UserDetailsImpl sesion) {
+        return plataformaService.generarEnlaceAcceso(id, usuarioId, sesion.getUsuario());
+    }
+}

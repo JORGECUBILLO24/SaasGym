@@ -14,9 +14,10 @@ public class TenantLookupService {
 
     private final JdbcTemplate jdbcTemplate;
 
+    /** Nunca devuelve la plataforma: ahí no se entra ni se consulta nada con un slug. */
     public Optional<UUID> buscarGimnasioActivoPorSlug(String slug) {
         List<UUID> ids = jdbcTemplate.query(
-                "SELECT id FROM gimnasios WHERE LOWER(BTRIM(slug)) = LOWER(BTRIM(?)) AND activo = TRUE",
+                "SELECT id FROM gimnasios WHERE LOWER(BTRIM(slug)) = LOWER(BTRIM(?)) AND activo = TRUE AND NOT es_plataforma",
                 (resultSet, rowNumber) -> resultSet.getObject("id", UUID.class),
                 slug
         );
@@ -32,9 +33,10 @@ public class TenantLookupService {
         return estados.stream().findFirst().orElse(false);
     }
 
+    /** Los gimnasios de verdad: la plataforma no tiene socios ni membresías que procesar. */
     public List<UUID> listarGimnasiosActivos() {
         return jdbcTemplate.query(
-                "SELECT id FROM gimnasios WHERE activo = TRUE ORDER BY fecha_alta, id",
+                "SELECT id FROM gimnasios WHERE activo = TRUE AND NOT es_plataforma ORDER BY fecha_alta, id",
                 (resultSet, rowNumber) -> resultSet.getObject("id", UUID.class)
         );
     }

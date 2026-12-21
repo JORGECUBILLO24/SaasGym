@@ -30,6 +30,10 @@ public class PasswordResetToken {
     @Column(nullable = false)
     private Boolean usado = false;
 
+    /** Lo emitió la plataforma: una solicitud pública de "olvidé mi contraseña" no lo anula. */
+    @Column(name = "de_acceso", nullable = false, updatable = false)
+    private Boolean deAcceso = false;
+
     /** usuarios.auth_version al emitir el enlace: si cambió desde entonces, el enlace ya no sirve. */
     @Column(name = "auth_version", updatable = false)
     private Integer authVersion;

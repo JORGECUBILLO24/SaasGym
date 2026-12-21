@@ -1,5 +1,15 @@
 package ni.edu.uam.GimnasioAPI.services;
 
+import ni.edu.uam.GimnasioAPI.dto.EnlaceAcceso;
+import ni.edu.uam.GimnasioAPI.exceptions.ConflictoException;
+import ni.edu.uam.GimnasioAPI.models.Gimnasio;
+import ni.edu.uam.GimnasioAPI.repositories.PlataformaRepository;
+import ni.edu.uam.GimnasioAPI.security.TenantContext;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import ni.edu.uam.GimnasioAPI.exceptions.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -57,6 +67,12 @@ public class PasswordResetService {
     @Value("${app.password-reset.expiration-minutes:30}")
     private long expirationMinutes;
 
+    @Value("${app.plataforma.enlace-acceso-horas:24}")
+    private long horasEnlaceAcceso;
+
+    private final PlataformaRepository plataformaRepository;
+    private final Environment environment;
+
     @Transactional
     public void solicitarRestablecimiento(String email) {
         String emailNormalizado = normalizarEmail(email);
@@ -107,8 +123,57 @@ public class PasswordResetService {
         usuarioRepository.save(usuario);
         token.setUsado(true);
         tokenRepository.save(token);
-        invalidarTokensActivos(usuario.getId());
+        invalidarTokensActivos(usuario.getId(), true);
         log.info("Contraseña restablecida por enlace para {}", usuario.getEmail());
+    }
+
+    /**
+     * Enlace para que un administrador del gimnasio activo entre por primera vez o recupere su
+     * acceso. No sale ningún correo: lo entrega quien lo pide, por fuera.
+     *
+     * <p>Sus sesiones abiertas dejan de servir desde ahora; la contraseña anterior, cuando lo use.
+     *
+     * @param autor la cuenta de plataforma que lo genera; queda registrada, el enlace no
+     */
+    @Transactional
+    public EnlaceAcceso emitirEnlaceAcceso(UUID usuarioId, Usuario autor) {
+        // Con la fila del gimnasio bloqueada: dos enlaces pedidos a la vez no quedan ambos vigentes,
+        // y una suspensión simultánea va entera antes o entera después.
+        Gimnasio gimnasio = gimnasioRepository.bloquearPorId(TenantContext.requireTenantId())
+                .filter(encontrado -> !Boolean.TRUE.equals(encontrado.getEsPlataforma()))
+                .orElseThrow(() -> new RecursoNoEncontradoException("Gimnasio no encontrado"));
+        Usuario administrador = usuarioRepository.findById(usuarioId)
+                .filter(usuario -> Boolean.TRUE.equals(usuario.getActivo())
+                        && "ROLE_ADMIN".equals(usuario.getRol().getNombre()))
+                .orElseThrow(() -> new RecursoNoEncontradoException("Administrador no encontrado"));
+        if (!Boolean.TRUE.equals(gimnasio.getActivo())) {
+            throw new ConflictoException("Reactiva el gimnasio antes de generar el enlace.");
+        }
+        exigirDireccionPublica();
+
+        invalidarTokensActivos(administrador.getId(), true);
+        // Antes de crear el token, que copia esta versión: al revés nacería anulado.
+        administrador.cerrarSesionesAbiertas();
+        usuarioRepository.saveAndFlush(administrador);
+
+        LocalDateTime ahora = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        LocalDateTime expira = ahora.plusHours(horasEnlaceAcceso);
+        String tokenPlano = crearToken(administrador, expira, true);
+        Instant vence = expira.atZone(ZoneId.systemDefault()).toInstant();
+        plataformaRepository.registrarEnlace(gimnasio.getId(), administrador, autor, vence);
+        log.info("Enlace de acceso para la cuenta {} de {} generado por la cuenta de plataforma {} (vence en {} h)",
+                administrador.getId(), gimnasio.getSlug(), autor.getId(), horasEnlaceAcceso);
+        return new EnlaceAcceso(construirEnlace(tokenPlano, gimnasio.getSlug()), vence);
+    }
+
+    /** Si falta la variable, el valor por defecto es localhost: ese enlace no le serviría a nadie. */
+    private void exigirDireccionPublica() {
+        boolean enLocal = environment.acceptsProfiles(Profiles.of("local"));
+        String direccion = resetPasswordUrl == null ? "" : resetPasswordUrl.trim().toLowerCase(java.util.Locale.ROOT);
+        if (enLocal ? !NotificacionService.enlaceSeguro(direccion) : !direccion.startsWith("https://")) {
+            throw new ConflictoException("No se puede generar el enlace: configura APP_WEB_RESET_PASSWORD_URL "
+                    + "con la dirección https de la web.");
+        }
     }
 
     @Transactional
@@ -134,20 +199,16 @@ public class PasswordResetService {
         usuario.setDebeCambiarPassword(true);
         usuario.cerrarSesionesAbiertas();
         usuarioRepository.save(usuario);
-        invalidarTokensActivos(usuario.getId());
+        invalidarTokensActivos(usuario.getId(), true);
         log.info("{} cambió directamente la contraseña de {}", actor.getEmail(), usuario.getEmail());
     }
 
     private void crearYEnviarToken(Usuario usuario) {
-        invalidarTokensActivos(usuario.getId());
+        // Los que entregó la plataforma siguen valiendo: esto lo puede pedir cualquiera que sepa el
+        // correo, y sin correo en producción el dueño se quedaría sin ninguno.
+        invalidarTokensActivos(usuario.getId(), false);
 
-        String tokenPlano = generarTokenSeguro();
-        PasswordResetToken token = new PasswordResetToken();
-        token.setUsuario(usuario);
-        token.setTokenHash(hashToken(tokenPlano));
-        token.setAuthVersion(usuario.getAuthVersion());
-        token.setFechaExpiracion(LocalDateTime.now().plusMinutes(expirationMinutes));
-        tokenRepository.save(token);
+        String tokenPlano = crearToken(usuario, LocalDateTime.now().plusMinutes(expirationMinutes), false);
         log.info("Enlace de restablecimiento emitido para {} (vence en {} min)", usuario.getEmail(), expirationMinutes);
 
         String enlace = construirEnlace(tokenPlano, slugDelGimnasio(usuario));
@@ -160,11 +221,25 @@ public class PasswordResetService {
         );
     }
 
-    private void invalidarTokensActivos(UUID usuarioId) {
-        tokenRepository.findByUsuarioIdAndUsadoFalse(usuarioId).forEach(token -> {
-            token.setUsado(true);
-            tokenRepository.save(token);
-        });
+    private String crearToken(Usuario usuario, LocalDateTime expira, boolean deAcceso) {
+        String tokenPlano = generarTokenSeguro();
+        PasswordResetToken token = new PasswordResetToken();
+        token.setUsuario(usuario);
+        token.setTokenHash(hashToken(tokenPlano));
+        token.setAuthVersion(usuario.getAuthVersion());
+        token.setFechaExpiracion(expira);
+        token.setDeAcceso(deAcceso);
+        tokenRepository.save(token);
+        return tokenPlano;
+    }
+
+    private void invalidarTokensActivos(UUID usuarioId, boolean tambienLosDeAcceso) {
+        tokenRepository.findByUsuarioIdAndUsadoFalse(usuarioId).stream()
+                .filter(token -> tambienLosDeAcceso || !Boolean.TRUE.equals(token.getDeAcceso()))
+                .forEach(token -> {
+                    token.setUsado(true);
+                    tokenRepository.save(token);
+                });
     }
 
     private String generarTokenSeguro() {
