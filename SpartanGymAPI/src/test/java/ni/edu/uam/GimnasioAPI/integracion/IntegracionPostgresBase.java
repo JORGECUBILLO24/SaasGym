@@ -1,6 +1,11 @@
 package ni.edu.uam.GimnasioAPI.integracion;
 
+import ni.edu.uam.GimnasioAPI.models.Gimnasio;
+import ni.edu.uam.GimnasioAPI.models.Rol;
+import ni.edu.uam.GimnasioAPI.models.Usuario;
+import ni.edu.uam.GimnasioAPI.security.JwtService;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
+import ni.edu.uam.GimnasioAPI.security.UserDetailsImpl;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -29,7 +34,47 @@ import java.util.UUID;
 public abstract class IntegracionPostgresBase {
 
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private JwtService jwtService;
     protected UUID gimnasioPruebasId;
+
+    /** Una cuenta sembrada en la base, con el encabezado Authorization que le daría el login. */
+    protected record Cuenta(UUID id, String correo, String token) {}
+
+    protected Cuenta crearCuenta(UUID gimnasioId, String rolNombre) {
+        return crearCuenta(gimnasioId, rolNombre, "hash");
+    }
+
+    protected Cuenta crearCuenta(UUID gimnasioId, String rolNombre, String passwordHash) {
+        UUID id = UUID.randomUUID();
+        String correo = "cuenta-" + id + "@integracion.test";
+        int rolId = jdbcTemplate.queryForObject("SELECT id FROM roles WHERE nombre = ?", Integer.class, rolNombre);
+        jdbcTemplate.update("""
+                INSERT INTO usuarios (id, gimnasio_id, email, password_hash, rol_id, activo)
+                VALUES (?, ?, ?, ?, ?, TRUE)
+                """, id, gimnasioId, correo, passwordHash, rolId);
+        Rol rol = new Rol();
+        rol.setId(rolId);
+        rol.setNombre(rolNombre);
+        Usuario usuario = new Usuario();
+        usuario.setId(id);
+        usuario.setGimnasioId(gimnasioId);
+        usuario.setEmail(correo);
+        usuario.setPasswordHash(passwordHash);
+        usuario.setRol(rol);
+        return new Cuenta(id, correo, "Bearer " + jwtService.generateToken(new UserDetailsImpl(usuario)));
+    }
+
+    /** Sesión de quien administra la plataforma: no pertenece a ningún gimnasio. */
+    protected String tokenPlataforma() {
+        return crearCuenta(Gimnasio.PLATAFORMA_ID, "ROLE_SUPERADMIN").token();
+    }
+
+    protected UUID crearGimnasio() {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO gimnasios (id, nombre_comercial, correo, slug) VALUES (?, ?, 'c@integracion.test', ?)",
+                id, "Gym " + id, "gym-" + id);
+        return id;
+    }
 
     @BeforeEach
     void establecerGimnasioDePrueba() {

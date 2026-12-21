@@ -45,7 +45,11 @@ public class AuthController {
     private final LimitadorIntentos limitador;
     private final CookieSesion cookieSesion;
 
-    @PostMapping("/login")
+    /**
+     * La misma puerta para los gimnasios y para la plataforma, con los mismos límites de intentos.
+     * En cuál se busca la cuenta lo decide TenantContextFilter según la ruta.
+     */
+    @PostMapping({"/login", "/plataforma/login"})
     public ResponseEntity<AuthResponse> login(@RequestBody LoginRequest request,
                                               HttpServletRequest http, HttpServletResponse respuesta) {
         String claveCuenta = "login:" + LimitadorIntentos.normalizarEmail(request.getEmail());

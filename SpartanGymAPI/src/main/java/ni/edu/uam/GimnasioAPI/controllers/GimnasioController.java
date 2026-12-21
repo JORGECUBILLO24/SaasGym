@@ -57,6 +57,6 @@ public class GimnasioController {
     @GetMapping
     @PreAuthorize("hasRole('SUPERADMIN')")
     public List<Gimnasio> listarTodos() {
-        return gimnasioRepository.findAll();
+        return gimnasioRepository.findByEsPlataformaFalse();
     }
 }
