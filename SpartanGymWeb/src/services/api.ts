@@ -667,7 +667,10 @@ export const operacionApi = {
 };
 
 export const configuracionApi = {
+  /** La marca pública del gimnasio elegido en este navegador (sirve sin sesión). */
   obtener: () => apiRequest('/configuracion'),
+  /** La del gimnasio de la sesión: es la que se edita, aunque el navegador recuerde el slug de otro. */
+  obtenerDelGimnasio: () => apiRequest('/configuracion', { headers: { 'X-Gimnasio-Slug': '' } }),
   guardar: (configuracion: Record<string, unknown>) => apiRequest('/configuracion', {
     method: 'PUT',
     body: JSON.stringify(configuracion),

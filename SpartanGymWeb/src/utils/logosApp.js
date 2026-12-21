@@ -36,4 +36,25 @@ export const obtenerLogosApp = (configuracion = {}) => {
   };
 };
 
+/**
+ * Cada logo se muestra solo si lleva el nombre con el que se subió. Al cambiar el nombre, los que se
+ * estaban mostrando pasan al nuevo: si no, desaparecerían de la web, la app y los correos.
+ */
+export const conservarLogosAlRenombrar = (configuracion, nombreGuardado) => {
+  const anterior = obtenerNombreGimnasio({ gymName: nombreGuardado });
+  const nuevo = obtenerNombreGimnasio(configuracion);
+  if (anterior === nuevo) return configuracion;
+
+  const renombrado = { ...configuracion };
+  const logos = ['logoPrincipal', 'logoAcceso'];
+  // El de la app lleva el nombre de la app; el del gimnasio, solo cuando la app no tiene uno propio.
+  if (!String(configuracion.appName || '').trim()) logos.push('appLogo');
+  logos.forEach((logo) => {
+    if (correspondeAlNombreActual(configuracion[logo], configuracion[`${logo}Nombre`], anterior)) {
+      renombrado[`${logo}Nombre`] = nuevo;
+    }
+  });
+  return renombrado;
+};
+
 export const useLogosApp = () => obtenerLogosApp(useConfiguracionApp());

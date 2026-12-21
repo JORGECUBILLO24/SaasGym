@@ -26,6 +26,8 @@ public final class ValidadorConfiguracion {
 
     private static final int MAXIMO_IMAGEN = 3_000_000;
     private static final int MAXIMO_TEXTO = 500;
+    /** Lo que admite gimnasios.nombre_comercial, donde también se guarda. */
+    private static final int MAXIMO_NOMBRE = 150;
     private static final int MAXIMO_CLAVES = 80;
     private static final int MAXIMO_CLAVE = 60;
     private static final Pattern COLOR_HEX = Pattern.compile("^#[0-9a-fA-F]{6}$");
@@ -54,6 +56,10 @@ public final class ValidadorConfiguracion {
     }
 
     private static void validarValor(String clave, Object valor) {
+        if ("gymName".equals(clave)) {
+            validarNombre(valor);
+            return;
+        }
         if (valor == null || valor instanceof Boolean || valor instanceof Number) {
             return;
         }
@@ -76,6 +82,15 @@ public final class ValidadorConfiguracion {
         }
         if (texto.length() > MAXIMO_TEXTO) {
             throw new ReglaNegocioException("El campo " + clave + " es demasiado largo.");
+        }
+    }
+
+    private static void validarNombre(Object valor) {
+        if (!(valor instanceof String nombre) || nombre.isBlank()) {
+            throw new ReglaNegocioException("Escribe el nombre del gimnasio.");
+        }
+        if (nombre.trim().length() > MAXIMO_NOMBRE) {
+            throw new ReglaNegocioException("El nombre del gimnasio admite hasta " + MAXIMO_NOMBRE + " caracteres.");
         }
     }
 

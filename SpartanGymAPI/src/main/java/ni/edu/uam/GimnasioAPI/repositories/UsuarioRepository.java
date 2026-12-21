@@ -15,4 +15,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
     Optional<Usuario> findByEmailIgnoreCase(String email);
 
     List<Usuario> findByActivoTrue();
+
+    /** Cuentas activas con ese rol en un gimnasio, sin contar una. El gimnasio va explícito: el superadmin no lo filtra. */
+    long countByGimnasioIdAndRol_NombreAndActivoTrueAndIdNot(UUID gimnasioId, String rol, UUID id);
 }
