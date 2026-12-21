@@ -101,12 +101,14 @@ class PasswordResetServiceLogTest {
     }
 
     @Test
-    void correoNoRegistrado_quedaEnElLog_paraPoderResponderUnNoMeLlego() {
-        when(usuarioRepository.findByEmailIgnoreCase("mal-escrito@ejemplo.com")).thenReturn(Optional.empty());
+    void correoNoRegistrado_quedaEnElLog_sinDecirCual() {
+        // Podría ser el de la cuenta de plataforma, que no se escribe en ningún log.
+        when(usuarioRepository.findByEmailIgnoreCase("no-esta@ejemplo.com")).thenReturn(Optional.empty());
 
-        servicio.solicitarRestablecimiento("mal-escrito@ejemplo.com");
+        servicio.solicitarRestablecimiento("no-esta@ejemplo.com");
 
-        assertTrue(lineas().stream().anyMatch(l -> l.contains("no registrado o inactivo: mal-escrito@ejemplo.com")),
+        assertTrue(lineas().stream().anyMatch(l -> l.contains("no registrado o inactivo")),
                 "tiene que quedar registrado: " + lineas());
+        assertFalse(lineas().stream().anyMatch(l -> l.contains("no-esta")), "el correo no puede aparecer: " + lineas());
     }
 }

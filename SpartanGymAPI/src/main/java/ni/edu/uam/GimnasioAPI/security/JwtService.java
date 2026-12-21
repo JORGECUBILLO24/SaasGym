@@ -78,7 +78,7 @@ public class JwtService {
             }
             claims.put(CLAIM_GYM_ID, gimnasioId.toString());
             if (detalles.getUsuario().getRol() != null) {
-                claims.put(CLAIM_ROL, detalles.getUsuario().getRol().getNombre());
+                claims.put(CLAIM_ROL, detalles.getUsuario().nombreRol());
             }
         }
         return generateToken(claims, userDetails);

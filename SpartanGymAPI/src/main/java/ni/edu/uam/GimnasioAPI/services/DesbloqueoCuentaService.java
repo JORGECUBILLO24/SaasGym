@@ -37,9 +37,8 @@ public class DesbloqueoCuentaService {
         // El repositorio filtra por gimnasio: el usuario de otro gimnasio no existe aquí (404).
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
-        boolean objetivoEsSuperadmin = usuario.getRol() != null && "ROLE_SUPERADMIN".equals(usuario.getRol().getNombre());
-        boolean actorEsSuperadmin = actor.getRol() != null && "ROLE_SUPERADMIN".equals(actor.getRol().getNombre());
-        if (objetivoEsSuperadmin && !actorEsSuperadmin) {
+        // El rol real de la cuenta, no con el que trabaja: ningún administrador la gestiona.
+        if (usuario.getRol() != null && "ROLE_SUPERADMIN".equals(usuario.getRol().getNombre())) {
             throw new AccesoDenegadoException("No puedes desbloquear la cuenta del superadministrador");
         }
 
