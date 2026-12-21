@@ -1,6 +1,7 @@
 package ni.edu.uam.GimnasioAPI.services;
 
 import lombok.RequiredArgsConstructor;
+import ni.edu.uam.GimnasioAPI.dto.InicioAdminResponse;
 import ni.edu.uam.GimnasioAPI.dto.ReporteGeneradoResponse;
 import ni.edu.uam.GimnasioAPI.dto.ReporteResumenResponse;
 import ni.edu.uam.GimnasioAPI.dto.ReporteTablaResponse;
@@ -8,11 +9,14 @@ import ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException;
 import ni.edu.uam.GimnasioAPI.models.*;
 import ni.edu.uam.GimnasioAPI.repositories.*;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
+import ni.edu.uam.GimnasioAPI.util.TramoMes;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -40,10 +44,13 @@ public class ReporteService {
     private final ProductoInventarioRepository productoRepository;
     private final VentaProductoRepository ventaRepository;
     private final ConfiguracionAppService configuracionAppService;
+    private final SolicitudPagoMembresiaRepository solicitudPagoRepository;
 
     private static final String CONFIRMADO = "Confirmado";
     private static final String COMPLETADA = "Completada";
     private static final List<String> ESTADOS_ABANDONO = List.of("Vencida", "Cancelada");
+    /** Días hacia atrás (sin contar hoy) en que se miran los vencimientos para la tasa de renovación. */
+    static final int DIAS_RENOVACION = 30;
 
     @Transactional(readOnly = true)
     public ReporteResumenResponse obtenerResumen(String sucursalHeader) {
@@ -70,6 +77,70 @@ public class ReporteService {
                 .tasaRetencion(redondear(tasaRetencion))
                 .margenNeto(margenNeto)
                 .build();
+    }
+
+    /**
+     * Inicio del administrador. Los meses y días son los del gimnasio (FechaNegocio), no los del
+     * servidor: las fechas guardadas en hora del servidor se comparan contra la medianoche del
+     * gimnasio convertida a esa hora (ver TramoMes).
+     */
+    @Transactional(readOnly = true)
+    public InicioAdminResponse obtenerInicio(String sucursalHeader) {
+        UUID sucursalId = sucursal(sucursalHeader);
+        LocalDate hoy = FechaNegocio.hoy();
+        TramoMes tramo = TramoMes.hasta(hoy);
+
+        BigDecimal ingresosMes = sumarIngresosEntre(tramo.desdeEnServidor(), tramo.hastaEnServidor(), sucursalId);
+        BigDecimal gastosMes = sumarMovimientosEntre("gasto", tramo.desdeEnServidor(), tramo.hastaEnServidor(), sucursalId);
+        BigDecimal ingresosAnterior = sumarIngresosEntre(tramo.desdeAnteriorEnServidor(), tramo.hastaAnteriorEnServidor(), sucursalId);
+
+        // Vencimientos de los últimos 30 días, sin hoy: una membresía que vence hoy sigue vigente.
+        LocalDate desde = hoy.minusDays(DIAS_RENOVACION);
+        LocalDate hasta = hoy.minusDays(1);
+        long vencieron = porSucursal(sucursalId,
+                () -> membresiaSocioRepository.contarSociosConVencimientoEntre(desde, hasta),
+                id -> membresiaSocioRepository.contarSociosConVencimientoEntre(desde, hasta, id));
+        long renovaron = porSucursal(sucursalId,
+                () -> membresiaSocioRepository.contarSociosQueRenovaron(desde, hasta, hoy),
+                id -> membresiaSocioRepository.contarSociosQueRenovaron(desde, hasta, hoy, id));
+
+        LocalDateTime ahoraServidor = LocalDateTime.now(); // fecha_expiracion se guarda en hora del servidor
+        return InicioAdminResponse.builder()
+                .ingresosMes(ingresosMes)
+                .gastosMes(gastosMes)
+                .margenMes(margen(ingresosMes, gastosMes))
+                .ingresosTramoAnterior(ingresosAnterior)
+                .inicioTramoAnterior(tramo.inicioAnterior())
+                .finTramoAnterior(tramo.finAnterior())
+                .variacionIngresos(variacion(ingresosMes, ingresosAnterior))
+                .sociosConVencimiento(vencieron)
+                .sociosRenovados(renovaron)
+                .tasaRenovacion(vencieron == 0 ? null : redondear(renovaron * 100.0 / vencieron))
+                .transferenciasPorValidar(porSucursal(sucursalId,
+                        () -> solicitudPagoRepository.countByEstado(SolicitudPagoMembresia.PENDIENTE),
+                        id -> solicitudPagoRepository.countByEstadoAndSocio_Sucursal_Id(SolicitudPagoMembresia.PENDIENTE, id)))
+                .pedidosPorRetirar(porSucursal(sucursalId,
+                        () -> ventaRepository.contarPedidosPorRetirar(ahoraServidor),
+                        id -> ventaRepository.contarPedidosPorRetirar(ahoraServidor, id)))
+                .build();
+    }
+
+    /** Cambio % de actual contra anterior; null si anterior es 0 (no hay con qué comparar). */
+    static Double variacion(BigDecimal actual, BigDecimal anterior) {
+        if (anterior == null || anterior.signum() == 0) {
+            return null;
+        }
+        return actual.subtract(anterior).multiply(BigDecimal.valueOf(100))
+                .divide(anterior, 1, RoundingMode.HALF_UP)
+                .doubleValue();
+    }
+
+    private static double margen(BigDecimal ingresos, BigDecimal gastos) {
+        return ingresos.signum() == 0
+                ? 0
+                : ingresos.subtract(gastos).multiply(BigDecimal.valueOf(100))
+                        .divide(ingresos, 1, RoundingMode.HALF_UP)
+                        .doubleValue();
     }
 
     @Transactional(readOnly = true)
@@ -318,6 +389,19 @@ public class ReporteService {
         return porSucursal(sucursalId,
                 () -> movimientoRepository.sumMontoPorTipo(tipo),
                 id -> movimientoRepository.sumMontoPorTipo(tipo, id));
+    }
+
+    private BigDecimal sumarIngresosEntre(LocalDateTime desde, LocalDateTime hasta, UUID sucursalId) {
+        BigDecimal pagos = porSucursal(sucursalId,
+                () -> pagoRepository.sumMontoConfirmadoEntre(desde, hasta),
+                id -> pagoRepository.sumMontoConfirmadoEntre(desde, hasta, id));
+        return pagos.add(sumarMovimientosEntre("ingreso", desde, hasta, sucursalId));
+    }
+
+    private BigDecimal sumarMovimientosEntre(String tipo, LocalDateTime desde, LocalDateTime hasta, UUID sucursalId) {
+        return porSucursal(sucursalId,
+                () -> movimientoRepository.sumMontoPorTipoEntre(tipo, desde, hasta),
+                id -> movimientoRepository.sumMontoPorTipoEntre(tipo, desde, hasta, id));
     }
 
     private long contarMovimientos(String tipo, UUID sucursalId) {

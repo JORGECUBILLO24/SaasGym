@@ -2,6 +2,7 @@ package ni.edu.uam.GimnasioAPI.controllers;
 
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.GenerarReporteRequest;
+import ni.edu.uam.GimnasioAPI.dto.InicioAdminResponse;
 import ni.edu.uam.GimnasioAPI.dto.ReporteGeneradoResponse;
 import ni.edu.uam.GimnasioAPI.dto.ReporteResumenResponse;
 import ni.edu.uam.GimnasioAPI.services.ReporteService;
@@ -25,6 +26,14 @@ public class ReporteController {
     public ResponseEntity<ReporteResumenResponse> obtenerResumen(
             @RequestHeader(value = "X-Sucursal-Id", required = false) String sucursalId) {
         return ResponseEntity.ok(reporteService.obtenerResumen(sucursalId));
+    }
+
+    /** Inicio del administrador: el mes en curso, rendimiento y pendientes. */
+    @GetMapping("/inicio")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    public ResponseEntity<InicioAdminResponse> obtenerInicio(
+            @RequestHeader(value = "X-Sucursal-Id", required = false) String sucursalId) {
+        return ResponseEntity.ok(reporteService.obtenerInicio(sucursalId));
     }
 
     @PostMapping("/generar")
