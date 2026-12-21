@@ -51,7 +51,7 @@ La cuenta superadmin actual **no se mueve**. Se queda en Spartan Gym y pasa a se
 
 - Ninguna contraseña ni clave en migraciones, código, logs o descripciones de PR. El enlace de acceso tampoco se escribe en el log.
 - Postgres sigue en Neon. Sin correo en producción: nada de esto puede depender de que llegue uno.
-- Migraciones: hoy la siguiente libre es V23, reservada para el arreglo de los ejercicios completados si la necesita. Roles toma la siguiente, y se revisa justo antes de mergear. Aquí se llama **VA**.
+- Migraciones: V23 la usa el arreglo de los ejercicios completados (PR #62). Roles toma V24, que aquí se llama **VA**. El PR #62 tiene que llegar a producción antes que el PR 2 o junto con él: Flyway no aplica V23 si V24 ya corrió, y la API no arrancaría.
 - El correo de `PLATAFORMA_ADMIN_EMAIL` y los hashes no se escriben en el log. Cuidado con los errores de PostgreSQL: el mensaje de clave duplicada incluye el correo, así que se registra solo la clase de la excepción.
 - Un PR por bloque: push y PR al terminar con pruebas en verde; nunca merge, nunca push a main, sin `Co-Authored-By`.
 - API: `SAASGYM_IT_DB_URL=… ./mvnw -q clean test`. Web: `npm run -s lint && npx tsc --noEmit && npx vitest run && npm run -s build`.
@@ -208,7 +208,7 @@ Van en ese orden. Entre el 3 y el 4 no hay pantalla para registrar gimnasios: po
 - Test: `integracion/UltimoAdministradorIntegracionTest.java`
 
 **Interfaces:**
-- Produces: `Optional<Gimnasio> GimnasioRepository.bloquearPorId(UUID id)` (`PESSIMISTIC_WRITE`); `long UsuarioRepository.countByRol_NombreAndActivoTrueAndIdNot(String rol, UUID id)`
+- Produces: `Optional<Gimnasio> GimnasioRepository.bloquearPorId(UUID id)` (`PESSIMISTIC_WRITE`); `long UsuarioRepository.countByGimnasioIdAndRol_NombreAndActivoTrueAndIdNot(UUID gimnasioId, String rol, UUID id)`
 
 - [ ] **Step 1: pruebas que fallan**, en un gimnasio propio de la prueba:
   - `desactivarAlUltimoAdmin_responde409`: el usuario sigue activo.
