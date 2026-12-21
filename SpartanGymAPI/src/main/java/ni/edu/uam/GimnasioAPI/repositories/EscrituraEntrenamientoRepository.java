@@ -156,11 +156,11 @@ public class EscrituraEntrenamientoRepository {
                              COUNT(*) FILTER (WHERE x.id = ANY (?)) AS nuevas
                       FROM series_entrenamiento x
                       JOIN sesiones_entrenamiento s ON s.id = x.sesion_id
-                      WHERE ?::uuid IS NOT NULL AND ?::uuid IS NOT NULL AND x.ejercicio_id = ? AND NOT x.eliminada
+                      WHERE x.gimnasio_id = ? AND x.socio_id = ? AND x.ejercicio_id = ? AND NOT x.eliminada
                         AND s.rutina_id = ? AND s.fecha = ?
                       GROUP BY s.rutina_id, s.fecha, x.ejercicio_id) hechas
                     ON hechas.rutina_id = r.id AND hechas.ejercicio_id = d.ejercicio_id
-                WHERE ?::uuid IS NOT NULL AND ?::uuid IS NOT NULL
+                WHERE r.gimnasio_id = ? AND r.socio_id = ?
                   AND hechas.total >= COALESCE(d.series, 1)
                   AND hechas.total - hechas.nuevas < COALESCE(d.series, 1)
                 ON CONFLICT (rutina_id, ejercicio_id, fecha) DO NOTHING
