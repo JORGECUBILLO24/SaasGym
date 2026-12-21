@@ -54,7 +54,7 @@ const Login = () => {
   // La contraseña es correcta pero falta confirmar el correo: se pide el código.
   const [verificandoCorreo, setVerificandoCorreo] = useState(false);
   // La API está en el plan gratuito de Render: tras un rato sin uso se apaga y la primera
-  // petición tarda hasta un minuto en despertarla. Si el ingreso tarda, se explica por qué.
+  // petición tarda hasta 4 minutos en despertarla. Si el ingreso tarda, se explica por qué.
   const [servidorLento, setServidorLento] = useState(false);
   const navigate = useNavigate();
 
@@ -345,7 +345,7 @@ const Login = () => {
             </button>
             {loading && servidorLento && (
               <p role="status" className="text-center text-[11px] leading-4 text-gray-400">
-                El servidor se está activando. La primera vez puede tardar hasta un minuto; no cierres la página.
+                El servidor se está activando. La primera vez puede tardar hasta 4 minutos; no cierres la página.
               </p>
             )}
           </form>
