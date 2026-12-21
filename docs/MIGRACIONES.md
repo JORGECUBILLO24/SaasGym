@@ -20,12 +20,15 @@ La API aplica sola los cambios de base de datos al arrancar. Ya no se corre SQL 
 | `V10__sucursal_principal_existente.sql` | A cada gimnasio que no tenía sucursal principal le marca una (la operativa con más socios). |
 | `V11__lecturas_notificaciones_por_usuario.sql` | Guarda por usuario quién leyó cada notificación global. |
 | `V12__plan_membresia_siguiente.sql` | Permite elegir un plan para el siguiente período y almacenar renovaciones pagadas como programadas. |
+| `V24__gimnasio_plataforma.sql` | Fila reservada de la plataforma en `gimnasios`, marca de los enlaces de acceso y registro de quién generó cada uno. |
+
+La tabla resume las principales; la lista completa es la carpeta.
 
 Flyway guarda en la tabla `flyway_schema_history` qué versiones ya aplicó. Al arrancar, corre en orden solo las que falten. Si una falla, la API no arranca y Render mantiene la versión anterior.
 
 ## Cómo hacer un cambio de base
 
-1. Crea un archivo **nuevo** con el número siguiente (ahora `V13__descripcion_corta.sql`, dos guiones bajos).
+1. Crea un archivo **nuevo** con el número siguiente (`V<número>__descripcion_corta.sql`, dos guiones bajos; mira la carpeta y los PR abiertos para no repetirlo).
 2. Escribe ahí el SQL (`ALTER TABLE ...`, `CREATE TABLE ...`, `INSERT ...`).
 3. Ajusta las entidades Java que correspondan.
 4. Abre el PR. La CI levanta un PostgreSQL vacío y corre **todas** las migraciones: si el SQL tiene un error, el PR sale en rojo.

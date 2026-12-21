@@ -1,5 +1,8 @@
 package ni.edu.uam.GimnasioAPI.services;
 
+import ni.edu.uam.GimnasioAPI.dto.EnlaceAcceso;
+import java.security.SecureRandom;
+import java.util.Base64;
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.RegistroGimnasioRequest;
 import ni.edu.uam.GimnasioAPI.dto.RegistroGimnasioResponse;
@@ -41,9 +44,48 @@ public class RegistroGimnasioService {
     private final PasswordEncoder passwordEncoder;
     private final ObjectMapper objectMapper;
     private final AvisoCredenciales avisoCredenciales;
+    private final PasswordResetService passwordResetService;
 
+    /** Lo que quedó creado, para armar la respuesta. */
+    private record Alta(Gimnasio gimnasio, Usuario administrador, Personal ficha, Sucursal sucursal) {}
+
+    /** Con la contraseña que eligió quien registra. Solo la usa /api/gimnasios/registro, que desaparece. */
     @Transactional
     public RegistroGimnasioResponse registrar(RegistroGimnasioRequest request) {
+        String password = ValidacionCuenta.password(request.administrador().password());
+        // La contraseña la eligió el superadministrador: el dueño la cambia en su primer inicio.
+        Alta alta = crear(request, password, true);
+        avisoCredenciales.enviarAlConfirmar(alta.gimnasio().getId(), alta.administrador().getEmail(),
+                alta.ficha().getNombres(), alta.administrador().getRol().getNombre(), password);
+        return respuesta(alta, null);
+    }
+
+    /**
+     * El administrador nace con una contraseña que nadie conoce y elige la suya con el enlace. Si el
+     * enlace no se puede generar, no se crea nada: quedaría un gimnasio al que nadie puede entrar.
+     */
+    @Transactional
+    public RegistroGimnasioResponse registrarConEnlace(RegistroGimnasioRequest request, Usuario autor) {
+        byte[] azar = new byte[32];
+        new SecureRandom().nextBytes(azar);
+        Alta alta = crear(request, Base64.getEncoder().encodeToString(azar), false);
+        return respuesta(alta, passwordResetService.emitirEnlaceAcceso(alta.administrador().getId(), autor));
+    }
+
+    private static RegistroGimnasioResponse respuesta(Alta alta, EnlaceAcceso enlace) {
+        return new RegistroGimnasioResponse(
+                alta.gimnasio().getId(),
+                alta.gimnasio().getNombreComercial(),
+                alta.gimnasio().getSlug(),
+                alta.administrador().getEmail(),
+                alta.administrador().getId(),
+                alta.sucursal().getId(),
+                enlace == null ? null : enlace.enlace(),
+                enlace == null ? null : enlace.vence()
+        );
+    }
+
+    private Alta crear(RegistroGimnasioRequest request, String password, boolean debeCambiarla) {
         UUID gimnasioId = TenantContext.requireTenantId();
         String nombreComercial = ValidacionCuenta.requerido(request.nombreComercial(), "nombre comercial");
         String correo = ValidacionCuenta.email(request.correo());
@@ -76,14 +118,11 @@ public class RegistroGimnasioService {
                 .orElseThrow(() -> new IllegalStateException("El rol ROLE_ADMIN no está configurado."));
         Usuario administrador = new Usuario();
         administrador.setEmail(correoAdministrador);
-        administrador.setPasswordHash(passwordEncoder.encode(
-                ValidacionCuenta.password(request.administrador().password())
-        ));
+        administrador.setPasswordHash(passwordEncoder.encode(password));
         administrador.setRol(rolAdministrador);
         administrador.setActivo(true);
         administrador.setGimnasioId(gimnasioId);
-        // La contraseña la eligió el superadministrador: el dueño la cambia en su primer inicio.
-        administrador.setDebeCambiarPassword(true);
+        administrador.setDebeCambiarPassword(debeCambiarla);
         administrador = usuarioRepository.save(administrador);
 
         Personal personal = new Personal();
@@ -96,17 +135,7 @@ public class RegistroGimnasioService {
 
         crearConfiguracionInicial(gimnasio);
 
-        avisoCredenciales.enviarAlConfirmar(gimnasioId, administrador.getEmail(), personal.getNombres(),
-                rolAdministrador.getNombre(), request.administrador().password());
-
-        return new RegistroGimnasioResponse(
-                gimnasio.getId(),
-                gimnasio.getNombreComercial(),
-                gimnasio.getSlug(),
-                administrador.getEmail(),
-                administrador.getId(),
-                sucursal.getId()
-        );
+        return new Alta(gimnasio, administrador, personal, sucursal);
     }
 
     private Sucursal crearSucursal(RegistroGimnasioRequest.SucursalPrincipal request) {
