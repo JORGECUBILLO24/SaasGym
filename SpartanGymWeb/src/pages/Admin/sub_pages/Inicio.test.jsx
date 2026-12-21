@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Inicio from './Inicio';
@@ -94,5 +95,46 @@ describe('inicio del administrador', () => {
     const tarjeta = await tarjetaSocios();
     expect(await within(tarjeta).findByText('9')).toBeInTheDocument();
     expect(within(tarjeta).getByText('Con membresía vigente')).toBeInTheDocument();
+  });
+  it('si el reporte y recepción fallan, la tarjeta dice "No se pudo cargar" y no un 0', async () => {
+    resumenReporte = () => Promise.reject(new Error('sin conexión'));
+    inicioRecepcion = () => Promise.reject(new Error('sin conexión'));
+    render(<MemoryRouter><Inicio /></MemoryRouter>);
+
+    const tarjeta = await tarjetaSocios();
+    expect(await within(tarjeta).findByText('No se pudo cargar')).toBeInTheDocument();
+    expect(within(tarjeta).queryByText('0')).not.toBeInTheDocument();
+    expect(within(tarjeta).getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+
+    // Ingresos también depende del reporte; "Por vencer" y su lista, de recepción.
+    const ingresos = screen.getByText('Ingresos mes').closest('article');
+    expect(within(ingresos).getByText('No se pudo cargar')).toBeInTheDocument();
+    expect(within(ingresos).queryByText('C$ 0')).not.toBeInTheDocument();
+    const vencimientos = screen.getByRole('region', { name: 'Membresías por vencer' });
+    expect(within(vencimientos).getByText('No se pudo cargar')).toBeInTheDocument();
+    expect(within(vencimientos).queryByText('Ninguna membresía vence en los próximos 15 días.')).not.toBeInTheDocument();
+  });
+
+  it('Reintentar vuelve a pedir los datos y los muestra', async () => {
+    let falla = true;
+    resumenReporte = () => (falla ? Promise.reject(new Error('sin conexión')) : Promise.resolve({ totalSocios: 40, membresiasActivas: 25, ingresosTotales: 1000, margenNeto: 30 }));
+    inicioRecepcion = () => (falla ? Promise.reject(new Error('sin conexión')) : Promise.resolve({ membresiasActivas: 25, proximosVencimientos: [] }));
+    render(<MemoryRouter><Inicio /></MemoryRouter>);
+
+    const tarjeta = await tarjetaSocios();
+    const boton = await within(tarjeta).findByRole('button', { name: 'Reintentar' });
+    falla = false;
+    await userEvent.click(boton);
+
+    expect(await within(tarjeta).findByText('25')).toBeInTheDocument();
+    expect(within(tarjeta).queryByText('No se pudo cargar')).not.toBeInTheDocument();
+  });
+
+  it('con todo en orden no aparece ningún "No se pudo cargar"', async () => {
+    render(<MemoryRouter><Inicio /></MemoryRouter>);
+
+    const tarjeta = await tarjetaSocios();
+    expect(await within(tarjeta).findByText('25')).toBeInTheDocument();
+    expect(screen.queryByText('No se pudo cargar')).not.toBeInTheDocument();
   });
 });
