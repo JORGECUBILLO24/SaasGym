@@ -66,9 +66,12 @@ class SubidorChecks(
         var resultado = ResultadoSubida.LISTO
 
         while (sesionActual()?.token == token) {
-            // Se vuelve a leer en cada vuelta: puede haber checks nuevos o corregidos.
-            val check = base.checks().de(cuenta.gimnasio, cuenta.usuarioId)
-                .firstOrNull { it.estado == CheckLocal.PENDIENTE && it !in intentados } ?: break
+            // Se vuelve a leer en cada vuelta: puede haber checks nuevos o corregidos. El de un ejercicio
+            // con series sin subir espera: al recibirlas, la API volvería a marcar lo que se desmarcó.
+            val esperan = base.conSeriesPendientes(cuenta)
+            val check = base.checks().de(cuenta.gimnasio, cuenta.usuarioId).firstOrNull {
+                it.estado == CheckLocal.PENDIENTE && it !in intentados && (it.rutinaId to it.ejercicioId) !in esperan
+            } ?: break
             intentados += check
 
             val respuesta = try {

@@ -221,6 +221,17 @@ interface SaasGymApi {
         @Header("Authorization") autorizacion: String
     ): Response<ResponseBody>
 
+    /** Crea, corrige y borra series. Repetir el mismo envío no duplica nada. */
+    @POST("api/entrenamientos/sincronizar")
+    suspend fun sincronizarSeries(
+        @Body request: SincronizarRequest,
+        /** La sesión dueña de las series, igual que con los checks. */
+        @Header("Authorization") autorizacion: String
+    ): Response<SincronizarResponse>
+
+    @GET("api/entrenamientos/resumen")
+    suspend fun resumenEntrenamientos(@Header("Authorization") autorizacion: String): Response<ResumenEntrenamientosResponse>
+
     @PUT("api/socios/me/contacto")
     suspend fun actualizarMiContacto(
         @Body request: ContactoSocioRequest
