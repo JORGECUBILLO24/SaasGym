@@ -34,6 +34,18 @@ internal fun validarContactoSocio(correo: String, telefono: String, direccion: S
     return ResultadoContacto.Valido(ContactoSocioRequest(correoNormalizado, telefonoNormalizado, direccionNormalizada))
 }
 
+/** La API exige la contraseña actual para cambiar el correo; si no cambia, no se manda. */
+internal fun conPasswordActual(
+    contacto: ContactoSocioRequest,
+    correoActual: String?,
+    passwordActual: String
+): ResultadoContacto = when {
+    !cambiaElCorreo(correoActual, contacto.email) -> ResultadoContacto.Valido(contacto)
+    passwordActual.isBlank() ->
+        ResultadoContacto.Invalido("Escribe tu contraseña actual para cambiar el correo.")
+    else -> ResultadoContacto.Valido(contacto.copy(passwordActual = passwordActual))
+}
+
 /** Cambiar el correo cierra las sesiones en la API: la app debe volver a pedir el inicio de sesión. */
 internal fun cambiaElCorreo(correoActual: String?, correoNuevo: String): Boolean =
     !correoNuevo.equals(correoActual?.trim(), ignoreCase = true)
