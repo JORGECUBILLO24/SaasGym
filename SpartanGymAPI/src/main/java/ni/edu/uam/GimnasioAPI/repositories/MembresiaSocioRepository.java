@@ -82,6 +82,58 @@ public interface MembresiaSocioRepository extends JpaRepository<MembresiaSocio, 
             """)
     long contarSociosConAcceso(@Param("hoy") LocalDate hoy, @Param("sucursalId") UUID sucursalId);
 
+    /**
+     * Socios (distintos) con alguna membresía cuyo último día cayó entre desde y hasta, ambos
+     * incluidos. Activa cuenta porque el proceso nocturno puede no haberla pasado aún a Vencida;
+     * Renovada es la que se renovó antes de vencer (conserva su fecha original). Pendiente y
+     * Cancelada no cuentan: nunca estuvieron vigentes o se anularon.
+     */
+    @Query("""
+            select count(distinct m.socio.usuarioId) from MembresiaSocio m
+            where m.estado in ('Activa', 'Vencida', 'Renovada')
+              and m.fechaVencimiento between :desde and :hasta
+            """)
+    long contarSociosConVencimientoEntre(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
+
+    @Query("""
+            select count(distinct m.socio.usuarioId) from MembresiaSocio m
+            where m.estado in ('Activa', 'Vencida', 'Renovada')
+              and m.fechaVencimiento between :desde and :hasta
+              and m.socio.sucursal.id = :sucursalId
+            """)
+    long contarSociosConVencimientoEntre(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta,
+                                         @Param("sucursalId") UUID sucursalId);
+
+    /**
+     * De los socios del conteo anterior, los que hoy ya tienen otra membresía Activa o Programada
+     * que vence hoy o después (o no vence). hasta debe ser anterior a hoy: así esa membresía nueva
+     * nunca es la misma que venció.
+     */
+    @Query("""
+            select count(distinct m.socio.usuarioId) from MembresiaSocio m
+            where m.estado in ('Activa', 'Vencida', 'Renovada')
+              and m.fechaVencimiento between :desde and :hasta
+              and exists (select n.id from MembresiaSocio n
+                          where n.socio = m.socio
+                            and n.estado in ('Activa', 'Programada')
+                            and (n.fechaVencimiento is null or n.fechaVencimiento >= :hoy))
+            """)
+    long contarSociosQueRenovaron(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta,
+                                  @Param("hoy") LocalDate hoy);
+
+    @Query("""
+            select count(distinct m.socio.usuarioId) from MembresiaSocio m
+            where m.estado in ('Activa', 'Vencida', 'Renovada')
+              and m.fechaVencimiento between :desde and :hasta
+              and m.socio.sucursal.id = :sucursalId
+              and exists (select n.id from MembresiaSocio n
+                          where n.socio = m.socio
+                            and n.estado in ('Activa', 'Programada')
+                            and (n.fechaVencimiento is null or n.fechaVencimiento >= :hoy))
+            """)
+    long contarSociosQueRenovaron(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta,
+                                  @Param("hoy") LocalDate hoy, @Param("sucursalId") UUID sucursalId);
+
     long countByEstadoIn(Collection<String> estados);
 
     long countByEstadoInAndSocio_Sucursal_Id(Collection<String> estados, UUID sucursalId);

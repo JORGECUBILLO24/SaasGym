@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,4 +35,14 @@ public interface PagoRepository extends JpaRepository<Pago, UUID> {
 
     @Query("select coalesce(sum(p.monto), 0) from Pago p where p.estado = 'Confirmado' and p.socio.sucursal.id = :sucursalId")
     BigDecimal sumMontoConfirmadoPorSucursal(@Param("sucursalId") UUID sucursalId);
+
+    /** Pagos confirmados con fecha en [desde, hasta), en la hora con que los guarda el servidor. */
+    @Query("select coalesce(sum(p.monto), 0) from Pago p where p.estado = 'Confirmado' "
+            + "and p.fechaTransaccion >= :desde and p.fechaTransaccion < :hasta")
+    BigDecimal sumMontoConfirmadoEntre(@Param("desde") LocalDateTime desde, @Param("hasta") LocalDateTime hasta);
+
+    @Query("select coalesce(sum(p.monto), 0) from Pago p where p.estado = 'Confirmado' "
+            + "and p.fechaTransaccion >= :desde and p.fechaTransaccion < :hasta and p.socio.sucursal.id = :sucursalId")
+    BigDecimal sumMontoConfirmadoEntre(@Param("desde") LocalDateTime desde, @Param("hasta") LocalDateTime hasta,
+                                       @Param("sucursalId") UUID sucursalId);
 }
