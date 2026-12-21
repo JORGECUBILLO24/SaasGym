@@ -476,7 +476,7 @@ La CI solo corre las pruebas unitarias de Android y compila. Esto se prueba a ma
 - "Entrenar sin conexión" con la sesión vencida va en el PR 4.
 - Hay dos migraciones, una por PR, según `docs/MIGRACIONES.md`. El PR 1 usó `V23` y el PR 2 usa `V25`. La `V24` es del rediseño de roles, así que ese PR se mergea antes.
 - La app siempre ha sido versión 1 (`app/build.gradle.kts:18-19`). Hay que subir `versionCode` en cada entrega para poder distinguirlas.
-- **Room y KSP: comprobado el 21-dic-2026.** Room 2.8.5, KSP 2.3.6 y WorkManager 2.12.0 funcionan con AGP 9.1.0 y Kotlin 2.2.10, sin cambiar las versiones del proyecto.
+- **Room y KSP: comprobado el 21-dic-2026.** Room 2.8.5, KSP 2.3.12 y WorkManager 2.12.0 funcionan con AGP 9.1.0 y Kotlin 2.2.10, sin cambiar las versiones del proyecto.
 
 ## 9. Riesgos y decisiones
 
