@@ -29,6 +29,9 @@ public class LimitadorIntentos {
 
     public record Regla(int maximo, long ventanaSegundos) {}
 
+    /** Fallos de contraseña por cuenta: 8 en 15 minutos y hay que esperar. */
+    public static final Regla FALLOS_DE_PASSWORD = new Regla(8, 15 * 60);
+
     private final AlmacenIntentosRateLimit almacen;
 
     @Value("${app.rate-limit.habilitado:true}")

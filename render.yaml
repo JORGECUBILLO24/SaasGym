@@ -28,6 +28,8 @@ services:
         sync: false
       - key: SPRING_DATASOURCE_PASSWORD
         sync: false
+      # OBLIGATORIA: en Base64 y de al menos 32 caracteres; si falta o es corta la API no arranca.
+      #   openssl rand -base64 48
       - key: JWT_SECRET
         sync: false
       # Firma los QR de asistencia. OBLIGATORIA: sin ella la API no arranca fuera del perfil

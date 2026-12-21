@@ -65,7 +65,7 @@ class ContactoPropioSocioTest {
 
     @Test
     void elSocioCambiaTelefonoYDireccionYQuedaComoAutorDelCambio() {
-        servicio.actualizarContactoPropio(new ContactoSocioRequest(CORREO, "+505 8888 1111", "Del parque 2c al sur"), auth);
+        servicio.actualizarContactoPropio(new ContactoSocioRequest(CORREO, "+505 8888 1111", "Del parque 2c al sur", null), auth);
 
         assertThat(socio.getTelefono()).isEqualTo("+505 8888 1111");
         assertThat(socio.getDireccion()).isEqualTo("Del parque 2c al sur");
@@ -83,7 +83,7 @@ class ContactoPropioSocioTest {
     void cambiarSuCorreoVerificaQueSeaUnicoYCierraSusSesiones() {
         when(tenants.correoUsuarioEnUso("ana.nueva@ejemplo.com")).thenReturn(false);
 
-        servicio.actualizarContactoPropio(new ContactoSocioRequest(" Ana.Nueva@Ejemplo.com ", "+505 8888 0000", null), auth);
+        servicio.actualizarContactoPropio(new ContactoSocioRequest(" Ana.Nueva@Ejemplo.com ", "+505 8888 0000", null, null), auth);
 
         assertThat(cuenta.getEmail()).isEqualTo("ana.nueva@ejemplo.com");
         assertThat(cuenta.getAuthVersion()).isEqualTo(3);
@@ -100,7 +100,7 @@ class ContactoPropioSocioTest {
         when(tenants.correoUsuarioEnUso("otra@ejemplo.com")).thenReturn(true);
 
         assertThatThrownBy(() -> servicio.actualizarContactoPropio(
-                new ContactoSocioRequest("otra@ejemplo.com", "+505 8888 0000", null), auth))
+                new ContactoSocioRequest("otra@ejemplo.com", "+505 8888 0000", null, null), auth))
                 .isInstanceOf(ConflictoException.class);
         assertThat(cuenta.getEmail()).isEqualTo(CORREO);
         verify(cambios, never()).save(any());
@@ -110,7 +110,7 @@ class ContactoPropioSocioTest {
     void unaCedulaAntiguaMalFormadaNoImpideCambiarElContacto() {
         socio.setCedula("123");
 
-        servicio.actualizarContactoPropio(new ContactoSocioRequest(CORREO, "+505 8888 2222", null), auth);
+        servicio.actualizarContactoPropio(new ContactoSocioRequest(CORREO, "+505 8888 2222", null, null), auth);
 
         assertThat(socio.getTelefono()).isEqualTo("+505 8888 2222");
         assertThat(socio.getCedula()).isEqualTo("123");
@@ -121,7 +121,7 @@ class ContactoPropioSocioTest {
         when(socios.findById(socioId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> servicio.actualizarContactoPropio(
-                new ContactoSocioRequest(CORREO, "+505 8888 2222", null), auth))
+                new ContactoSocioRequest(CORREO, "+505 8888 2222", null, null), auth))
                 .isInstanceOf(AccesoDenegadoException.class);
     }
 }

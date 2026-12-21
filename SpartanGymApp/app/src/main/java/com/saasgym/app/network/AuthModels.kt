@@ -477,7 +477,9 @@ data class PagoSocioResponse(
 data class ContactoSocioRequest(
     val email: String,
     val telefono: String?,
-    val direccion: String?
+    val direccion: String?,
+    /** Solo se manda si cambia el correo; con null, Gson no la incluye. */
+    val passwordActual: String? = null
 )
 
 data class ActualizarFotoRequest(
