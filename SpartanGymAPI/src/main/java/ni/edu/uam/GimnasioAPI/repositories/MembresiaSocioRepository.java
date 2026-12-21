@@ -58,6 +58,30 @@ public interface MembresiaSocioRepository extends JpaRepository<MembresiaSocio, 
     // --- Reportes: se cuentan y suman en la base, no cargando tablas completas en memoria ---
     long countByEstadoAndSocio_Sucursal_Id(String estado, UUID sucursalId);
 
+    /**
+     * Socios que HOY pueden entrar con el QR: la misma regla de AsistenciaService.decidirAcceso
+     * (membresía Activa que no venció, cuenta activa y acceso no suspendido). Un socio tiene a lo
+     * sumo una membresía Activa (índice único), así que contar membresías es contar socios.
+     */
+    @Query("""
+            select count(m) from MembresiaSocio m
+            where m.estado = 'Activa'
+              and (m.fechaVencimiento is null or m.fechaVencimiento >= :hoy)
+              and m.socio.usuario.activo = true
+              and lower(coalesce(m.socio.estadoAcceso, '')) <> 'suspendido'
+            """)
+    long contarSociosConAcceso(@Param("hoy") LocalDate hoy);
+
+    @Query("""
+            select count(m) from MembresiaSocio m
+            where m.estado = 'Activa'
+              and (m.fechaVencimiento is null or m.fechaVencimiento >= :hoy)
+              and m.socio.usuario.activo = true
+              and lower(coalesce(m.socio.estadoAcceso, '')) <> 'suspendido'
+              and m.socio.sucursal.id = :sucursalId
+            """)
+    long contarSociosConAcceso(@Param("hoy") LocalDate hoy, @Param("sucursalId") UUID sucursalId);
+
     long countByEstadoIn(Collection<String> estados);
 
     long countByEstadoInAndSocio_Sucursal_Id(Collection<String> estados, UUID sucursalId);
