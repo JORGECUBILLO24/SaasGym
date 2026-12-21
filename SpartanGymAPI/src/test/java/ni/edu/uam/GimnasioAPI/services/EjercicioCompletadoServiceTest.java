@@ -1,5 +1,6 @@
 package ni.edu.uam.GimnasioAPI.services;
 
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import ni.edu.uam.GimnasioAPI.dto.MarcarEjercicioRequest;
 import ni.edu.uam.GimnasioAPI.dto.ProgresoSemana;
 import ni.edu.uam.GimnasioAPI.models.*;
@@ -124,7 +125,7 @@ class EjercicioCompletadoServiceTest {
     void marcarCompletado_insertaRegistro_cuandoCompletadoEsTrueYNoExisteAun() {
         UUID rutinaId = UUID.randomUUID();
         Long ejercicioId = 1L;
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = FechaNegocio.hoy();
 
         Usuario usuario = new Usuario();
         usuario.setId(UUID.randomUUID());
@@ -155,7 +156,7 @@ class EjercicioCompletadoServiceTest {
     void marcarCompletado_esIdempotente_noInsertaDuplicadoSiYaExisteEseDia() {
         UUID rutinaId = UUID.randomUUID();
         Long ejercicioId = 1L;
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = FechaNegocio.hoy();
 
         Usuario usuario = new Usuario();
         usuario.setId(UUID.randomUUID());
@@ -186,7 +187,7 @@ class EjercicioCompletadoServiceTest {
     void marcarCompletado_false_eliminaElRegistroDeEseDia() {
         UUID rutinaId = UUID.randomUUID();
         Long ejercicioId = 1L;
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = FechaNegocio.hoy();
 
         Usuario usuario = new Usuario();
         usuario.setId(UUID.randomUUID());
