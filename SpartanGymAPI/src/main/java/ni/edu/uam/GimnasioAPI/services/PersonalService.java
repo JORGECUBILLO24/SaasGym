@@ -10,6 +10,7 @@ import ni.edu.uam.GimnasioAPI.models.Personal;
 import ni.edu.uam.GimnasioAPI.models.Rol;
 import ni.edu.uam.GimnasioAPI.models.Sucursal;
 import ni.edu.uam.GimnasioAPI.models.Usuario;
+import ni.edu.uam.GimnasioAPI.repositories.GimnasioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.PersonalRepository;
 import ni.edu.uam.GimnasioAPI.repositories.RolRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SucursalRepository;
@@ -31,8 +32,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PersonalService {
 
+    private static final String ROL_ADMIN = "ROLE_ADMIN";
     private static final Set<String> ROLES_PERSONAL = Set.of(
-            "ROLE_ADMIN",
+            ROL_ADMIN,
             "ROLE_RECEPCIONISTA",
             "ROLE_ENTRENADOR"
     );
@@ -41,6 +43,7 @@ public class PersonalService {
     private final PersonalRepository personalRepository;
     private final SucursalRepository sucursalRepository;
     private final RolRepository rolRepository;
+    private final GimnasioRepository gimnasioRepository;
     private final PasswordEncoder passwordEncoder;
     private final TenantLookupService tenantLookupService;
     private final AvisoCredenciales avisoCredenciales;
@@ -61,6 +64,9 @@ public class PersonalService {
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
         protegerSuperadmin(usuario);
+        if (!ROL_ADMIN.equals(rolSolicitado)) {
+            protegerUltimoAdministrador(usuario);
+        }
 
         usuario.setRol(nuevoRol);
         // El JWT lleva el rol: se cierran sus sesiones para que el próximo token sea el correcto.
@@ -96,6 +102,7 @@ public class PersonalService {
         Personal personal = personalRepository.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Personal no encontrado"));
         protegerSuperadmin(usuario);
+        protegerUltimoAdministrador(usuario);
 
         usuario.setActivo(false);
         usuarioRepository.save(usuario);
@@ -197,6 +204,25 @@ public class PersonalService {
 
         usuarioRepository.save(usuario);
         return toResponse(personalRepository.save(personal));
+    }
+
+    /**
+     * Sin un administrador activo nadie podría gestionar el gimnasio. Se bloquea la fila del
+     * gimnasio antes de contar: si dos administradores se quitan entre sí a la vez, la segunda
+     * petición espera a la primera y ya no encuentra a nadie más.
+     */
+    private void protegerUltimoAdministrador(Usuario usuario) {
+        boolean esAdminActivo = Boolean.TRUE.equals(usuario.getActivo())
+                && usuario.getRol() != null && ROL_ADMIN.equals(usuario.getRol().getNombre());
+        if (!esAdminActivo) {
+            return;
+        }
+        gimnasioRepository.bloquearPorId(usuario.getGimnasioId());
+        long otros = usuarioRepository.countByGimnasioIdAndRol_NombreAndActivoTrueAndIdNot(
+                usuario.getGimnasioId(), ROL_ADMIN, usuario.getId());
+        if (otros == 0) {
+            throw new ConflictoException("Es el único administrador activo del gimnasio. Nombra a otro antes de quitarlo.");
+        }
     }
 
     private void protegerSuperadmin(Usuario usuario) {
