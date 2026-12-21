@@ -61,6 +61,10 @@ services:
       # https://fdc.nal.usda.gov/api-key-signup ; sin ella se usa DEMO_KEY (límite bajo).
       - key: USDA_API_KEY
         sync: false
+      # Código de 6 dígitos por correo para quien crea su cuenta desde la web (por defecto true).
+      # Poner false mientras no haya proveedor de correo: si no, nadie puede terminar el registro.
+      - key: APP_VERIFICAR_CORREO
+        sync: false
       # Opcionales para que funcionen los correos.
       # Render bloquea SMTP: usar MAIL_PROVIDER=brevo o resend con MAIL_API_KEY y MAIL_FROM.
       # Con smtp se usan MAIL_HOST/MAIL_USERNAME/MAIL_PASSWORD (solo sirve fuera de Render).
