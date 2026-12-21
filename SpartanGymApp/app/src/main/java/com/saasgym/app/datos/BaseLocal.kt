@@ -33,6 +33,9 @@ interface RutinasDao {
 
     @Query("DELETE FROM rutinas_guardadas WHERE gimnasio = :gimnasio AND usuarioId = :usuarioId")
     suspend fun borrar(gimnasio: String, usuarioId: String)
+
+    @Query("DELETE FROM rutinas_guardadas WHERE NOT (gimnasio = :gimnasio AND usuarioId = :usuarioId)")
+    suspend fun borrarAjenas(gimnasio: String, usuarioId: String)
 }
 
 /**
@@ -81,6 +84,10 @@ interface ChecksDao {
 
     @Delete
     suspend fun borrar(check: CheckLocal)
+
+    /** Lo que no ha subido no se toca: queda oculto hasta que vuelva su dueño. */
+    @Query("DELETE FROM checks_locales WHERE estado = 'SUBIDO' AND NOT (gimnasio = :gimnasio AND usuarioId = :usuarioId)")
+    suspend fun borrarSubidosAjenos(gimnasio: String, usuarioId: String)
 }
 
 /**

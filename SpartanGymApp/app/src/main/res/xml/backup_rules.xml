@@ -3,6 +3,8 @@
    Respaldo automático (Android 11 o anterior). Las credenciales del acceso con huella
    (acceso_biometrico.xml) no se respaldan: aunque van cifradas, incluyen el correo y no
    sirven en otro teléfono (la llave queda en el Keystore del equipo original).
+   Solo se incluyen las preferencias: con un include, Android deja fuera todo lo demás. Así la base
+   local (rutinas y checks del socio, incluso los ocultos de otra cuenta) nunca sale del teléfono.
 -->
 <full-backup-content>
     <include domain="sharedpref" path="." />

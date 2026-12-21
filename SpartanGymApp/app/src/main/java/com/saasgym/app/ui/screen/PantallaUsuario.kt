@@ -388,7 +388,15 @@ fun PantallaUsuario(
             onDismissRequest = { confirmarSalida = false },
             icon = { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
             title = { Text("¿Cerrar sesión?", color = PaletaMovil.Texto, fontWeight = FontWeight.Bold) },
-            text = { Text("Tendrás que volver a ingresar tu correo y contraseña (o tu huella) para entrar.", color = GrisTexto) },
+            text = {
+                Text(
+                    listOfNotNull(
+                        "Tendrás que volver a ingresar tu correo y contraseña (o tu huella) para entrar.",
+                        textoCierreConPendientes(subida.porSubir + subida.detenidos)
+                    ).joinToString("\n\n"),
+                    color = GrisTexto
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = { confirmarSalida = false; onCerrarSesion() },
