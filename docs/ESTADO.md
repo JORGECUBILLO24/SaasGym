@@ -15,7 +15,7 @@ Actualizado: 21-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 | Rama | Contenido | Migración | Estado |
 |---|---|---|---|
-| `feat/plataforma-api` | Roles, PR 2: login de plataforma y `/api/plataforma/**` | V24 | En curso |
+| `feat/plataforma-api` | Roles, PR 2: login de plataforma y `/api/plataforma/**` | V24 | Programado y con la suite en verde; en revisión independiente |
 | `feat/api-registro-series` | Entrenamiento, PR 2: tablas y endpoints de series | V25 | En curso |
 | `feat/app-base-local` | Entrenamiento, PR 3: Room, WorkManager y rutina sin conexión | — | En curso |
 
@@ -49,7 +49,7 @@ Actualizado: 21-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Siguiente paso
 
-Terminar la tarea 3 del plan de roles (fila de plataforma y login propio) en `feat/plataforma-api`.
+Corregir lo que encuentre la revisión de `feat/plataforma-api` y abrir su PR. Después, PR 3 de roles: tareas 6 y 7 del plan, en `feat/superadmin-fuera-del-gimnasio`.
 
 ## Cómo se trabaja
 
