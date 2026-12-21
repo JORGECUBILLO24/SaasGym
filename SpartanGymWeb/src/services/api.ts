@@ -528,6 +528,8 @@ export const asistenciasApi = {
 
 export const reportesApi = {
   resumen: () => apiRequest('/reportes/resumen'),
+  /** Inicio del administrador: el mes en curso, rendimiento y pendientes. */
+  inicio: () => apiRequest('/reportes/inicio'),
   generar: (tipo: string) => apiRequest('/reportes/generar', {
     method: 'POST',
     body: JSON.stringify({ tipo }),
