@@ -10,5 +10,7 @@ import java.util.UUID;
 public interface GimnasioRepository extends JpaRepository<Gimnasio, UUID> {
     boolean existsByNombreComercialIgnoreCase(String nombreComercial);
 
+    boolean existsByNombreComercialIgnoreCaseAndIdNot(String nombreComercial, UUID id);
+
     boolean existsBySlugIgnoreCase(String slug);
 }

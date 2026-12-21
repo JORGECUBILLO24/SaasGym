@@ -4,7 +4,6 @@ import {
   CreditCard,
   Globe,
   Image as ImageIcon,
-  Lock,
   MonitorSmartphone,
   Moon,
   Palette,
@@ -26,7 +25,7 @@ import {
 } from '../../../utils/configuracionApp';
 import { LOGOS_APP_DEFECTO, obtenerLogosApp } from '../../../utils/logosApp';
 import { aplicarPreferenciaTema, obtenerPreferenciaTemaGuardada } from '../../../utils/tema';
-import { authStorage, configuracionApi } from '../../../services/api';
+import { configuracionApi } from '../../../services/api';
 
 const cargarConfigInicial = () => {
   const configuracionGuardada = leerConfiguracionApp();
@@ -92,12 +91,11 @@ const Configuracion = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [logoError, setLogoError] = useState('');
+  const [errorGuardar, setErrorGuardar] = useState('');
   const [config, setConfig] = useState(cargarConfigInicial);
   const logosVigentes = obtenerLogosApp(config);
   const nombreGimnasio = String(config.gymName || '').trim() || CONFIGURACION_DEFECTO.gymName;
   const monedaSeleccionada = MONEDAS_DISPONIBLES.find((moneda) => moneda.codigo === config.currency) || MONEDAS_DISPONIBLES[1];
-  const rolActual = String(authStorage.getUser()?.rol || '').toUpperCase();
-  const esSuperAdmin = rolActual === 'ROLE_SUPERADMIN' || rolActual === 'SUPERADMIN';
   const nombreApp = String(config.appName || '').trim() || nombreGimnasio;
   const logoAppNombre = String(config.appLogoNombre || '').trim();
   const logoAppVigente = (logoAppNombre
@@ -199,6 +197,7 @@ const Configuracion = () => {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    setErrorGuardar('');
     setIsSubmitting(true);
 
     try {
@@ -213,9 +212,9 @@ const Configuracion = () => {
       setIsSubmitting(false);
       setIsSaved(true);
       setTimeout(() => setIsSaved(false), 3000);
-    } catch {
+    } catch (error) {
       setIsSubmitting(false);
-      setLogoError('No se pudo guardar. Revisa tu sesión o usa logos más livianos.');
+      setErrorGuardar(error?.status ? error.message : 'No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.');
     }
   };
 
@@ -242,7 +241,7 @@ const Configuracion = () => {
                 <TituloSeccion icon={Settings} titulo="Configuración general" />
 
                 <div className="workspace-grid--cards">
-                  {esSuperAdmin && <CampoTexto etiqueta="Nombre del Gimnasio" name="gymName" value={config.gymName} onChange={handleChange} required maxLength={80} />}
+                  <CampoTexto etiqueta="Nombre del Gimnasio" name="gymName" value={config.gymName} onChange={handleChange} required maxLength={80} />
                   <CampoTexto etiqueta="Correo Principal" type="email" name="email" value={config.email} onChange={handleChange} />
                 </div>
 
@@ -286,7 +285,7 @@ const Configuracion = () => {
                   </div>
                 </div>
 
-                {esSuperAdmin ? <div className="rounded-xl border border-white/5 bg-[#111] p-4">
+                <div className="rounded-xl border border-white/5 bg-[#111] p-4">
                   <div className="mb-4 flex items-center gap-3">
                     <span className="rounded-xl bg-red-600/10 p-2 text-red-500">
                       <ImageIcon size={20} />
@@ -358,12 +357,7 @@ const Configuracion = () => {
                       onReset={() => restaurarLogo('fondoLogin')}
                     />
                   </div>
-                </div> : (
-                  <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm text-gray-400">
-                    <div className="flex items-center gap-2 font-semibold text-gray-200"><Lock size={16} /> Marca reservada al superadmin</div>
-                    <p className="mt-2 text-xs leading-5">El nombre, los logos, los colores de marca y el fondo de la app móvil solo pueden ser modificados por un superadmin.</p>
-                  </div>
-                )}
+                </div>
               </div>
             )}
 
@@ -372,13 +366,13 @@ const Configuracion = () => {
                 <TituloSeccion icon={Palette} titulo="Apariencia" />
 
                 <div className="workspace-grid--cards">
-                  {esSuperAdmin && <OpcionTema
+                  <OpcionTema
                     active={usaAparienciaPredeterminada}
                     icon={RotateCcw}
                     title="Predeterminado"
                     desc="Quita el tema fijo y vuelve al navegador con los colores originales."
                     onClick={restaurarAparienciaPredeterminada}
-                  />}
+                  />
                   <OpcionTema
                     active={config.theme === 'system' && !usaAparienciaPredeterminada}
                     icon={MonitorSmartphone}
@@ -405,13 +399,11 @@ const Configuracion = () => {
                 <div className="rounded-xl border border-white/5 bg-[#111] p-4">
                   <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">Vista previa y colores</p>
 
-                  {esSuperAdmin ? (
-                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <SelectorColor label="Principal" name="accentColor" value={config.accentColor} onChange={actualizarColor} />
-                      <SelectorColor label="Hover" name="accentHoverColor" value={config.accentHoverColor} onChange={actualizarColor} />
-                      <SelectorColor label="Suave" name="accentSoftColor" value={config.accentSoftColor} onChange={actualizarColor} />
-                    </div>
-                  ) : <p className="mt-2 text-xs text-gray-500">Los colores se administran desde una cuenta superadmin.</p>}
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <SelectorColor label="Principal" name="accentColor" value={config.accentColor} onChange={actualizarColor} />
+                    <SelectorColor label="Hover" name="accentHoverColor" value={config.accentHoverColor} onChange={actualizarColor} />
+                    <SelectorColor label="Suave" name="accentSoftColor" value={config.accentSoftColor} onChange={actualizarColor} />
+                  </div>
 
                   <div className="mt-4 grid grid-cols-3 gap-2">
                     <div className="h-16 rounded-lg border border-white/10 bg-[#090909]" />
@@ -456,7 +448,12 @@ const Configuracion = () => {
               </div>
             )}
 
-            <div className="mt-8 flex justify-end border-t border-white/5 pt-4">
+            <div className="mt-8 flex flex-wrap items-center justify-end gap-3 border-t border-white/5 pt-4">
+              {errorGuardar && (
+                <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs font-bold text-red-400">
+                  {errorGuardar}
+                </p>
+              )}
               <button
                 type="submit"
                 disabled={isSubmitting || isSaved}
@@ -483,8 +480,9 @@ const TituloSeccion = ({ icon: Icon, titulo }) => (
 
 const CampoTexto = ({ etiqueta, type = 'text', name, value, onChange, ...inputProps }) => (
   <div>
-    <label className="mb-1.5 block text-[10px] font-bold uppercase text-gray-500">{etiqueta}</label>
+    <label htmlFor={`config-${name}`} className="mb-1.5 block text-[10px] font-bold uppercase text-gray-500">{etiqueta}</label>
     <input
+      id={`config-${name}`}
       type={type}
       name={name}
       value={value}
