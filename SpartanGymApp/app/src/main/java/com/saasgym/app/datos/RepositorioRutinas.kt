@@ -28,7 +28,7 @@ class RepositorioRutinas(
     private val base: BaseLocal,
     private val cuentaActiva: () -> Cuenta?,
     private val pedirRutinas: suspend (socioId: String) -> Response<List<RutinaResumenResponse>>,
-    private val programarSubida: () -> Unit = {},
+    private val programarSubida: suspend () -> Unit = {},
     private val hoy: () -> String = ::hoyIso
 ) {
 

@@ -43,7 +43,8 @@ class DatosLocales internal constructor(private val context: Context, private va
     suspend fun entrar(sesion: SesionGuardada) {
         RetrofitClient.setAuthToken(sesion.token)
         SessionStore.guardar(context, sesion)
-        ponerAlDia()
+        // En su propio alcance: si la pantalla de inicio se cierra, el borrado termina igual.
+        alcance.launch { ponerAlDia(revivirDetenidos = true) }.join()
     }
 
     /** Cerrar sesión de verdad. Una sesión vencida no pasa por aquí: no borra nada. */
@@ -54,24 +55,31 @@ class DatosLocales internal constructor(private val context: Context, private va
         return alcance.launch { ponerAlDia() }
     }
 
-    /** Al abrir la app: termina un borrado que se cortó y sube lo que quedó pendiente. */
-    fun alAbrir(): Job = alcance.launch { ponerAlDia() }
+    /**
+     * Al arrancar el proceso: termina un borrado que se cortó. Puede haberlo arrancado Android solo
+     * para subir lo pendiente, así que no toca una subida ya programada ni su espera.
+     */
+    fun alAbrir(): Job = alcance.launch { ponerAlDia(enseguida = false) }
+
+    /** El socio volvió a la app: lo pendiente se intenta subir ya. */
+    fun alMostrar(): Job = alcance.launch { ponerAlDia() }
 
     /**
      * Deja solo los datos de la cuenta activa, más lo pendiente de cualquiera, y programa la subida
      * de lo suyo. Si la base falla no impide entrar ni salir: todo lo local va separado por cuenta y
      * se vuelve a intentar al abrir la app.
      */
-    private suspend fun ponerAlDia() {
+    private suspend fun ponerAlDia(enseguida: Boolean = true, revivirDetenidos: Boolean = false) {
         try {
             val hayPendientes = base.withTransaction {
                 // Se mira dentro de la transacción: es la cuenta del momento, no la de cuando se pidió.
                 val activa = SessionStore.ultimaCuenta(context)
                 base.rutinas().borrarAjenas(activa?.gimnasio.orEmpty(), activa?.usuarioId.orEmpty())
                 base.checks().borrarSubidosAjenos(activa?.gimnasio.orEmpty(), activa?.usuarioId.orEmpty())
+                if (activa != null && revivirDetenidos) base.checks().revivirDetenidos(activa.gimnasio, activa.usuarioId)
                 activa != null && base.checks().de(activa.gimnasio, activa.usuarioId).any { it.estado == CheckLocal.PENDIENTE }
             }
-            if (hayPendientes && SessionStore.cargar(context) != null) SubidaPendientes.programar(context)
+            if (hayPendientes && SessionStore.cargar(context) != null) SubidaPendientes.programar(context, enseguida)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

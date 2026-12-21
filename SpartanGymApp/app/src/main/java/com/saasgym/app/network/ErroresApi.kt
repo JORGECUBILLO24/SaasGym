@@ -21,6 +21,10 @@ fun mensajeDeError(cuerpo: String?): String? {
     return campo(texto, "detail") ?: texto
 }
 
+/** Solo el `detail` de un error de la API; null si respondió otra cosa (p. ej. la página web de un proxy). */
+fun detalleDeError(cuerpo: String?): String? =
+    cuerpo?.trim()?.takeIf { it.startsWith("{") }?.let { campo(it, "detail") }
+
 /** El campo `codigo` de un error de la API («ACCESO_DENEGADO»…); null si no lo trae. */
 fun codigoDeError(cuerpo: String?): String? =
     cuerpo?.trim()?.takeIf { it.startsWith("{") }?.let { campo(it, "codigo") }

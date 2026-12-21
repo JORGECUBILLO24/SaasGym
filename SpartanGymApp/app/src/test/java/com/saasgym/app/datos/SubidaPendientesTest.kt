@@ -1,6 +1,7 @@
 package com.saasgym.app.datos
 
 import android.content.Context
+import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
 import androidx.work.NetworkType
 import androidx.work.WorkInfo
@@ -45,6 +46,14 @@ class SubidaPendientesTest {
         assertEquals(1, activos.size)
         assertEquals(WorkInfo.State.ENQUEUED, activos[0].state)
         assertEquals(NetworkType.CONNECTED, activos[0].constraints.requiredNetworkType)
+    }
+
+    @Test
+    fun noSeCortaUnaSubidaQueYaEstaCorriendo() {
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, SubidaPendientes.politica(corriendo = true, enseguida = true))
+        assertEquals(ExistingWorkPolicy.REPLACE, SubidaPendientes.politica(corriendo = false, enseguida = true))
+        assertEquals(ExistingWorkPolicy.KEEP, SubidaPendientes.politica(corriendo = true, enseguida = false))
+        assertEquals(ExistingWorkPolicy.KEEP, SubidaPendientes.politica(corriendo = false, enseguida = false))
     }
 
     @Test

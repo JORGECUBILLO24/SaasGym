@@ -3,7 +3,7 @@ package com.saasgym.app.datos
 import androidx.room.withTransaction
 import com.saasgym.app.network.SesionGuardada
 import com.saasgym.app.network.codigoDeError
-import com.saasgym.app.network.mensajeDeError
+import com.saasgym.app.network.detalleDeError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -83,7 +83,7 @@ class SubidorChecks(
                 Decision.SUBIDO -> cerrar(cuenta, check, CheckLocal.SUBIDO)
                 Decision.DETENER -> cerrar(
                     cuenta, check, CheckLocal.DETENIDO,
-                    mensajeDeError(cuerpo) ?: "El servidor no lo aceptó (código ${respuesta.code()})."
+                    detalleDeError(cuerpo) ?: "El servidor no lo aceptó (código ${respuesta.code()})."
                 )
                 Decision.MAS_TARDE -> resultado = ResultadoSubida.REINTENTAR
                 Decision.CORTAR -> return ResultadoSubida.REINTENTAR

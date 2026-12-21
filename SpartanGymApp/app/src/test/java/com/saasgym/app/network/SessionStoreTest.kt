@@ -3,6 +3,7 @@ package com.saasgym.app.network
 import android.content.Context
 import com.saasgym.app.SaasGymApplication
 import com.saasgym.app.datos.Cuenta
+import com.saasgym.app.datos.DatosLocales
 import com.saasgym.app.sesionDe
 import com.saasgym.app.tokenDePrueba
 import org.junit.Assert.assertEquals
@@ -43,6 +44,7 @@ class SessionStoreTest {
     fun alAbrirLaAppLaConexionYaTieneElGimnasioGuardado() {
         SessionStore.guardarGimnasio(app, "otro-gym")
         (app as SaasGymApplication).onCreate()
+        DatosLocales.usar(null)
         assertEquals("otro-gym", RetrofitClient.gimnasioActual())
     }
 }

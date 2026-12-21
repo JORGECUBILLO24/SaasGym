@@ -207,6 +207,14 @@ class ChecksTest {
     }
 
     @Test
+    fun elMotivoNuncaEsUnaPaginaWebEntera() = prueba {
+        repo.marcar(ANA, "r1", 1, true)
+        api = { error(403, "<html><body>Forbidden</body></html>") }
+        subidor.subir()
+        assertEquals("El servidor no lo aceptó (código 403).", ver().motivo)
+    }
+
+    @Test
     fun elSocioPuedeDescartarSoloLoRechazado() = prueba {
         repo.marcar(ANA, "r1", 1, true)
         repo.marcar(ANA, "r1", 2, true)

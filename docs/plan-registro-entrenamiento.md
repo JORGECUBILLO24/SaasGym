@@ -345,7 +345,9 @@ Solo en la pantalla de entrenamiento y con la app al frente. Se libera al salir,
 - **Subida (WorkManager):** se programa al guardar, espera unos segundos para juntar series y corre cuando hay red. Un solo trabajo a la vez. Si falla, reintenta con espera creciente, también con la app cerrada.
 - **API dormida:** la subida corre fuera de la pantalla, así que los 4 minutos no se notan. Si se corta la espera, el reintento no duplica.
 - **Estados visibles:** "Guardado en el celular · N por subir", "Subiendo…", "Todo subido" y "No se pudo subir · Reintentar". Una serie rechazada muestra su motivo.
-- **Limpieza:** lo ya subido se borra del celular a los 30 días. Lo pendiente no se borra por antigüedad, por un error, al cerrar sesión ni al cambiar de cuenta.
+- **Checks rechazados:** si la API no acepta un check, la app muestra el motivo con **Reintentar** y **Descartar** (este pide confirmación). También se intenta de nuevo al volver a entrar.
+- **Día del check:** lo pone el reloj del celular. Si la hora o la zona están mal puestas, el check puede contar en otro día. Las series sí se corrigen (sección 2.6).
+- **Limpieza:** las series ya subidas se borran del celular a los 30 días; los checks subidos, al actualizarse la rutina. Lo pendiente no se borra por antigüedad, por un error, al cerrar sesión ni al cambiar de cuenta.
 
 ### 4.7 Sesión, cierre y cambio de cuenta
 
@@ -475,7 +477,7 @@ La CI solo corre las pruebas unitarias de Android y compila. Esto se prueba a ma
 - La regla de cierre de la opción B empieza en el PR 3 con los checks. El PR 4 la extiende a las series y agrega "Subir y cerrar"; eso no se separa del PR 4, porque sin eso se podrían perder o confundir datos.
 - "Entrenar sin conexión" con la sesión vencida va en el PR 4.
 - Hay dos migraciones, una por PR, según `docs/MIGRACIONES.md`. El PR 1 usó `V23` y el PR 2 usa `V25`. La `V24` es del rediseño de roles, así que ese PR se mergea antes.
-- La app siempre ha sido versión 1 (`app/build.gradle.kts:18-19`). Hay que subir `versionCode` en cada entrega para poder distinguirlas.
+- La app era siempre versión 1. El PR 3 la sube a `versionCode` 2 (`1.1`), y cada entrega con cambios en la app lo sube otra vez para poder distinguirlas.
 - **Room y KSP: comprobado el 21-dic-2026.** Room 2.8.5, KSP 2.3.12 y WorkManager 2.12.0 funcionan con AGP 9.1.0 y Kotlin 2.2.10, sin cambiar las versiones del proyecto.
 
 ## 9. Riesgos y decisiones
@@ -484,7 +486,7 @@ La CI solo corre las pruebas unitarias de Android y compila. Esto se prueba a ma
 
 | Riesgo | Cómo se cubre |
 |---|---|
-| Algunas marcas cierran apps en segundo plano | El dato no se pierde: queda en el celular y sube al reabrir. |
+| Algunas marcas cierran apps en segundo plano | El dato no se pierde: queda en el celular y sube al volver a la app. |
 | Perder o desinstalar el celular con pendientes | Se sube tan pronto hay red y el pendiente siempre se ve. |
 | Un dedazo crea un récord falso (400 en vez de 40) | "Deshacer" y corrección en el historial. |
 | El rediseño de roles cambia lo que este plan usa | El PR 2 no toca la seguridad y se mergea después del PR de roles. Antes de mergear se revisan `ROLE_SOCIO`, `SocioDeSesion` y `RutinaResponseMapper` contra lo que deje ese rediseño. |
