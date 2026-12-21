@@ -112,6 +112,7 @@ const MensajesGlobales = () => {
               <label className="mb-2 block text-xs font-bold uppercase text-gray-500">Asunto</label>
               <input
                 required
+                maxLength={120}
                 value={formulario.titulo}
                 onChange={(evento) => setFormulario({ ...formulario, titulo: evento.target.value })}
                 placeholder="Ej. Horario especial de esta semana"

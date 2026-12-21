@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.RegistroGimnasioRequest;
 import ni.edu.uam.GimnasioAPI.dto.RegistroGimnasioResponse;
 import ni.edu.uam.GimnasioAPI.exceptions.ConflictoException;
-import ni.edu.uam.GimnasioAPI.models.ConfiguracionApp;
 import ni.edu.uam.GimnasioAPI.models.Gimnasio;
 import ni.edu.uam.GimnasioAPI.models.Personal;
 import ni.edu.uam.GimnasioAPI.models.Rol;
@@ -139,13 +138,13 @@ public class RegistroGimnasioService {
         defaults.put("accentHoverColor", "#b91c1c");
         defaults.put("accentSoftColor", "#450a0a");
 
-        ConfiguracionApp configuracion = new ConfiguracionApp();
-        configuracion.setId(1);
+        String json;
         try {
-            configuracion.setConfiguracionJson(objectMapper.writeValueAsString(defaults));
+            json = objectMapper.writeValueAsString(defaults);
         } catch (Exception e) {
             throw new IllegalStateException("No se pudo crear la configuración inicial del gimnasio.", e);
         }
-        configuracionAppRepository.save(configuracion);
+        // Con el gimnasio explícito: save() con id = 1 hacía merge y podía dar con la fila de otro.
+        configuracionAppRepository.guardarDelGimnasio(gimnasio.getId(), 1, json);
     }
 }

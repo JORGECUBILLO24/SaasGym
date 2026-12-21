@@ -41,6 +41,15 @@ public class NotificacionController {
                 ? "Aviso global"
                 : request.getTitulo().trim();
         String mensaje = request.getMensaje() == null ? "" : request.getMensaje().trim();
+        // Antes un cuerpo vacío publicaba un aviso en blanco y además se lo enviaba por correo a todos.
+        if (mensaje.isEmpty()) {
+            throw new ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException("Escribe el mensaje del aviso.");
+        }
+        // Los mismos límites de la tabla (V1): más largo terminaba en un 500 al guardar.
+        if (mensaje.length() > 500 || titulo.length() > 120 || tipo.length() > 30) {
+            throw new ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException(
+                    "El aviso es demasiado largo: título hasta 120 caracteres y mensaje hasta 500.");
+        }
 
         Notificacion notificacion = notificacionService.registrarNotificacion(
                 null,
