@@ -32,6 +32,15 @@ public interface VentaProductoRepository extends JpaRepository<VentaProducto, UU
     List<UUID> idsPedidosVencidos(@Param("ahora") LocalDateTime ahora,
                                   @Param("limiteSinFecha") LocalDateTime limiteSinFecha);
 
+    /** Pedidos de la app que esperan que el socio pase a pagar y retirar (sin los ya vencidos). */
+    @Query("select count(v) from VentaProducto v where v.estado = 'Pendiente' and v.codigoPedido is not null "
+            + "and (v.fechaExpiracion is null or v.fechaExpiracion >= :ahora)")
+    long contarPedidosPorRetirar(@Param("ahora") LocalDateTime ahora);
+
+    @Query("select count(v) from VentaProducto v where v.estado = 'Pendiente' and v.codigoPedido is not null "
+            + "and (v.fechaExpiracion is null or v.fechaExpiracion >= :ahora) and v.sucursal.id = :sucursalId")
+    long contarPedidosPorRetirar(@Param("ahora") LocalDateTime ahora, @Param("sucursalId") UUID sucursalId);
+
     // --- Reportes: se cuentan y suman en la base, no cargando tablas completas en memoria ---
     long countByEstadoIgnoreCase(String estado);
 
