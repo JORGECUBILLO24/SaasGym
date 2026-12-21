@@ -23,19 +23,19 @@ class EstadoAccesoSocioTest {
 
     @Test
     void membresiaVencidaQueElProcesoNocturnoAunNoCerroSeMuestraInactivo() {
-        assertThat(EstadoAccesoSocio.visible("Activo", membresiaQueVence(LocalDate.now().minusDays(1)), true))
+        assertThat(EstadoAccesoSocio.visible("Activo", membresiaQueVence(FechaNegocio.hoy().minusDays(1)), true))
                 .isEqualTo("Inactivo");
     }
 
     @Test
     void membresiaVigenteSeMuestraActivoAunqueLaColumnaEsteDesfasada() {
-        assertThat(EstadoAccesoSocio.visible("Inactivo", membresiaQueVence(LocalDate.now()), true))
+        assertThat(EstadoAccesoSocio.visible("Inactivo", membresiaQueVence(FechaNegocio.hoy()), true))
                 .isEqualTo("Activo");
     }
 
     @Test
     void laSuspensionAdministrativaSiempreSeRespeta() {
-        assertThat(EstadoAccesoSocio.visible("Suspendido", membresiaQueVence(LocalDate.now().plusDays(10)), true))
+        assertThat(EstadoAccesoSocio.visible("Suspendido", membresiaQueVence(FechaNegocio.hoy().plusDays(10)), true))
                 .isEqualTo("Suspendido");
     }
 
