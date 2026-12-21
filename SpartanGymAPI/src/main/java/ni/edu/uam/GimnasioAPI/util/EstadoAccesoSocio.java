@@ -17,6 +17,25 @@ public final class EstadoAccesoSocio {
     private EstadoAccesoSocio() {}
 
     /**
+     * Si la entrada con QR dejaría pasar hoy a este socio: membresía "Activa" que no venció, cuenta
+     * no desactivada y acceso no suspendido. Es la misma regla que AsistenciaService.decidirAcceso;
+     * "Socios activos" cuenta con ella para no prometer un acceso que el QR luego niega.
+     */
+    public static boolean puedeEntrar(MembresiaSocio membresia) {
+        if (membresia == null || !"Activa".equals(membresia.getEstado()) || membresia.getSocio() == null) {
+            return false;
+        }
+        var socio = membresia.getSocio();
+        if (socio.getUsuario() != null && !Boolean.TRUE.equals(socio.getUsuario().getActivo())) {
+            return false;
+        }
+        if ("Suspendido".equalsIgnoreCase(socio.getEstadoAcceso())) {
+            return false;
+        }
+        return membresia.getFechaVencimiento() == null || !membresia.getFechaVencimiento().isBefore(FechaNegocio.hoy());
+    }
+
+    /**
      * @param tuvoMembresia si el socio tuvo alguna membresía alguna vez (activa, vencida o renovada).
      */
     public static String visible(String estadoGuardado, MembresiaSocio membresiaActiva, boolean tuvoMembresia) {
