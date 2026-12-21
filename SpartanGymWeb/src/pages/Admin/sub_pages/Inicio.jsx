@@ -168,7 +168,15 @@ const Inicio = () => {
       icono: Users,
       color: 'text-blue-500',
     },
-    { titulo: 'Ingresos mes', valorMonto: resumenAdmin.ingresosMes, falla: fallos.inicioMes, detalle: `${resumenAdmin.margenMes}% margen del mes`, icono: DollarSign, color: 'text-green-500' },
+    {
+      titulo: 'Ingresos mes',
+      valorMonto: resumenAdmin.ingresosMes,
+      falla: fallos.inicioMes,
+      // Sin ingresos no hay margen que calcular: "0%" se leería como un dato real.
+      detalle: resumenAdmin.ingresosMes > 0 ? `${resumenAdmin.margenMes}% margen del mes` : '— margen del mes',
+      icono: DollarSign,
+      color: 'text-green-500',
+    },
     {
       titulo: 'Por vencer',
       valor: totalVencimientos >= MAXIMO_VENCIMIENTOS ? `${totalVencimientos}+` : totalVencimientos,
@@ -205,12 +213,11 @@ const Inicio = () => {
             </p>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-3">
-            <div className="workspace-grid--cards">
-              {pulsoDinamico.map((pulso) => (
-                <PulsoOperativo key={pulso.etiqueta} {...pulso} cargando={cargando} onReintentar={reintentar} />
-              ))}
-            </div>
+          {/* 2×2: Stock bajo, Sucursales, Planes y Rendimiento; en pantallas angostas, una columna. */}
+          <div className="inicio-pulso-grid">
+            {pulsoDinamico.map((pulso) => (
+              <PulsoOperativo key={pulso.etiqueta} {...pulso} cargando={cargando} onReintentar={reintentar} />
+            ))}
             <TarjetaRendimiento
               {...resumenAdmin.rendimiento}
               falla={fallos.inicioMes}
@@ -329,6 +336,7 @@ const PulsoOperativo = ({ etiqueta, valor, falla, cargando, onReintentar, icono:
 );
 
 // Ingresos de lo que va del mes contra el mismo tramo del mes anterior, y renovación de 30 días.
+// Mismo tamaño y formato que Stock bajo, Sucursales y Planes: el dato arriba, el detalle en chico.
 const TarjetaRendimiento = ({
   variacion,
   inicioTramoAnterior,
@@ -343,46 +351,39 @@ const TarjetaRendimiento = ({
   const sube = variacion != null && variacion > 0;
   const baja = variacion != null && variacion < 0;
   const Flecha = baja ? ArrowDownRight : ArrowUpRight;
+  const tramo = textoTramo(inicioTramoAnterior, finTramoAnterior);
   return (
     <section
       aria-label="Rendimiento"
-      className="pulso-operativo rounded-2xl border border-white/10 bg-white/[0.03] p-3 backdrop-blur-sm"
+      className="pulso-operativo flex flex-col items-center rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-center backdrop-blur-sm"
     >
-      <p className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-gray-500">
-        <TrendingUp size={13} className="text-red-500" aria-hidden="true" />
-        Rendimiento
-      </p>
+      <TrendingUp className="text-red-500" size={18} aria-hidden="true" />
       {cargando ? (
         <p className="mt-2 text-lg font-black text-gray-600" aria-label="Cargando">…</p>
       ) : falla ? (
         <div role="alert" className="mt-2">
-          <p className="text-xs font-bold text-orange-400">No se pudo cargar</p>
+          <p className="text-[10px] font-bold leading-3 text-orange-400">No se pudo cargar</p>
           <BotonReintentar onClick={onReintentar} className="mt-1" />
         </div>
+      ) : variacion == null ? (
+        <p className="mt-2 text-xs font-black leading-tight text-gray-400">Sin datos del mes anterior</p>
       ) : (
-        <>
-          {variacion == null ? (
-            <p className="mt-2 text-sm font-black text-gray-400">Sin datos del mes anterior</p>
-          ) : (
-            <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
-              <span
-                className={`inline-flex items-center gap-0.5 text-xl font-black ${sube ? 'text-green-400' : baja ? 'text-red-400' : 'text-white'}`}
-                aria-label={`Ingresos ${sube ? 'suben' : baja ? 'bajan' : 'sin cambio'} ${Math.abs(variacion)} %`}
-              >
-                {(sube || baja) && <Flecha size={18} aria-hidden="true" />}
-                {sube ? '+' : baja ? '−' : ''}{Math.abs(variacion)}%
-              </span>
-              <span className="text-[10px] font-bold text-gray-500">
-                ingresos {textoTramo(inicioTramoAnterior, finTramoAnterior)}
-              </span>
-            </p>
-          )}
-          <p className="mt-1 text-[10px] font-bold text-gray-500">
-            {tasaRenovacion == null
-              ? 'Renovación 30 días: nadie venció'
-              : `Renovación 30 días: ${tasaRenovacion}% (${sociosRenovados} de ${sociosConVencimiento})`}
-          </p>
-        </>
+        <p
+          className={`mt-2 inline-flex items-center gap-0.5 text-lg font-black ${sube ? 'text-green-400' : baja ? 'text-red-400' : 'text-white'}`}
+          aria-label={`Ingresos ${sube ? 'suben' : baja ? 'bajan' : 'sin cambio'} ${Math.abs(variacion)} %`}
+          title={tramo ? `Ingresos ${tramo}` : undefined}
+        >
+          {(sube || baja) && <Flecha size={16} aria-hidden="true" />}
+          {sube ? '+' : baja ? '−' : ''}{Math.abs(variacion)}%
+        </p>
+      )}
+      <p className="mt-0.5 truncate text-[9px] font-black uppercase tracking-widest text-gray-500">Rendimiento</p>
+      {!cargando && !falla && (
+        <p className="mt-1 text-[9px] font-bold leading-3 text-gray-500">
+          {tasaRenovacion == null
+            ? 'Renovación 30 días: nadie venció'
+            : `Renovación 30 días: ${tasaRenovacion}% (${sociosRenovados} de ${sociosConVencimiento})`}
+        </p>
       )}
     </section>
   );
@@ -409,7 +410,7 @@ const BloquePendientes = ({ pendientes, falla, cargando, onReintentar }) => (
             <button
               type="button"
               onClick={onAbrir}
-              className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left transition-colors hover:border-red-600"
+              className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left transition-colors hover:border-red-600"
             >
               <span className="flex min-w-0 items-center gap-2">
                 <Icono size={16} className="shrink-0 text-red-500" aria-hidden="true" />
