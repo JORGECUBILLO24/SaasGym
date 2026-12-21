@@ -45,7 +45,9 @@ el registro público de socios se habilita cuando existe una sucursal.
 
 ### 2. Configurar y ejecutar la API
 
-Variables mínimas para desarrollo local:
+Variables mínimas para desarrollo local. `SPRING_PROFILES_ACTIVE=local` es
+obligatoria: sin ella no hay perfil activo y la API se comporta como en un
+servidor (no arranca sin secretos propios).
 
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "local"
@@ -69,11 +71,18 @@ La API queda disponible en `http://localhost:8080`.
 
 `JWT_SECRET` debe codificar al menos 32 bytes en Base64 estándar. Conserva la
 misma clave entre reinicios para mantener válidas las sesiones existentes.
-El perfil `local` tiene una clave de respaldo exclusivamente para desarrollo.
+El perfil `local` tiene claves de respaldo (JWT y QR) exclusivamente para
+desarrollo.
+
+Fuera del perfil `local`, la API **no arranca** si falta `JWT_SECRET` o
+`ATTENDANCE_QR_SECRET`, o si alguna tiene menos de 32 caracteres; el log dice
+cuál. Se puede generar cada una con `openssl rand -base64 48`.
 
 Para no repetir variables en cada terminal también puedes crear
 `SpartanGymAPI/src/main/resources/application-local.properties`. Ese archivo
 está excluido de Git y no debe contener credenciales que se quieran compartir.
+Solo se carga con el perfil `local` activo (en un IDE, agrega
+`SPRING_PROFILES_ACTIVE=local` a la configuración de ejecución).
 
 ### 3. Configurar y ejecutar el web
 
@@ -134,13 +143,14 @@ Variables importantes de producción:
 
 | Variable | Uso |
 | --- | --- |
+| `SPRING_PROFILES_ACTIVE` | `local` en desarrollo; en el servidor, `default` |
 | `SPRING_DATASOURCE_URL` | URL JDBC de PostgreSQL |
 | `SPRING_DATASOURCE_USERNAME` | Usuario de PostgreSQL |
 | `SPRING_DATASOURCE_PASSWORD` | Contraseña de PostgreSQL |
-| `JWT_SECRET` | Clave de firma de tokens |
+| `JWT_SECRET` | Clave de firma de tokens (Base64, 32 caracteres o más; obligatoria fuera de local) |
 | `APP_CORS_ORIGINS` | Orígenes web permitidos, separados por coma |
 | `APP_WEB_RESET_PASSWORD_URL` | URL web para restablecer contraseñas |
-| `ATTENDANCE_QR_SECRET` | Secreto HMAC obligatorio para los QR fuera de local |
+| `ATTENDANCE_QR_SECRET` | Secreto HMAC para los QR (32 caracteres o más; obligatorio fuera de local) |
 | `MAIL_USERNAME` y `MAIL_PASSWORD` | Credenciales SMTP/Brevo para correo |
 
 ### Correo con Brevo
