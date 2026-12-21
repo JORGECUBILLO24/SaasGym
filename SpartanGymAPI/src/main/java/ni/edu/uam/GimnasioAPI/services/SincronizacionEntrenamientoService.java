@@ -58,6 +58,10 @@ public class SincronizacionEntrenamientoService {
         }
     }
 
+    /** Un ejercicio de una rutina en un día: lo mismo que identifica a un completado. */
+    private record PorCompletar(UUID rutinaId, Long ejercicioId, LocalDate fecha) {
+    }
+
     @Transactional
     public SincronizarResponse sincronizar(SincronizarRequest request, Authentication auth) {
         Socio socio = socioDeSesion.obtener(auth);
@@ -84,12 +88,25 @@ public class SincronizacionEntrenamientoService {
         }
 
         validas.sort(Comparator.comparing(Enviada::id).thenComparing(enviada -> enviada.serie().revision()));
+        Map<PorCompletar, Set<UUID>> nuevas = new LinkedHashMap<>();
         for (Enviada enviada : validas) {
             SesionPropia sesion = sesiones.get(enviada.sesion().id());
-            resultados[enviada.posicion()] = sesion == null
-                    ? idNoDisponible(enviada.id())
-                    : guardar(socio, sesion, enviada.serie(), reloj, ahora);
+            if (sesion == null) {
+                resultados[enviada.posicion()] = idNoDisponible(enviada.id());
+                continue;
+            }
+            SerieGuardada serie = corregida(enviada.serie(), reloj);
+            Optional<Boolean> guardada = escritura.guardarSerie(socio, sesion.id(), serie, ahora);
+            resultados[enviada.posicion()] = guardada.isPresent()
+                    ? ResultadoSerie.de(serie.id(), EstadoSerie.GUARDADA)
+                    : porQueNoSeGuardo(socio, serie);
+            if (guardada.orElse(false) && sesion.rutinaId() != null) {
+                nuevas.computeIfAbsent(new PorCompletar(sesion.rutinaId(), serie.ejercicioId(), sesion.fecha()),
+                        clave -> new HashSet<>()).add(serie.id());
+            }
         }
+        nuevas.forEach((clave, ids) ->
+                escritura.marcarSiSeCompleto(socio, clave.rutinaId(), clave.ejercicioId(), clave.fecha(), ids));
 
         for (UUID creada : creadas) {
             if (escritura.borrarSesionSiEstaVacia(socio, creada)) {
@@ -152,13 +169,13 @@ public class SincronizacionEntrenamientoService {
         return validas;
     }
 
-    private ResultadoSerie guardar(Socio socio, SesionPropia sesion, SerieRequest serie, RelojCelular reloj, Instant ahora) {
-        SerieGuardada nueva = new SerieGuardada(serie.id(), serie.ejercicioId(), serie.numero(),
+    private static SerieGuardada corregida(SerieRequest serie, RelojCelular reloj) {
+        return new SerieGuardada(serie.id(), serie.ejercicioId(), serie.numero(),
                 ReglasSerie.redondear(serie.pesoKg()), serie.repeticiones(), reloj.corregir(serie.realizadaEn()),
                 serie.revision(), Boolean.TRUE.equals(serie.eliminada()));
-        if (escritura.guardarSerie(socio, sesion.id(), nueva, ahora).isPresent()) {
-            return ResultadoSerie.de(nueva.id(), EstadoSerie.GUARDADA);
-        }
+    }
+
+    private ResultadoSerie porQueNoSeGuardo(Socio socio, SerieGuardada nueva) {
         SerieGuardada actual = escritura.buscarSerie(socio, nueva.id()).orElse(null);
         if (actual == null) {
             return idNoDisponible(nueva.id());

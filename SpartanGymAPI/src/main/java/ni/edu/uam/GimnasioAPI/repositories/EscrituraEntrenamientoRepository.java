@@ -131,6 +131,36 @@ public class EscrituraEntrenamientoRepository {
                 id, socio.getGimnasioId(), socio.getUsuarioId()).stream().findFirst();
     }
 
+    /**
+     * Marca el ejercicio como completado si las series nuevas llegan justo ahora a las que pide la
+     * rutina (una, si no dice cuántas). Se cuenta el día completo de esa rutina, no la sesión: el
+     * completado es por día. Si ya se había llegado antes, no se toca: el socio pudo desmarcarlo.
+     * Un ejercicio que ya no está en la rutina no se marca.
+     *
+     * @param nuevas series creadas en este envío; un reintento no trae ninguna
+     */
+    public void marcarSiSeCompleto(Socio socio, UUID rutinaId, Long ejercicioId, LocalDate fecha, Collection<UUID> nuevas) {
+        jdbc.update("""
+                INSERT INTO ejercicios_completados (gimnasio_id, rutina_id, ejercicio_id, fecha)
+                SELECT r.gimnasio_id, r.id, d.ejercicio_id, hechas.fecha
+                FROM rutinas r
+                JOIN detalle_rutinas d ON d.rutina_id = r.id
+                JOIN (SELECT s.rutina_id, s.fecha, x.ejercicio_id, COUNT(*) AS total,
+                             COUNT(*) FILTER (WHERE x.id = ANY (?)) AS nuevas
+                      FROM series_entrenamiento x
+                      JOIN sesiones_entrenamiento s ON s.id = x.sesion_id
+                      WHERE x.gimnasio_id = ? AND x.socio_id = ? AND x.ejercicio_id = ? AND NOT x.eliminada
+                        AND s.rutina_id = ? AND s.fecha = ?
+                      GROUP BY s.rutina_id, s.fecha, x.ejercicio_id) hechas
+                    ON hechas.rutina_id = r.id AND hechas.ejercicio_id = d.ejercicio_id
+                WHERE r.gimnasio_id = ? AND r.socio_id = ?
+                  AND hechas.total >= COALESCE(d.series, 1)
+                  AND hechas.total - hechas.nuevas < COALESCE(d.series, 1)
+                ON CONFLICT (rutina_id, ejercicio_id, fecha) DO NOTHING
+                """, nuevas.toArray(UUID[]::new), socio.getGimnasioId(), socio.getUsuarioId(), ejercicioId, rutinaId, fecha,
+                socio.getGimnasioId(), socio.getUsuarioId());
+    }
+
     private static OffsetDateTime utc(Instant instante) {
         return instante.atOffset(ZoneOffset.UTC);
     }

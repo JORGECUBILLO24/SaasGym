@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ConcurrenciaEntrenamientosIntegracionTest extends EntrenamientosPostgresBase {
 
     @SafeVarargs
-    private List<JsonNode> aLaVez(Callable<JsonNode>... envios) throws Exception {
+    static List<JsonNode> aLaVez(Callable<JsonNode>... envios) throws Exception {
         CyclicBarrier salida = new CyclicBarrier(envios.length);
         ExecutorService hilos = Executors.newFixedThreadPool(envios.length);
         try {
