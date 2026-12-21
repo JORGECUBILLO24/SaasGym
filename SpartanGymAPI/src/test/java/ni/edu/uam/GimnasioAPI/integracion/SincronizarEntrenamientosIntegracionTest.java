@@ -171,7 +171,7 @@ class SincronizarEntrenamientosIntegracionTest extends EntrenamientosPostgresBas
         mvc.perform(post("/api/entrenamientos/sincronizar").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
         for (String rol : List.of("ROLE_ADMIN", "ROLE_RECEPCIONISTA", "ROLE_ENTRENADOR", "ROLE_SUPERADMIN")) {
-            enviar(crearCuenta(gimnasioA, rol), "{}").andExpect(status().isForbidden())
+            enviar(crearCuentaEn(gimnasioA, rol), "{}").andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.codigo").value("ACCESO_DENEGADO"));
         }
     }

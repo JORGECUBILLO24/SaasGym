@@ -274,7 +274,7 @@ class LecturaEntrenamientosIntegracionTest extends EntrenamientosPostgresBase {
     @Test
     void elPersonalNoLee() throws Exception {
         for (String rol : List.of("ROLE_ADMIN", "ROLE_RECEPCIONISTA", "ROLE_ENTRENADOR", "ROLE_SUPERADMIN")) {
-            Cuenta personal = crearCuenta(gimnasioA, rol);
+            Cuenta personal = crearCuentaEn(gimnasioA, rol);
             for (String ruta : List.of("/resumen", "/ejercicios/" + press + "/series")) {
                 mvc.perform(get("/api/entrenamientos" + ruta).header("Authorization", personal.autorizacion()))
                         .andExpect(status().isForbidden());

@@ -83,7 +83,7 @@ abstract class EntrenamientosPostgresBase extends IntegracionPostgresBase {
         return id;
     }
 
-    protected Cuenta crearCuenta(UUID gimnasio, String rolNombre) {
+    protected Cuenta crearCuentaEn(UUID gimnasio, String rolNombre) {
         UUID id = UUID.randomUUID();
         String correo = "it-ent-" + id + "@integracion.test";
         int rolId = jdbc.queryForObject("SELECT id FROM roles WHERE nombre = ?", Integer.class, rolNombre);
@@ -102,7 +102,7 @@ abstract class EntrenamientosPostgresBase extends IntegracionPostgresBase {
     }
 
     protected Cuenta crearSocio(UUID gimnasio) {
-        Cuenta cuenta = crearCuenta(gimnasio, "ROLE_SOCIO");
+        Cuenta cuenta = crearCuentaEn(gimnasio, "ROLE_SOCIO");
         jdbc.update("INSERT INTO socios (usuario_id, gimnasio_id, nombres, apellidos, estado_acceso) "
                 + "VALUES (?, ?, 'Socio', 'IT', 'Activo')", cuenta.id(), gimnasio);
         return cuenta;
@@ -110,7 +110,7 @@ abstract class EntrenamientosPostgresBase extends IntegracionPostgresBase {
 
     /** Rutina con esos ejercicios; {@code series} nulo = la rutina no dice cuántas. */
     protected UUID crearRutina(Cuenta socio, String nombre, Integer series, Long... ids) {
-        UUID entrenador = crearCuenta(socio.gimnasioId(), "ROLE_ENTRENADOR").id();
+        UUID entrenador = crearCuentaEn(socio.gimnasioId(), "ROLE_ENTRENADOR").id();
         jdbc.update("INSERT INTO personal (usuario_id, gimnasio_id, nombres, apellidos) VALUES (?, ?, 'Coach', 'IT')",
                 entrenador, socio.gimnasioId());
         UUID rutina = UUID.randomUUID();
