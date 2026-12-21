@@ -7,6 +7,7 @@ import ni.edu.uam.GimnasioAPI.dto.ReporteTablaResponse;
 import ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException;
 import ni.edu.uam.GimnasioAPI.models.*;
 import ni.edu.uam.GimnasioAPI.repositories.*;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,7 +42,6 @@ public class ReporteService {
     private final VentaProductoRepository ventaRepository;
     private final ConfiguracionAppService configuracionAppService;
 
-    private static final String ACTIVA = "Activa";
     private static final String CONFIRMADO = "Confirmado";
     private static final String COMPLETADA = "Completada";
     private static final List<String> ESTADOS_ABANDONO = List.of("Vencida", "Cancelada");
@@ -50,7 +50,7 @@ public class ReporteService {
     public ReporteResumenResponse obtenerResumen(String sucursalHeader) {
         UUID sucursalId = sucursal(sucursalHeader);
         long totalSocios = contarSocios(sucursalId);
-        long membresiasActivas = contarMembresias(ACTIVA, sucursalId);
+        long membresiasActivas = contarSociosConAcceso(sucursalId);
         long asistencias = contarAsistencias(sucursalId);
 
         BigDecimal ingresos = sumarPagosConfirmados(sucursalId).add(sumarMovimientos("ingreso", sucursalId));
@@ -152,7 +152,7 @@ public class ReporteService {
 
     private ReporteContenido reporteSocios(UUID sucursalId) {
         long totalSocios = contarSocios(sucursalId);
-        long membresiasActivas = contarMembresias(ACTIVA, sucursalId);
+        long membresiasActivas = contarSociosConAcceso(sucursalId);
         long sinMembresia = Math.max(totalSocios - membresiasActivas, 0);
         long renovadas = contarMembresias("Renovada", sucursalId);
         long abandonos = porSucursal(sucursalId,
@@ -249,7 +249,7 @@ public class ReporteService {
                 : String.format("%02d:00 hrs", ((Number) porHora.get(0)[0]).intValue());
 
         long totalSocios = contarSocios(sucursalId);
-        long membresiasActivas = contarMembresias(ACTIVA, sucursalId);
+        long membresiasActivas = contarSociosConAcceso(sucursalId);
 
         return new ReporteContenido(
                 List.of("Métrica", "Resultado", "Detalle"),
@@ -291,6 +291,14 @@ public class ReporteService {
 
     private long contarSocios(UUID sucursalId) {
         return porSucursal(sucursalId, socioRepository::count, socioRepository::countBySucursal_Id);
+    }
+
+    /** Socios que hoy pueden entrar con el QR (no es lo mismo que membresías en estado Activa). */
+    private long contarSociosConAcceso(UUID sucursalId) {
+        var hoy = FechaNegocio.hoy();
+        return porSucursal(sucursalId,
+                () -> membresiaSocioRepository.contarSociosConAcceso(hoy),
+                id -> membresiaSocioRepository.contarSociosConAcceso(hoy, id));
     }
 
     private long contarMembresias(String estado, UUID sucursalId) {
