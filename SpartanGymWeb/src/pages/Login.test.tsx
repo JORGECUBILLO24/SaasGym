@@ -168,7 +168,9 @@ describe('Login: API en arranque en frío', () => {
     await completarYEnviar();
     expect(screen.queryByText(/servidor se está activando/)).not.toBeInTheDocument();
 
-    expect(await screen.findByText(/servidor se está activando/, {}, { timeout: 8000 })).toBeInTheDocument();
+    const aviso = await screen.findByText(/servidor se está activando/, {}, { timeout: 8000 });
+    expect(aviso).toBeInTheDocument();
+    expect(aviso).toHaveTextContent('puede tardar hasta 4 minutos');
 
     responder(problema('Correo o contraseña incorrectos.', 400, 'CREDENCIALES_INVALIDAS'));
     await waitFor(() => expect(screen.queryByText(/servidor se está activando/)).not.toBeInTheDocument());

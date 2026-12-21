@@ -47,6 +47,7 @@ import com.saasgym.app.R
 import com.saasgym.app.ui.components.escalaAlPresionar
 import com.saasgym.app.util.CredencialesBiometricasStore
 import com.saasgym.app.network.AppConfigResponse
+import com.saasgym.app.network.EsperaServidor
 import com.saasgym.app.viewmodel.LoginViewModel
 import javax.crypto.Cipher
 import androidx.credentials.CredentialManager
@@ -634,6 +635,25 @@ fun PantallaInicio(
                                 fontSize = 16.sp
                             )
                         }
+                    }
+
+                    // Si el ingreso tarda es porque la API duerme (plan gratis): se explica y se pide esperar.
+                    var servidorLento by remember { mutableStateOf(false) }
+                    LaunchedEffect(loginViewModel.isLoading) {
+                        servidorLento = false
+                        if (loginViewModel.isLoading) {
+                            kotlinx.coroutines.delay(EsperaServidor.AVISO_DESPUES_DE_SEGUNDOS * 1000)
+                            servidorLento = true
+                        }
+                    }
+                    if (loginViewModel.isLoading && servidorLento) {
+                        Text(
+                            text = EsperaServidor.MENSAJE_ACTIVANDO,
+                            color = textPlaceholder,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
 
                     val conHuella = huellaConfigurada && huellaDisponible
