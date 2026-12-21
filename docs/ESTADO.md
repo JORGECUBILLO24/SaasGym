@@ -24,8 +24,8 @@ Las tres están programadas, con sus pruebas en verde y su revisión independien
 ### Qué falta en cada una
 
 - **#65:** nada de código. Antes de usar los enlaces de acceso, comprobar en Render que `APP_WEB_RESET_PASSWORD_URL` es la dirección https de la web.
-- **#66:** nada de código. No mergear antes que el #65. La corrección que salió de su revisión no pasó por una segunda revisión.
-- **#67:** probarlo en un celular; los cinco pasos están en la descripción del PR. No depende de los otros dos.
+- **#66:** nada de código. Mergear después del #65 y con «Squash and merge» (el motivo está en su descripción). Los dos juntos pasan 707 pruebas. La corrección que salió de su revisión no pasó por una segunda revisión.
+- **#67:** probarlo en un celular; los cinco pasos están en la descripción del PR. No depende de los otros dos. Las correcciones que salieron de su revisión no pasaron por una segunda revisión.
 
 Los detalles menores de cada uno están en su descripción.
 
@@ -56,6 +56,21 @@ Los detalles menores de cada uno están en su descripción.
 - Se acepta un nombre hecho solo de espacios duros (U+00A0).
 - Con tres cambios de personal casi simultáneos, un gimnasio podría quedarse sin administrador.
 - Volver a guardar sin cambiar el nombre no corrige uno desfasado.
+
+### Avisos para los próximos PR de entrenamiento
+
+**PR 4, `feat/app-entrenar`:**
+- Las tablas nuevas de la app van con una migración de Room a la versión 2. Nunca usar `fallbackToDestructiveMigration`: borraría lo pendiente de subir.
+- `DatosLocales.ponerAlDia` borra y programa la subida; ahí se suman las series.
+- `SessionStore.ultimaCuenta` sobrevive al vencimiento de la sesión y sirve para entrenar sin conexión. Hoy `quedoSinSesion` (`Reapertura.kt`) manda al inicio a quien no tiene sesión.
+- Falta la opción «Subir y cerrar» al cerrar sesión; hoy el aviso solo dice cuántos checks faltan.
+- Si la API responde `ID_NO_DISPONIBLE`, generar otro id para la serie y también para la sesión.
+
+**PR 6, `feat/app-record-historial`:** al paginar el historial, pedir desde el día siguiente a la última fecha y descartar repetidas.
+
+**Fallo anterior, sin corregir:** desmarcar un ejercicio que se marcó otro día y ya subió no lo quita, porque la API borra solo el check de esa fecha.
+
+Los avisos para los PR 3 y 4 de roles están dentro de su plan, en las tareas 6, 7 y 8.
 
 ## Siguiente paso
 
