@@ -240,7 +240,7 @@ Van en ese orden. Entre el 3 y el 4 no hay pantalla para registrar gimnasios: po
 
 - [ ] **Step 1: pruebas que fallan:**
   - `entraSinSlug`: `POST /api/auth/plataforma/login` con correo y contraseña responde 200 y rol `ROLE_SUPERADMIN`.
-  - `unaCuentaDeUnGimnasioNoEntraPorPlataforma`: 401 con el mismo mensaje que una contraseña mala.
+  - `unaCuentaDeUnGimnasioNoEntraPorPlataforma`: 400 `CREDENCIALES_INVALIDAS`, idéntico a una contraseña mala (así responde el login normal).
   - `elSlugReservadoNoSirveEnElLoginNormal`: `gimnasioSlug = "_plataforma"` responde 404 `GIMNASIO_NO_ENCONTRADO`.
   - `ocho fallos seguidos bloquean igual que el login normal`: el noveno intento recibe la respuesta del limitador.
   - `losProcesosNocturnosNoVenLaPlataforma`: `listarGimnasiosActivos()` no la contiene.
@@ -331,7 +331,17 @@ Van en ese orden. Entre el 3 y el 4 no hay pantalla para registrar gimnasios: po
 - [ ] **Step 4:** correrlas y verlas pasar.
 - [ ] **Step 5:** commit.
 
+**Avisos de la revisión del PR 2 para esta tarea:**
+- No reemplazar a ciegas `getRol().getNombre()` por `nombreRol()`. `PasswordResetService.emitirEnlaceAcceso` y `validarPermisoGestion`, `PersonalService.protegerSuperadmin` y `DesbloqueoCuentaService` miran el rol real de la cuenta objetivo.
+- «Olvidé mi contraseña» escribe en el log el correo que no encuentra. Si alguien prueba ahí el de la plataforma, queda escrito: quitar el correo de esa línea y cubrirlo en `nadaSensibleEnElLog`.
+
 ### Task 7: el superadmin fuera de los gimnasios
+
+**Avisos de la revisión del PR 2 para esta tarea:**
+- El login de plataforma también rechaza a quien no sea SUPERADMIN; si no, entraría con 200 y recibiría 401 en todo.
+- Con una sesión de plataforma abierta, ese login hoy acepta la cuenta de cualquier gimnasio, por el acceso raíz; y `POST /api/personal/registrar` puede crear un ADMIN dentro de la plataforma. Los dos se cierran aquí, cada uno con su prueba.
+- También cambian `TenantContextTest` (usa `allowRootAccess` e `isRoot`) y `LoginPlataformaIntegracionTest.noSaleEnElListadoDeGimnasiosDeHoy` (usa `/api/gimnasios`).
+- Nadie podrá desbloquear la cuenta de plataforma si alguien falla a propósito su contraseña: hay que esperar 15 minutos. Documentarlo o darle una salida.
 
 **Files:**
 - Modify: `security/SecurityConfig.java`, `JwtAuthenticationFilter.java`, `TenantContext.java`, `TenantIdentifierResolver.java`, `services/TenantLookupService.java`; los 21 controladores de la sección 3 y las decisiones por rol listadas allí
@@ -357,6 +367,8 @@ Van en ese orden. Entre el 3 y el 4 no hay pantalla para registrar gimnasios: po
 ### PR 4
 
 ### Task 8: panel `/plataforma`
+
+**Contrato que dejó el PR 2:** el alta devuelve `enlaceAcceso` y `enlaceVence`; restaurar el acceso devuelve `enlace` y `vence`. Las fechas van en UTC y la web las muestra en la hora del gimnasio.
 
 **Files:**
 - Create: `src/pages/Plataforma/PlataformaLayout.jsx`, `AccesoPlataforma.jsx`, `GimnasiosPlataforma.jsx`, `RegistrarGimnasio.jsx`, `EnlaceAcceso.jsx`; `src/utils/rutasPorRol.ts`

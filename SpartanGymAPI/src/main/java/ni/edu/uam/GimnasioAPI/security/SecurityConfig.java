@@ -61,6 +61,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/gifs/**").permitAll()
                         // Imágenes fijas de la web y la app (fondos, portadas, logo por defecto).
                         .requestMatchers(HttpMethod.GET, "/imagenes/**").permitAll()
+                        // Toda la ruta, para que un endpoint nuevo quede cerrado sin tener que acordarse.
+                        .requestMatchers("/api/plataforma/**").hasRole("SUPERADMIN")
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session
