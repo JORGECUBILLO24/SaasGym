@@ -4,30 +4,36 @@ Actualizado: 21-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Dónde estamos
 
-`main` está en `791b7936`. Los PR #61 a #64 están mergeados.
+`main` está en `0289681a`. Los PR #61 a #67 están mergeados. Hay dos ramas en curso, sin PR abierto todavía.
 
 | Trabajo | Plan | Estado |
 |---|---|---|
-| Separar el superadmin de plataforma del administrador | `docs/plan-superadmin-plataforma.md` | PR 1 mergeado (#64). PR 2 abierto (#65). Faltan PR 3 y 4 |
-| Registro de entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | PR 1 mergeado (#62). PR 2 y 3 abiertos (#66 y #67). Faltan PR 4 y 6 |
+| Separar el superadmin de plataforma del administrador | `docs/plan-superadmin-plataforma.md` | PR 1 y 2 mergeados. PR 3 a medias. Falta el PR 4 |
+| Registro de entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | PR 1 a 3 mergeados. PR 4 en curso. Falta el PR 6 |
 
-## Ramas abiertas
+## Ramas en curso
 
-Las tres están programadas, con sus pruebas en verde y su revisión independiente hecha. Esperan la revisión y el merge de Gabo.
+### `feat/superadmin-fuera-del-gimnasio` (roles, PR 3)
 
-| PR | Rama | Contenido | Migración |
-|---|---|---|---|
-| #65 | `feat/plataforma-api` | Roles, PR 2: login de plataforma y `/api/plataforma/**` | V24 |
-| #66 | `feat/api-registro-series` | Entrenamiento, PR 2: series, última vez, récord y marca automática | V25 |
-| #67 | `feat/app-base-local` | Entrenamiento, PR 3: rutina sin conexión y checks que no se pierden | — |
+**No está lista para mergear.** La tarea 6 está programada y subida; la 7 solo tiene las pruebas.
 
-### Qué falta en cada una
+- **Hecho, tarea 6:** `CuentaPlataformaInicial`, `Usuario.nombreRol()`, protección de la cuenta superadmin, variable en `render.yaml` y pasos manuales en `docs/DEVELOPMENT.md` (ese SQL no se ha ejecutado). Se agregó el resultado `INACTIVA`, que el plan describe pero no nombra.
+- **Escrito y en rojo, tarea 7:** `SuperadminFueraDelGimnasioTest` (3 de 4) y `FronteraPlataformaIntegracionTest` (4 de 8).
+- **Rotas por la tarea 6, hay que adaptarlas en la 7:** el registro en `AislamientoGimnasiosIntegracionTest` (usa `/api/gimnasios`) y `PlataformaGimnasiosIntegracionTest.nadieSuspendeLaPlataformaNiElGimnasioDeSuPropiaSesion`.
+- La suite completa no se ha corrido con estos cambios. Antes de empezar daba 707 pruebas, 0 fallos y 18 omitidas.
 
-- **#65:** nada de código. Antes de usar los enlaces de acceso, comprobar en Render que `APP_WEB_RESET_PASSWORD_URL` es la dirección https de la web.
-- **#66:** nada de código. Mergear después del #65 y con «Squash and merge» (el motivo está en su descripción). Los dos juntos pasan 707 pruebas. La corrección que salió de su revisión no pasó por una segunda revisión.
-- **#67:** probarlo en un celular; los cinco pasos están en la descripción del PR. No depende de los otros dos. Las correcciones que salieron de su revisión no pasaron por una segunda revisión.
+Falta de la tarea 7:
 
-Los detalles menores de cada uno están en su descripción.
+1. `SecurityConfig`: `anyRequest()` con sesión y sin rol SUPERADMIN. Quitar SUPERADMIN de los `@PreAuthorize` y de `CuentaBancariaController` e `InventarioController`.
+2. Una cuenta de la plataforma que no sea SUPERADMIN no entra ni conserva sesión. Hacerlo en `UserDetailsImpl.isEnabled()` cubre el login y el filtro a la vez.
+3. Quitar el acceso raíz de `JwtAuthenticationFilter`, `TenantContext` y `TenantIdentifierResolver`, adaptar `TenantContextTest` y corregir los comentarios que lo mencionan.
+4. Borrar `GimnasioController`, `RegistroGimnasioService.registrar`, el `password` de `RegistroGimnasioRequest`, `findByEsPlataformaFalse` y la regla de no suspender el gimnasio propio.
+5. Pasar `CriteriosSprint2Test` de 200 a 403, quitar `LoginPlataformaIntegracionTest.noSaleEnElListadoDeGimnasiosDeHoy`, y actualizar `criterios-aceptacion.yml` y `docs/REVISION_DISCREPANCIAS.md`.
+6. Suite completa, revisión independiente y PR. Su descripción empieza con «No sincronices el fork hasta mergear también el PR 4».
+
+### `feat/app-entrenar` (entrenamiento, PR 4)
+
+En curso en otra copia de trabajo. Lo que hay está en su último commit. Falta la revisión independiente y abrir el PR, con los pasos para probarlo en un celular.
 
 ## Orden que hay que respetar
 
@@ -44,7 +50,7 @@ Los detalles menores de cada uno están en su descripción.
 
 ## Pendiente
 
-- Roles, PR 3 `feat/superadmin-fuera-del-gimnasio` y PR 4 `feat/plataforma-web`.
+- Roles: terminar el PR 3 y hacer el PR 4 `feat/plataforma-web`, desde la rama del PR 3.
 - Entrenamiento, PR 4 `feat/app-entrenar` y PR 6 `feat/app-record-historial`. El PR 5 (descanso en segundo plano) quedó fuera de alcance.
 - Antes de desplegar los PR 3 y 4 de roles: variable `PLATAFORMA_ADMIN_EMAIL` en Render y los pasos de la sección 7 de su plan.
 - El soporte abierto de Spring Boot 4.0.x termina el 31-dic-2026: planear el paso a 4.1.x.
@@ -74,9 +80,9 @@ Los avisos para los PR 3 y 4 de roles están dentro de su plan, en las tareas 6,
 
 ## Siguiente paso
 
-1. Mergear el #65 y después el #66; luego sincronizar el fork.
-2. Probar el #67 en un celular y mergearlo.
-3. Roles, PR 3: rama `feat/superadmin-fuera-del-gimnasio` desde `main`, tareas 6 y 7 del plan. No empezarlo sin el visto bueno de Gabo.
+1. Terminar la tarea 7 en `feat/superadmin-fuera-del-gimnasio`, con la lista de arriba.
+2. Revisar `feat/app-entrenar` y abrir su PR.
+3. Roles, PR 4.
 
 ## Cómo se trabaja
 
