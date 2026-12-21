@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiRequest, authApi, authStorage, personalApi } from './api';
+import { ApiError, apiRequest, authApi, authStorage, configuracionApi, personalApi } from './api';
 import { CLAVE_CUENTA_ACTUAL, CLAVE_ULTIMO_CIERRE } from '../utils/cuentaActual';
 
 const fetchMock = vi.fn();
@@ -60,6 +60,15 @@ describe('apiRequest: autenticación y sucursal', () => {
     expect(cabecerasEnviadas().Authorization).toBe('Bearer tok-123');
     expect(cabecerasEnviadas()['X-Gimnasio-Slug']).toBe('titan-gym');
     expect(cabecerasEnviadas()['X-Sucursal-Id']).toBe('suc-9');
+  });
+
+  it('la configuración que se va a editar es la del gimnasio de la sesión, no la del slug guardado', async () => {
+    localStorage.setItem('saasgym_gym_slug', 'otro-gym');
+    fetchMock.mockResolvedValue(respuesta('{}', 200, 'application/json'));
+
+    await configuracionApi.obtenerDelGimnasio();
+
+    expect(cabecerasEnviadas()['X-Gimnasio-Slug']).toBe('');
   });
 
   it('con skipAuth no envía el token y con ignoreSucursal no envía la sucursal', async () => {

@@ -145,6 +145,20 @@ class ConfiguracionGuardarIntegracionTest extends IntegracionPostgresBase {
     }
 
     @Test
+    void sinSlugSeLeeLaConfiguracionDelGimnasioDeLaSesion() throws Exception {
+        String sufijo = UUID.randomUUID().toString();
+        UUID gimnasio = UUID.randomUUID();
+        insertarGimnasio(gimnasio, "Gym sesion " + sufijo, "conf-e-" + sufijo);
+        guardarDirecto(gimnasio, "{\"gymName\":\"Gym sesion " + sufijo + "\"}");
+
+        // La página de configuración manda el slug vacío para no leer la de otro gimnasio.
+        mockMvc().perform(get("/api/configuracion").header("X-Gimnasio-Slug", "")
+                        .header("Authorization", token(gimnasio, "ROLE_ADMIN", "admin-e-" + sufijo)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.gymName").value("Gym sesion " + sufijo));
+    }
+
+    @Test
     void unNombreVacioODemasiadoLargoSeRechaza() throws Exception {
         String sufijo = UUID.randomUUID().toString();
         UUID gimnasio = UUID.randomUUID();

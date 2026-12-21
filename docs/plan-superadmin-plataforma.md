@@ -155,15 +155,18 @@ Datos de Spartan Gym que pueden apuntar a la cuenta superadmin de hoy:
 
 | Situación | Qué hace |
 |---|---|
-| Ya hay cuenta de plataforma | No mira la variable. Si queda algún SUPERADMIN dentro de un gimnasio, lo pasa a ADMIN |
+| Ya hay cuenta de plataforma (SUPERADMIN y activa) | No mira la variable. Si queda algún SUPERADMIN dentro de un gimnasio, lo pasa a ADMIN |
 | No hay, y falta la variable | Avisa en el log y no cambia nada |
 | No hay, la variable es válida y hay **un** superadmin activo en un gimnasio | Crea la cuenta con ese correo y una **copia del hash** de su contraseña, con `debe_cambiar_password = TRUE`. Después pasa los superadmins de gimnasio a ADMIN, les crea ficha en `personal` si no tienen y cierra sus sesiones |
 | Hay **varios** superadmins activos | Avisa y no cambia nada: no adivina de quién copiar la contraseña |
 | No hay **ninguno** (base nueva) | Avisa y remite a `docs/DEVELOPMENT.md`, que explica cómo crear el primero copiando el hash de una cuenta existente. Ese SQL también sirve si Gabo olvida la contraseña de la plataforma |
+| Hay cuenta de plataforma, pero inactiva | No degrada a nadie y avisa: podría ser el último superadmin que funciona |
 | El correo es inválido o ya lo usa otra cuenta | Avisa sin mostrarlo y no cambia nada |
 | Cualquier error de base | Se deshace todo, avisa y la API arranca igual |
 
 **Mientras la cuenta de plataforma no exista,** la actual conserva su rol en la base, pero trabaja como ADMIN de su propio gimnasio: entra a `/admin` y opera todo lo de Spartan Gym. Lo que no tiene hasta entonces es el panel de plataforma. Se hace así porque el acceso raíz y el rol de superadmin dentro de un gimnasio desaparecen con el PR 3; sin esta regla, la cuenta recibiría 403 en todo. La regla vive en un solo método, `Usuario.nombreRol()`: un SUPERADMIN fuera de la plataforma cuenta como ADMIN de su gimnasio.
+
+**Esa cuenta sigue protegida.** `nombreRol()` decide solo lo que puede hacer quien actúa. Para saber si alguien puede tocar una cuenta se mira su rol real en la base: ningún otro administrador puede cambiarle la contraseña, el rol, la sucursal ni desactivarla. Si pudiera, le pondría una contraseña conocida y el siguiente arranque la copiaría a la cuenta de plataforma.
 
 ---
 
@@ -241,7 +244,8 @@ Van en ese orden. Entre el 3 y el 4 no hay pantalla para registrar gimnasios: po
   - `elSlugReservadoNoSirveEnElLoginNormal`: `gimnasioSlug = "_plataforma"` responde 404 `GIMNASIO_NO_ENCONTRADO`.
   - `ocho fallos seguidos bloquean igual que el login normal`: el noveno intento recibe la respuesta del limitador.
   - `losProcesosNocturnosNoVenLaPlataforma`: `listarGimnasiosActivos()` no la contiene.
-  - `ejecutarEn` restaura el contexto tras una excepción.
+  - `ejecutarEn` restaura el contexto tras una excepción, y falla si ya hay una transacción abierta: la sesión de Hibernate conserva el gimnasio con el que se abrió.
+  - `laPlataformaNoSaleEnElListadoActual`: `GET /api/gimnasios`, que sigue vivo hasta el PR 3, no la incluye.
 - [ ] **Step 2:** correrlas y verlas fallar.
 - [ ] **Step 3: implementar.** VA agrega la columna, el índice `ux_gimnasios_plataforma ON gimnasios (es_plataforma) WHERE es_plataforma`, la tabla `enlaces_acceso_generados` (tarea 5) y la fila, con el id fijo: nombre `Plataforma SaasGym`, slug `_plataforma`, correo `plataforma@saasgym.invalid`. El login se expone con `@PostMapping({"/login", "/plataforma/login"})`: mismo método, mismos límites.
 - [ ] **Step 4:** correrlas y verlas pasar.
@@ -264,6 +268,7 @@ Van en ese orden. Entre el 3 y el 4 no hay pantalla para registrar gimnasios: po
   - `laPlataformaNoSaleEnLaLista`.
   - `suspendido_nadieEntraYLasSesionesAbiertasCaen`: tras el `PATCH`, el login del admin responde 404 y su token anterior 401 `GIMNASIO_NO_DISPONIBLE`; el otro gimnasio sigue en 200. Al reactivar, el login vuelve a 200 y el token anterior sigue en 401.
   - `noSePuedeSuspenderLaPlataforma`: 404.
+  - `noSePuedeSuspenderElGimnasioDeLaPropiaSesion`: 409. Hasta el PR 3 el superadmin todavía vive en Spartan Gym y se quedaría fuera.
   - Con token de ADMIN, RECEPCIONISTA, ENTRENADOR y SOCIO: 403. Sin sesión: 401.
 - [ ] **Step 2:** correrlas y verlas fallar.
 - [ ] **Step 3: implementar.** `SecurityConfig`: `.requestMatchers("/api/plataforma/**").hasRole("SUPERADMIN")` antes de `anyRequest()`. Las horas guardadas se convierten con `ZoneId.systemDefault()`, como en `SocioCambio`. El log de una suspensión dice quién, qué gimnasio y el estado nuevo.
@@ -283,6 +288,8 @@ Van en ese orden. Entre el 3 y el 4 no hay pantalla para registrar gimnasios: po
 - [ ] **Step 1: pruebas que fallan:**
   - `elEnlaceSirveUnaVez`: con el token del enlace, `POST /api/auth/reset-password` responde 200, el admin entra con su contraseña nueva y sin que se le exija cambiarla. La segunda vez: error de negocio.
   - `generarOtroAnulaElAnterior`.
+  - `olvideMiContrasenaNoAnulaElEnlaceDeAcceso`: `POST /api/auth/forgot-password` es público y hoy invalida los enlaces pendientes. Sin correo en producción, cualquiera que sepa la dirección del dueño podría dejarlo sin el enlace de WhatsApp.
+  - `suspenderAnulaLosEnlacesPendientes`: al reactivar hay que generar otro, y el panel lo dice.
   - `generarloCierraLasSesionesDelAdmin`: su token anterior pasa a 401; el de otro administrador del mismo gimnasio sigue en 200.
   - `quedaRegistradoQuienLoGenero`: una fila en `enlaces_acceso_generados` por enlace, también en el alta, con autor, destinatario, gimnasio y fechas. Ninguna columna contiene el token ni su hash.
   - `vencido_noSirve`: se adelanta `fecha_expiracion` por SQL.
@@ -292,7 +299,7 @@ Van en ese orden. Entre el 3 y el 4 no hay pantalla para registrar gimnasios: po
   - `sinHttpsFueraDeLocal_error`: con `reset-password-url` en http, 409 que nombra `APP_WEB_RESET_PASSWORD_URL`. Misma regla que ya usa `NotificacionService` para el correo.
   - `registrarDevuelveEnlaceYNoPidePassword`: 201, el admin no puede entrar hasta usar el enlace y después sí.
 - [ ] **Step 2:** correrlas y verlas fallar.
-- [ ] **Step 3: implementar.** `enlaces_acceso_generados (id, gimnasio_id, administrador_id, administrador_correo, generado_por, generado_por_correo, generado_en, vence_en)`; las dos cuentas con `ON DELETE SET NULL`, y los correos como texto para que el registro sobreviva. Sacar de `crearYEnviarToken` la parte que crea el token, para que la compartan el correo y `emitirEnlaceAcceso`. En el alta, la cuenta nace con el hash de 32 bytes aleatorios que nadie conoce y `debeCambiarPassword = false`; se deja de llamar a `AvisoCredenciales`. `/api/gimnasios` conserva hasta el PR 3 el `password` opcional para que la web actual siga funcionando.
+- [ ] **Step 3: implementar.** `enlaces_acceso_generados (id, gimnasio_id, administrador_id, administrador_correo, generado_por, generado_por_correo, generado_en, vence_en)`; las dos cuentas con `ON DELETE SET NULL`, y los correos como texto para que el registro sobreviva. `password_reset_tokens` gana `de_acceso BOOLEAN NOT NULL DEFAULT FALSE` (en VA) para que la solicitud pública no toque los enlaces de acceso. `auth_version` se sube **antes** de copiarla al token; al revés, el enlace nacería muerto. Sacar de `crearYEnviarToken` la parte que crea el token, para que la compartan el correo y `emitirEnlaceAcceso`. En el alta, la cuenta nace con el hash de 32 bytes aleatorios que nadie conoce y `debeCambiarPassword = false`; se deja de llamar a `AvisoCredenciales`. `/api/gimnasios` conserva hasta el PR 3 el `password` opcional para que la web actual siga funcionando.
 - [ ] **Step 4:** correrlas y verlas pasar; suite completa.
 - [ ] **Step 5:** commit, push y PR.
 
@@ -318,8 +325,9 @@ Van en ese orden. Entre el 3 y el 4 no hay pantalla para registrar gimnasios: po
   - `dosArranquesALaVez_creanUnaSola`.
   - `nadaSensibleEnElLog`: con `OutputCaptureExtension`, en todos los casos anteriores la salida no contiene el correo de la variable, el de la cuenta actual ni el hash.
   - `UsuarioRolTest`: SUPERADMIN en la plataforma → `ROLE_SUPERADMIN`; SUPERADMIN en un gimnasio → `ROLE_ADMIN`; los demás, sin cambios.
+  - `otroAdminNoPuedeTocarLaCuentaSuperadmin` mientras no exista la de plataforma: 403 al cambiar su contraseña, pedirle un enlace, cambiarle el rol o la sucursal, desactivarla y desbloquearla.
 - [ ] **Step 2:** correrlas y verlas fallar.
-- [ ] **Step 3: implementar** según la tabla de la sección 5.
+- [ ] **Step 3: implementar** según la tabla de la sección 5. La inserción va con `JdbcTemplate`: si fuera con Hibernate, su propio log escribiría el error de PostgreSQL con el correo.
 - [ ] **Step 4:** correrlas y verlas pasar.
 - [ ] **Step 5:** commit.
 
@@ -426,7 +434,7 @@ GROUP BY g.slug;
 **Si algo sale mal**
 
 - Falla solo la plataforma: el gimnasio sigue operando. Se corrige con calma.
-- Hay que volver atrás el PR 3: se revierte el código. La cuenta sigue siendo ADMIN y Spartan Gym funciona. Las migraciones no se deshacen ni estorban.
+- Hay que volver atrás el PR 3: se revierte el código. La cuenta sigue siendo ADMIN y Spartan Gym funciona. Las migraciones no se deshacen ni estorban. Pero el código anterior devuelve el acceso raíz a cualquier SUPERADMIN: antes de revertir hay que desactivar la cuenta de plataforma en Neon.
 - El log dice que la cuenta de plataforma no se creó: el aviso explica el motivo. Se corrige la variable y se reinicia el servicio. Mientras tanto, la cuenta actual sigue administrando Spartan Gym.
 
 **Para un gimnasio que ya existe y cuyo dueño perdió la contraseña:** `/plataforma` → el gimnasio → Restaurar acceso → elegir al administrador → copiar el enlace → enviarlo por WhatsApp. La vista previa de WhatsApp no gasta el enlace: solo se consume al guardar la contraseña nueva.
