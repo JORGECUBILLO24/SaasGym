@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Inicio from './Inicio';
 
@@ -17,9 +17,10 @@ vi.mock('../../../utils/configuracionApp', () => ({
 }));
 let resumenReporte;
 let inicioRecepcion;
+let inicioMes;
 
 vi.mock('../../../services/api', () => ({
-  reportesApi: { resumen: () => resumenReporte() },
+  reportesApi: { resumen: () => resumenReporte(), inicio: () => inicioMes() },
   personalApi: { listar: () => Promise.resolve([{ activo: true }, { activo: false }]) },
   inventarioApi: {
     listar: () => Promise.resolve([
@@ -42,6 +43,20 @@ describe('inicio del administrador', () => {
       membresiasActivas: 25,
       proximosVencimientos: [{ id: 'm1', socio: 'Ana López', tipoMembresia: 'Mensual', fechaVencimiento: enDias(3) }],
     });
+    inicioMes = () => Promise.resolve({
+      ingresosMes: 640,
+      gastosMes: 160,
+      margenMes: 75,
+      ingresosTramoAnterior: 533.33,
+      inicioTramoAnterior: '2026-11-01',
+      finTramoAnterior: '2026-11-21',
+      variacionIngresos: 20,
+      sociosConVencimiento: 4,
+      sociosRenovados: 2,
+      tasaRenovacion: 50,
+      transferenciasPorValidar: 3,
+      pedidosPorRetirar: 0,
+    });
   });
 
   it('muestra lo que requiere atención en vez de repetir el menú', async () => {
@@ -58,7 +73,6 @@ describe('inicio del administrador', () => {
     expect(within(stock).queryByText('Proteína en polvo')).not.toBeInTheDocument();
     expect(within(stock).getAllByText('Sucursal Centro')).toHaveLength(2);
 
-    expect(screen.queryByText('Rendimiento')).not.toBeInTheDocument();
     expect(screen.queryByText('Turnos')).not.toBeInTheDocument();
     expect(screen.queryByText('Gestion de usuarios')).not.toBeInTheDocument();
   });
@@ -106,10 +120,7 @@ describe('inicio del administrador', () => {
     expect(within(tarjeta).queryByText('0')).not.toBeInTheDocument();
     expect(within(tarjeta).getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
 
-    // Ingresos también depende del reporte; "Por vencer" y su lista, de recepción.
-    const ingresos = screen.getByText('Ingresos mes').closest('article');
-    expect(within(ingresos).getByText('No se pudo cargar')).toBeInTheDocument();
-    expect(within(ingresos).queryByText('C$ 0')).not.toBeInTheDocument();
+    // "Por vencer" y su lista dependen de recepción.
     const vencimientos = screen.getByRole('region', { name: 'Membresías por vencer' });
     expect(within(vencimientos).getByText('No se pudo cargar')).toBeInTheDocument();
     expect(within(vencimientos).queryByText('Ninguna membresía vence en los próximos 15 días.')).not.toBeInTheDocument();
@@ -128,6 +139,100 @@ describe('inicio del administrador', () => {
 
     expect(await within(tarjeta).findByText('25')).toBeInTheDocument();
     expect(within(tarjeta).queryByText('No se pudo cargar')).not.toBeInTheDocument();
+  });
+
+  it('Ingresos mes muestra solo el mes en curso y su margen, no el total histórico', async () => {
+    render(<MemoryRouter><Inicio /></MemoryRouter>);
+
+    const ingresos = (await screen.findByText('Ingresos mes')).closest('article');
+    expect(await within(ingresos).findByText('C$ 640')).toBeInTheDocument();
+    expect(within(ingresos).getByText('75% margen del mes')).toBeInTheDocument();
+    expect(within(ingresos).queryByText('C$ 1000')).not.toBeInTheDocument();
+  });
+
+  it('Rendimiento compara contra el mismo tramo del mes anterior y muestra la renovación', async () => {
+    render(<MemoryRouter><Inicio /></MemoryRouter>);
+
+    const rendimiento = await screen.findByRole('region', { name: 'Rendimiento' });
+    expect(await within(rendimiento).findByLabelText('Ingresos suben 20 %')).toHaveTextContent('+20%');
+    expect(within(rendimiento).getByText(/vs 1–21 nov/)).toBeInTheDocument();
+    expect(within(rendimiento).getByText('Renovación 30 días: 50% (2 de 4)')).toBeInTheDocument();
+  });
+
+  it('Rendimiento marca la baja con flecha hacia abajo', async () => {
+    inicioMes = () => Promise.resolve({ ingresosMes: 90, variacionIngresos: -8.5, inicioTramoAnterior: '2026-11-01', finTramoAnterior: '2026-11-21', tasaRenovacion: null });
+    render(<MemoryRouter><Inicio /></MemoryRouter>);
+
+    const rendimiento = await screen.findByRole('region', { name: 'Rendimiento' });
+    expect(await within(rendimiento).findByLabelText('Ingresos bajan 8.5 %')).toHaveTextContent('−8.5%');
+    expect(within(rendimiento).getByText('Renovación 30 días: nadie venció')).toBeInTheDocument();
+  });
+
+  it('sin ingresos el mes anterior dice "Sin datos del mes anterior" en vez de un porcentaje', async () => {
+    inicioMes = () => Promise.resolve({ ingresosMes: 90, ingresosTramoAnterior: 0, variacionIngresos: null, tasaRenovacion: 100, sociosRenovados: 1, sociosConVencimiento: 1 });
+    render(<MemoryRouter><Inicio /></MemoryRouter>);
+
+    const rendimiento = await screen.findByRole('region', { name: 'Rendimiento' });
+    expect(await within(rendimiento).findByText('Sin datos del mes anterior')).toBeInTheDocument();
+    expect(within(rendimiento).queryByText(/%$/)).not.toBeInTheDocument();
+  });
+
+  it('Pendientes muestra cuántos hay, "Todo al día" en cero, y lleva a su pantalla', async () => {
+    render(
+      <MemoryRouter initialEntries={['/admin']}>
+        <Routes>
+          <Route path="/admin" element={<Inicio />} />
+          <Route path="/admin/finanzas" element={<p>Pantalla de finanzas</p>} />
+          <Route path="/admin/ventas" element={<p>Pantalla de ventas</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const pendientes = await screen.findByRole('region', { name: 'Pendientes' });
+    const transferencias = await within(pendientes).findByRole('button', { name: /Transferencias por validar/ });
+    expect(transferencias).toHaveTextContent('3');
+    const pedidos = within(pendientes).getByRole('button', { name: /Pedidos de la app por retirar/ });
+    expect(pedidos).toHaveTextContent('Todo al día');
+
+    await userEvent.click(transferencias);
+    expect(await screen.findByText('Pantalla de finanzas')).toBeInTheDocument();
+  });
+
+  it('el botón de pedidos lleva a ventas', async () => {
+    render(
+      <MemoryRouter initialEntries={['/admin']}>
+        <Routes>
+          <Route path="/admin" element={<Inicio />} />
+          <Route path="/admin/ventas" element={<p>Pantalla de ventas</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const pendientes = await screen.findByRole('region', { name: 'Pendientes' });
+    await userEvent.click(await within(pendientes).findByRole('button', { name: /Pedidos de la app por retirar/ }));
+    expect(await screen.findByText('Pantalla de ventas')).toBeInTheDocument();
+  });
+
+  it('si falla el inicio del mes, Ingresos, Rendimiento y Pendientes dicen "No se pudo cargar" y no un 0', async () => {
+    inicioMes = () => Promise.reject(new Error('sin conexión'));
+    render(<MemoryRouter><Inicio /></MemoryRouter>);
+
+    const ingresos = (await screen.findByText('Ingresos mes')).closest('article');
+    expect(await within(ingresos).findByText('No se pudo cargar')).toBeInTheDocument();
+    expect(within(ingresos).queryByText('C$ 0')).not.toBeInTheDocument();
+    expect(within(ingresos).getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+
+    const rendimiento = screen.getByRole('region', { name: 'Rendimiento' });
+    expect(within(rendimiento).getByText('No se pudo cargar')).toBeInTheDocument();
+    expect(within(rendimiento).queryByText('Sin datos del mes anterior')).not.toBeInTheDocument();
+
+    const pendientes = screen.getByRole('region', { name: 'Pendientes' });
+    expect(within(pendientes).getByText('No se pudo cargar')).toBeInTheDocument();
+    expect(within(pendientes).queryByText('Todo al día')).not.toBeInTheDocument();
+
+    // Lo que no depende de esa petición se sigue viendo.
+    const socios = await tarjetaSocios();
+    expect(within(socios).getByText('25')).toBeInTheDocument();
   });
 
   it('con todo en orden no aparece ningún "No se pudo cargar"', async () => {
