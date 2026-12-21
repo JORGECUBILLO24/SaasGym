@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppC
 @EnabledIfEnvironmentVariable(named = "SAASGYM_IT_DB_URL", matches = ".+")
 class UltimoAdministradorIntegracionTest extends IntegracionPostgresBase {
 
-    private record Cuenta(UUID id, String correo, String token) {}
+    private record CuentaAdmin(UUID id, String correo, String token) {}
 
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private JwtService jwtService;
@@ -42,7 +42,7 @@ class UltimoAdministradorIntegracionTest extends IntegracionPostgresBase {
 
     private MockMvc mockMvc;
     private UUID gimnasio;
-    private Cuenta admin;
+    private CuentaAdmin admin;
 
     @BeforeEach
     void gimnasioConUnSoloAdmin() {
@@ -72,8 +72,8 @@ class UltimoAdministradorIntegracionTest extends IntegracionPostgresBase {
 
     @Test
     void siHayOtroAdminActivoSePuedeDegradarYDesactivar() throws Exception {
-        Cuenta segundo = cuenta(gimnasio, "ROLE_ADMIN", true);
-        Cuenta tercero = cuenta(gimnasio, "ROLE_ADMIN", true);
+        CuentaAdmin segundo = cuenta(gimnasio, "ROLE_ADMIN", true);
+        CuentaAdmin tercero = cuenta(gimnasio, "ROLE_ADMIN", true);
 
         assertThat(cambiarRol(admin, segundo, "RECEPCIONISTA")).isEqualTo(200);
         assertThat(desactivar(admin, tercero)).isEqualTo(200);
@@ -94,7 +94,7 @@ class UltimoAdministradorIntegracionTest extends IntegracionPostgresBase {
 
     @Test
     void quitarARecepcionNoDependeDeCuantosAdminsHay() throws Exception {
-        Cuenta recepcion = cuenta(gimnasio, "ROLE_RECEPCIONISTA", true);
+        CuentaAdmin recepcion = cuenta(gimnasio, "ROLE_RECEPCIONISTA", true);
 
         assertThat(desactivar(admin, recepcion)).isEqualTo(200);
     }
@@ -105,8 +105,8 @@ class UltimoAdministradorIntegracionTest extends IntegracionPostgresBase {
         try {
             for (int ronda = 0; ronda < 5; ronda++) {
                 UUID otro = nuevoGimnasio();
-                Cuenta a = cuenta(otro, "ROLE_ADMIN", true);
-                Cuenta b = cuenta(otro, "ROLE_ADMIN", true);
+                CuentaAdmin a = cuenta(otro, "ROLE_ADMIN", true);
+                CuentaAdmin b = cuenta(otro, "ROLE_ADMIN", true);
                 CountDownLatch salida = new CountDownLatch(1);
                 Future<Integer> aQuitaB = hilos.submit(() -> { salida.await(); return desactivar(a, b); });
                 Future<Integer> bQuitaA = hilos.submit(() -> { salida.await(); return desactivar(b, a); });
@@ -139,12 +139,12 @@ class UltimoAdministradorIntegracionTest extends IntegracionPostgresBase {
                 "SELECT COUNT(*) FROM usuarios WHERE email = ?", Integer.class, "super-" + correo)).isZero();
     }
 
-    private int desactivar(Cuenta actor, Cuenta objetivo) throws Exception {
+    private int desactivar(CuentaAdmin actor, CuentaAdmin objetivo) throws Exception {
         return mockMvc.perform(delete("/api/personal/{id}", objetivo.id()).header("Authorization", actor.token()))
                 .andReturn().getResponse().getStatus();
     }
 
-    private int cambiarRol(Cuenta actor, Cuenta objetivo, String rol) throws Exception {
+    private int cambiarRol(CuentaAdmin actor, CuentaAdmin objetivo, String rol) throws Exception {
         return mockMvc.perform(patch("/api/personal/{id}/rol", objetivo.id()).header("Authorization", actor.token())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"rol\":\"" + rol + "\"}"))
                 .andReturn().getResponse().getStatus();
@@ -158,12 +158,12 @@ class UltimoAdministradorIntegracionTest extends IntegracionPostgresBase {
                 .andReturn().getResponse().getStatus();
     }
 
-    private boolean activo(Cuenta cuenta) {
+    private boolean activo(CuentaAdmin cuenta) {
         return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
                 "SELECT activo FROM usuarios WHERE id = ?", Boolean.class, cuenta.id()));
     }
 
-    private String rol(Cuenta cuenta) {
+    private String rol(CuentaAdmin cuenta) {
         return jdbcTemplate.queryForObject(
                 "SELECT r.nombre FROM usuarios u JOIN roles r ON r.id = u.rol_id WHERE u.id = ?", String.class, cuenta.id());
     }
@@ -175,7 +175,7 @@ class UltimoAdministradorIntegracionTest extends IntegracionPostgresBase {
         return id;
     }
 
-    private Cuenta cuenta(UUID gimnasioId, String rolNombre, boolean activa) {
+    private CuentaAdmin cuenta(UUID gimnasioId, String rolNombre, boolean activa) {
         UUID id = UUID.randomUUID();
         String correo = "personal-" + id + "@integracion.test";
         int rolId = jdbcTemplate.queryForObject("SELECT id FROM roles WHERE nombre = ?", Integer.class, rolNombre);
@@ -193,6 +193,6 @@ class UltimoAdministradorIntegracionTest extends IntegracionPostgresBase {
         usuario.setEmail(correo);
         usuario.setPasswordHash("hash");
         usuario.setRol(rol);
-        return new Cuenta(id, correo, "Bearer " + jwtService.generateToken(new UserDetailsImpl(usuario)));
+        return new CuentaAdmin(id, correo, "Bearer " + jwtService.generateToken(new UserDetailsImpl(usuario)));
     }
 }
