@@ -41,6 +41,18 @@ public class AuthService {
     private final PersonalRepository personalRepository;
     private final VerificacionCorreoService verificacionCorreo;
 
+    /**
+     * APP_VERIFICAR_CORREO: con false las cuentas que la gente crea por su cuenta nacen
+     * verificadas, sin código ni envío. Es para cuando todavía no hay proveedor de correo.
+     */
+    @org.springframework.beans.factory.annotation.Value("${app.auth.verificar-correo:true}")
+    private boolean exigirVerificacionDeCorreo = true;
+
+    /** Solo para pruebas: enciende o apaga la verificación sin levantar Spring. */
+    void exigirVerificacionDeCorreo(boolean exigir) {
+        this.exigirVerificacionDeCorreo = exigir;
+    }
+
     /** Registro hecho por el personal (recepción o administración): la cuenta queda lista. */
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -50,6 +62,8 @@ public class AuthService {
     /**
      * @param autoRegistro la persona crea su propia cuenta: el correo queda sin verificar, se le
      *                     envía un código de 6 dígitos y no recibe sesión hasta confirmarlo.
+     *                     Con APP_VERIFICAR_CORREO=false la cuenta nace verificada y no se envía
+     *                     ningún correo (ni el código ni la bienvenida); entra desde el login.
      */
     @Transactional
     public AuthResponse register(RegisterRequest request, boolean autoRegistro) {
@@ -73,7 +87,8 @@ public class AuthService {
         usuario.setPasswordHash(passwordEncoder.encode(password));
         usuario.setRol(rolSocio);
         usuario.setActivo(true);
-        usuario.setCorreoVerificado(!autoRegistro);
+        boolean pideCodigo = autoRegistro && exigirVerificacionDeCorreo;
+        usuario.setCorreoVerificado(!pideCodigo);
         // Hibernate asigna @TenantId recién en el INSERT; sin esto el JWT y el correo de
         // bienvenida veían el usuario sin gimnasio.
         usuario.setGimnasioId(TenantContext.requireTenantId());
@@ -96,14 +111,16 @@ public class AuthService {
         socioRepository.save(socio);
 
         if (autoRegistro) {
-            // Sin sesión todavía: primero confirma su correo con el código. La bienvenida
-            // se envía al verificar.
-            verificacionCorreo.enviarCodigo(usuario);
+            // Sin sesión todavía. Con la verificación activa primero confirma su correo con el
+            // código (la bienvenida se envía al verificar); apagada, la cuenta ya quedó lista.
+            if (pideCodigo) {
+                verificacionCorreo.enviarCodigo(usuario);
+            }
             return AuthResponse.builder()
                     .id(usuario.getId().toString())
                     .email(usuario.getEmail())
                     .rol(rolSocio.getNombre())
-                    .verificacionPendiente(true)
+                    .verificacionPendiente(pideCodigo)
                     .build();
         }
 
