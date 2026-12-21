@@ -28,6 +28,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import ni.edu.uam.GimnasioAPI.models.VentaProductoReserva;
 import ni.edu.uam.GimnasioAPI.security.AlcanceSucursal;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -629,7 +630,7 @@ public class VentaProductoService {
     }
 
     private String generarNumeroFactura() {
-        String fecha = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ROOT).format(LocalDateTime.now());
+        String fecha = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ROOT).format(FechaNegocio.ahora());
         return "FAC-" + fecha + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);
     }
 

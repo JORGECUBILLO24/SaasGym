@@ -3,6 +3,7 @@ package ni.edu.uam.GimnasioAPI.util;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 
 /**
@@ -29,8 +30,22 @@ public final class FechaNegocio {
         return LocalDate.now(reloj);
     }
 
+    /** La fecha y la hora de pared ahora mismo en el gimnasio (para textos, no para guardar). */
+    public static LocalDateTime ahora() {
+        return LocalDateTime.now(reloj);
+    }
+
     public static ZoneId zona() {
         return reloj.getZone();
+    }
+
+    /**
+     * Zona en la que el servidor guarda las horas (LocalDateTime.now() sin zona). En Render es UTC.
+     * Sirve para convertirlas a la zona del gimnasio; el nombre es el que entiende PostgreSQL.
+     */
+    public static String zonaDelServidor() {
+        String id = ZoneId.systemDefault().getId();
+        return "Z".equals(id) ? "UTC" : id;
     }
 
     /** Solo para pruebas: fija el reloj. */
