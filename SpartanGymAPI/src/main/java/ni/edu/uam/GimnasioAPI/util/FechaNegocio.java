@@ -2,6 +2,7 @@ package ni.edu.uam.GimnasioAPI.util;
 
 import java.time.Clock;
 import java.time.DateTimeException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -33,6 +34,11 @@ public final class FechaNegocio {
     /** La fecha y la hora de pared ahora mismo en el gimnasio (para textos, no para guardar). */
     public static LocalDateTime ahora() {
         return LocalDateTime.now(reloj);
+    }
+
+    /** El instante actual con el mismo reloj, para comparar con las horas que mandan los celulares. */
+    public static Instant instante() {
+        return reloj.instant();
     }
 
     public static ZoneId zona() {
