@@ -57,8 +57,18 @@ const Inicio = () => {
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
   const [resumenAdmin, setResumenAdmin] = useState(estadoInicialAdmin);
+  // Qué peticiones fallaron: una tarjeta cuyo dato no llegó dice "No se pudo cargar" y deja
+  // reintentar; nunca muestra un 0 que parezca un dato real.
+  const [fallos, setFallos] = useState({});
+  const [cargando, setCargando] = useState(true);
+  const [intento, setIntento] = useState(0);
+  const reintentar = () => {
+    setCargando(true);
+    setIntento((n) => n + 1);
+  };
 
   useEffect(() => {
+    let vigente = true;
     Promise.allSettled([
       reportesApi.resumen(),
       personalApi.listar(),
@@ -67,6 +77,7 @@ const Inicio = () => {
       membresiasApi.tipos(),
       sucursalesApi.listar(),
     ]).then(([reporte, personal, inventario, recepcion, tipos, sucursales]) => {
+      if (!vigente) return;
       const reporteDatos = reporte.status === 'fulfilled' ? reporte.value : {};
       const personalDatos = personal.status === 'fulfilled' ? personal.value : [];
       const inventarioDatos = inventario.status === 'fulfilled' ? inventario.value : [];
@@ -89,36 +100,52 @@ const Inicio = () => {
         stockBajo: productosEnAlerta(inventarioDatos),
         nombresSucursal: Object.fromEntries(sucursalesDatos.map((sucursal) => [sucursal.id, sucursal.nombre])),
       });
+      setFallos({
+        reporte: reporte.status !== 'fulfilled',
+        // Los socios activos también salen del inicio de recepción: solo falla si fallaron los dos.
+        sociosActivos: reporte.status !== 'fulfilled' && recepcion.status !== 'fulfilled',
+        personal: personal.status !== 'fulfilled',
+        inventario: inventario.status !== 'fulfilled',
+        recepcion: recepcion.status !== 'fulfilled',
+        tipos: tipos.status !== 'fulfilled',
+        sucursales: sucursales.status !== 'fulfilled',
+      });
+      setCargando(false);
     });
-  }, []);
+    return () => {
+      vigente = false;
+    };
+  }, [intento]);
 
   const totalVencimientos = resumenAdmin.vencimientos.length;
   const indicadoresDinamicos = [
     {
       titulo: 'Socios activos',
       valor: resumenAdmin.sociosActivos,
+      falla: fallos.sociosActivos,
       detalle: resumenAdmin.sociosRegistrados > 0
         ? `De ${resumenAdmin.sociosRegistrados} registrados`
         : 'Con membresía vigente',
       icono: Users,
       color: 'text-blue-500',
     },
-    { titulo: 'Ingresos mes', valorMonto: resumenAdmin.ingresosMes, detalle: `${resumenAdmin.margenNeto}% margen`, icono: DollarSign, color: 'text-green-500' },
+    { titulo: 'Ingresos mes', valorMonto: resumenAdmin.ingresosMes, falla: fallos.reporte, detalle: `${resumenAdmin.margenNeto}% margen`, icono: DollarSign, color: 'text-green-500' },
     {
       titulo: 'Por vencer',
       valor: totalVencimientos >= MAXIMO_VENCIMIENTOS ? `${totalVencimientos}+` : totalVencimientos,
+      falla: fallos.recepcion,
       detalle: 'Próximos 15 días',
       icono: Calendar,
       color: 'text-red-500',
     },
-    { titulo: 'Personal', valor: resumenAdmin.personalActivo, detalle: 'Cuentas activas', icono: UserCheck, color: 'text-orange-500' },
+    { titulo: 'Personal', valor: resumenAdmin.personalActivo, falla: fallos.personal, detalle: 'Cuentas activas', icono: UserCheck, color: 'text-orange-500' },
   ];
 
   // Datos que no repiten las tarjetas de abajo.
   const pulsoDinamico = [
-    { etiqueta: 'Stock bajo', valor: String(resumenAdmin.stockBajo.length), icono: Package },
-    { etiqueta: 'Sucursales', valor: String(resumenAdmin.sucursales), icono: Building2 },
-    { etiqueta: 'Planes', valor: String(resumenAdmin.tiposMembresia), icono: CreditCard },
+    { etiqueta: 'Stock bajo', valor: String(resumenAdmin.stockBajo.length), falla: fallos.inventario, icono: Package },
+    { etiqueta: 'Sucursales', valor: String(resumenAdmin.sucursales), falla: fallos.sucursales, icono: Building2 },
+    { etiqueta: 'Planes', valor: String(resumenAdmin.tiposMembresia), falla: fallos.tipos, icono: CreditCard },
   ];
 
   return (
@@ -141,7 +168,7 @@ const Inicio = () => {
 
           <div className="workspace-grid--cards">
             {pulsoDinamico.map((pulso) => (
-              <PulsoOperativo key={pulso.etiqueta} {...pulso} />
+              <PulsoOperativo key={pulso.etiqueta} {...pulso} cargando={cargando} onReintentar={reintentar} />
             ))}
           </div>
         </div>
@@ -152,6 +179,8 @@ const Inicio = () => {
           <TarjetaIndicador
             key={indicador.titulo}
             {...indicador}
+            cargando={cargando}
+            onReintentar={reintentar}
             valor={indicador.valorMonto != null ? formatearMonto(indicador.valorMonto) : indicador.valor}
           />
         ))}
@@ -162,6 +191,9 @@ const Inicio = () => {
           titulo="Membresías por vencer"
           icono={Calendar}
           vacio="Ninguna membresía vence en los próximos 15 días."
+          falla={fallos.recepcion}
+          cargando={cargando}
+          onReintentar={reintentar}
           accion="Ir a membresías"
           onAccion={() => navegar('/admin/membresias')}
           elementos={resumenAdmin.vencimientos.map((vencimiento) => ({
@@ -175,6 +207,9 @@ const Inicio = () => {
           titulo="Productos por reponer"
           icono={Package}
           vacio="No hay productos con stock bajo."
+          falla={fallos.inventario}
+          cargando={cargando}
+          onReintentar={reintentar}
           accion="Ir a inventario"
           onAccion={() => navegar('/admin/inventario')}
           elementos={resumenAdmin.stockBajo.slice(0, MAXIMO_STOCK_BAJO).map((producto) => ({
@@ -197,20 +232,50 @@ const Inicio = () => {
   );
 };
 
-const PulsoOperativo = ({ etiqueta, valor, icono: Icono }) => (
+const BotonReintentar = ({ onClick, className = '' }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`rounded-md border border-white/15 bg-white/[0.05] px-2 py-0.5 text-[10px] font-black uppercase text-white transition-colors hover:border-red-600 hover:bg-red-600 ${className}`}
+  >
+    Reintentar
+  </button>
+);
+
+const PulsoOperativo = ({ etiqueta, valor, falla, cargando, onReintentar, icono: Icono }) => (
   <article className="pulso-operativo rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-center backdrop-blur-sm">
     <Icono className="mx-auto text-red-500" size={18} />
-    <p className="mt-2 text-lg font-black text-white">{valor}</p>
+    {cargando ? (
+      <p className="mt-2 text-lg font-black text-gray-600" aria-label="Cargando">…</p>
+    ) : falla ? (
+      <div role="alert" className="mt-2">
+        <p className="text-[10px] font-bold leading-3 text-orange-400">No se pudo cargar</p>
+        <BotonReintentar onClick={onReintentar} className="mt-1" />
+      </div>
+    ) : (
+      <p className="mt-2 text-lg font-black text-white">{valor}</p>
+    )}
     <p className="mt-0.5 truncate text-[9px] font-black uppercase tracking-widest text-gray-500">{etiqueta}</p>
   </article>
 );
 
-const TarjetaIndicador = ({ titulo, valor, detalle, icono: Icono, color }) => (
+const TarjetaIndicador = ({ titulo, valor, detalle, falla, cargando, onReintentar, icono: Icono, color }) => (
   <article className="tarjeta-indicador flex items-center justify-between rounded-xl border border-white/5 bg-[#090909] p-3 shadow-xl transition-all duration-300 hover:-translate-y-0.5 hover:border-white/10 sm:p-4">
     <div className="min-w-0 overflow-hidden">
       <p className="mb-1 truncate text-[9px] font-bold uppercase tracking-wider text-gray-500 sm:text-[10px]">{titulo}</p>
-      <h2 className="text-xl font-black leading-none sm:text-2xl">{valor}</h2>
-      <p className="mt-2 truncate text-[10px] font-bold text-gray-500">{detalle}</p>
+      {cargando ? (
+        <h2 className="text-xl font-black leading-none text-gray-600 sm:text-2xl" aria-label="Cargando">…</h2>
+      ) : falla ? (
+        <div role="alert">
+          <h2 className="text-sm font-black leading-tight text-orange-400">No se pudo cargar</h2>
+          <BotonReintentar onClick={onReintentar} className="mt-2" />
+        </div>
+      ) : (
+        <>
+          <h2 className="text-xl font-black leading-none sm:text-2xl">{valor}</h2>
+          <p className="mt-2 truncate text-[10px] font-bold text-gray-500">{detalle}</p>
+        </>
+      )}
     </div>
     <div className={`ml-2 shrink-0 rounded-lg bg-white/5 p-2 ${color}`}>
       <Icono size={18} className="sm:h-5 sm:w-5" />
@@ -218,7 +283,7 @@ const TarjetaIndicador = ({ titulo, valor, detalle, icono: Icono, color }) => (
   </article>
 );
 
-const ListaAtencion = ({ titulo, icono: Icono, elementos, vacio, accion, onAccion, extra }) => (
+const ListaAtencion = ({ titulo, icono: Icono, elementos, vacio, accion, onAccion, extra, falla, cargando, onReintentar }) => (
   <section className="rounded-2xl border border-white/10 bg-[#090909] p-4 shadow-xl sm:p-5" aria-label={titulo}>
     <div className="mb-3 flex items-center justify-between gap-3">
       <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-white">
@@ -233,7 +298,14 @@ const ListaAtencion = ({ titulo, icono: Icono, elementos, vacio, accion, onAccio
         {accion} <ChevronRight size={12} />
       </button>
     </div>
-    {elementos.length === 0 ? (
+    {cargando ? (
+      <p className="py-6 text-center text-sm text-gray-600">Cargando…</p>
+    ) : falla ? (
+      <div role="alert" className="py-6 text-center">
+        <p className="text-sm font-bold text-orange-400">No se pudo cargar</p>
+        <BotonReintentar onClick={onReintentar} className="mt-2" />
+      </div>
+    ) : elementos.length === 0 ? (
       <p className="py-6 text-center text-sm text-gray-500">{vacio}</p>
     ) : (
       <ul className="divide-y divide-white/5">
