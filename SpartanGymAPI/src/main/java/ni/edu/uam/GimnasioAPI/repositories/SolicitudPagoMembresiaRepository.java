@@ -23,6 +23,11 @@ public interface SolicitudPagoMembresiaRepository extends JpaRepository<Solicitu
 
     boolean existsBySocio_UsuarioIdAndEstado(UUID socioId, String estado);
 
+    // --- Inicio del administrador: transferencias que esperan validación ---
+    long countByEstado(String estado);
+
+    long countByEstadoAndSocio_Sucursal_Id(String estado, UUID sucursalId);
+
     /** Una misma referencia bancaria no puede usarse dos veces (salvo que la rechazaran). */
     @Query("select count(s) > 0 from SolicitudPagoMembresia s where s.cuentaBancaria.id = :cuentaId "
             + "and upper(s.referencia) = upper(:referencia) and s.estado <> 'Rechazada'")
