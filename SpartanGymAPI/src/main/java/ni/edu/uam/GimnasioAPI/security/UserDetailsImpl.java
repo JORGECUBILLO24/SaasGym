@@ -20,7 +20,7 @@ public class UserDetailsImpl implements UserDetails {
     @Override
     @Nonnull
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority(usuario.getRol().getNombre()));
+        return List.of(new SimpleGrantedAuthority(usuario.nombreRol()));
     }
 
     @Override

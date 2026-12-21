@@ -281,7 +281,7 @@ public class OperacionController {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("id", usuario.getId());
         data.put("email", usuario.getEmail());
-        data.put("rol", usuario.getRol().getNombre());
+        data.put("rol", usuario.nombreRol());
         data.put("activo", usuario.getActivo());
         data.put("fotoUrl", usuario.getFotoUrl());
         return data;
