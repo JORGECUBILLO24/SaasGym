@@ -1,9 +1,13 @@
 package ni.edu.uam.GimnasioAPI.integracion;
 
 import ni.edu.uam.GimnasioAPI.models.Gimnasio;
+import ni.edu.uam.GimnasioAPI.models.Usuario;
 import ni.edu.uam.GimnasioAPI.repositories.GimnasioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.MembresiaSocioRepository;
+import ni.edu.uam.GimnasioAPI.repositories.UsuarioRepository;
+import ni.edu.uam.GimnasioAPI.security.JwtService;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
+import ni.edu.uam.GimnasioAPI.security.UserDetailsImpl;
 import ni.edu.uam.GimnasioAPI.services.NotificacionService;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +53,8 @@ class PlataformaGimnasiosIntegracionTest extends IntegracionPostgresBase {
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private GimnasioRepository gimnasioRepository;
+    @Autowired private UsuarioRepository usuarioRepository;
+    @Autowired private JwtService jwtService;
     @Autowired private MembresiaSocioRepository membresiaSocioRepository;
     @Autowired private PlatformTransactionManager transacciones;
     @Autowired private WebApplicationContext contexto;
@@ -176,6 +182,38 @@ class PlataformaGimnasiosIntegracionTest extends IntegracionPostgresBase {
         });
 
         assertThat(jdbc.queryForObject("SELECT activo FROM gimnasios WHERE id = ?", Boolean.class, gimnasio)).isFalse();
+    }
+
+    @Test
+    void guardarOtroDatoDeLaCuentaALaVezNoDeshaceElCierreDeSesiones() {
+        UUID gimnasio = crearGimnasio();
+        UUID admin = crearCuenta(gimnasio, "ROLE_ADMIN").id();
+        TransactionTemplate enOtra = new TransactionTemplate(transacciones);
+        enOtra.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        TenantContext.setTenant(gimnasio);
+
+        new TransactionTemplate(transacciones).executeWithoutResult(estado -> {
+            Usuario leido = usuarioRepository.findById(admin).orElseThrow();
+            enOtra.executeWithoutResult(e -> jdbc.update("UPDATE usuarios SET auth_version = auth_version + 1 WHERE id = ?", admin));
+            leido.setFotoUrl("/imagenes/nueva.webp");
+            usuarioRepository.saveAndFlush(leido);
+        });
+
+        assertThat(jdbc.queryForObject("SELECT auth_version FROM usuarios WHERE id = ?", Integer.class, admin)).isEqualTo(1);
+    }
+
+    @Test
+    void quienEstabaEntrandoMientrasSeSuspendiaTampocoReviveAlReactivar() throws Exception {
+        UUID gimnasio = crearGimnasio();
+        Cuenta admin = crearCuenta(gimnasio, "ROLE_ADMIN");
+        cambiarEstado(plataforma, gimnasio, "false").andExpect(status().isOk());
+        // Un login que ya había pasado el filtro termina después de la suspensión y sale con la versión nueva.
+        TenantContext.setTenant(gimnasio);
+        String tardio = "Bearer " + jwtService.generateToken(new UserDetailsImpl(usuarioRepository.findById(admin.id()).orElseThrow()));
+
+        cambiarEstado(plataforma, gimnasio, "true").andExpect(status().isOk());
+
+        mvc.perform(get("/api/personal").header("Authorization", tardio)).andExpect(status().isUnauthorized());
     }
 
     @Test

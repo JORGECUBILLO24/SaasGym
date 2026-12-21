@@ -24,7 +24,7 @@ import java.util.UUID;
 
 /**
  * Lo que hace quien administra la plataforma. En el log va su id y no su correo: esa cuenta es la
- * llave de todos los gimnasios y su correo no se escribe en ningún lado.
+ * llave de todos los gimnasios. Su correo solo queda en el registro de enlaces generados.
  */
 @Slf4j
 @Service
@@ -58,9 +58,9 @@ public class PlataformaService {
         }
         gimnasio.setActivo(activo);
         gimnasioRepository.save(gimnasio);
-        if (!activo) {
-            plataformaRepository.cerrarSesiones(gimnasioId);
-        }
+        // También al reactivar: un login que ya había pasado el filtro cuando se suspendió termina
+        // después y sale con la versión nueva.
+        plataformaRepository.cerrarSesiones(gimnasioId);
         log.info("Gimnasio {} {} por la cuenta de plataforma {}", gimnasio.getSlug(),
                 activo ? "reactivado" : "suspendido", autor.getId());
         return activo;

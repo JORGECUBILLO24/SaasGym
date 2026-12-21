@@ -9,6 +9,9 @@ import org.hibernate.annotations.Fetch;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+// Guarda solo lo que cambió: así, cambiar la foto o el correo mientras otro cierra las sesiones de
+// esta cuenta no vuelve a escribir auth_version con el valor viejo.
+@org.hibernate.annotations.DynamicUpdate
 @Data
 @Entity
 @Table(name = "usuarios")
