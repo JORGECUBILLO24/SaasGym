@@ -21,6 +21,7 @@ import ni.edu.uam.GimnasioAPI.util.FotoPerfilValidator;
 import ni.edu.uam.GimnasioAPI.services.EjercicioCompletadoService;
 import ni.edu.uam.GimnasioAPI.services.RutinaResponseMapper;
 import ni.edu.uam.GimnasioAPI.security.AlcanceSucursal;
+import ni.edu.uam.GimnasioAPI.util.EstadoAccesoSocio;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 @RestController
@@ -98,7 +99,7 @@ public class OperacionController {
                 .filter(m -> visible(actor, m.getSocio())).toList();
         Map<String, Object> data = new LinkedHashMap<>();
         long activas = membresiaRepository.findAllByOrderByFechaVencimientoAsc().stream()
-                .filter(m -> "Activa".equals(m.getEstado()) && visible(actor, m.getSocio())).count();
+                .filter(m -> EstadoAccesoSocio.puedeEntrar(m) && visible(actor, m.getSocio())).count();
         data.put("sociosActivos", activas);
         data.put("membresiasActivas", activas);
         data.put("pagosRecientes", pagoRepository.findAllByOrderByFechaTransaccionDesc().stream()

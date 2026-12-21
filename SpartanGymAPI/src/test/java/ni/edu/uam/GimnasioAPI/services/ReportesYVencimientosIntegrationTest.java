@@ -110,7 +110,8 @@ class ReportesYVencimientosIntegrationTest extends IntegracionPostgresBase {
         ReporteResumenResponse resumen = reporteService.obtenerResumen(sucursalId.toString());
 
         assertThat(resumen.getTotalSocios()).isEqualTo(2);
-        assertThat(resumen.getMembresiasActivas()).isEqualTo(2);
+        // El socio vencido ayer sigue "Activa" hasta el proceso nocturno, pero la entrada ya no lo deja pasar: no cuenta.
+        assertThat(resumen.getMembresiasActivas()).isEqualTo(1);
         assertThat(resumen.getAsistenciasRegistradas()).isEqualTo(3);
         // 25 + 30 de pagos confirmados + 10 de ingreso operativo; el de 999 es de otra sucursal.
         assertThat(resumen.getIngresosTotales()).isEqualByComparingTo("65.00");

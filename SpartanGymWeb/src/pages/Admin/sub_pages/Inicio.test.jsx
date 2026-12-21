@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Inicio from './Inicio';
 
 const enDias = (dias) => {
@@ -14,8 +14,11 @@ vi.mock('../../../utils/configuracionApp', () => ({
   obtenerNombreGimnasio: () => 'Iron Norte',
   formatearMoneda: (valor) => `C$ ${valor}`,
 }));
+let resumenReporte;
+let inicioRecepcion;
+
 vi.mock('../../../services/api', () => ({
-  reportesApi: { resumen: () => Promise.resolve({ totalSocios: 40, ingresosTotales: 1000, margenNeto: 30 }) },
+  reportesApi: { resumen: () => resumenReporte() },
   personalApi: { listar: () => Promise.resolve([{ activo: true }, { activo: false }]) },
   inventarioApi: {
     listar: () => Promise.resolve([
@@ -25,15 +28,21 @@ vi.mock('../../../services/api', () => ({
     ]),
   },
   operacionApi: {
-    inicioRecepcion: () => Promise.resolve({
-      proximosVencimientos: [{ id: 'm1', socio: 'Ana López', tipoMembresia: 'Mensual', fechaVencimiento: enDias(3) }],
-    }),
+    inicioRecepcion: () => inicioRecepcion(),
   },
   membresiasApi: { tipos: () => Promise.resolve([{}, {}]) },
   sucursalesApi: { listar: () => Promise.resolve([{ id: 's1', nombre: 'Sucursal Centro' }]) },
 }));
 
 describe('inicio del administrador', () => {
+  beforeEach(() => {
+    resumenReporte = () => Promise.resolve({ totalSocios: 40, membresiasActivas: 25, ingresosTotales: 1000, margenNeto: 30 });
+    inicioRecepcion = () => Promise.resolve({
+      membresiasActivas: 25,
+      proximosVencimientos: [{ id: 'm1', socio: 'Ana López', tipoMembresia: 'Mensual', fechaVencimiento: enDias(3) }],
+    });
+  });
+
   it('muestra lo que requiere atención en vez de repetir el menú', async () => {
     render(<MemoryRouter><Inicio /></MemoryRouter>);
 
@@ -51,5 +60,39 @@ describe('inicio del administrador', () => {
     expect(screen.queryByText('Rendimiento')).not.toBeInTheDocument();
     expect(screen.queryByText('Turnos')).not.toBeInTheDocument();
     expect(screen.queryByText('Gestion de usuarios')).not.toBeInTheDocument();
+  });
+
+  // vi.mock se eleva sobre las declaraciones: las funciones se leen en cada llamada, así cada prueba cambia la respuesta.
+  const tarjetaSocios = async () => {
+    const titulo = await screen.findByText('Socios activos');
+    return titulo.closest('article');
+  };
+
+  it('cuenta como activos solo los socios con membresía vigente', async () => {
+    render(<MemoryRouter><Inicio /></MemoryRouter>);
+
+    const tarjeta = await tarjetaSocios();
+    expect(await within(tarjeta).findByText('25')).toBeInTheDocument();
+    expect(within(tarjeta).getByText('De 40 registrados')).toBeInTheDocument();
+  });
+
+  it('un cero real del reporte no se reemplaza por otro dato', async () => {
+    resumenReporte = () => Promise.resolve({ totalSocios: 12, membresiasActivas: 0 });
+    inicioRecepcion = () => Promise.resolve({ membresiasActivas: 7, proximosVencimientos: [] });
+    render(<MemoryRouter><Inicio /></MemoryRouter>);
+
+    const tarjeta = await tarjetaSocios();
+    expect(await within(tarjeta).findByText('De 12 registrados')).toBeInTheDocument();
+    expect(within(tarjeta).getByText('0')).toBeInTheDocument();
+  });
+
+  it('si el reporte falla usa el conteo de recepción', async () => {
+    resumenReporte = () => Promise.reject(new Error('sin conexión'));
+    inicioRecepcion = () => Promise.resolve({ membresiasActivas: 9, proximosVencimientos: [] });
+    render(<MemoryRouter><Inicio /></MemoryRouter>);
+
+    const tarjeta = await tarjetaSocios();
+    expect(await within(tarjeta).findByText('9')).toBeInTheDocument();
+    expect(within(tarjeta).getByText('Con membresía vigente')).toBeInTheDocument();
   });
 });

@@ -9,3 +9,6 @@ dist
 **/local.properties
 NOTAS-SESION.md
 docs/superpowers/
+
+# Copias de trabajo de los agentes de Claude Code
+.claude/worktrees/
