@@ -152,6 +152,88 @@ class CambioDeCuentaTest {
         assertEquals(0, visto.detenidos)
     }
 
+    // ─── Series, última vez y unidad ───
+
+    /** Ana entrena: una serie ya subida, otra pendiente y otra que la API rechazó. */
+    private suspend fun anaAnotaSeries() {
+        anaEntrena()
+        val ahora = System.currentTimeMillis()
+        base.series().guardar(SesionLocal("x1", "gym-1", "ana", "r-ana", ahora, plan = "{}"))
+        base.series().guardar(SesionLocal("x2", "gym-1", "ana", "r-otra", ahora, plan = "{}"))
+        base.series().guardar(SerieLocal("s1", "gym-1", "ana", "x1", 1, 1, 4000, 10, ahora, estado = SerieLocal.SUBIDA))
+        base.series().guardar(SerieLocal("s2", "gym-1", "ana", "x1", 1, 2, 4000, 10, ahora))
+        base.series().guardar(SerieLocal("s3", "gym-1", "ana", "x1", 1, 3, 4000, 10, ahora, estado = SerieLocal.DETENIDA))
+        base.series().guardar(SerieLocal("s4", "gym-1", "ana", "x2", 1, 1, 4000, 10, ahora, estado = SerieLocal.SUBIDA))
+        base.checks().guardar(CheckLocal("gym-1", "ana", "r-ana", 1, "2026-12-23", true, estado = CheckLocal.AUTOMATICO))
+        base.resumen().guardar(listOf(UltimaSesion("gym-1", "ana", 1, "vieja", "2026-12-18", "[]")))
+        base.resumen().guardar(UnidadElegida("gym-1", "ana", "LB"))
+    }
+
+    private suspend fun seriesDeAna() = base.series().de("gym-1", "ana").map { it.id }
+
+    private suspend fun soloQuedaLoPendienteDeAna() {
+        assertEquals(listOf("s2", "s3"), seriesDeAna())
+        // De la sesión, solo lo que hace falta para subirlas: ni la rutina ni las sesiones ya subidas.
+        assertEquals(listOf("x1" to null), base.series().sesionesDe("gym-1", "ana").map { it.id to it.plan })
+        assertEquals(listOf(2L, 3L), checksDeAna())
+        assertEquals(0, base.resumen().de("gym-1", "ana").size)
+        assertNull(base.resumen().unidad("gym-1", "ana"))
+    }
+
+    @Test
+    fun cerrarSesionDejaSoloLasSeriesSinSubir() = runBlocking {
+        anaAnotaSeries()
+        datos.cerrarSesion().join()
+        soloQuedaLoPendienteDeAna()
+    }
+
+    @Test
+    fun entrarOtraCuentaDejaSoloLasSeriesSinSubirYNoLasVe() = runBlocking {
+        anaAnotaSeries()
+        SessionStore.vencer(app, SessionStore.cargar(app)!!.token)
+        datos.entrar(sesionDe("beto"))
+        soloQuedaLoPendienteDeAna()
+        assertEquals(DatosSocio(), rutinas.observar(BETO).first())
+        assertEquals(DatosEntrenamiento(), datos.registro.observar(BETO, "r-ana").first())
+        assertEquals(0, subidasProgramadas())
+    }
+
+    @Test
+    fun alVolverSuDuenaLasSeriesReaparecenYSeSuben() = runBlocking {
+        anaAnotaSeries()
+        base.checks().de("gym-1", "ana").forEach { base.checks().borrar(it) }
+        datos.cerrarSesion().join()
+        datos.entrar(sesionDe("ana", marca = "nueva"))
+        assertEquals(SinSubir(porSubir = 2), rutinas.observar(ANA).first().series) // la rechazada se intenta otra vez
+        assertEquals(1, subidasProgramadas())
+    }
+
+    @Test
+    fun laSesionVencidaNoBorraLasSeriesNiLaUnidad() = runBlocking {
+        anaAnotaSeries()
+        SessionStore.vencer(app, SessionStore.cargar(app)!!.token)
+        datos.alAbrir().join()
+        assertEquals(listOf("s1", "s2", "s3", "s4"), seriesDeAna().sorted())
+        assertEquals("LB", base.resumen().unidad("gym-1", "ana"))
+        assertEquals("{}", base.series().sesionesDe("gym-1", "ana").first().plan)
+    }
+
+    @Test
+    fun lasSeriesSubidasSeBorranALosTreintaDiasYLasPendientesNunca() = runBlocking {
+        datos.entrar(sesionDe("ana"))
+        val dia = 24 * 3_600_000L
+        fun hace(dias: Long) = System.currentTimeMillis() - dias * dia
+        base.series().guardar(SesionLocal("vieja", "gym-1", "ana", "r1", hace(31)))
+        base.series().guardar(SesionLocal("media", "gym-1", "ana", "r1", hace(400)))
+        base.series().guardar(SesionLocal("nueva", "gym-1", "ana", "r1", hace(29)))
+        base.series().guardar(SerieLocal("a", "gym-1", "ana", "vieja", 1, 1, 1, 1, hace(31), estado = SerieLocal.SUBIDA))
+        base.series().guardar(SerieLocal("b", "gym-1", "ana", "media", 1, 1, 1, 1, hace(400)))
+        base.series().guardar(SerieLocal("c", "gym-1", "ana", "nueva", 1, 1, 1, 1, hace(29), estado = SerieLocal.SUBIDA))
+        datos.alAbrir().join()
+        assertEquals(listOf("b", "c"), seriesDeAna().sorted())
+        assertEquals(listOf("media", "nueva"), base.series().sesionesDe("gym-1", "ana").map { it.id }.sorted())
+    }
+
     @Test
     fun siLaBaseFallaIgualSePuedeEntrar() = runBlocking {
         base.openHelper.writableDatabase.execSQL("DROP TABLE checks_locales")
