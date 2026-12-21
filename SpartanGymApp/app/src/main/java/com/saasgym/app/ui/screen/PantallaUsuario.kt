@@ -5,6 +5,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.util.Size as CameraSize
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -87,7 +88,6 @@ import com.saasgym.app.network.ControlBiometricoResponse
 import com.saasgym.app.network.DashboardResponse
 import com.saasgym.app.network.EjercicioRutinaResponse
 import com.saasgym.app.network.TipoMembresiaResponse
-import com.saasgym.app.network.MarcarEjercicioRequest
 import com.saasgym.app.network.PagoSocioResponse
 import com.saasgym.app.network.NotificacionResponse
 import com.saasgym.app.network.PerfilActualResponse
@@ -96,6 +96,9 @@ import com.saasgym.app.network.PlanSiguienteResponse
 import com.saasgym.app.network.ProductoCatalogoResponse
 import com.saasgym.app.network.RegistroProgresoRequest
 import com.saasgym.app.network.RetrofitClient
+import com.saasgym.app.network.SessionStore
+import com.saasgym.app.datos.DatosLocales
+import com.saasgym.app.datos.DatosSocio
 import com.saasgym.app.network.mensajeDeError
 import com.saasgym.app.network.RutinaResumenResponse
 import com.saasgym.app.util.comprimirParaPerfil
@@ -111,6 +114,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -249,9 +253,11 @@ fun PantallaUsuario(
     var subPantalla by rememberSaveable { mutableStateOf("") }
     // Día que se abre en Comidas cuando se llega desde el archivo de Progreso.
     var fechaComidas by rememberSaveable { mutableStateOf<String?>(null) }
-    var rutinaSeleccionada by rememberSaveable { mutableStateOf(0) }
+    // El id y no la posición: la lista puede cambiar por detrás.
+    var rutinaElegida by rememberSaveable { mutableStateOf<String?>(null) }
 
     val rutinas = remember { mutableStateListOf<RutinaSocio>() }
+    var subida by remember { mutableStateOf(DatosSocio()) }
     var dashboard by remember { mutableStateOf<DashboardResponse?>(null) }
     var perfilActual by remember { mutableStateOf<PerfilActualResponse?>(null) }
     var pagos by remember { mutableStateOf<List<PagoSocioResponse>>(emptyList()) }
@@ -269,6 +275,9 @@ fun PantallaUsuario(
     val erroresCarga = remember { mutableStateMapOf<String, String>() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val datosLocales = remember { DatosLocales.de(context) }
+    val repositorio = datosLocales.repositorio
+    val cuenta = remember(socioId) { SessionStore.ultimaCuenta(context)?.takeIf { it.usuarioId == socioId } }
     // Mensaje local para el flujo de foto de perfil: NO reutiliza `error`, ya que
     // `error != null` reemplaza toda la pantalla (PantallaError) — no queremos que
     // un fallo al subir la foto saque al socio de la pestaña en la que está.
@@ -316,6 +325,23 @@ fun PantallaUsuario(
         }
     }
 
+    val reintentarSubida: () -> Unit = { if (cuenta != null) datosLocales.alcance.launch { runCatching { repositorio.reintentarDetenidos(cuenta) } } }
+    val descartarSubida: () -> Unit = { if (cuenta != null) datosLocales.alcance.launch { runCatching { repositorio.descartarDetenidos(cuenta) } } }
+
+    // Primero lo guardado en el celular: si hay rutina, no se espera a la API. Con refreshKey,
+    // «Reintentar» también vuelve a abrir la lectura si había fallado.
+    LaunchedEffect(cuenta, refreshKey) {
+        if (cuenta == null) { rutinas.clear(); subida = DatosSocio(); return@LaunchedEffect }
+        repositorio.observar(cuenta)
+            .catch { erroresCarga["Rutinas"] = "No se pudo leer lo guardado en el celular." }
+            .collect { datos ->
+                rutinas.clear()
+                rutinas.addAll(datos.rutinas.mapIndexed { i, rutina -> rutina.toRutinaSocio(i) })
+                subida = datos.copy(rutinas = emptyList())
+                if (rutinas.isNotEmpty()) cargadoUnaVez = true
+            }
+    }
+
     LaunchedEffect(socioId, refreshKey) {
         cargando = true
         erroresCarga.clear()
@@ -342,9 +368,8 @@ fun PantallaUsuario(
             }
             launch { cargar("Perfil", { RetrofitClient.apiService.obtenerPerfilActual() }) { perfilActual = it } }
             launch {
-                cargar("Rutinas", { RetrofitClient.apiService.obtenerRutinasSocio(socioId) }) {
-                    rutinas.clear(); rutinas.addAll(it.mapIndexed { i, rutina -> rutina.toRutinaSocio(i) })
-                }
+                // Se guarda en el celular y la pantalla la recibe de ahí.
+                if (cuenta != null) cargar("Rutinas", { repositorio.actualizar(cuenta) }) {}
             }
             launch { cargar("Pagos", { RetrofitClient.apiService.obtenerPagosSocio(socioId) }) { pagos = it } }
             launch { cargar("Avisos", { RetrofitClient.apiService.obtenerNotificaciones() }) { notificaciones = it } }
@@ -368,7 +393,15 @@ fun PantallaUsuario(
             onDismissRequest = { confirmarSalida = false },
             icon = { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
             title = { Text("¿Cerrar sesión?", color = PaletaMovil.Texto, fontWeight = FontWeight.Bold) },
-            text = { Text("Tendrás que volver a ingresar tu correo y contraseña (o tu huella) para entrar.", color = GrisTexto) },
+            text = {
+                Text(
+                    listOfNotNull(
+                        "Tendrás que volver a ingresar tu correo y contraseña (o tu huella) para entrar.",
+                        textoCierreConPendientes(subida.porSubir + subida.detenidos)
+                    ).joinToString("\n\n"),
+                    color = GrisTexto
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = { confirmarSalida = false; onCerrarSesion() },
@@ -382,8 +415,19 @@ fun PantallaUsuario(
         )
     }
 
-    LaunchedEffect(rutinas.size) {
-        if (rutinaSeleccionada >= rutinas.size) rutinaSeleccionada = 0
+    val indiceElegida = indiceDeRutina(rutinas.map { it.id }, rutinaElegida)
+    LaunchedEffect(indiceElegida, rutinas.isEmpty()) {
+        // Vacía mientras se lee del celular. Si la elegida ya no está, se vuelve a la lista en vez
+        // de cambiarla por otra bajo el dedo.
+        if (rutinas.isNotEmpty() && indiceElegida < 0) {
+            rutinaElegida = null
+            if (subPantalla == "rutina_detalle") { subPantalla = ""; seccionActual = 1 }
+        }
+    }
+    val indiceRutina = indiceElegida.coerceAtLeast(0)
+    fun abrirRutina() {
+        rutinaElegida = rutinas.getOrNull(indiceRutina)?.id
+        subPantalla = "rutina_detalle"
     }
 
     LaunchedEffect(seccionActual) {
@@ -486,47 +530,25 @@ fun PantallaUsuario(
                         },
                         onVolver = { subPantalla = "" }
                     )
-                    subPantalla == "rutina_detalle" && rutinas.isNotEmpty() ->
+                    subPantalla == "rutina_detalle" && indiceElegida in rutinas.indices ->
                         DetalleRutinaUsuario(
-                            rutina = rutinas[rutinaSeleccionada],
-                            onToggleEjercicio = { idx ->
-                                val posicionRutina = rutinaSeleccionada
-                                val r = rutinas[posicionRutina]
-                                val ejercicio = r.ejercicios[idx]
-                                val nuevoEstado = !ejercicio.completado
-
-                                // Actualizacion optimista: refleja el cambio de inmediato
-                                val listaOptimista = r.ejercicios.toMutableList()
-                                listaOptimista[idx] = ejercicio.copy(completado = nuevoEstado)
-                                val completadosOptimista = listaOptimista.count { it.completado }
-                                val progresoOptimista = if (listaOptimista.isEmpty()) 0f
-                                    else completadosOptimista.toFloat() / listaOptimista.size
-                                rutinas[posicionRutina] = r.copy(ejercicios = listaOptimista, progreso = progresoOptimista)
-
-                                scope.launch {
+                            rutina = rutinas[indiceElegida],
+                            onToggleEjercicio = { rutinaId, ejercicio ->
+                                // Se guarda en el celular, y de ahí se pinta y se sube cuando haya red.
+                                // Fuera del alcance de la pantalla: salir enseguida no puede perder el toque.
+                                if (cuenta != null) datosLocales.alcance.launch {
                                     try {
-                                        val resp = RetrofitClient.apiService.marcarEjercicioCompletado(
-                                            rutinaId = r.id,
-                                            ejercicioId = ejercicio.ejercicioId,
-                                            request = MarcarEjercicioRequest(completado = nuevoEstado)
-                                        )
-                                        if (!resp.isSuccessful) {
-                                            throw java.io.IOException("No se pudo actualizar el ejercicio (${resp.code()}).")
-                                        }
+                                        repositorio.marcar(cuenta, rutinaId, ejercicio.ejercicioId, !ejercicio.completado)
                                     } catch (_: Exception) {
-                                        // Revertir si la llamada falla
-                                        val listaRevertida = rutinas[posicionRutina].ejercicios.toMutableList()
-                                        listaRevertida[idx] = ejercicio.copy(completado = !nuevoEstado)
-                                        val completadosRevertido = listaRevertida.count { it.completado }
-                                        val progresoRevertido = if (listaRevertida.isEmpty()) 0f
-                                            else completadosRevertido.toFloat() / listaRevertida.size
-                                        rutinas[posicionRutina] = rutinas[posicionRutina].copy(
-                                            ejercicios = listaRevertida,
-                                            progreso = progresoRevertido
-                                        )
+                                        withContext(Dispatchers.Main) {
+                                            Toast.makeText(context.applicationContext, "No se pudo guardar el check en el celular.", Toast.LENGTH_LONG).show()
+                                        }
                                     }
                                 }
                             },
+                            subida = subida,
+                            onReintentarSubida = reintentarSubida,
+                            onDescartarSubida = descartarSubida,
                             onVolver = { subPantalla = "" }
                         )
                     subPantalla == "progreso" -> ProgresoSocio(
@@ -578,10 +600,10 @@ fun PantallaUsuario(
                             desplazamiento = { scrollPantalla.value.toFloat() },
                             appConfig = appConfig,
                             dashboard = dashboard,
-                            rutina = rutinas.getOrNull(rutinaSeleccionada),
+                            rutina = rutinas.getOrNull(indiceRutina),
                             productosCount = productos.size,
                             onMembresia = { subPantalla = "membresia" },
-                            onRutina = { if (rutinas.isNotEmpty()) subPantalla = "rutina_detalle" else seccionActual = 1 },
+                            onRutina = { if (rutinas.isNotEmpty()) abrirRutina() else seccionActual = 1 },
                             onProgreso = { subPantalla = "progreso" },
                             onPago = { seccionActual = 2; subPantalla = "" },
                             onProductos = { subPantalla = "productos" },
@@ -589,12 +611,15 @@ fun PantallaUsuario(
                             onObjetivo = { subPantalla = "objetivo" },
                             onHorario = { subPantalla = "horario" }
                         )
-                        1 -> TabRutinas(
+                        1 -> {
+                        Column(Modifier.padding(horizontal = 20.dp)) { AvisoSubida(subida, reintentarSubida, descartarSubida) }
+                        TabRutinas(
                             rutinas = rutinas,
-                            rutinaSeleccionada = rutinaSeleccionada,
-                            onSeleccionar = { rutinaSeleccionada = it },
-                            onAbrirDetalle = { subPantalla = "rutina_detalle" }
+                            rutinaSeleccionada = indiceRutina,
+                            onSeleccionar = { rutinaElegida = rutinas.getOrNull(it)?.id },
+                            onAbrirDetalle = ::abrirRutina
                         )
+                        }
                         2 -> TabPagos(
                             appConfig = appConfig,
                             dashboard = dashboard,
@@ -1114,14 +1139,50 @@ private fun DetalleMembresiaUsuario(
     }
 }
 
+/** Lo que falta subir y lo que la API no aceptó. No aparece si todo está subido. */
+@Composable
+private fun AvisoSubida(subida: DatosSocio, onReintentar: () -> Unit, onDescartar: () -> Unit) {
+    textoPorSubir(subida.porSubir)?.let {
+        Spacer(Modifier.height(16.dp))
+        Text(it, color = GrisTexto, fontSize = 13.sp)
+    }
+    var confirmarDescarte by remember { mutableStateOf(false) }
+    if (confirmarDescarte) {
+        AlertDialog(
+            onDismissRequest = { confirmarDescarte = false },
+            title = { Text("¿Descartar lo que no se pudo subir?", color = PaletaMovil.Texto, fontWeight = FontWeight.Bold) },
+            text = { Text("Se borra de este celular y no se podrá recuperar.", color = GrisTexto) },
+            confirmButton = { TextButton(onClick = { confirmarDescarte = false; onDescartar() }) { Text("Descartar", color = PaletaMovil.Error) } },
+            dismissButton = { TextButton(onClick = { confirmarDescarte = false }) { Text("Cancelar", color = GrisTexto) } },
+            containerColor = Superficie
+        )
+    }
+    textoDetenidos(subida.detenidos, subida.motivo)?.let {
+        Spacer(Modifier.height(16.dp))
+        Text(it, color = PaletaMovil.Error, fontSize = 13.sp, lineHeight = 18.sp)
+        Row {
+            TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Reintentar", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+            TextButton(onClick = { confirmarDescarte = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Descartar", color = GrisTexto)
+            }
+        }
+    }
+}
+
 @Composable
 private fun DetalleRutinaUsuario(
     rutina: RutinaSocio,
-    onToggleEjercicio: (Int) -> Unit,
+    onToggleEjercicio: (rutinaId: String, EjercicioSocio) -> Unit,
+    subida: DatosSocio,
+    onReintentarSubida: () -> Unit,
+    onDescartarSubida: () -> Unit,
     onVolver: () -> Unit
 ) {
-    // Índice y no copia del ejercicio: así el check de la hoja refleja el estado actualizado.
-    var indiceActivo by remember { mutableStateOf<Int?>(null) }
+    // El id y no una copia del ejercicio: así el check de la hoja refleja el estado actualizado, y
+    // no cambia de ejercicio si la rutina se actualiza por detrás.
+    var ejercicioActivo by remember { mutableStateOf<Long?>(null) }
     Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
         BotonVolver(onVolver)
         Spacer(Modifier.height(16.dp))
@@ -1143,28 +1204,30 @@ private fun DetalleRutinaUsuario(
             }
         }
 
+        AvisoSubida(subida, onReintentarSubida, onDescartarSubida)
+
         Spacer(Modifier.height(24.dp))
         Text("Ejercicios", color = GrisTexto, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
 
-        rutina.ejercicios.forEachIndexed { i, e ->
+        rutina.ejercicios.forEach { e ->
             ItemEjercicio(
                 ejercicio = e,
-                onOpen = { indiceActivo = i },
-                onToggleCompletion = { onToggleEjercicio(i) }
+                onOpen = { ejercicioActivo = e.ejercicioId },
+                onToggleCompletion = { onToggleEjercicio(rutina.id, e) }
             )
         }
     }
-    indiceActivo?.let { i ->
-        val ejercicio = rutina.ejercicios.getOrNull(i) ?: return@let
+    ejercicioActivo?.let { id ->
+        val ejercicio = rutina.ejercicios.firstOrNull { it.ejercicioId == id } ?: return@let
         DemostracionEjercicio(
             nombre = ejercicio.nombre,
             gifUrl = ejercicio.gifUrl,
             datos = ejercicio.datos,
             instrucciones = ejercicio.instrucciones,
             completado = ejercicio.completado,
-            onToggleCompletado = { onToggleEjercicio(i) }
-        ) { indiceActivo = null }
+            onToggleCompletado = { onToggleEjercicio(rutina.id, ejercicio) }
+        ) { ejercicioActivo = null }
     }
 }
 

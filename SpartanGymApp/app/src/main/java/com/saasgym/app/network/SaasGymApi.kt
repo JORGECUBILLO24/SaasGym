@@ -5,6 +5,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -215,7 +216,9 @@ interface SaasGymApi {
     suspend fun marcarEjercicioCompletado(
         @Path("rutinaId") rutinaId: String,
         @Path("ejercicioId") ejercicioId: Long,
-        @Body request: MarcarEjercicioRequest
+        @Body request: MarcarEjercicioRequest,
+        /** La sesión dueña del check: la subida en segundo plano no usa «la vigente». */
+        @Header("Authorization") autorizacion: String
     ): Response<ResponseBody>
 
     @PUT("api/socios/me/contacto")

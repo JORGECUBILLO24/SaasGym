@@ -11,7 +11,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import com.saasgym.app.ui.screen.PantallaEntrenador
 import com.saasgym.app.ui.screen.PantallaInicio
 import com.saasgym.app.ui.screen.PantallaUsuario
+import com.saasgym.app.ui.screen.quedoSinSesion
 import com.saasgym.app.ui.theme.SaasGymAppTheme
+import com.saasgym.app.datos.DatosLocales
 import com.saasgym.app.network.RetrofitClient
 import com.saasgym.app.network.SessionStore
 import com.saasgym.app.network.SesionGuardada
@@ -24,9 +26,13 @@ import android.widget.Toast
 import kotlinx.coroutines.delay
 
 class MainActivity : FragmentActivity() {
+    override fun onStart() {
+        super.onStart()
+        DatosLocales.de(this).alMostrar()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        RetrofitClient.init(applicationContext)
         val sesionGuardada = SessionStore.cargar(applicationContext)
         sesionGuardada?.let {
             RetrofitClient.setAuthToken(it.token)
@@ -148,12 +154,23 @@ fun SaasGymNavigation(
     var usuarioIdActual by rememberSaveable { mutableStateOf(sesionGuardada?.userId.orEmpty()) }
     val context = LocalContext.current
 
-    fun cerrarSesion() {
+    fun volverAlInicio() {
         pantallaActual = "inicio"
         usuarioActual = ""
         rolActual = ""
         usuarioIdActual = ""
-        RetrofitClient.setAuthToken(null)
+    }
+
+    // Antes de dibujar nada: la pantalla restaurada no llega a verse.
+    val sinSesion = remember { quedoSinSesion(sesionGuardada != null, pantallaActual).also { if (it) volverAlInicio() } }
+
+    fun cerrarSesion() {
+        DatosLocales.de(context).cerrarSesion()
+        volverAlInicio()
+    }
+
+    LaunchedEffect(sinSesion) {
+        if (sinSesion) Toast.makeText(context, "Tu sesión expiró. Vuelve a iniciar sesión.", Toast.LENGTH_LONG).show()
     }
 
     // La API rechazó el token (venció o se cerraron las sesiones desde otro lado): de vuelta al
@@ -164,7 +181,8 @@ fun SaasGymNavigation(
         if (sesionExpirada != sesionExpiradaAtendida) {
             sesionExpiradaAtendida = sesionExpirada
             if (pantallaActual != "inicio") {
-                cerrarSesion()
+                // Vencer no es cerrar sesión: lo guardado en el celular se queda.
+                volverAlInicio()
                 Toast.makeText(context, "Tu sesión expiró. Vuelve a iniciar sesión.", Toast.LENGTH_LONG).show()
             }
         }

@@ -2,6 +2,7 @@ package com.saasgym.app.network
 
 import android.content.Context
 import android.util.Base64
+import com.saasgym.app.datos.Cuenta
 import org.json.JSONObject
 
 data class SesionGuardada(
@@ -17,6 +18,7 @@ object SessionStore {
     private const val KEY_EMAIL = "email"
     private const val KEY_ROLE = "role"
     private const val KEY_USER_ID = "user_id"
+    private const val KEY_GIMNASIO_ID = "gimnasio_id"
 
     // El código del gimnasio vive aparte: no se borra al cerrar sesión, porque el próximo
     // inicio de sesión casi siempre es en el mismo gimnasio y de él depende la marca que se ve.
@@ -24,20 +26,23 @@ object SessionStore {
     private const val KEY_SLUG = "slug"
     const val SLUG_POR_DEFECTO = "spartan-gym"
 
+    @Synchronized
     fun guardar(context: Context, sesion: SesionGuardada) {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
             .putString(KEY_TOKEN, sesion.token)
             .putString(KEY_EMAIL, sesion.email)
             .putString(KEY_ROLE, sesion.role)
             .putString(KEY_USER_ID, sesion.userId)
+            .putString(KEY_GIMNASIO_ID, gimnasioDe(context, sesion.token))
             .apply()
     }
 
     fun cargar(context: Context): SesionGuardada? {
         val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         val token = prefs.getString(KEY_TOKEN, null)?.trim().orEmpty()
-        if (token.isBlank() || tokenExpirado(token)) {
-            limpiar(context)
+        if (token.isBlank()) return null
+        if (tokenExpirado(token)) {
+            vencer(context, token)
             return null
         }
         return SesionGuardada(
@@ -48,6 +53,31 @@ object SessionStore {
         )
     }
 
+    /**
+     * De quién son los datos guardados en el celular: la última cuenta que entró y no ha cerrado
+     * sesión. Null si cerró sesión o si nadie ha entrado.
+     */
+    fun ultimaCuenta(context: Context): Cuenta? {
+        val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        val usuario = prefs.getString(KEY_USER_ID, null)?.takeIf { it.isNotBlank() } ?: return null
+        // Las sesiones guardadas por la versión anterior de la app no traen el gimnasio: sale del token.
+        val gimnasio = prefs.getString(KEY_GIMNASIO_ID, null) ?: gimnasioDe(context, prefs.getString(KEY_TOKEN, null))
+        return Cuenta(gimnasio, usuario)
+    }
+
+    /**
+     * La sesión venció: se olvida el token, no de quién son los datos guardados en el celular.
+     * No hace nada si mientras tanto se guardó otra sesión.
+     */
+    @Synchronized
+    fun vencer(context: Context, token: String) {
+        val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        if (prefs.getString(KEY_TOKEN, null)?.trim() != token) return
+        prefs.edit().putString(KEY_GIMNASIO_ID, gimnasioDe(context, token)).remove(KEY_TOKEN).apply()
+    }
+
+    /** Cerró sesión: no queda rastro de la cuenta. */
+    @Synchronized
     fun limpiar(context: Context) {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().clear().apply()
     }
@@ -66,17 +96,20 @@ object SessionStore {
             ?: SLUG_POR_DEFECTO
 
     private fun tokenExpirado(token: String): Boolean {
-        return try {
-            val partes = token.split('.')
-            if (partes.size != 3) return true
-            val payload = String(
-                Base64.decode(partes[1], Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING),
-                Charsets.UTF_8
-            )
-            val exp = JSONObject(payload).optLong("exp", 0L)
-            exp > 0L && exp <= System.currentTimeMillis() / 1000L
-        } catch (_: Exception) {
-            true
-        }
+        val exp = datosDelToken(token)?.optLong("exp", 0L) ?: return true
+        return exp > 0L && exp <= System.currentTimeMillis() / 1000L
+    }
+
+    /** El id del gimnasio que viene en el token; el código escrito al entrar solo si faltara. */
+    private fun gimnasioDe(context: Context, token: String?): String =
+        token?.let(::datosDelToken)?.optString("gimnasioId")?.takeIf { it.isNotBlank() } ?: gimnasio(context)
+
+    private fun datosDelToken(token: String): JSONObject? = try {
+        val partes = token.split('.')
+        if (partes.size != 3) null else JSONObject(
+            String(Base64.decode(partes[1], Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING), Charsets.UTF_8)
+        )
+    } catch (_: Exception) {
+        null
     }
 }
