@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Login from './Login';
 import { CLAVE_CUENTA_ACTUAL } from '../utils/cuentaActual';
+import { INTERVALO_REINTENTO_MS, reiniciarEstadoDespertar } from '../utils/despertarApi';
 
 // useLogosApp y useConfiguracionApp piden la configuración remota por red; en estas pruebas
 // no interesa, y así el único fetch es el del login.
@@ -211,5 +212,58 @@ describe('Login: correo sin confirmar', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain('Te quedan 4 intentos');
     expect(screen.getByLabelText('Código de verificación')).toHaveProperty('value', '');
+  });
+});
+
+describe('Login: despertar la API', () => {
+  const salud = (ok: boolean) => (ok ? json({ estado: 'ok' }) : new Response('', { status: 503 }));
+
+  beforeEach(() => {
+    reiniciarEstadoDespertar();
+    vi.stubEnv('VITE_API_DIRECTA_URL', 'https://api.ejemplo.test');
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    reiniciarEstadoDespertar();
+  });
+
+  it('mientras la API no responde: aviso y botón en espera; al responder se habilita', async () => {
+    let sana = false;
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).startsWith('https://api.ejemplo.test/api/salud')) return salud(sana);
+      throw new Error(`no esperado: ${url}`);
+    });
+
+    renderizar();
+
+    expect(await screen.findByText('El servidor se está activando, puede tardar hasta 4 minutos')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Esperando al servidor/ })).toBeDisabled();
+
+    sana = true;
+    await vi.advanceTimersByTimeAsync(INTERVALO_REINTENTO_MS);
+
+    expect(await screen.findByRole('button', { name: 'Iniciar sesión' })).toBeEnabled();
+    expect(screen.queryByText('El servidor se está activando, puede tardar hasta 4 minutos')).not.toBeInTheDocument();
+  });
+
+  it('si el ingreso falla con un 502 del reenvío: muestra el aviso (no "verifica tu conexión") y reintenta', async () => {
+    let intentosLogin = 0;
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).startsWith('https://api.ejemplo.test/api/salud')) return salud(true);
+      intentosLogin += 1;
+      if (intentosLogin === 1) return new Response('Bad gateway', { status: 502 });
+      return json({ id: '1', email: 'admin@saasgym.com', rol: 'ROLE_ADMIN' });
+    });
+
+    renderizar();
+    await screen.findByRole('button', { name: 'Iniciar sesión' });
+    await completarYEnviar();
+
+    expect(await screen.findByText('Panel de administración')).toBeInTheDocument();
+    expect(intentosLogin).toBe(2);
+    expect(screen.queryByText(/Verifica tu conexión/)).not.toBeInTheDocument();
   });
 });

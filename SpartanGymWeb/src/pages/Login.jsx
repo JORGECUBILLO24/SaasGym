@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -15,6 +15,7 @@ import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuraci
 import { authApi, authStorage, imagenApi } from '../services/api';
 import AccesoGoogle from '../components/AccesoGoogle';
 import VerificarCorreo from '../components/VerificarCorreo';
+import { MENSAJE_ACTIVANDO, esErrorDeArranque, useDespertarApi } from '../utils/despertarApi';
 
 const showcaseImage = imagenApi('gym-youngla-physique.webp');
 const clienteGoogle = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
@@ -57,6 +58,11 @@ const Login = () => {
   // petición tarda hasta 4 minutos en despertarla. Si el ingreso tarda, se explica por qué.
   const [servidorLento, setServidorLento] = useState(false);
   const navigate = useNavigate();
+  // Despierta la API al abrir la página; mientras no responda, el botón queda en espera.
+  const { activando, reintentar, disponible: despertarConfigurado } = useDespertarApi();
+  // Intentos automáticos que quedan si el login falla porque la API todavía arranca.
+  const reintentosLogin = useRef(0);
+  const loginPendiente = useRef(false);
 
   useEffect(() => {
     if (!loading) return undefined;
@@ -107,7 +113,7 @@ const Login = () => {
   };
 
   const handleLogin = async (e) => {
-    e.preventDefault();
+    e?.preventDefault();
     setError('');
     setLoading(true);
 
@@ -119,6 +125,14 @@ const Login = () => {
         setVerificandoCorreo(true);
         return;
       }
+      if (despertarConfigurado && esErrorDeArranque(err) && reintentosLogin.current < 3) {
+        // La API está arrancando (error de red o 502/503/504 del reenvío): se espera y se reintenta.
+        reintentosLogin.current += 1;
+        setError('');
+        loginPendiente.current = true;
+        reintentar();
+        return;
+      }
       setError(
         err.status
           ? err.message
@@ -128,6 +142,16 @@ const Login = () => {
       setLoading(false);
     }
   };
+
+  // Cuando la API vuelve a responder, repite el ingreso que se quedó a medias.
+  useEffect(() => {
+    if (loginPendiente.current && !activando) {
+      loginPendiente.current = false;
+      handleLogin();
+    }
+    // handleLogin cambia en cada render; solo importa el momento en que deja de estar activando.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activando]);
 
   const handleGoogle = async (credential) => {
     setError('');
@@ -326,15 +350,21 @@ const Login = () => {
               </div>
             )}
 
+            {activando && (
+              <p role="status" className="text-center text-[11px] leading-4 text-gray-400">
+                {MENSAJE_ACTIVANDO}
+              </p>
+            )}
+
             <button
-              disabled={loading}
+              disabled={loading || activando}
               type="submit"
               className="w-full h-11 mt-1 rounded-2xl bg-black border border-white/25 text-white font-bold text-xs sm:text-sm tracking-wide uppercase transition-all duration-200 hover:bg-neutral-900 hover:border-white/40 active:scale-[0.98] disabled:opacity-50 disabled:cursor-wait shadow-xl shadow-black/80 flex items-center justify-center gap-2 cursor-pointer"
             >
-              {loading ? (
+              {loading || activando ? (
                 <>
                   <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  <span>Iniciando sesión…</span>
+                  <span>{activando ? 'Esperando al servidor…' : 'Iniciando sesión…'}</span>
                 </>
               ) : (
                 <>
@@ -353,7 +383,7 @@ const Login = () => {
 
           {clienteGoogle && !verificandoCorreo && (
             <div className="mt-3.5">
-              <AccesoGoogle cliente={clienteGoogle} recibirCredencial={handleGoogle} ocupado={loading} />
+              <AccesoGoogle cliente={clienteGoogle} recibirCredencial={handleGoogle} ocupado={loading || activando} />
             </div>
           )}
 
