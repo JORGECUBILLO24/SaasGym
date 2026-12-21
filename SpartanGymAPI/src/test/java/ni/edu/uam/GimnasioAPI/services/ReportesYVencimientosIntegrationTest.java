@@ -77,9 +77,10 @@ class ReportesYVencimientosIntegrationTest extends IntegracionPostgresBase {
 
         jdbc.update("INSERT INTO asistencias (gimnasio_id, socio_id, fecha_hora) VALUES "
                         + "(?, ?, ?::timestamp), (?, ?, ?::timestamp), (?, ?, ?::timestamp)",
-                gimnasioPruebasId, socioVigente, hoy + " 07:10:00",
-                gimnasioPruebasId, socioVigente, hoy + " 07:40:00",
-                gimnasioPruebasId, socioVencido, hoy + " 18:00:00");
+                // Las horas se guardan en UTC (como en Render); el gimnasio las ve en hora de Managua (UTC-6).
+                gimnasioPruebasId, socioVigente, hoy + " 13:10:00",   // 07:10 en Managua
+                gimnasioPruebasId, socioVigente, hoy + " 13:40:00",   // 07:40 en Managua
+                gimnasioPruebasId, socioVencido, hoy + " 18:00:00");  // 12:00 en Managua
         jdbc.update("INSERT INTO movimientos_financieros (gimnasio_id, concepto, monto, tipo, metodo, categoria, usuario, sucursal_id) "
                         + "VALUES (?, 'Venta IT', 10.00, 'ingreso', 'Efectivo', 'Ventas', 'it', ?), "
                         + "(?, 'Luz IT', 15.00, 'gasto', 'Efectivo', 'Servicios', 'it', ?)",
@@ -167,12 +168,12 @@ class ReportesYVencimientosIntegrationTest extends IntegracionPostgresBase {
     void laHoraPicoSinSucursalNoCuentaLasAsistenciasDeOtroGimnasio() {
         for (int i = 0; i < 5; i++) {
             jdbc.update("INSERT INTO asistencias (gimnasio_id, socio_id, fecha_hora) VALUES (?, ?, ?::timestamp)",
-                    gimnasioB, socioOtroGimnasio, FechaNegocio.hoy() + " 15:00:00");
+                    gimnasioB, socioOtroGimnasio, FechaNegocio.hoy() + " 21:00:00");
         }
 
         ReporteGeneradoResponse reporte = reporteService.generar("asi", null);
 
-        // Con 5 ingresos a las 15 h el gimnasio B ganaría la hora pico si se mezclaran.
+        // Con 5 ingresos a las 15 h (21:00 UTC) el gimnasio B ganaría la hora pico si se mezclaran.
         assertThat(reporte.getRows()).contains(
                 List.of("Hora pico de ingresos", "07:00 hrs", "Hora con más check-ins registrados"));
     }
