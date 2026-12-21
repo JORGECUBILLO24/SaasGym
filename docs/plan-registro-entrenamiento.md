@@ -1,6 +1,6 @@
 # Plan: registro de entrenamiento del socio
 
-Estado: **aprobado por Gabo el 21-dic-2026**, con las decisiones de abajo. Construido: solo el PR 1 (completados, migración `V23`). El resto espera a que termine el rediseño de roles. Queda **un punto por confirmar** (sección 9). Escrito sobre `main` en `b93eaab3` (PR #60).
+Estado: **aprobado por Gabo el 21-dic-2026**, con las decisiones de abajo; no queda ningún punto abierto. Construido: el PR 1 (completados, migración `V23`). Los PR 2 y 3 se construyen **en paralelo** desde el 21-dic-2026, sin esperar a que termine el rediseño de roles. Escrito sobre `main` en `b93eaab3` (PR #60).
 
 En las secciones 1 y 3, lo que lleva `archivo:línea` está comprobado leyendo el código de `b93eaab3`. El resto es propuesta. La falla de la sección 1.2 se reprodujo después, en el PR 1.
 
@@ -11,7 +11,7 @@ El socio abre su rutina en la app y toca **Entrenar**. Cada serie ya viene con e
 - **Base de datos:** dos tablas nuevas, `sesiones_entrenamiento` y `series_entrenamiento`. El peso se guarda siempre en kilos.
 - **API:** un endpoint para subir series, que se puede reintentar sin duplicar; uno para leer la última vez y el récord; y uno para el historial de un ejercicio.
 - **App:** base local, subida en segundo plano y la pantalla de entrenamiento. La web no cambia en esta versión.
-- **Entrega:** seis PR. Los de API se despliegan antes que los de la app.
+- **Entrega:** cinco PR. Los de API se despliegan antes que los de la app.
 
 Tres hallazgos cambian el trabajo:
 
@@ -28,9 +28,10 @@ Tres hallazgos cambian el trabajo:
 | 3 | Completado | El ejercicio se marca al llegar a las series planeadas. El check manual se conserva. |
 | 4 | Récord | El mayor peso y, si empata, más repeticiones. Las máquinas asistidas quedan sin récord. |
 | 5 | Mancuernas | Se anota el peso de **una sola** mancuerna, y la app lo dice en pantalla. |
-| 6 | Arreglo de los completados | Se hace ya (PR 1). El resto espera a que termine el rediseño de roles. |
-
-**Por confirmar:** qué pasa con las series que aún no se han subido cuando el socio cierra sesión o entra otra cuenta (decisión 2). Hay que resolverlo antes del PR 3. El detalle está en la sección 9.
+| 6 | Arreglo de los completados | Se hizo primero y aparte (PR 1). Los PR 2 y 3 van en paralelo con el rediseño de roles. |
+| 7 | Series y checks sin subir al cerrar sesión o entrar otra cuenta | Se borra todo lo del socio **menos lo pendiente**, que queda oculto: no sirve para entrenar sin conexión, otra cuenta no lo ve ni lo sube, y se sube cuando vuelve su dueño (sección 9, opción B). |
+| 8 | Aviso del descanso | **Solo con la app abierta.** Sin servicio, alarma, notificación ni permiso. |
+| 9 | Kilos o libras | Se **pregunta la primera vez**, en vez de empezar en kilos. |
 
 ## 1. Qué existe hoy
 
@@ -67,7 +68,7 @@ Las rutas de la API parten de `SpartanGymAPI/src/main/java/ni/edu/uam/GimnasioAP
 |---|---|---|
 | Datos locales | Solo `SharedPreferences`, para sesión, gimnasio, marca y huella. | Hay que agregar Room. |
 | Rutinas | En memoria (`PantallaUsuario.kt:254`). | Sin red no se ven: hay que guardarlas. |
-| Segundo plano | Nada: ni WorkManager, ni servicios, ni notificaciones (`AndroidManifest.xml`). | Hay que agregar WorkManager y el aviso de descanso. |
+| Segundo plano | Nada: ni WorkManager, ni servicios, ni notificaciones (`AndroidManifest.xml`). | Hay que agregar WorkManager para subir lo pendiente. |
 | Arranque | `RetrofitClient.init` corre en `MainActivity` (`MainActivity.kt:29`) y no hay clase `Application`. | Una subida en segundo plano arrancaría sin token. Hay que crear la clase. |
 | Sesión | Al abrir con el token vencido se borra todo, incluido el id del usuario (`network/SessionStore.kt:36-49`). Dura 24 h por defecto (`application.properties:53`). | Afecta a quien entrena sin red (decisión 2). |
 | Error 401 | Borra el token y devuelve al login (`network/RetrofitClient.kt:67-71`; `MainActivity.kt:163-171`). | Sacaría al socio a mitad de una serie. |
@@ -78,7 +79,7 @@ Las rutas de la API parten de `SpartanGymAPI/src/main/java/ni/edu/uam/GimnasioAP
 
 ### 2.1 Tablas nuevas
 
-La migración va **sin número**; se asigna al construir. Ambas tablas llevan `gimnasio_id UUID NOT NULL`, con `@TenantId` en la entidad como el resto.
+La migración es la `V25` (la `V24` es del rediseño de roles). Ambas tablas llevan `gimnasio_id UUID NOT NULL`, con `@TenantId` en la entidad como el resto.
 
 **`sesiones_entrenamiento`**: una ida a entrenar una rutina.
 
@@ -124,7 +125,8 @@ No hay clave única por sesión, ejercicio y número. Si dos series chocaran en 
 - Calculé el viaje libras → kilos → libras para todos los valores de 0 a 2204,6 lb, de décima en décima: siempre vuelve el mismo número. Ejemplo: 45 lb → 20,41 kg → 45 lb.
 - **Se convierte solo si el socio cambia el número.** Al revés sí se pierde: 40 kg se ven como 88,2 lb, y convertirlas daría 40,01 kg. Si guarda sin tocar, se envían los 40,00 originales.
 - En el celular el peso se maneja como entero en centésimas de kilo, para comparar sin errores de decimales.
-- La unidad elegida se guarda en el celular, por usuario; de entrada es kilos. No necesita columna ni endpoint. Al cambiar de teléfono, o después de cerrar sesión (decisión 2), podría tocar elegirla otra vez.
+- La primera vez que el socio abre la pantalla de entrenamiento, la app le **pregunta si usa kg o lb** (decisión 9). No hay unidad por defecto y se puede cambiar después en la misma pantalla.
+- La unidad elegida se guarda en el celular, por usuario. No necesita columna ni endpoint. Al cambiar de teléfono, o después de cerrar sesión (decisión 2), se vuelve a preguntar.
 
 ### 2.3 Si el entrenador cambia la rutina
 
@@ -139,7 +141,7 @@ No hay clave única por sesión, ejercicio y número. Si dos series chocaran en 
 
 ### 2.4 Endpoints
 
-Todos van en un controlador nuevo, `/api/entrenamientos`, solo para `ROLE_SOCIO`. El socio sale de la sesión con `SocioDeSesion`, como en `ComidaController`. Las respuestas llevan `Cache-Control: no-store`. Nada depende de SUPERADMIN, así que no choca con el rediseño de roles.
+Todos van en un controlador nuevo, `/api/entrenamientos`, solo para `ROLE_SOCIO`. El socio sale de la sesión con `SocioDeSesion`, como en `ComidaController`. Las respuestas llevan `Cache-Control: no-store`. Nada depende de SUPERADMIN, así que puede construirse en paralelo con el rediseño de roles.
 
 #### `POST /api/entrenamientos/sincronizar`
 
@@ -321,20 +323,16 @@ Si la sugerencia del entrenador es distinta de la vez pasada, se muestra aparte,
 | Peso en lb | 5 lb | Repite más rápido | Teclado para el valor exacto |
 | Repeticiones | 1 | Repite más rápido | Teclado |
 
-El toque lleva al siguiente múltiplo: 41 kg pasa a 42,5, y 88,2 lb pasa a 90. El peso no baja de 0 ni las repeticiones de 1. El cambio entre kg y lb está en la misma pantalla.
+El toque lleva al siguiente múltiplo: 41 kg pasa a 42,5, y 88,2 lb pasa a 90. El peso no baja de 0 ni las repeticiones de 1. La unidad se pregunta la primera vez (sección 2.2) y se cambia en la misma pantalla.
 
 ### 4.4 Descanso
 
 - Dura lo que diga la rutina; si no dice, 60 segundos, el valor inicial de la app del entrenador.
 - Se puede saltar o mover 15 segundos en cada sentido.
 - Se guarda la **hora de fin**, no una cuenta que baja. Al volver a la app, el tiempo es correcto.
-- Con la app abierta, avisa con vibración y texto.
-- **Con la app en segundo plano o la pantalla apagada:** una notificación muestra la cuenta regresiva y el celular vibra al final. Propongo un servicio corto de Android más una alarma exacta de las que no piden permiso especial.
-- **Límites de Android:** el servicio corto dura unos 3 minutos. En descansos más largos, el aviso con pantalla apagada puede llegar tarde. Los permisos de alarma exacta se evitan: uno lo concede el usuario desde Ajustes y el otro es para casos de uso limitados.
-- El permiso de notificaciones (Android 13 en adelante) se pide al primer descanso, con una explicación. Si lo niega, todo funciona con la app abierta.
-- Si la app se publica en Google Play, hay que declarar el servicio en su consola.
-
-Esta es la parte con más dudas técnicas. Por eso va en su propio PR y se prueba en teléfonos reales antes de darla por buena.
+- **Avisa solo con la app abierta** (decisión 8), con vibración y texto. La pantalla encendida (sección 4.5) hace que ese sea el caso normal.
+- Con la app en segundo plano o la pantalla apagada no hay aviso. Al volver, se ve el tiempo que falta o que el descanso ya terminó.
+- No hay servicio, alarma, notificación ni permiso nuevo.
 
 ### 4.5 Pantalla encendida
 
@@ -342,24 +340,27 @@ Solo en la pantalla de entrenamiento y con la app al frente. Se libera al salir,
 
 ### 4.6 Sin conexión y sincronización
 
-- **Base local (Room):** rutinas del socio, sesiones, series, checks pendientes y el resumen. Todo separado por usuario y gimnasio. Se borra al cerrar sesión o al entrar otra cuenta (sección 4.7).
+- **Base local (Room):** rutinas del socio, sesiones, series, checks pendientes y el resumen. Todo separado por usuario y gimnasio. Al cerrar sesión o entrar otra cuenta se borra, menos lo pendiente de subir (sección 4.7). El PR 3 crea las rutinas y los checks; el PR 4 agrega el resto con una migración de Room.
 - **Lectura:** la app muestra primero lo guardado y actualiza por detrás. Si hay rutina guardada, no espera a la API.
 - **Subida (WorkManager):** se programa al guardar, espera unos segundos para juntar series y corre cuando hay red. Un solo trabajo a la vez. Si falla, reintenta con espera creciente, también con la app cerrada.
 - **API dormida:** la subida corre fuera de la pantalla, así que los 4 minutos no se notan. Si se corta la espera, el reintento no duplica.
 - **Estados visibles:** "Guardado en el celular · N por subir", "Subiendo…", "Todo subido" y "No se pudo subir · Reintentar". Una serie rechazada muestra su motivo.
-- **Limpieza:** lo ya subido se borra del celular a los 30 días. Lo pendiente no se borra por antigüedad ni por un error; qué pasa al cerrar sesión o cambiar de cuenta está por confirmar (sección 9).
+- **Checks rechazados:** si la API no acepta un check, la app muestra el motivo con **Reintentar** y **Descartar** (este pide confirmación). También se intenta de nuevo al volver a entrar.
+- **Día del check:** lo pone el reloj del celular. Si la hora o la zona están mal puestas, el check puede contar en otro día. Las series sí se corrigen (sección 2.6).
+- **Limpieza:** las series ya subidas se borran del celular a los 30 días; los checks subidos, al actualizarse la rutina. Lo pendiente no se borra por antigüedad, por un error, al cerrar sesión ni al cambiar de cuenta.
 
 ### 4.7 Sesión, cierre y cambio de cuenta
 
-Regla (decisión 2): sin conexión y con la sesión vencida se entrena **solo con los datos de ese socio que ya están en el celular**. Esos datos se borran al **cerrar sesión** o al **entrar otra cuenta**. Que la sesión venza no es cerrarla: no borra nada.
+Regla (decisión 2): sin conexión y con la sesión vencida se entrena **solo con los datos de ese socio que ya están en el celular**. Esos datos se borran al **cerrar sesión** o al **entrar otra cuenta**, menos lo pendiente de subir, que queda oculto hasta que vuelva su dueño (decisión 7). Que la sesión venza no es cerrarla: no borra nada.
 
 | Caso | Comportamiento |
 |---|---|
 | La sesión vence mientras entrena | No sale de la pantalla. Aviso: "Tu sesión venció. Tus series quedan en este celular; inicia sesión al terminar." |
 | Abre la app con la sesión vencida | Botón "Entrenar sin conexión" en el login, solo con lo guardado de la última cuenta. Sin datos guardados no hay botón. |
 | Cierra sesión sin nada pendiente | Se borran sus datos del celular: rutina, sesiones, series, resumen y unidad elegida. El botón "Entrenar sin conexión" desaparece. |
-| Cierra sesión con series o checks pendientes | Aviso "Tienes 6 series sin subir", con **Subir y cerrar** y **Cancelar**. Cerrar sin subirlas: **por confirmar** (sección 9). |
-| Entra otra cuenta | Los datos de la anterior se borran antes de mostrar nada; la nueva no los ve ni los sube. Si la anterior tenía pendientes: **por confirmar** (sección 9). |
+| Cierra sesión con series o checks pendientes | Aviso "Tienes 6 series sin subir", con **Subir y cerrar**, **Cerrar igual** y **Cancelar**. Con "Cerrar igual" se borra todo menos lo pendiente, que queda oculto, y se sube cuando vuelve su dueño. Mientras no exista el PR 4, el diálogo de cerrar sesión solo avisa cuántos checks quedan sin subir. |
+| Entra otra cuenta | Los datos de la anterior se borran antes de mostrar nada; la nueva no los ve ni los sube. Lo pendiente de la anterior queda oculto y se sube cuando vuelva a entrar. |
+| Vuelve el dueño de lo pendiente | Lo suyo reaparece y se sube solo. |
 | Desinstala la app con pendientes | Se pierden. El aviso de "por subir" es la protección. |
 
 Hoy, al abrir con el token vencido la app borra todo, incluido el id del usuario (sección 1.4). Para cumplir la regla hay que conservar ese id y distinguir un vencimiento de un cierre de sesión.
@@ -442,10 +443,11 @@ Antes de abrirle los datos al entrenador hay que avisarle al socio en la app.
 - Pasos: 41 → 42,5; 88,2 lb → 90; tope inferior.
 - Orden de precarga: un caso por cada nivel de la sección 4.2.
 - Doble toque en Guardar: una sola serie.
-- Cerrar sesión o entrar otra cuenta borra los datos del socio anterior; una sesión vencida no borra nada.
+- Cerrar sesión o entrar otra cuenta borra los datos del socio anterior, pero conserva sus pendientes ocultos; una sesión vencida no borra nada.
+- Los pendientes de A no se ven ni se envían con la sesión de B, y se envían cuando vuelve A.
+- La unidad se pregunta la primera vez y no se vuelve a preguntar mientras siga la sesión.
 - Un ejercicio con mancuernas muestra "Peso de una mancuerna".
 - Cada respuesta de la sección 2.4: ninguna borra pendientes.
-- Las series de A no se envían con la sesión de B.
 - El descanso es correcto al volver después de un rato.
 
 ### App, en dispositivo
@@ -454,7 +456,8 @@ La CI solo corre las pruebas unitarias de Android y compila. Esto se prueba a ma
 
 - Modo avión: entrenar completo, cerrar la app, reabrir y conectar. Todo sube una vez.
 - API dormida: entrenar sin esperas visibles.
-- Descanso con la pantalla apagada, en al menos dos marcas de teléfono y con ahorro de batería.
+- Descanso: salir de la app y volver muestra el tiempo correcto.
+- Subida de lo pendiente con la app cerrada, en al menos dos marcas de teléfono y con ahorro de batería.
 - TalkBack y letra al 200 %.
 - Actualizar desde la versión actual sin perder la sesión ni la marca del gimnasio.
 
@@ -463,19 +466,19 @@ La CI solo corre las pruebas unitarias de Android y compila. Esto se prueba a ma
 | PR | Contenido | Depende de | ¿Se despliega solo? |
 |---|---|---|---|
 | 1. `fix/completados-al-editar-rutina` (**hecho**) | Migración `V23`, avance contado sobre la rutina vigente y pruebas. | — | Sí. Útil aunque no se haga lo demás. |
-| 2. `feat/api-registro-series` | Migración de las tablas y la columna, los tres endpoints, marca automática, récord y campos nuevos de la rutina. | 1 | Sí. Nadie lo usa hasta que salga la app. |
-| 3. `feat/app-base-local` | Room, WorkManager, clase `Application`, rutina guardada en el celular, checks que no se pierden y borrado de los datos al cerrar sesión o entrar otra cuenta. | Punto por confirmar (sección 9) | Sí. Mejora visible: rutina sin conexión. |
-| 4. `feat/app-entrenar` | Pantalla de entrenamiento, precarga, kg/lb, pantalla encendida, subida, avisos de sesión y cierre con pendientes. | 2 desplegado y 3 | Sí, con un descanso que solo avisa con la app abierta. |
-| 5. `feat/app-descanso-segundo-plano` | Notificación y aviso con la pantalla apagada. | 4 | Sí. |
-| 6. `feat/app-record-historial` | Récord, felicitación, últimas sesiones y corrección de datos viejos. | 4 | Sí. |
+| 2. `feat/api-registro-series` (en construcción) | Migración `V25` de las tablas y la columna, los tres endpoints, marca automática, récord y campos nuevos de la rutina. | 1. No se mergea antes que el PR 2 de roles, que trae la `V24` | Sí. Nadie lo usa hasta que salga la app. |
+| 3. `feat/app-base-local` (en construcción) | Room, WorkManager, clase `Application`, rutina guardada en el celular, checks que no se pierden y borrado de los datos al cerrar sesión o entrar otra cuenta. | — | Sí. Mejora visible: rutina sin conexión. |
+| 4. `feat/app-entrenar` | Pantalla de entrenamiento, precarga, pregunta de kg o lb, descanso con la app abierta, pantalla encendida, subida, avisos de sesión y cierre con pendientes. | 2 desplegado y 3 | Sí. |
+| 5. `feat/app-record-historial` | Récord, felicitación, últimas sesiones y corrección de datos viejos. | 4 | Sí. |
 
-- **Cuándo:** los PR 2 a 6 empiezan cuando termine el rediseño de roles (decisión 6).
+- **Cuándo:** los PR 2 y 3 se construyen en paralelo, sin esperar al rediseño de roles. El PR 3 no usa nada de la API nueva.
+- **Fuera de alcance:** el aviso del descanso en segundo plano, que era un PR aparte (decisión 8).
 - **Orden de despliegue:** la API del PR 2 debe estar en producción antes de repartir la app del PR 4. Si se invierte, las series esperan en el celular; no se pierden.
-- El cierre de sesión con pendientes no se separa del PR 4: sin eso se podrían perder o confundir datos.
+- La regla de cierre de la opción B empieza en el PR 3 con los checks. El PR 4 la extiende a las series y agrega "Subir y cerrar"; eso no se separa del PR 4, porque sin eso se podrían perder o confundir datos.
 - "Entrenar sin conexión" con la sesión vencida va en el PR 4.
-- Hay dos migraciones, una por PR, según `docs/MIGRACIONES.md`. El PR 1 usó `V23`; la del PR 2 toma número al construirse, después de las del rediseño de roles.
-- La app siempre ha sido versión 1 (`app/build.gradle.kts:18-19`). Hay que subir `versionCode` en cada entrega para poder distinguirlas.
-- El PR 3 comprueba primero que Room y su generador de código (KSP) funcionan con las versiones del proyecto: AGP 9.1.0 y Kotlin 2.2.10.
+- Hay dos migraciones, una por PR, según `docs/MIGRACIONES.md`. El PR 1 usó `V23` y el PR 2 usa `V25`. La `V24` es del rediseño de roles, así que ese PR se mergea antes.
+- La app era siempre versión 1. El PR 3 la sube a `versionCode` 2 (`1.1`), y cada entrega con cambios en la app lo sube otra vez para poder distinguirlas.
+- **Room y KSP: comprobado el 21-dic-2026.** Room 2.8.5, KSP 2.3.12 y WorkManager 2.12.0 funcionan con AGP 9.1.0 y Kotlin 2.2.10, sin cambiar las versiones del proyecto.
 
 ## 9. Riesgos y decisiones
 
@@ -483,23 +486,20 @@ La CI solo corre las pruebas unitarias de Android y compila. Esto se prueba a ma
 
 | Riesgo | Cómo se cubre |
 |---|---|
-| Algunas marcas cierran apps en segundo plano | El dato no se pierde: queda en el celular y sube al reabrir. El aviso de descanso puede fallar; se prueba en el PR 5. |
+| Algunas marcas cierran apps en segundo plano | El dato no se pierde: queda en el celular y sube al volver a la app. |
 | Perder o desinstalar el celular con pendientes | Se sube tan pronto hay red y el pendiente siempre se ve. |
 | Un dedazo crea un récord falso (400 en vez de 40) | "Deshacer" y corrección en el historial. |
-| Room no encaja con las versiones actuales | Se comprueba al empezar el PR 3, antes de construir encima. |
-| El rediseño de roles cambia lo que este plan usa | El resto se construye después. Antes del PR 2 hay que revisar `ROLE_SOCIO`, `SocioDeSesion` y `RutinaResponseMapper` contra lo que deje ese rediseño. |
+| El rediseño de roles cambia lo que este plan usa | El PR 2 no toca la seguridad y se mergea después del PR de roles. Antes de mergear se revisan `ROLE_SOCIO`, `SocioDeSesion` y `RutinaResponseMapper` contra lo que deje ese rediseño. |
 
-### Por confirmar: series sin subir al cerrar sesión o cambiar de cuenta
+### Series sin subir al cerrar sesión o cambiar de cuenta: opción B
 
-La decisión 2 dice que los datos del socio guardados en el celular se borran al cerrar sesión o al entrar otra cuenta. Una serie (o un check) sin subir es un dato del socio que **solo existe en ese celular**: si se borra, se pierde. Choca con "guardar primero en el celular y sincronizar después" cuando no hay internet o la API no responde. La propuesta anterior las conservaba hasta que volviera su dueño.
+Una serie (o un check) sin subir es un dato del socio que **solo existe en ese celular**: si se borra, se pierde. Por eso la decisión 2 (borrar al cerrar sesión o entrar otra cuenta) necesitaba una excepción. Gabo eligió la **B**:
 
 | Opción | Qué pasa | Costo |
 |---|---|---|
-| A. Borrar todo, con aviso | "Cerrar igual" y el cambio de cuenta borran también lo pendiente. | Se pierden series reales. Cumple la decisión al pie de la letra. |
-| B. Borrar todo menos lo pendiente | Se borran rutina, resumen y series ya subidas. Lo pendiente queda oculto, no sirve para entrenar sin conexión y se sube cuando vuelve su dueño. | Quedan datos de ese socio en el celular después de cerrar sesión. |
-| C. No dejar cerrar sesión con pendientes | Solo "Subir y cerrar". | Sin internet no se puede cerrar sesión. Para el cambio de cuenta igual haría falta A o B. |
-
-Mientras no se confirme, las filas marcadas en la sección 4.7 quedan abiertas. Afecta a los PR 3 y 4.
+| A. Borrar todo, con aviso (descartada) | "Cerrar igual" y el cambio de cuenta borran también lo pendiente. | Se pierden series reales. |
+| **B. Borrar todo menos lo pendiente (elegida)** | Se borran rutina, resumen y series ya subidas. Lo pendiente queda oculto, no sirve para entrenar sin conexión y se sube cuando vuelve su dueño. | Quedan datos de ese socio en el celular después de cerrar sesión. |
+| C. No dejar cerrar sesión con pendientes (descartada) | Solo "Subir y cerrar". | Sin internet no se puede cerrar sesión. |
 
 ### Decisiones tomadas y lo que se descartó
 
@@ -513,10 +513,15 @@ Mientras no se confirme, las filas marcadas en la sección 4.7 quedan abiertas. 
 
 5. **En mancuernas se anota el peso de una**, el número que trae impreso, y la app lo dice en pantalla. Cambiarlo después mezclaría datos.
 
-6. **El arreglo de los completados se hace ya** (PR 1). El resto espera al rediseño de roles.
+6. **El arreglo de los completados se hizo primero** (PR 1). Los PR 2 y 3 van en paralelo con el rediseño de roles.
+
+7. **Al cerrar sesión o entrar otra cuenta, lo pendiente se conserva oculto** (opción B, arriba).
+
+8. **El descanso avisa solo con la app abierta.** Descartado: un servicio corto con alarma y notificación. Era la parte con más dudas técnicas, pedía un permiso y dependía de la marca del teléfono.
+
+9. **Kg o lb se pregunta la primera vez.** Descartado: empezar en kilos; quien entrena en libras podría anotar 100 lb como 100 kg sin notarlo.
 
 ## Fuentes sobre Android
 
-- [Alarmas y permisos de alarma exacta](https://developer.android.com/develop/background-work/services/alarms)
-- [Tipos de servicio en primer plano y límite del servicio corto](https://developer.android.com/develop/background-work/services/fgs/service-types)
 - [Versiones de Room](https://developer.android.com/jetpack/androidx/releases/room) y [de WorkManager](https://developer.android.com/jetpack/androidx/releases/work): ambas admiten el mínimo actual de la app, Android 7.
+- [KSP y Kotlin integrado en AGP 9](https://developer.android.com/build/migrate-to-built-in-kotlin)
