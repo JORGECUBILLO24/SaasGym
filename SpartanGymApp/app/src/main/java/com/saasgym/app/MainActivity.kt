@@ -12,6 +12,7 @@ import com.saasgym.app.ui.screen.PantallaEntrenador
 import com.saasgym.app.ui.screen.PantallaInicio
 import com.saasgym.app.ui.screen.PantallaUsuario
 import com.saasgym.app.ui.theme.SaasGymAppTheme
+import com.saasgym.app.datos.DatosLocales
 import com.saasgym.app.network.RetrofitClient
 import com.saasgym.app.network.SessionStore
 import com.saasgym.app.network.SesionGuardada
@@ -147,12 +148,16 @@ fun SaasGymNavigation(
     var usuarioIdActual by rememberSaveable { mutableStateOf(sesionGuardada?.userId.orEmpty()) }
     val context = LocalContext.current
 
-    fun cerrarSesion() {
+    fun volverAlInicio() {
         pantallaActual = "inicio"
         usuarioActual = ""
         rolActual = ""
         usuarioIdActual = ""
-        RetrofitClient.setAuthToken(null)
+    }
+
+    fun cerrarSesion() {
+        DatosLocales.de(context).cerrarSesion()
+        volverAlInicio()
     }
 
     // La API rechazó el token (venció o se cerraron las sesiones desde otro lado): de vuelta al
@@ -163,7 +168,8 @@ fun SaasGymNavigation(
         if (sesionExpirada != sesionExpiradaAtendida) {
             sesionExpiradaAtendida = sesionExpirada
             if (pantallaActual != "inicio") {
-                cerrarSesion()
+                // Vencer no es cerrar sesión: lo guardado en el celular se queda.
+                volverAlInicio()
                 Toast.makeText(context, "Tu sesión expiró. Vuelve a iniciar sesión.", Toast.LENGTH_LONG).show()
             }
         }

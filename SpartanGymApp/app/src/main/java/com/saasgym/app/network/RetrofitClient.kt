@@ -33,12 +33,10 @@ object RetrofitClient {
         gimnasioSlug = SessionStore.gimnasio(context.applicationContext)
     }
 
+    /** La sesión con la que salen los pedidos. Guardarla o borrarla del celular es cosa de DatosLocales. */
     @Synchronized
     fun setAuthToken(token: String?) {
         authToken = token
-        if (token.isNullOrBlank()) {
-            appContext?.let(SessionStore::limpiar)
-        }
     }
 
     /** [recordar] solo tras un inicio de sesión correcto: un código mal escrito no se guarda. */

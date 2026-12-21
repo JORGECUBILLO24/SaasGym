@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
    Respaldo en la nube y transferencia entre equipos (Android 12+). Igual que backup_rules.xml:
-   las credenciales del acceso con huella y el token de sesión nunca salen del teléfono.
+   las credenciales del acceso con huella, la sesión y la base local nunca salen del teléfono.
 -->
 <data-extraction-rules>
     <cloud-backup>

@@ -1,6 +1,7 @@
 package com.saasgym.app
 
 import android.app.Application
+import com.saasgym.app.datos.DatosLocales
 import com.saasgym.app.network.RetrofitClient
 import com.saasgym.app.network.SessionStore
 
@@ -13,5 +14,6 @@ class SaasGymApplication : Application() {
         super.onCreate()
         RetrofitClient.init(this)
         SessionStore.cargar(this)?.let { RetrofitClient.setAuthToken(it.token) }
+        DatosLocales.de(this).alAbrir()
     }
 }

@@ -9,7 +9,8 @@ import com.saasgym.app.network.GoogleLoginRequest
 import com.saasgym.app.network.LoginRequest
 import com.saasgym.app.network.PasswordRecoveryRequest
 import com.saasgym.app.network.RetrofitClient
-import com.saasgym.app.network.SessionStore
+import com.saasgym.app.network.SaasGymApi
+import com.saasgym.app.datos.DatosLocales
 import com.saasgym.app.network.SesionGuardada
 import com.saasgym.app.network.VerificarCorreoRequest
 import com.saasgym.app.network.mensajeDeError
@@ -17,7 +18,10 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import kotlinx.coroutines.launch
 
-class LoginViewModel(application: Application) : AndroidViewModel(application) {
+class LoginViewModel @JvmOverloads constructor(
+    application: Application,
+    private val api: SaasGymApi = RetrofitClient.apiService
+) : AndroidViewModel(application) {
 
     var isLoading by mutableStateOf(false)
     var errorMessage by mutableStateOf<String?>(null)
@@ -47,6 +51,9 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
     var userEmail by mutableStateOf("")
     var userId by mutableStateOf("")
 
+    /** Guarda la sesión y borra del celular lo que dejó otra cuenta. */
+    private suspend fun entrar(sesion: SesionGuardada) = DatosLocales.de(getApplication()).entrar(sesion)
+
     fun iniciarSesion(email: String, pass: String, gimnasioSlug: String) {
         viewModelScope.launch {
             isLoading = true
@@ -62,7 +69,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
 
             try {
                 RetrofitClient.setGimnasioSlug(gimnasioSlug)
-                val response = RetrofitClient.apiService.login(
+                val response = api.login(
                     LoginRequest(
                         email = email.trim(),
                         password = pass,
@@ -90,15 +97,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                         requiereCambioClave = true
                         return@launch
                     }
-                    SessionStore.guardar(
-                        getApplication(),
-                        SesionGuardada(
-                            token = authResponse.token.orEmpty(),
-                            email = userEmail,
-                            role = userRole,
-                            userId = userId
-                        )
-                    )
+                    entrar(SesionGuardada(token = authResponse.token.orEmpty(), email = userEmail, role = userRole, userId = userId))
 
                     loginSuccess = true
                 } else {
@@ -145,7 +144,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
             }
             try {
                 RetrofitClient.setGimnasioSlug(gimnasioSlug)
-                val response = RetrofitClient.apiService.loginGoogle(GoogleLoginRequest(idToken))
+                val response = api.loginGoogle(GoogleLoginRequest(idToken))
                 val sesion = response.body()
                 if (response.isSuccessful && sesion != null) {
                     val role = sesion.rol.orEmpty().uppercase().removePrefix("ROLE_")
@@ -158,11 +157,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                     userEmail = sesion.email.orEmpty()
                     userRole = sesion.rol.orEmpty()
                     userId = sesion.id.orEmpty()
-                    RetrofitClient.setAuthToken(sesion.token)
-                    SessionStore.guardar(
-                        getApplication(),
-                        SesionGuardada(token = sesion.token.orEmpty(), email = userEmail, role = userRole, userId = userId)
-                    )
+                    entrar(SesionGuardada(token = sesion.token.orEmpty(), email = userEmail, role = userRole, userId = userId))
                     loginSuccess = true
                 } else {
                     errorMessage = mensajeDeError(response.errorBody()?.string())
@@ -184,18 +179,14 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
             avisoVerificacion = null
             try {
                 RetrofitClient.setGimnasioSlug(slugPorVerificar)
-                val response = RetrofitClient.apiService.verificarCorreo(VerificarCorreoRequest(correo, codigo.trim()))
+                val response = api.verificarCorreo(VerificarCorreoRequest(correo, codigo.trim()))
                 val sesion = response.body()
                 if (response.isSuccessful && sesion != null) {
                     RetrofitClient.setGimnasioSlug(slugPorVerificar, recordar = true)
                     userEmail = sesion.email ?: correo
                     userRole = sesion.rol.orEmpty()
                     userId = sesion.id.orEmpty()
-                    RetrofitClient.setAuthToken(sesion.token)
-                    SessionStore.guardar(
-                        getApplication(),
-                        SesionGuardada(token = sesion.token.orEmpty(), email = userEmail, role = userRole, userId = userId)
-                    )
+                    entrar(SesionGuardada(token = sesion.token.orEmpty(), email = userEmail, role = userRole, userId = userId))
                     correoPorVerificar = null
                     loginSuccess = true
                 } else {
@@ -216,7 +207,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
             errorMessage = null
             try {
                 RetrofitClient.setGimnasioSlug(slugPorVerificar)
-                val response = RetrofitClient.apiService.reenviarCodigo(PasswordRecoveryRequest(email = correo))
+                val response = api.reenviarCodigo(PasswordRecoveryRequest(email = correo))
                 if (response.isSuccessful) {
                     avisoVerificacion = "Te enviamos un código nuevo. El anterior ya no sirve."
                 } else {
@@ -240,21 +231,12 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
             isLoading = true
             errorMessage = null
             try {
-                val response = RetrofitClient.apiService.cambiarPassword(
+                val response = api.cambiarPassword(
                     CambiarPasswordRequest(passwordActual = claveTemporal, passwordNueva = nueva)
                 )
                 val sesion = response.body()
                 if (response.isSuccessful && sesion != null) {
-                    RetrofitClient.setAuthToken(sesion.token)
-                    SessionStore.guardar(
-                        getApplication(),
-                        SesionGuardada(
-                            token = sesion.token.orEmpty(),
-                            email = userEmail,
-                            role = userRole,
-                            userId = userId
-                        )
-                    )
+                    entrar(SesionGuardada(token = sesion.token.orEmpty(), email = userEmail, role = userRole, userId = userId))
                     claveTemporal = ""
                     requiereCambioClave = false
                     onExito()
@@ -285,7 +267,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
 
             try {
                 RetrofitClient.setGimnasioSlug(gimnasioSlug)
-                val response = RetrofitClient.apiService.solicitarRestablecimiento(
+                val response = api.solicitarRestablecimiento(
                     PasswordRecoveryRequest(email = email.trim())
                 )
 
