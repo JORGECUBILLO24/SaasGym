@@ -16,6 +16,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -36,6 +37,7 @@ class AislamientoEntrenamientosIntegracionTest extends EntrenamientosPostgresBas
     @Autowired private TransactionTemplate transaccion;
 
     private Cuenta ana;
+    private UUID rutinaDeAna;
     private UUID sesionDeAna;
     private UUID serieDeAna;
     private Long press;
@@ -44,10 +46,10 @@ class AislamientoEntrenamientosIntegracionTest extends EntrenamientosPostgresBas
     void anaYaEntreno() throws Exception {
         press = ejercicios.get(0);
         ana = crearSocio(gimnasioA);
-        UUID rutina = crearRutina(ana, "Pecho", 3, press);
+        rutinaDeAna = crearRutina(ana, "Pecho", 1, press);
         sesionDeAna = UUID.randomUUID();
         serieDeAna = UUID.randomUUID();
-        sincronizar(ana, envio(ana, sesionDeAna, rutina, serie(serieDeAna, press, 1, "77.25", 7, 1)));
+        sincronizar(ana, envio(ana, sesionDeAna, rutinaDeAna, serie(serieDeAna, press, 1, "77.25", 7, 1)));
     }
 
     private Cuenta intruso(boolean delMismoGimnasio) {
@@ -89,6 +91,8 @@ class AislamientoEntrenamientosIntegracionTest extends EntrenamientosPostgresBas
 
         assertThat(estados(respuesta)).containsExactly("RECHAZADA");
         assertThat(respuesta.get("series").get(0).get("codigo").asString()).isEqualTo("ID_NO_DISPONIBLE");
+        // Cambiar solo el id de la serie no serviría: el ocupado es el de la sesión.
+        assertThat(respuesta.get("series").get(0).get("mensaje").asString()).contains("sesión");
         assertThat(respuesta.get("sesiones")).isEmpty();
         assertThat(loDeAna()).isEqualTo(antes);
         assertThat(filas("series_entrenamiento", beto)).isZero();
@@ -133,6 +137,9 @@ class AislamientoEntrenamientosIntegracionTest extends EntrenamientosPostgresBas
         Instant ahora = FechaNegocio.instante();
         SerieGuardada cambio = new SerieGuardada(serieDeAna, press, 1, new BigDecimal("1.00"), 1, ahora, 99, true);
         UUID sesionVacia = UUID.randomUUID();
+        LocalDate hoy = FechaNegocio.hoy();
+        // Ana desmarca su ejercicio: si alguien pudiera marcarlo por ella, volvería a aparecer.
+        jdbc.update("DELETE FROM ejercicios_completados WHERE rutina_id = ?", rutinaDeAna);
         transaccion.executeWithoutResult(t -> escritura.crearSesion(socio(ana.id(), gimnasioA), sesionVacia, null, ahora, FechaNegocio.hoy(), ahora));
 
         for (Socio falso : List.of(socio(ana.id(), deOtroGimnasio.gimnasioId()), socio(delMismo.id(), gimnasioA),
@@ -143,9 +150,17 @@ class AislamientoEntrenamientosIntegracionTest extends EntrenamientosPostgresBas
             assertThat(escritura.buscarSerie(falso, serieDeAna)).isEmpty();
             assertThat(escritura.guardarSerie(falso, sesionDeAna, cambio, ahora)).isEmpty();
             assertThat(escritura.borrarSesionSiEstaVacia(falso, sesionVacia)).isFalse();
+            escritura.marcarSiSeCompleto(falso, rutinaDeAna, press, hoy, List.of(serieDeAna));
+            assertThat(completadosDeAna()).isZero();
         }
+        escritura.marcarSiSeCompleto(socio(ana.id(), gimnasioA), rutinaDeAna, press, hoy, List.of(serieDeAna));
+        assertThat(completadosDeAna()).isEqualTo(1);
         assertThat(loDeAna()).isEqualTo(antes);
         assertThat(escritura.borrarSesionSiEstaVacia(socio(ana.id(), gimnasioA), sesionVacia)).isTrue();
+    }
+
+    private int completadosDeAna() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM ejercicios_completados WHERE rutina_id = ?", Integer.class, rutinaDeAna);
     }
 
     private static Socio socio(UUID id, UUID gimnasio) {

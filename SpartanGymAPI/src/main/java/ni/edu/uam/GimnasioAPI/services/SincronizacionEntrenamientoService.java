@@ -92,7 +92,8 @@ public class SincronizacionEntrenamientoService {
         for (Enviada enviada : validas) {
             SesionPropia sesion = sesiones.get(enviada.sesion().id());
             if (sesion == null) {
-                resultados[enviada.posicion()] = idNoDisponible(enviada.id());
+                resultados[enviada.posicion()] = idNoDisponible(enviada.id(),
+                        "El identificador de la sesión no está disponible. Genera otro para la sesión.");
                 continue;
             }
             SerieGuardada serie = corregida(enviada.serie(), reloj);
@@ -178,7 +179,7 @@ public class SincronizacionEntrenamientoService {
     private ResultadoSerie porQueNoSeGuardo(Socio socio, SerieGuardada nueva) {
         SerieGuardada actual = escritura.buscarSerie(socio, nueva.id()).orElse(null);
         if (actual == null) {
-            return idNoDisponible(nueva.id());
+            return idNoDisponible(nueva.id(), "Ese identificador no está disponible. Genera otro para la serie.");
         }
         if (!actual.ejercicioId().equals(nueva.ejercicioId())) {
             return ResultadoSerie.rechazada(nueva.id(), VALIDACION, "Esta serie ya está anotada en otro ejercicio.");
@@ -199,8 +200,8 @@ public class SincronizacionEntrenamientoService {
     }
 
     /** No dice de quién es ni qué tiene: solo que la app debe generar otro id. */
-    private static ResultadoSerie idNoDisponible(UUID id) {
-        return ResultadoSerie.rechazada(id, ID_NO_DISPONIBLE, "Ese identificador no está disponible. Genera otro.");
+    private static ResultadoSerie idNoDisponible(UUID id, String mensaje) {
+        return ResultadoSerie.rechazada(id, ID_NO_DISPONIBLE, mensaje);
     }
 
     private static List<SesionGuardada> enElOrdenDelEnvio(SincronizarRequest request, Map<UUID, SesionPropia> sesiones) {

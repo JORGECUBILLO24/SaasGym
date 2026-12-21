@@ -100,6 +100,25 @@ class MarcaAutomaticaIntegracionTest extends EntrenamientosPostgresBase {
         assertThat(marcados()).isEmpty();
     }
 
+    /** "Deshacer" se subió antes de que el servidor viera la serie: para él, revivirla es la primera vez. */
+    @Test
+    void laSerieQueLlegoBorradaMarcaCuandoSeVuelveAGuardarPeroSoloLaPrimeraVez() throws Exception {
+        UUID tercera = UUID.randomUUID();
+        sincronizar(socio, envio(socio, sesion, rutina, hecha(1), hecha(2)));
+        sincronizar(socio, envio(socio, sesion, rutina, con(serie(tercera, press, 3, "400", 10, 2), "eliminada", true)));
+        assertThat(marcados()).isEmpty();
+
+        Map<String, Object> revivida = envio(socio, sesion, rutina, serie(tercera, press, 3, "40", 10, 3));
+        sincronizar(socio, revivida);
+        assertThat(marcados()).hasSize(1);
+
+        checkManual(false);
+        sincronizar(socio, revivida);
+        sincronizar(socio, envio(socio, sesion, rutina, con(serie(tercera, press, 3, "40", 10, 4), "eliminada", true)));
+        sincronizar(socio, envio(socio, sesion, rutina, serie(tercera, press, 3, "40", 10, 5)));
+        assertThat(marcados()).isEmpty();
+    }
+
     @Test
     void lasSeriesBorradasNoCuentan() throws Exception {
         sincronizar(socio, envio(socio, sesion, rutina, hecha(1), hecha(2), con(hecha(3), "eliminada", true)));

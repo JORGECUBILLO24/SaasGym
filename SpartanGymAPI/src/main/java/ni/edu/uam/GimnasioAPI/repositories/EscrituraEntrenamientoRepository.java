@@ -91,10 +91,13 @@ public class EscrituraEntrenamientoRepository {
      * Inserta la serie o, si ya existe, la corrige. Solo corrige la del mismo socio y ejercicio y
      * con una revisión mayor. La sesión y la hora en que se hizo quedan como la primera vez.
      *
-     * @return vacío si no cambió nada; si cambió, true cuando la serie es nueva
+     * @return vacío si no cambió nada; si cambió, true cuando la serie es nueva. También lo es la
+     *         que llegó ya borrada ("Deshacer" se subió antes de tiempo) y ahora se guarda: nunca
+     *         había contado
      */
     public Optional<Boolean> guardarSerie(Socio socio, UUID sesionId, SerieGuardada serie, Instant ahora) {
-        // xmax es 0 solo en una fila recién insertada: PostgreSQL lo usa para marcar la versión anterior.
+        // xmax es 0 solo en una fila recién insertada. La subconsulta ve la fila como estaba antes de
+        // esta operación; si nació borrada y nadie la tocó, sus dos fechas del servidor son iguales.
         return jdbc.query("""
                 INSERT INTO series_entrenamiento AS actual
                     (id, gimnasio_id, socio_id, sesion_id, ejercicio_id, numero, peso_kg, repeticiones,
@@ -111,7 +114,11 @@ public class EscrituraEntrenamientoRepository {
                   AND actual.socio_id = EXCLUDED.socio_id
                   AND actual.ejercicio_id = EXCLUDED.ejercicio_id
                   AND actual.revision < EXCLUDED.revision
-                RETURNING (xmax = 0) AS nueva
+                RETURNING actual.xmax = 0 OR COALESCE((
+                    SELECT previa.eliminada AND previa.registrada_en = previa.actualizada_en
+                    FROM series_entrenamiento previa
+                    WHERE previa.id = actual.id AND previa.gimnasio_id = actual.gimnasio_id
+                      AND previa.socio_id = actual.socio_id), FALSE) AS nueva
                 """, (fila, n) -> fila.getBoolean("nueva"),
                 serie.id(), socio.getGimnasioId(), socio.getUsuarioId(), sesionId, serie.ejercicioId(), serie.numero(),
                 serie.pesoKg(), serie.repeticiones(), utc(serie.realizadaEn()), serie.revision(), serie.eliminada(),
@@ -137,7 +144,7 @@ public class EscrituraEntrenamientoRepository {
      * completado es por día. Si ya se había llegado antes, no se toca: el socio pudo desmarcarlo.
      * Un ejercicio que ya no está en la rutina no se marca.
      *
-     * @param nuevas series creadas en este envío; un reintento no trae ninguna
+     * @param nuevas series que cuentan por primera vez en este envío; un reintento no trae ninguna
      */
     public void marcarSiSeCompleto(Socio socio, UUID rutinaId, Long ejercicioId, LocalDate fecha, Collection<UUID> nuevas) {
         jdbc.update("""
@@ -149,11 +156,11 @@ public class EscrituraEntrenamientoRepository {
                              COUNT(*) FILTER (WHERE x.id = ANY (?)) AS nuevas
                       FROM series_entrenamiento x
                       JOIN sesiones_entrenamiento s ON s.id = x.sesion_id
-                      WHERE x.gimnasio_id = ? AND x.socio_id = ? AND x.ejercicio_id = ? AND NOT x.eliminada
+                      WHERE ?::uuid IS NOT NULL AND ?::uuid IS NOT NULL AND x.ejercicio_id = ? AND NOT x.eliminada
                         AND s.rutina_id = ? AND s.fecha = ?
                       GROUP BY s.rutina_id, s.fecha, x.ejercicio_id) hechas
                     ON hechas.rutina_id = r.id AND hechas.ejercicio_id = d.ejercicio_id
-                WHERE r.gimnasio_id = ? AND r.socio_id = ?
+                WHERE ?::uuid IS NOT NULL AND ?::uuid IS NOT NULL
                   AND hechas.total >= COALESCE(d.series, 1)
                   AND hechas.total - hechas.nuevas < COALESCE(d.series, 1)
                 ON CONFLICT (rutina_id, ejercicio_id, fecha) DO NOTHING
