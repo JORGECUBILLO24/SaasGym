@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -94,7 +95,7 @@ class CambioDeCuentaTest {
         datos.entrar(sesionDe("beto"))
         datos.cerrarSesion().join()
         datos.entrar(sesionDe("ana", marca = "nueva"))
-        assertEquals(1, rutinas.observar(ANA).first().porSubir)
+        assertEquals(2, rutinas.observar(ANA).first().porSubir)
         assertEquals(1, subidasProgramadas())
     }
 
@@ -127,6 +128,28 @@ class CambioDeCuentaTest {
         WorkManager.getInstance(app).cancelAllWork().result.get()
         datos.alAbrir().join()
         assertEquals(1, subidasProgramadas())
+    }
+
+    @Test
+    fun elArranqueDelProcesoNoReiniciaLaEsperaDeUnaSubidaProgramada() = runBlocking {
+        anaEntrena()
+        SubidaPendientes.programar(app)
+        fun activa() = WorkManager.getInstance(app).getWorkInfosForUniqueWork(SubidaPendientes.NOMBRE).get().single { !it.state.isFinished }.id
+        val antes = activa()
+        datos.alAbrir().join() // Android abrió la app solo para correr ese trabajo
+        assertEquals(antes, activa())
+        datos.alMostrar().join() // el socio volvió a la app: se prueba enseguida
+        assertNotEquals(antes, activa())
+    }
+
+    @Test
+    fun loRechazadoSeVuelveAIntentarCuandoVuelveSuDuena() = runBlocking {
+        anaEntrena()
+        datos.cerrarSesion().join()
+        datos.entrar(sesionDe("ana", marca = "nueva"))
+        val visto = rutinas.observar(ANA).first()
+        assertEquals(2, visto.porSubir)
+        assertEquals(0, visto.detenidos)
     }
 
     @Test

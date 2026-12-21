@@ -85,6 +85,13 @@ interface ChecksDao {
     @Delete
     suspend fun borrar(check: CheckLocal)
 
+    /** Al volver a entrar, lo que la API rechazó se intenta una vez más. */
+    @Query(
+        "UPDATE checks_locales SET estado = 'PENDIENTE', motivo = NULL, revision = revision + 1 " +
+            "WHERE estado = 'DETENIDO' AND gimnasio = :gimnasio AND usuarioId = :usuarioId"
+    )
+    suspend fun revivirDetenidos(gimnasio: String, usuarioId: String)
+
     /** Lo que no ha subido no se toca: queda oculto hasta que vuelva su dueño. */
     @Query("DELETE FROM checks_locales WHERE estado = 'SUBIDO' AND NOT (gimnasio = :gimnasio AND usuarioId = :usuarioId)")
     suspend fun borrarSubidosAjenos(gimnasio: String, usuarioId: String)

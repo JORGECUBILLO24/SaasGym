@@ -253,7 +253,8 @@ fun PantallaUsuario(
     var subPantalla by rememberSaveable { mutableStateOf("") }
     // Día que se abre en Comidas cuando se llega desde el archivo de Progreso.
     var fechaComidas by rememberSaveable { mutableStateOf<String?>(null) }
-    var rutinaSeleccionada by rememberSaveable { mutableStateOf(0) }
+    // El id y no la posición: la lista puede cambiar por detrás.
+    var rutinaElegida by rememberSaveable { mutableStateOf<String?>(null) }
 
     val rutinas = remember { mutableStateListOf<RutinaSocio>() }
     var subida by remember { mutableStateOf(DatosSocio()) }
@@ -324,8 +325,12 @@ fun PantallaUsuario(
         }
     }
 
-    // Primero lo guardado en el celular: si hay rutina, no se espera a la API.
-    LaunchedEffect(cuenta) {
+    val reintentarSubida: () -> Unit = { if (cuenta != null) datosLocales.alcance.launch { runCatching { repositorio.reintentarDetenidos(cuenta) } } }
+    val descartarSubida: () -> Unit = { if (cuenta != null) datosLocales.alcance.launch { runCatching { repositorio.descartarDetenidos(cuenta) } } }
+
+    // Primero lo guardado en el celular: si hay rutina, no se espera a la API. Con refreshKey,
+    // «Reintentar» también vuelve a abrir la lectura si había fallado.
+    LaunchedEffect(cuenta, refreshKey) {
         if (cuenta == null) { rutinas.clear(); subida = DatosSocio(); return@LaunchedEffect }
         repositorio.observar(cuenta)
             .catch { erroresCarga["Rutinas"] = "No se pudo leer lo guardado en el celular." }
@@ -410,12 +415,20 @@ fun PantallaUsuario(
         )
     }
 
-    LaunchedEffect(rutinas.size) {
-        // Vacía mientras se lee del celular: no se pierde la rutina que tenía elegida.
-        if (rutinas.isNotEmpty() && rutinaSeleccionada >= rutinas.size) rutinaSeleccionada = 0
+    val indiceElegida = indiceDeRutina(rutinas.map { it.id }, rutinaElegida)
+    LaunchedEffect(indiceElegida, rutinas.isEmpty()) {
+        // Vacía mientras se lee del celular. Si la elegida ya no está, se vuelve a la lista en vez
+        // de cambiarla por otra bajo el dedo.
+        if (rutinas.isNotEmpty() && indiceElegida < 0) {
+            rutinaElegida = null
+            if (subPantalla == "rutina_detalle") { subPantalla = ""; seccionActual = 1 }
+        }
     }
-    // La lista puede encogerse al actualizarse por detrás: el índice nunca apunta fuera de ella.
-    val indiceRutina = if (rutinaSeleccionada in rutinas.indices) rutinaSeleccionada else 0
+    val indiceRutina = indiceElegida.coerceAtLeast(0)
+    fun abrirRutina() {
+        rutinaElegida = rutinas.getOrNull(indiceRutina)?.id
+        subPantalla = "rutina_detalle"
+    }
 
     LaunchedEffect(seccionActual) {
         if (seccionActual == 4) {
@@ -517,17 +530,15 @@ fun PantallaUsuario(
                         },
                         onVolver = { subPantalla = "" }
                     )
-                    subPantalla == "rutina_detalle" && rutinas.isNotEmpty() ->
+                    subPantalla == "rutina_detalle" && indiceElegida in rutinas.indices ->
                         DetalleRutinaUsuario(
-                            rutina = rutinas[indiceRutina],
-                            onToggleEjercicio = { idx ->
-                                val r = rutinas[indiceRutina]
-                                val ejercicio = r.ejercicios[idx]
+                            rutina = rutinas[indiceElegida],
+                            onToggleEjercicio = { rutinaId, ejercicio ->
                                 // Se guarda en el celular, y de ahí se pinta y se sube cuando haya red.
                                 // Fuera del alcance de la pantalla: salir enseguida no puede perder el toque.
                                 if (cuenta != null) datosLocales.alcance.launch {
                                     try {
-                                        repositorio.marcar(cuenta, r.id, ejercicio.ejercicioId, !ejercicio.completado)
+                                        repositorio.marcar(cuenta, rutinaId, ejercicio.ejercicioId, !ejercicio.completado)
                                     } catch (_: Exception) {
                                         withContext(Dispatchers.Main) {
                                             Toast.makeText(context.applicationContext, "No se pudo guardar el check en el celular.", Toast.LENGTH_LONG).show()
@@ -536,8 +547,8 @@ fun PantallaUsuario(
                                 }
                             },
                             subida = subida,
-                            onReintentarSubida = { if (cuenta != null) datosLocales.alcance.launch { runCatching { repositorio.reintentarDetenidos(cuenta) } } },
-                            onDescartarSubida = { if (cuenta != null) datosLocales.alcance.launch { runCatching { repositorio.descartarDetenidos(cuenta) } } },
+                            onReintentarSubida = reintentarSubida,
+                            onDescartarSubida = descartarSubida,
                             onVolver = { subPantalla = "" }
                         )
                     subPantalla == "progreso" -> ProgresoSocio(
@@ -592,7 +603,7 @@ fun PantallaUsuario(
                             rutina = rutinas.getOrNull(indiceRutina),
                             productosCount = productos.size,
                             onMembresia = { subPantalla = "membresia" },
-                            onRutina = { if (rutinas.isNotEmpty()) subPantalla = "rutina_detalle" else seccionActual = 1 },
+                            onRutina = { if (rutinas.isNotEmpty()) abrirRutina() else seccionActual = 1 },
                             onProgreso = { subPantalla = "progreso" },
                             onPago = { seccionActual = 2; subPantalla = "" },
                             onProductos = { subPantalla = "productos" },
@@ -600,12 +611,15 @@ fun PantallaUsuario(
                             onObjetivo = { subPantalla = "objetivo" },
                             onHorario = { subPantalla = "horario" }
                         )
-                        1 -> TabRutinas(
+                        1 -> {
+                        Column(Modifier.padding(horizontal = 20.dp)) { AvisoSubida(subida, reintentarSubida, descartarSubida) }
+                        TabRutinas(
                             rutinas = rutinas,
                             rutinaSeleccionada = indiceRutina,
-                            onSeleccionar = { rutinaSeleccionada = it },
-                            onAbrirDetalle = { subPantalla = "rutina_detalle" }
+                            onSeleccionar = { rutinaElegida = rutinas.getOrNull(it)?.id },
+                            onAbrirDetalle = ::abrirRutina
                         )
+                        }
                         2 -> TabPagos(
                             appConfig = appConfig,
                             dashboard = dashboard,
@@ -1132,6 +1146,17 @@ private fun AvisoSubida(subida: DatosSocio, onReintentar: () -> Unit, onDescarta
         Spacer(Modifier.height(16.dp))
         Text(it, color = GrisTexto, fontSize = 13.sp)
     }
+    var confirmarDescarte by remember { mutableStateOf(false) }
+    if (confirmarDescarte) {
+        AlertDialog(
+            onDismissRequest = { confirmarDescarte = false },
+            title = { Text("¿Descartar lo que no se pudo subir?", color = PaletaMovil.Texto, fontWeight = FontWeight.Bold) },
+            text = { Text("Se borra de este celular y no se podrá recuperar.", color = GrisTexto) },
+            confirmButton = { TextButton(onClick = { confirmarDescarte = false; onDescartar() }) { Text("Descartar", color = PaletaMovil.Error) } },
+            dismissButton = { TextButton(onClick = { confirmarDescarte = false }) { Text("Cancelar", color = GrisTexto) } },
+            containerColor = Superficie
+        )
+    }
     textoDetenidos(subida.detenidos, subida.motivo)?.let {
         Spacer(Modifier.height(16.dp))
         Text(it, color = PaletaMovil.Error, fontSize = 13.sp, lineHeight = 18.sp)
@@ -1139,7 +1164,7 @@ private fun AvisoSubida(subida: DatosSocio, onReintentar: () -> Unit, onDescarta
             TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Reintentar", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
-            TextButton(onClick = onDescartar, modifier = Modifier.heightIn(min = 48.dp)) {
+            TextButton(onClick = { confirmarDescarte = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Descartar", color = GrisTexto)
             }
         }
@@ -1149,14 +1174,15 @@ private fun AvisoSubida(subida: DatosSocio, onReintentar: () -> Unit, onDescarta
 @Composable
 private fun DetalleRutinaUsuario(
     rutina: RutinaSocio,
-    onToggleEjercicio: (Int) -> Unit,
+    onToggleEjercicio: (rutinaId: String, EjercicioSocio) -> Unit,
     subida: DatosSocio,
     onReintentarSubida: () -> Unit,
     onDescartarSubida: () -> Unit,
     onVolver: () -> Unit
 ) {
-    // Índice y no copia del ejercicio: así el check de la hoja refleja el estado actualizado.
-    var indiceActivo by remember { mutableStateOf<Int?>(null) }
+    // El id y no una copia del ejercicio: así el check de la hoja refleja el estado actualizado, y
+    // no cambia de ejercicio si la rutina se actualiza por detrás.
+    var ejercicioActivo by remember { mutableStateOf<Long?>(null) }
     Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
         BotonVolver(onVolver)
         Spacer(Modifier.height(16.dp))
@@ -1184,24 +1210,24 @@ private fun DetalleRutinaUsuario(
         Text("Ejercicios", color = GrisTexto, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
 
-        rutina.ejercicios.forEachIndexed { i, e ->
+        rutina.ejercicios.forEach { e ->
             ItemEjercicio(
                 ejercicio = e,
-                onOpen = { indiceActivo = i },
-                onToggleCompletion = { onToggleEjercicio(i) }
+                onOpen = { ejercicioActivo = e.ejercicioId },
+                onToggleCompletion = { onToggleEjercicio(rutina.id, e) }
             )
         }
     }
-    indiceActivo?.let { i ->
-        val ejercicio = rutina.ejercicios.getOrNull(i) ?: return@let
+    ejercicioActivo?.let { id ->
+        val ejercicio = rutina.ejercicios.firstOrNull { it.ejercicioId == id } ?: return@let
         DemostracionEjercicio(
             nombre = ejercicio.nombre,
             gifUrl = ejercicio.gifUrl,
             datos = ejercicio.datos,
             instrucciones = ejercicio.instrucciones,
             completado = ejercicio.completado,
-            onToggleCompletado = { onToggleEjercicio(i) }
-        ) { indiceActivo = null }
+            onToggleCompletado = { onToggleEjercicio(rutina.id, ejercicio) }
+        ) { ejercicioActivo = null }
     }
 }
 
