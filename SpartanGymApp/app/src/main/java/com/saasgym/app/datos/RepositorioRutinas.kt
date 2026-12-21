@@ -13,15 +13,22 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import retrofit2.Response
 
+/** Lo que todavía no llega a la API: lo que espera red y lo que ella no aceptó. */
+data class SinSubir(val porSubir: Int = 0, val detenidos: Int = 0) {
+    val total get() = porSubir + detenidos
+}
+
 /** Lo que la pantalla del socio muestra desde el celular. */
 data class DatosSocio(
     val rutinas: List<RutinaResumenResponse> = emptyList(),
-    /** Checks guardados en el celular que todavía no llegan a la API. */
-    val porSubir: Int = 0,
-    /** Checks que la API no aceptó, y por qué: esperan a que el socio decida. */
-    val detenidos: Int = 0,
+    val checks: SinSubir = SinSubir(),
+    val series: SinSubir = SinSubir(),
+    /** Por qué la API no aceptó lo detenido: espera a que el socio decida. */
     val motivo: String? = null
-)
+) {
+    val porSubir get() = checks.porSubir + series.porSubir
+    val detenidos get() = checks.detenidos + series.detenidos
+}
 
 /** La rutina del socio: se lee siempre del celular y la API la actualiza por detrás. */
 class RepositorioRutinas(
@@ -36,35 +43,36 @@ class RepositorioRutinas(
 
     /** Emite lo guardado de [cuenta] y vuelve a emitir cada vez que cambia. */
     fun observar(cuenta: Cuenta): Flow<DatosSocio> =
-        base.invalidationTracker.createFlow("rutinas_guardadas", "checks_locales")
+        base.invalidationTracker.createFlow("rutinas_guardadas", "checks_locales", "series_locales")
             .map { leer(cuenta) }
             .distinctUntilChanged()
             .flowOn(Dispatchers.Default)
 
     private suspend fun leer(cuenta: Cuenta): DatosSocio {
-        // Las dos tablas en la misma lectura: si no, un check recién subido parpadearía.
-        val (filas, checks) = base.withTransaction {
-            base.rutinas().de(cuenta.gimnasio, cuenta.usuarioId) to base.checks().de(cuenta.gimnasio, cuenta.usuarioId)
+        // Las tres tablas en la misma lectura: si no, un check recién subido parpadearía.
+        val (filas, checks, series) = base.withTransaction {
+            Triple(
+                base.rutinas().de(cuenta.gimnasio, cuenta.usuarioId),
+                base.checks().de(cuenta.gimnasio, cuenta.usuarioId),
+                base.series().de(cuenta.gimnasio, cuenta.usuarioId)
+            )
         }
         val semana = lunesDe(hoy())
         val deEstaSemana = checks.filter { it.fecha >= semana }.groupBy { it.rutinaId }
-        val rutinas = filas.mapNotNull { fila ->
-            val rutina = runCatching { gson.fromJson(fila.contenido, RutinaResumenResponse::class.java) }.getOrNull()
-            val vigente = if (fila.semana == semana) rutina else rutina?.sinAvance()
-            vigente?.conChecks(deEstaSemana[fila.rutinaId].orEmpty())
-        }
-        val detenidos = checks.filter { it.estado == CheckLocal.DETENIDO }
+        val rutinas = filas.mapNotNull { it.vigente(semana)?.conChecks(deEstaSemana[it.rutinaId].orEmpty()) }
         return DatosSocio(
             rutinas = rutinas,
-            porSubir = checks.count { it.estado == CheckLocal.PENDIENTE },
-            detenidos = detenidos.size,
-            motivo = detenidos.firstOrNull()?.motivo
+            checks = SinSubir(checks.count { it.estado == CheckLocal.PENDIENTE }, checks.count { it.estado == CheckLocal.DETENIDO }),
+            series = SinSubir(series.count { it.estado == SerieLocal.PENDIENTE }, series.count { it.estado == SerieLocal.DETENIDA }),
+            motivo = series.firstOrNull { it.estado == SerieLocal.DETENIDA }?.motivo
+                ?: checks.firstOrNull { it.estado == CheckLocal.DETENIDO }?.motivo
         )
     }
 
     /** Pide las rutinas y reemplaza las guardadas. Si la API falla, lo guardado queda como estaba. */
     suspend fun actualizar(cuenta: Cuenta): Response<List<RutinaResumenResponse>> {
         // Solo lo que ya había subido antes de pedir viene incluido en la respuesta.
+        base.withTransaction { base.confirmarAutomaticos(cuenta) }
         val incluidos = base.checks().de(cuenta.gimnasio, cuenta.usuarioId).filter { it.estado == CheckLocal.SUBIDO }
         val respuesta = pedirRutinas(cuenta.usuarioId)
         val rutinas = respuesta.body()
@@ -104,13 +112,20 @@ class RepositorioRutinas(
 
     /** El socio pide insistir con lo que la API no aceptó. */
     suspend fun reintentarDetenidos(cuenta: Cuenta) {
-        base.withTransaction { detenidos(cuenta).forEach { base.checks().guardar(it.porSubir(it.completado)) } }
+        base.withTransaction {
+            detenidos(cuenta).forEach { base.checks().guardar(it.porSubir(it.completado)) }
+            base.series().revivirDetenidas(cuenta.gimnasio, cuenta.usuarioId)
+        }
         programarSubida()
     }
 
     /** El socio decide olvidar lo que la API no aceptó. Lo que solo espera red no se toca. */
     suspend fun descartarDetenidos(cuenta: Cuenta) =
-        base.withTransaction { detenidos(cuenta).forEach { base.checks().borrar(it) } }
+        base.withTransaction {
+            detenidos(cuenta).forEach { base.checks().borrar(it) }
+            base.series().de(cuenta.gimnasio, cuenta.usuarioId).filter { it.estado == SerieLocal.DETENIDA }.forEach { base.series().borrar(it.id) }
+            base.series().borrarSesionesVacias()
+        }
 
     private suspend fun detenidos(cuenta: Cuenta) =
         base.checks().de(cuenta.gimnasio, cuenta.usuarioId).filter { it.estado == CheckLocal.DETENIDO }
@@ -124,6 +139,12 @@ class RepositorioRutinas(
     private companion object {
         const val MAXIMO_FILA = 1_000_000
     }
+}
+
+/** La rutina guardada, sin el avance si es de otra semana. Null si no se puede leer. */
+internal fun RutinaGuardada.vigente(semanaActual: String): RutinaResumenResponse? {
+    val rutina = runCatching { Gson().fromJson(contenido, RutinaResumenResponse::class.java) }.getOrNull()
+    return if (semana == semanaActual) rutina else rutina?.sinAvance()
 }
 
 private fun RutinaResumenResponse.sinAvance() = copy(
