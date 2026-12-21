@@ -8,31 +8,26 @@ Actualizado: 21-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 | Trabajo | Plan | Estado |
 |---|---|---|
-| Separar el superadmin de plataforma del administrador | `docs/plan-superadmin-plataforma.md` | PR 1 mergeado (#64). PR 2 en construcción |
-| Registro de entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | PR 1 mergeado (#62). PR 2 y 3 en construcción |
+| Separar el superadmin de plataforma del administrador | `docs/plan-superadmin-plataforma.md` | PR 1 mergeado (#64). PR 2 abierto (#65). Faltan PR 3 y 4 |
+| Registro de entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | PR 1 mergeado (#62). PR 2 y 3 abiertos (#66 y #67). Faltan PR 4 y 6 |
 
 ## Ramas abiertas
 
-| Rama | Contenido | Migración | Estado |
+Las tres están programadas, con sus pruebas en verde y su revisión independiente hecha. Esperan la revisión y el merge de Gabo.
+
+| PR | Rama | Contenido | Migración |
 |---|---|---|---|
-| `feat/plataforma-api` | Roles, PR 2: login de plataforma y `/api/plataforma/**` | V24 | Programado, suite en verde, en revisión independiente |
-| `feat/api-registro-series` | Entrenamiento, PR 2: tablas y endpoints de series | V25 | En curso |
-| `feat/app-base-local` | Entrenamiento, PR 3: Room, WorkManager y rutina sin conexión | — | En curso |
+| #65 | `feat/plataforma-api` | Roles, PR 2: login de plataforma y `/api/plataforma/**` | V24 |
+| #66 | `feat/api-registro-series` | Entrenamiento, PR 2: series, última vez, récord y marca automática | V25 |
+| #67 | `feat/app-base-local` | Entrenamiento, PR 3: rutina sin conexión y checks que no se pierden | — |
 
 ### Qué falta en cada una
 
-**`feat/plataforma-api`**
-- Corregir lo grave que encuentre la revisión, abrir el PR y mergearlo.
+- **#65:** nada de código. Antes de usar los enlaces de acceso, comprobar en Render que `APP_WEB_RESET_PASSWORD_URL` es la dirección https de la web.
+- **#66:** nada de código. No mergear antes que el #65. La corrección que salió de su revisión no pasó por una segunda revisión.
+- **#67:** probarlo en un celular; los cinco pasos están en la descripción del PR. No depende de los otros dos.
 
-**`feat/api-registro-series`**
-- Hecho: tablas V25 y sincronización sin duplicados.
-- Falta: última sesión, historial y récord; marca automática del completado; campos nuevos de la rutina; suite completa y PR.
-- Revisión independiente, si el PR dice que quedó pendiente. No mergear antes que `feat/plataforma-api`.
-
-**`feat/app-base-local`**
-- Hecho: Room, KSP y WorkManager comprobados; plan actualizado; rutina guardada en el celular.
-- Falta: checks que se suben después; borrado al cerrar sesión o cambiar de cuenta, conservando lo pendiente; PR.
-- Falta probar en un celular real: la lista va en la descripción del PR.
+Los detalles menores de cada uno están en su descripción.
 
 ## Orden que hay que respetar
 
@@ -49,8 +44,8 @@ Actualizado: 21-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Pendiente
 
-- Roles, PR 2 (en curso), PR 3 `feat/superadmin-fuera-del-gimnasio` y PR 4 `feat/plataforma-web`.
-- Entrenamiento, PR 2 y 3 (en curso), PR 4 `feat/app-entrenar` y PR 6 `feat/app-record-historial`. El PR 5 (descanso en segundo plano) quedó fuera de alcance.
+- Roles, PR 3 `feat/superadmin-fuera-del-gimnasio` y PR 4 `feat/plataforma-web`.
+- Entrenamiento, PR 4 `feat/app-entrenar` y PR 6 `feat/app-record-historial`. El PR 5 (descanso en segundo plano) quedó fuera de alcance.
 - Antes de desplegar los PR 3 y 4 de roles: variable `PLATAFORMA_ADMIN_EMAIL` en Render y los pasos de la sección 7 de su plan.
 - El soporte abierto de Spring Boot 4.0.x termina el 31-dic-2026: planear el paso a 4.1.x.
 
@@ -64,8 +59,8 @@ Actualizado: 21-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Siguiente paso
 
-1. Mergear `feat/plataforma-api` y sincronizar el fork.
-2. Revisar y mergear `feat/api-registro-series` y `feat/app-base-local`.
+1. Mergear el #65 y después el #66; luego sincronizar el fork.
+2. Probar el #67 en un celular y mergearlo.
 3. Roles, PR 3: rama `feat/superadmin-fuera-del-gimnasio` desde `main`, tareas 6 y 7 del plan. No empezarlo sin el visto bueno de Gabo.
 
 ## Cómo se trabaja
