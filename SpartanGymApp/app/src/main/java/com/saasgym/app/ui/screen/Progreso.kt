@@ -1,5 +1,6 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -322,7 +323,7 @@ private fun AntesYAhora(ordenados: List<ObjetivoFisicoResponse>, onIrAObjetivo: 
     val ultimo = ordenados.lastOrNull()
     Tarjeta {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Antes y ahora", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Antes y ahora", color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             if (primero != null && ordenados.size > 1) {
                 Text("Desde ${com.saasgym.app.util.fechaLegible(primero.fecha) ?: "tu 1.ª evaluación"}",
                     color = PaletaMovil.TextoSecundario, fontSize = 12.sp)
@@ -354,7 +355,7 @@ private fun FilaComparacion(c: Comparacion) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(c.nombre, color = PaletaMovil.TextoSecundario, fontSize = 15.sp, modifier = Modifier.weight(1f))
         Text("${numeroCorto(c.antes)} → ", color = PaletaMovil.TextoSecundario, fontSize = 15.sp)
-        Text("${numeroCorto(c.ahora)} ${c.unidad}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text("${numeroCorto(c.ahora)} ${c.unidad}", color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(10.dp))
         EstadoSuave("${if (delta > 0) "+" else ""}${String.format(Locale.ROOT, "%.1f", delta)}", color)
     }
@@ -370,6 +371,7 @@ private fun PuntosSemana(estados: List<EstadoDia>) {
     }
 }
 
+@Composable @ReadOnlyComposable
 internal fun colorEstado(e: EstadoDia): Color = when (e) {
     EstadoDia.EN_META -> PaletaMovil.Verde
     EstadoDia.PASADO -> PaletaMovil.Error
@@ -387,7 +389,7 @@ private fun FilaSemana(s: SemanaResumen, hoy: String) {
                 CuadroFecha(s.lunes, resaltado = esActual)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(if (esActual) "Esta semana" else rangoSemana(s.lunes), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(if (esActual) "Esta semana" else rangoSemana(s.lunes), color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text(
                         listOfNotNull(
                             "${s.visitas} ${if (s.visitas == 1) "visita" else "visitas"} al gym",
@@ -396,7 +398,7 @@ private fun FilaSemana(s: SemanaResumen, hoy: String) {
                         color = PaletaMovil.TextoSecundario, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
-                s.pesoCierre?.let { Text("${numeroCorto(it)} kg", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                s.pesoCierre?.let { Text("${numeroCorto(it)} kg", color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PuntosSemana(s.estados)
@@ -436,7 +438,7 @@ private fun ArchivoDias(
                     CuadroFecha(iso, resaltado = iso == hoy)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(tituloFecha(iso, hoy), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(tituloFecha(iso, hoy), color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (iso in asistencia) EstadoSuave("Fuiste al gym", PaletaMovil.Verde)
                         if ((d?.comidas ?: 0) > 0) {
                             Text("${d?.caloriasKcal ?: 0} kcal · ${d?.comidas} ${if (d?.comidas == 1) "comida" else "comidas"}" +

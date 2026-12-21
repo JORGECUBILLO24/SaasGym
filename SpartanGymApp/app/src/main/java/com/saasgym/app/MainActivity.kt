@@ -31,9 +31,10 @@ class MainActivity : FragmentActivity() {
         sesionGuardada?.let {
             RetrofitClient.setAuthToken(it.token)
         }
+        // Íconos de la barra de estado según el modo del teléfono (claro u oscuro).
         enableEdgeToEdge(
-            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            statusBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
         )
         val lifecycle = lifecycle
 
@@ -125,14 +126,8 @@ private fun colorOpcional(hex: String?): Color? {
     return Color(("ff$limpio").toLong(16))
 }
 
-private fun colorFromHex(hex: String?): Color {
-    val cleanHex = hex?.trim()?.removePrefix("#") ?: return Color(0xFFE10613)
-    return try {
-        Color(("ff$cleanHex").toLong(16))
-    } catch (_: Exception) {
-        Color(0xFFE10613)
-    }
-}
+/** El acento de la web; si no es un hexadecimal válido de 6 dígitos, el rojo por defecto. */
+private fun colorFromHex(hex: String?): Color = colorOpcional(hex) ?: Color(0xFFE10613)
 
 @Composable
 fun SaasGymNavigation(
@@ -177,7 +172,8 @@ fun SaasGymNavigation(
 
     Crossfade(targetState = pantallaActual, animationSpec = tween(150), label = "Cambio de sesión") { pantalla ->
     when (pantalla) {
-        "inicio" -> PantallaInicio(
+        // El login va sobre la foto del gimnasio con un velo oscuro: se ve igual en modo claro.
+        "inicio" -> com.saasgym.app.ui.theme.SiempreOscuro { PantallaInicio(
             appConfig = appConfig,
             onLoginSuccess = { usuario, rol, usuarioId ->
                 usuarioActual = usuario
@@ -191,7 +187,7 @@ fun SaasGymNavigation(
                     else -> "usuario"
                 }
             }
-        )
+        ) }
 
         "usuario" -> PantallaUsuario(
             usuario = usuarioActual.ifBlank { "Socio" },

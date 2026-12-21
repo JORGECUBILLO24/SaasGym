@@ -115,18 +115,18 @@ internal fun TabAvisos(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Avisos", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text("Avisos", color = PaletaMovil.Texto, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Text("Comunicados, rutinas y novedades de tu gimnasio", color = PaletaMovil.TextoSecundario, fontSize = 14.sp)
         mensajeAccion?.let { Mensaje(it, esError = true) }
 
         when {
             error != null -> Surface(
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF241719), border = BorderStroke(1.dp, Color(0xFF6B252B))
+                color = PaletaMovil.ErrorFondo, border = BorderStroke(1.dp, PaletaMovil.ErrorBorde)
             ) {
                 Column(Modifier.padding(14.dp)) {
-                    Text("No se pudieron cargar los avisos.", color = Color.White, fontWeight = FontWeight.SemiBold)
-                    Text(error, color = Color(0xFFB7A7A8), fontSize = 13.sp)
+                    Text("No se pudieron cargar los avisos.", color = PaletaMovil.Texto, fontWeight = FontWeight.SemiBold)
+                    Text(error, color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
                     TextButton(onClick = onReintentar) { Text("Reintentar", color = MaterialTheme.colorScheme.primary) }
                 }
             }
@@ -178,7 +178,7 @@ private fun EncabezadoDia(dia: String?, cantidad: Int) {
             CuadroFecha(dia)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(tituloFecha(dia), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tituloFecha(dia), color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(if (cantidad == 1) "1 aviso" else "$cantidad avisos", color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
             }
         } else {
@@ -225,7 +225,7 @@ private fun TarjetaAviso(aviso: NotificacionResponse, onAbrir: () -> Unit) {
                         }
                     }
                 }
-                Text(aviso.titulo?.ifBlank { null } ?: "Aviso", color = Color.White, fontSize = 16.sp,
+                Text(aviso.titulo?.ifBlank { null } ?: "Aviso", color = PaletaMovil.Texto, fontSize = 16.sp,
                     fontWeight = if (leida) FontWeight.SemiBold else FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 aviso.mensaje?.takeIf { it.isNotBlank() && it != aviso.titulo }?.let {
                     Text(it, color = PaletaMovil.TextoSuave, fontSize = 14.sp, lineHeight = 20.sp,

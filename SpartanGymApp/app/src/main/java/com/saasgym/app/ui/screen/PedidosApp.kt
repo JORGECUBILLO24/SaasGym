@@ -1,5 +1,7 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -59,13 +61,15 @@ import com.saasgym.app.network.RetrofitClient
 import com.saasgym.app.network.mensajeDeError
 import kotlinx.coroutines.launch
 
-private val P_CARD = PaletaMovil.TarjetaOscura
-private val P_CAMPO = PaletaMovil.Campo
-private val P_BORDE = PaletaMovil.Borde
-private val P_GRIS = PaletaMovil.TextoSecundario
-private val P_VERDE = PaletaMovil.Verde
-private val P_AMBAR = PaletaMovil.Ambar
+private val P_CARD: Color @Composable @ReadOnlyComposable get() = PaletaMovil.TarjetaOscura
+private val P_CAMPO: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Campo
+private val P_BORDE: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Borde
+private val P_GRIS: Color @Composable @ReadOnlyComposable get() = PaletaMovil.TextoSecundario
+private val P_VERDE: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Verde
+private val P_AMBAR: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Ambar
 
+@Composable
+@ReadOnlyComposable
 internal fun colorEstadoPedido(estado: String?) = when (estado) {
     "Pendiente" -> P_AMBAR
     "Completada" -> P_VERDE
@@ -80,14 +84,14 @@ private fun ChipOpcion(texto: String, activo: Boolean, acento: Color, onClick: (
         color = if (activo) acento.copy(alpha = .18f) else P_CAMPO,
         border = BorderStroke(1.dp, if (activo) acento.copy(alpha = .6f) else P_BORDE)
     ) {
-        Text(texto, color = if (activo) Color.White else P_GRIS, fontSize = 13.sp, fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium,
+        Text(texto, color = if (activo) MaterialTheme.colorScheme.onPrimary else P_GRIS, fontSize = 13.sp, fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
     }
 }
 
 @Composable
 private fun campoColores(acento: Color) = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+    focusedTextColor = PaletaMovil.Texto, unfocusedTextColor = PaletaMovil.Texto,
     focusedBorderColor = acento, unfocusedBorderColor = P_BORDE,
     focusedContainerColor = P_CAMPO, unfocusedContainerColor = P_CAMPO, cursorColor = acento
 )
@@ -113,18 +117,18 @@ internal fun CarritoSocio(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.ShoppingCart, null, tint = acento, modifier = Modifier.size(19.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Tu carrito", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Tu carrito", color = PaletaMovil.Texto, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text("${carrito.sumOf { it.second }} artículos", color = P_GRIS, fontSize = 12.sp)
             }
             Spacer(Modifier.height(10.dp))
             carrito.forEach { (p, n) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(p.nombre.orEmpty(), color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(p.nombre.orEmpty(), color = PaletaMovil.Texto, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${precioTexto(p.precio, moneda)} c/u · ${precioTexto((p.precio ?: 0.0) * n, moneda)}", color = P_GRIS, fontSize = 12.sp)
                     }
                     IconButton(onClick = { onCambiar(p, -1) }) { Icon(Icons.Rounded.Remove, "Quitar uno", tint = P_GRIS) }
-                    Text("$n", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("$n", color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     IconButton(onClick = { onCambiar(p, 1) }, enabled = n < (p.stock ?: 0)) { Icon(Icons.Rounded.Add, "Agregar uno", tint = P_GRIS) }
                 }
             }
@@ -132,12 +136,12 @@ internal fun CarritoSocio(
             Row { Text("Subtotal", color = P_GRIS, fontSize = 13.sp, modifier = Modifier.weight(1f)); Text(precioTexto(subtotal, moneda), color = P_GRIS, fontSize = 13.sp) }
             if (impuesto > 0) Row { Text("Impuesto", color = P_GRIS, fontSize = 13.sp, modifier = Modifier.weight(1f)); Text(precioTexto(impuesto, moneda), color = P_GRIS, fontSize = 13.sp) }
             Row(Modifier.padding(top = 4.dp)) {
-                Text("Total", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text(precioTexto(subtotal + impuesto, moneda), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                Text("Total", color = PaletaMovil.Texto, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(precioTexto(subtotal + impuesto, moneda), color = PaletaMovil.Texto, fontSize = 17.sp, fontWeight = FontWeight.Black)
             }
 
             Spacer(Modifier.height(14.dp))
-            Text("¿Cómo vas a pagar en recepción?", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("¿Cómo vas a pagar en recepción?", color = PaletaMovil.Texto, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChipOpcion("Efectivo", metodo == "Efectivo", acento) { metodo = "Efectivo" }
@@ -148,7 +152,7 @@ internal fun CarritoSocio(
                 OutlinedTextField(
                     value = referencia, onValueChange = { referencia = it }, singleLine = true,
                     label = { Text("Referencia de la transferencia (opcional)", color = P_GRIS) },
-                    textStyle = TextStyle(color = Color.White, fontSize = 15.sp), shape = RoundedCornerShape(14.dp),
+                    textStyle = TextStyle(color = PaletaMovil.Texto, fontSize = 15.sp), shape = RoundedCornerShape(14.dp),
                     colors = campoColores(acento), modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -159,8 +163,8 @@ internal fun CarritoSocio(
                 modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = acento, disabledContainerColor = P_BORDE)
             ) {
-                if (enviando) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                else Text("Generar código de pago", color = Color.White, fontWeight = FontWeight.Bold)
+                if (enviando) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                else Text("Generar código de pago", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
             }
             Text("Los productos se apartan para ti. Muestra el código en recepción para pagar y retirarlos.",
                 color = P_GRIS, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
@@ -180,19 +184,19 @@ internal fun TarjetaPedido(pedido: PedidoResponse, moneda: String?, acento: Colo
                 Text(pedido.estado.orEmpty(), color = colorEstadoPedido(pedido.estado), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             Text(
-                pedido.codigoPedido.orEmpty(), color = Color.White, fontSize = if (destacado) 38.sp else 24.sp,
+                pedido.codigoPedido.orEmpty(), color = PaletaMovil.Texto, fontSize = if (destacado) 38.sp else 24.sp,
                 fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace, letterSpacing = 2.sp,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = if (destacado) 10.dp else 4.dp)
             )
             pedido.detalles.orEmpty().forEach { d ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
-                    Text("${d.cantidad ?: 0} × ${d.productoNombre.orEmpty()}", color = Color(0xFFE4E4E7), fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${d.cantidad ?: 0} × ${d.productoNombre.orEmpty()}", color = PaletaMovil.TextoSuave, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(precioTexto(d.totalLinea, moneda), color = P_GRIS, fontSize = 13.sp)
                 }
             }
             Row(Modifier.padding(top = 6.dp)) {
-                Text("Total · ${pedido.metodoPago.orEmpty()}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text(precioTexto(pedido.total, moneda), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                Text("Total · ${pedido.metodoPago.orEmpty()}", color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(precioTexto(pedido.total, moneda), color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Black)
             }
             if (destacado && pedido.estado == "Pendiente") {
                 Text(
@@ -241,7 +245,7 @@ internal fun ValidarPedidoApp(moneda: String?, acento: Color) {
 
     Surface(shape = RoundedCornerShape(18.dp), color = P_CARD, border = BorderStroke(1.dp, P_BORDE)) {
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
-            Text("Validar pedido de un socio", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("Validar pedido de un socio", color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text("Escribe el código que te muestra en su app.", color = P_GRIS, fontSize = 12.sp)
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -249,7 +253,7 @@ internal fun ValidarPedidoApp(moneda: String?, acento: Color) {
                     value = codigo, onValueChange = { codigo = it.uppercase().take(12); pedido = null; mensaje = null }, singleLine = true,
                     placeholder = { Text("P-7K3M9Q", color = P_GRIS) },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                    textStyle = TextStyle(color = Color.White, fontSize = 16.sp, fontFamily = FontFamily.Monospace, letterSpacing = 1.sp),
+                    textStyle = TextStyle(color = PaletaMovil.Texto, fontSize = 16.sp, fontFamily = FontFamily.Monospace, letterSpacing = 1.sp),
                     shape = RoundedCornerShape(14.dp), colors = campoColores(acento), modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(8.dp))
@@ -263,7 +267,7 @@ internal fun ValidarPedidoApp(moneda: String?, acento: Color) {
             mensaje?.let {
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (!esError) { Icon(Icons.Rounded.CheckCircle, null, tint = P_VERDE, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)) }
-                    Text(it, color = if (esError) Color(0xFFFF8A8A) else P_VERDE, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(it, color = if (esError) PaletaMovil.Error else P_VERDE, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -281,19 +285,19 @@ internal fun ValidarPedidoApp(moneda: String?, acento: Color) {
                             value = recibido, onValueChange = { recibido = it }, singleLine = true,
                             label = { Text("Efectivo recibido (opcional)", color = P_GRIS) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            textStyle = TextStyle(color = Color.White, fontSize = 15.sp), shape = RoundedCornerShape(14.dp),
+                            textStyle = TextStyle(color = PaletaMovil.Texto, fontSize = 15.sp), shape = RoundedCornerShape(14.dp),
                             colors = campoColores(acento), modifier = Modifier.fillMaxWidth()
                         )
                         recibidoNum?.let {
                             Text(if (it < total) "Faltan ${precioTexto(total - it, moneda)}" else "Cambio: ${precioTexto(it - total, moneda)}",
-                                color = if (it < total) Color(0xFFFF8A8A) else P_VERDE, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                color = if (it < total) PaletaMovil.Error else P_VERDE, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(top = 6.dp))
                         }
                     } else {
                         OutlinedTextField(
                             value = referencia, onValueChange = { referencia = it }, singleLine = true,
                             label = { Text("Referencia de la transferencia", color = P_GRIS) },
-                            textStyle = TextStyle(color = Color.White, fontSize = 15.sp), shape = RoundedCornerShape(14.dp),
+                            textStyle = TextStyle(color = PaletaMovil.Texto, fontSize = 15.sp), shape = RoundedCornerShape(14.dp),
                             colors = campoColores(acento), modifier = Modifier.fillMaxWidth()
                         )
                     }

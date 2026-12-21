@@ -1,5 +1,6 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.runtime.ReadOnlyComposable
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -99,10 +100,14 @@ internal fun numeroCorto(valor: Double?): String =
  * Color de la barra de calorías: verde al empezar el día, amarillo a medio camino y rojo al
  * llegar a la meta (o pasarse). [fraccion] es consumido / meta.
  */
-internal fun colorProgreso(fraccion: Float): Color {
-    val f = fraccion.coerceIn(0f, 1f)
-    return if (f < 0.5f) lerp(PaletaMovil.Verde, PaletaMovil.Ambar, f / 0.5f)
-    else lerp(PaletaMovil.Ambar, Color(0xFFEF4444), (f - 0.5f) / 0.5f)
+@Composable @ReadOnlyComposable
+internal fun colorProgreso(fraccion: Float): Color =
+    mezclaProgreso(fraccion, PaletaMovil.Verde, PaletaMovil.Ambar, PaletaMovil.Error)
+
+/** De verde (0) a ámbar (0.5) y rojo (1); fuera de rango se recorta. */
+internal fun mezclaProgreso(fraccion: Float, verde: Color, ambar: Color, rojo: Color): Color {
+    val f = if (fraccion.isNaN()) 0f else fraccion.coerceIn(0f, 1f)
+    return if (f < 0.5f) lerp(verde, ambar, f / 0.5f) else lerp(ambar, rojo, (f - 0.5f) / 0.5f)
 }
 
 // ─── Cámara ─────────────────────────────────────────────────────────────────
@@ -188,7 +193,7 @@ internal fun Pildora(texto: String, seleccionada: Boolean, onClick: () -> Unit) 
         modifier = Modifier.heightIn(min = 40.dp).semantics { role = Role.RadioButton; selected = seleccionada }
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(texto, color = Color.White, fontSize = 13.sp, fontWeight = if (seleccionada) FontWeight.Bold else FontWeight.Normal,
+            Text(texto, color = PaletaMovil.Texto, fontSize = 13.sp, fontWeight = if (seleccionada) FontWeight.Bold else FontWeight.Normal,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
         }
     }
@@ -216,7 +221,7 @@ internal fun CampoNumero(etiqueta: String, valor: String, onCambio: (String) -> 
 
 @Composable
 internal fun coloresCampo() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+    focusedTextColor = PaletaMovil.Texto, unfocusedTextColor = PaletaMovil.Texto,
     focusedBorderColor = MaterialTheme.colorScheme.primary, unfocusedBorderColor = PaletaMovil.Borde,
     focusedLabelColor = MaterialTheme.colorScheme.primary, unfocusedLabelColor = PaletaMovil.TextoSecundario,
     cursorColor = MaterialTheme.colorScheme.primary
@@ -225,7 +230,7 @@ internal fun coloresCampo() = OutlinedTextFieldDefaults.colors(
 @Composable
 internal fun Macro(nombre: String, valor: String) {
     Column {
-        Text(valor, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(valor, color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Text(nombre, color = PaletaMovil.TextoSecundario, fontSize = 11.sp)
     }
 }
@@ -248,7 +253,7 @@ internal fun Cargando(texto: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
-        Text(texto, color = Color.White, fontSize = 14.sp)
+        Text(texto, color = PaletaMovil.Texto, fontSize = 14.sp)
     }
 }
 
@@ -262,10 +267,10 @@ internal fun BotonPrincipal(texto: String, icono: ImageVector?, habilitado: Bool
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
     ) {
         if (icono != null) {
-            Icon(icono, null, tint = Color.White, modifier = Modifier.size(20.dp))
+            Icon(icono, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
         }
-        Text(texto, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(texto, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
 
@@ -282,7 +287,7 @@ internal fun BotonSecundario(texto: String, icono: ImageVector?, onClick: () -> 
             Icon(icono, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
         }
-        Text(texto, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(texto, color = PaletaMovil.Texto, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
 
@@ -296,10 +301,24 @@ private val MESES = arrayOf("enero", "febrero", "marzo", "abril", "mayo", "junio
 internal fun isoDe(c: Calendar): String = String.format(Locale.ROOT, "%04d-%02d-%02d",
     c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
 
+/**
+ * Año, mes (1-12) y día de "aaaa-mm-dd" (también con hora: "aaaa-mm-ddThh:mm"). Null si la fecha
+ * llega mal: antes una fecha rara de la API cerraba la app al dibujar la pantalla.
+ */
+internal fun partesIso(iso: String?): Triple<Int, Int, Int>? {
+    val p = iso?.trim()?.take(10)?.split("-") ?: return null
+    if (p.size != 3) return null
+    val anio = p[0].toIntOrNull() ?: return null
+    val mes = p[1].toIntOrNull()?.takeIf { it in 1..12 } ?: return null
+    val dia = p[2].toIntOrNull()?.takeIf { it in 1..31 } ?: return null
+    return Triple(anio, mes, dia)
+}
+
+/** El día de la fecha; si la fecha llega mal, hoy (nunca rompe la pantalla). */
 internal fun calendarioDe(iso: String): Calendar = Calendar.getInstance().apply {
+    val partes = partesIso(iso) ?: return@apply
     clear()
-    val p = iso.split("-")
-    set(p[0].toInt(), p[1].toInt() - 1, p[2].toInt())
+    set(partes.first, partes.second - 1, partes.third)
 }
 
 internal fun hoyIso(): String = isoDe(Calendar.getInstance())
@@ -335,7 +354,7 @@ internal fun tituloFecha(iso: String, hoy: String = hoyIso()): String {
 
 /** Número que cuenta hasta su valor cuando cambia (calorías, metas). */
 @Composable
-internal fun NumeroAnimado(valor: Int, estilo: TextStyle, color: Color = Color.White) {
+internal fun NumeroAnimado(valor: Int, estilo: TextStyle, color: Color = PaletaMovil.Texto) {
     val animado by animateIntAsState(valor, tween(durationMillis = 700, easing = FastOutSlowInEasing), label = "numero")
     Text(animado.toString(), style = estilo, color = color)
 }
@@ -343,8 +362,10 @@ internal fun NumeroAnimado(valor: Int, estilo: TextStyle, color: Color = Color.W
 /** Barra que se llena con resorte y pasa de verde a rojo al acercarse a la meta. */
 @Composable
 internal fun BarraAnimada(fraccion: Float, alto: Dp = 14.dp) {
-    val ancho by animateFloatAsState(fraccion.coerceIn(0f, 1f), spring(dampingRatio = 0.8f, stiffness = 120f), label = "barra")
-    val color by animateColorAsState(colorProgreso(fraccion), tween(600), label = "colorBarra")
+    // Un valor inválido (meta en 0, dato roto) deja la barra vacía en vez de cerrar la app.
+    val segura = if (fraccion.isNaN() || fraccion.isInfinite()) 0f else fraccion
+    val ancho by animateFloatAsState(segura.coerceIn(0f, 1f), spring(dampingRatio = 0.8f, stiffness = 120f), label = "barra")
+    val color by animateColorAsState(colorProgreso(segura), tween(600), label = "colorBarra")
     Box(Modifier.fillMaxWidth().height(alto).clip(RoundedCornerShape(alto / 2)).background(PaletaMovil.TarjetaOscura)) {
         if (ancho > 0.001f) {
             Box(Modifier.fillMaxWidth(ancho.coerceAtLeast(0.03f)).fillMaxHeight().clip(RoundedCornerShape(alto / 2)).background(color))
@@ -419,7 +440,7 @@ internal fun FilaPlegable(
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(titulo, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(titulo, color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 if (!resumen.isNullOrBlank()) Text(resumen, color = PaletaMovil.TextoSecundario, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Icon(Icons.Rounded.ExpandMore, if (abierto) "Cerrar" else "Abrir", tint = PaletaMovil.TextoSecundario, modifier = Modifier.rotate(giro))
@@ -440,7 +461,7 @@ internal fun CuadroFecha(iso: String, resaltado: Boolean = false) {
         border = BorderStroke(1.dp, if (resaltado) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else PaletaMovil.Borde)) {
         Column(Modifier.width(52.dp).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(MESES_CORTOS_FECHA[c.get(Calendar.MONTH)], color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text(numeroDia(iso), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(numeroDia(iso), color = PaletaMovil.Texto, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -463,7 +484,7 @@ internal fun EstadoSuave(texto: String, color: Color) {
 
 /** Dato grande con su etiqueta, para los resúmenes (peso, grasa...). */
 @Composable
-internal fun DatoGrande(valor: String, etiqueta: String, modifier: Modifier = Modifier, color: Color = Color.White) {
+internal fun DatoGrande(valor: String, etiqueta: String, modifier: Modifier = Modifier, color: Color = PaletaMovil.Texto) {
     Column(modifier) {
         Text(valor, color = color, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Text(etiqueta, color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
@@ -475,6 +496,6 @@ internal fun DatoGrande(valor: String, etiqueta: String, modifier: Modifier = Mo
 internal fun FilaDato(etiqueta: String, valor: String) {
     Row(Modifier.fillMaxWidth()) {
         Text(etiqueta, color = PaletaMovil.TextoSecundario, fontSize = 15.sp, modifier = Modifier.weight(1f))
-        Text(valor, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(valor, color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
 }

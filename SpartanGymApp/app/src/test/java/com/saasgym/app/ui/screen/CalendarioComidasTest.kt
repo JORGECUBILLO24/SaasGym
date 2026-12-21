@@ -56,12 +56,24 @@ class CalendarioComidasTest {
     }
 
     @Test
+    fun fechasMalFormadasNoRompenLaPantalla() {
+        assertEquals(null, partesIso("2026-13-01"))
+        assertEquals(null, partesIso("abc"))
+        assertEquals(null, partesIso(""))
+        assertEquals(null, partesIso(null))
+        assertEquals(Triple(2026, 12, 20), partesIso("2026-12-20T17:05:00"))
+        // Con una fecha rara de la API se usa hoy en vez de cerrar la app.
+        calendarioDe("no-es-fecha")
+        utcDe("2026-02")
+    }
+
+    @Test
     fun estadosDelObjetivoConColorFijo() {
-        assertEquals(PaletaMovil.Verde, colorImc("Peso normal"))
-        assertEquals(PaletaMovil.Ambar, colorImc("Sobrepeso"))
-        assertEquals(PaletaMovil.Error, colorImc("Obesidad grado I"))
-        assertEquals(PaletaMovil.Verde, colorGrasa("En forma"))
-        assertEquals(PaletaMovil.Error, colorGrasa("Elevado"))
+        assertEquals(NivelSalud.BIEN, nivelImc("Peso normal"))
+        assertEquals(NivelSalud.ATENCION, nivelImc("Sobrepeso"))
+        assertEquals(NivelSalud.ALTO, nivelImc("Obesidad grado I"))
+        assertEquals(NivelSalud.BIEN, nivelGrasa("En forma"))
+        assertEquals(NivelSalud.ALTO, nivelGrasa("Elevado"))
         assertTrue(estrategiaDe("BAJAR_PESO").contains("déficit"))
     }
 }

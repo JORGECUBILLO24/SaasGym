@@ -105,8 +105,8 @@ internal fun DemostracionEjercicio(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color(0xFF111114),
-        contentColor = Color.White
+        containerColor = PaletaMovil.Tarjeta,
+        contentColor = PaletaMovil.Texto
     ) {
         Column(Modifier.fillMaxWidth()) {
             // fill = false: la parte desplazable ocupa solo lo que necesita y el botón queda
@@ -122,7 +122,7 @@ internal fun DemostracionEjercicio(
             ) {
                 Text(
                     nombre,
-                    color = Color.White,
+                    color = PaletaMovil.Texto,
                     fontSize = 28.sp,
                     lineHeight = 30.sp,
                     fontFamily = FuenteTitulo,
@@ -135,7 +135,7 @@ internal fun DemostracionEjercicio(
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color.White)
+                        .background(PaletaMovil.Texto)
                         .clickable(enabled = urlCompleta != null, onClickLabel = "Ampliar demostración") { gifAmpliado = true },
                     contentAlignment = Alignment.Center
                 ) {
@@ -163,12 +163,12 @@ internal fun DemostracionEjercicio(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF1C1C21))
+                                    .background(PaletaMovil.Campo)
                                     .padding(vertical = 12.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text(dato.valor, color = Color.White, fontSize = 26.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
-                                Text(dato.etiqueta, color = Color(0xFF9A9AA2), fontSize = 12.sp)
+                                Text(dato.valor, color = PaletaMovil.Texto, fontSize = 26.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
+                                Text(dato.etiqueta, color = PaletaMovil.TextoSecundario, fontSize = 12.sp)
                             }
                         }
                     }
@@ -179,18 +179,18 @@ internal fun DemostracionEjercicio(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF17171B))
+                            .background(PaletaMovil.Campo)
                             .padding(16.dp)
                             .animateContentSize(),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Técnica", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text("${pasos.size} pasos", color = Color(0xFF9A9AA2), fontSize = 13.sp)
+                            Text("Técnica", color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text("${pasos.size} pasos", color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
                         }
                         val visibles = if (verTodosLosPasos) pasos else pasos.take(PASOS_VISIBLES)
                         visibles.forEachIndexed { i, paso ->
-                            if (i > 0) HorizontalDivider(color = Color(0xFF26262C), thickness = 0.5.dp)
+                            if (i > 0) HorizontalDivider(color = PaletaMovil.Borde, thickness = 0.5.dp)
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                                 Box(
                                     Modifier.size(26.dp).clip(CircleShape).background(acento.copy(alpha = 0.18f)),
@@ -198,7 +198,7 @@ internal fun DemostracionEjercicio(
                                 ) {
                                     Text("${i + 1}", color = acento, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Text(paso, color = Color(0xFFE2E2E6), fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+                                Text(paso, color = PaletaMovil.TextoSuave, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
                             }
                         }
                         if (pasos.size > PASOS_VISIBLES) {
@@ -224,7 +224,7 @@ internal fun DemostracionEjercicio(
             }
 
             if (completado != null && onToggleCompletado != null) {
-                HorizontalDivider(color = Color(0xFF26262C), thickness = 0.5.dp)
+                HorizontalDivider(color = PaletaMovil.Borde, thickness = 0.5.dp)
                 BotonCompletado(
                     completado = completado,
                     onClick = onToggleCompletado,
@@ -261,9 +261,9 @@ private fun BotonCompletado(completado: Boolean, onClick: () -> Unit, modifier: 
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
         ) {
-            Icon(Icons.Rounded.RadioButtonUnchecked, contentDescription = null, tint = Color.White)
+            Icon(Icons.Rounded.RadioButtonUnchecked, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
             Spacer(Modifier.width(8.dp))
-            Text("Marcar como hecho", color = Color.White, fontWeight = FontWeight.Bold)
+            Text("Marcar como hecho", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -281,7 +281,7 @@ private fun GifPantallaCompleta(nombre: String, url: String, cargador: ImageLoad
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.White)
+                .background(PaletaMovil.Texto)
                 .pointerInput(Unit) {
                     detectTransformGestures { _, paneo, zoom, _ ->
                         escala = (escala * zoom).coerceIn(1f, 4f)
@@ -378,10 +378,10 @@ private fun rememberCargadorGif(): ImageLoader {
 @Composable
 private fun SinDemostracion(texto: String = "Este ejercicio no tiene demostración. Pide a tu entrenador que lo cambie por uno de la biblioteca.") {
     Box(
-        Modifier.fillMaxSize().background(Color(0xFF1C1C21)).padding(24.dp),
+        Modifier.fillMaxSize().background(PaletaMovil.Campo).padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(texto, color = Color(0xFFB8B8BE), fontSize = 14.sp, textAlign = TextAlign.Center)
+        Text(texto, color = PaletaMovil.TextoSecundario, fontSize = 14.sp, textAlign = TextAlign.Center)
     }
 }
 

@@ -259,7 +259,7 @@ fun PantallaInicio(
             icon = {
                 Icon(Icons.Outlined.Fingerprint, contentDescription = null, tint = acentoMarca, modifier = Modifier.size(28.dp))
             },
-            title = { Text("Acceso con huella o rostro", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = { Text("Acceso con huella o rostro", color = PaletaMovil.Texto, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     "¿Quieres proteger este acceso en este dispositivo? La contraseña se guarda cifrada y solo se abre después de confirmar tu huella o tu rostro.",
@@ -356,7 +356,7 @@ fun PantallaInicio(
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = "Iniciar sesión",
-                color = Color.White,
+                color = PaletaMovil.Texto,
                 fontSize = 25.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
@@ -373,7 +373,7 @@ fun PantallaInicio(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 color = darkCardBg,
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+                border = BorderStroke(1.dp, PaletaMovil.Texto.copy(alpha = 0.10f))
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
@@ -381,14 +381,14 @@ fun PantallaInicio(
                 ) {
                     loginViewModel.errorMessage?.takeIf { !loginViewModel.requiereCambioClave && loginViewModel.correoPorVerificar == null }?.let { message ->
                         Surface(
-                            color = Color(0xFF2A1215),
-                            border = BorderStroke(1.dp, Color(0xFFFFB4AB).copy(alpha = 0.35f)),
+                            color = PaletaMovil.ErrorFondo,
+                            border = BorderStroke(1.dp, PaletaMovil.Error.copy(alpha = 0.35f)),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 message,
-                                color = Color(0xFFFFB4AB),
+                                color = PaletaMovil.Error,
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                             )
@@ -517,7 +517,7 @@ fun PantallaInicio(
                             ) {
                                 Text(
                                     text = "¿Has olvidado la contraseña?",
-                                    color = Color.White,
+                                    color = PaletaMovil.Texto,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Black,
                                     textAlign = TextAlign.Center,
@@ -594,7 +594,7 @@ fun PantallaInicio(
                                 ) {
                                     Text(
                                         text = if (loginViewModel.isLoading) "Enviando…" else "Enviar enlace",
-                                        color = Color.White,
+                                        color = PaletaMovil.Texto,
                                         fontWeight = FontWeight.Black
                                     )
                                 }
@@ -622,14 +622,14 @@ fun PantallaInicio(
                     ) {
                         if (loginViewModel.isLoading) {
                             CircularProgressIndicator(
-                                color = Color.White,
+                                color = PaletaMovil.Texto,
                                 modifier = Modifier.size(22.dp),
                                 strokeWidth = 2.dp
                             )
                         } else {
                             Text(
                                 text = "Iniciar sesión",
-                                color = Color.White,
+                                color = PaletaMovil.Texto,
                                 fontWeight = FontWeight.Black,
                                 fontSize = 16.sp
                             )
@@ -640,9 +640,9 @@ fun PantallaInicio(
                     if (conHuella || googleDisponible) {
                         // «o continúa con»: separa la entrada con contraseña de las alternativas.
                         Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            HorizontalDivider(Modifier.weight(1f), color = Color.White.copy(alpha = 0.12f))
+                            HorizontalDivider(Modifier.weight(1f), color = PaletaMovil.Texto.copy(alpha = 0.12f))
                             Text("o continúa con", color = textPlaceholder, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp))
-                            HorizontalDivider(Modifier.weight(1f), color = Color.White.copy(alpha = 0.12f))
+                            HorizontalDivider(Modifier.weight(1f), color = PaletaMovil.Texto.copy(alpha = 0.12f))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (conHuella) {
@@ -683,8 +683,8 @@ fun PantallaInicio(
                                     modifier = Modifier.weight(1f).height(50.dp).escalaAlPresionar(huellaInteractionSource),
                                     interactionSource = huellaInteractionSource,
                                     shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                                    border = BorderStroke(1.dp, PaletaMovil.Texto.copy(alpha = 0.16f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PaletaMovil.Texto)
                                 ) {
                                     Icon(Icons.Outlined.Fingerprint, contentDescription = null, modifier = Modifier.size(19.dp))
                                     Spacer(Modifier.width(8.dp))
@@ -697,8 +697,8 @@ fun PantallaInicio(
                                     enabled = !loginViewModel.isLoading,
                                     modifier = Modifier.weight(1f).height(50.dp),
                                     shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                                    border = BorderStroke(1.dp, PaletaMovil.Texto.copy(alpha = 0.16f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PaletaMovil.Texto)
                                 ) {
                                     LogoGoogle()
                                     Spacer(Modifier.width(8.dp))
@@ -766,8 +766,8 @@ private fun CampoInicio(
                 unfocusedContainerColor = fieldBackground,
                 focusedBorderColor = acentoMarca,
                 unfocusedBorderColor = fieldBorder,
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
+                focusedTextColor = PaletaMovil.Texto,
+                unfocusedTextColor = PaletaMovil.Texto,
                 cursorColor = acentoMarca
             ),
             visualTransformation = if (isPassword) {
@@ -866,8 +866,8 @@ private fun DialogoCodigoCorreo(
 
     AlertDialog(
         onDismissRequest = { if (!cargando) onCancelar() },
-        icon = { Icon(Icons.Outlined.Email, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp)) },
-        title = { Text("Confirma tu correo", color = Color.White, fontWeight = FontWeight.Bold) },
+        icon = { Icon(Icons.Outlined.Email, contentDescription = null, tint = PaletaMovil.Texto, modifier = Modifier.size(28.dp)) },
+        title = { Text("Confirma tu correo", color = PaletaMovil.Texto, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
@@ -880,17 +880,17 @@ private fun DialogoCodigoCorreo(
                     label = { Text("Código") },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.headlineSmall.copy(
-                        color = Color.White, letterSpacing = 8.sp, textAlign = TextAlign.Center
+                        color = PaletaMovil.Texto, letterSpacing = 8.sp, textAlign = TextAlign.Center
                     ),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { if (codigo.length == 6 && !cargando) onConfirmar(codigo) }),
                     // Blanco y gris: el acento de algunos gimnasios es muy oscuro sobre el fondo del diálogo.
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color.White,
+                        focusedBorderColor = PaletaMovil.Texto,
                         unfocusedBorderColor = gris,
-                        focusedLabelColor = Color.White,
+                        focusedLabelColor = PaletaMovil.Texto,
                         unfocusedLabelColor = gris,
-                        cursorColor = Color.White
+                        cursorColor = PaletaMovil.Texto
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -909,7 +909,7 @@ private fun DialogoCodigoCorreo(
                 ) {
                     Text(
                         if (espera > 0) "Reenviar código en $espera s" else "Reenviar código",
-                        color = if (espera > 0) gris else Color.White
+                        color = if (espera > 0) gris else PaletaMovil.Texto
                     )
                 }
             }
@@ -934,7 +934,7 @@ private fun DialogoCodigoCorreo(
 @Composable
 private fun LogoGoogle() {
     Box(
-        Modifier.size(20.dp).background(Color.White, androidx.compose.foundation.shape.CircleShape),
+        Modifier.size(20.dp).background(PaletaMovil.Texto, androidx.compose.foundation.shape.CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text("G", color = Color(0xFF4285F4), fontSize = 13.sp, fontWeight = FontWeight.Black)

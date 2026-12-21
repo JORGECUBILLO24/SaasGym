@@ -64,12 +64,12 @@ import java.util.Calendar
 // ─── Paleta ─────────────────────────────────────────────────────────────────
 // La misma del socio (PaletaMovil, en ComponentesMovil): antes el entrenador tenía la suya y se
 // notaba que eran dos apps distintas.
-private val ENT_BG    = PaletaMovil.Fondo
-private val ENT_CARD  = PaletaMovil.TarjetaOscura
-private val ENT_CARD2 = PaletaMovil.Campo
-private val ENT_BORDE = PaletaMovil.Borde
-private val ENT_GRIS  = PaletaMovil.TextoSecundario
-private val ENT_GRIS2 = PaletaMovil.TextoSecundario
+private val ENT_BG: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Fondo
+private val ENT_CARD: Color @Composable @ReadOnlyComposable get() = PaletaMovil.TarjetaOscura
+private val ENT_CARD2: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Campo
+private val ENT_BORDE: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Borde
+private val ENT_GRIS: Color @Composable @ReadOnlyComposable get() = PaletaMovil.TextoSecundario
+private val ENT_GRIS2: Color @Composable @ReadOnlyComposable get() = PaletaMovil.TextoSecundario
 
 // ─── Helpers color API ───────────────────────────────────────────────────────
 private fun entHex(hex: String?, fb: Color): Color {
@@ -141,8 +141,11 @@ fun PantallaEntrenador(
     val erroresSeccion = remember { mutableStateMapOf<Int, String>() }
     val scope     = rememberCoroutineScope()
 
-    val ap = remember(appConfig.accentColor, appConfig.accentHoverColor, appConfig.accentSoftColor) {
-        EntAp.desde(appConfig)
+    // El acento sale del tema: la paleta de la web ya ajustada para leerse en el modo del teléfono.
+    val acentoTema = com.saasgym.app.ui.theme.LocalSaasGymAccent.current
+    val suaveTema = com.saasgym.app.ui.theme.LocalSaasGymAccentSoft.current
+    val ap = remember(acentoTema, suaveTema, appConfig.accentHoverColor) {
+        EntAp(acentoTema, entHex(appConfig.accentHoverColor, entDark(acentoTema, .22f)), suaveTema)
     }
 
     fun recargar() {
@@ -150,22 +153,33 @@ fun PantallaEntrenador(
             cargando = true; erroresSeccion.clear()
             suspend fun <T> cargar(seccion: Int, llamada: suspend () -> retrofit2.Response<T>, aplicar: (T) -> Unit) {
                 try {
-                    val r = llamada(); val cuerpo = r.body()
-                    if (!r.isSuccessful || cuerpo == null) erroresSeccion[seccion] = motivoFallo(r.code())
+                    // Cada sección espera 30 s como máximo: un pedido trabado no deja el panel cargando.
+                    val r = kotlinx.coroutines.withTimeoutOrNull(30_000) { llamada() }
+                    val cuerpo = r?.body()
+                    if (r == null) erroresSeccion[seccion] = motivoFallo(null)
+                    else if (!r.isSuccessful || cuerpo == null) erroresSeccion[seccion] = motivoFallo(r.code())
                     else aplicar(cuerpo)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) { erroresSeccion[seccion] = motivoFallo(null) }
             }
             // En paralelo y una sola vez: antes se recargaba TODO (con pantalla de carga) cada vez
             // que el entrenador tocaba una pestaña.
+            try {
             coroutineScope {
-                launch { cargar(0, { RetrofitClient.apiService.obtenerDashboardEntrenador() }) { dash = it } }
+                launch {
+                    cargar(0, { RetrofitClient.apiService.obtenerDashboardEntrenador() }) { dash = it }
+                    cargadoUnaVez = true
+                }
                 launch { cargar(1, { RetrofitClient.apiService.obtenerClientesEntrenador() }) { clientes = it } }
                 launch { cargar(4, { RetrofitClient.apiService.obtenerPerfilEntrenador() }) { perfil = it } }
                 launch { cargar(3, { RetrofitClient.apiService.listarRutinas() }) { rutinas = it } }
                 launch { cargar(5, { RetrofitClient.apiService.listarEjercicios() }) { ejercicios.clear(); ejercicios.addAll(it) } }
             }
-            cargando = false
-            cargadoUnaVez = true
+            } finally {
+                cargando = false
+                cargadoUnaVez = true
+            }
         }
     }
     LaunchedEffect(Unit) { recargar() }
@@ -182,14 +196,14 @@ fun PantallaEntrenador(
         AlertDialog(
             onDismissRequest = { confirmarSalida = false },
             icon = { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-            title = { Text("¿Cerrar sesión?", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = { Text("¿Cerrar sesión?", color = PaletaMovil.Texto, fontWeight = FontWeight.Bold) },
             text = { Text("Tendrás que volver a ingresar tu correo y contraseña (o tu huella) para entrar.", color = ENT_GRIS) },
             confirmButton = {
                 Button(
                     onClick = { confirmarSalida = false; onCerrarSesion() },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     shape = RoundedCornerShape(12.dp)
-                ) { Text("Cerrar sesión", color = Color.White, fontWeight = FontWeight.Bold) }
+                ) { Text("Cerrar sesión", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold) }
             },
             dismissButton = { TextButton(onClick = { confirmarSalida = false }) { Text("Cancelar", color = ENT_GRIS) } },
             containerColor = PaletaMovil.Campo,
@@ -227,15 +241,19 @@ fun PantallaEntrenador(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             BarraInferior(
+                // Vender queda como acceso del inicio; en el centro, crear una rutina.
                 items = listOf(
-                    ItemNavegacion("Inicio", Icons.Rounded.Home),
-                    ItemNavegacion("Socios", Icons.Rounded.People),
-                    ItemNavegacion("Vender", Icons.Rounded.ShoppingCart),
-                    ItemNavegacion("Rutinas", Icons.Rounded.FitnessCenter),
-                    ItemNavegacion("Perfil", Icons.Rounded.Person)
+                    ItemNavegacion("Inicio", Icons.Rounded.Home, 0),
+                    ItemNavegacion("Socios", Icons.Rounded.People, 1),
+                    ItemNavegacion("Rutinas", Icons.Rounded.FitnessCenter, 3),
+                    ItemNavegacion("Perfil", Icons.Rounded.Person, 4)
                 ),
                 seleccionado = seccion,
-                onSeleccionar = { seccion = it; subPantalla = "" }
+                onSeleccionar = { seccion = it; subPantalla = "" },
+                central = AccionCentral("Crear rutina", Icons.Rounded.Add, activa = subPantalla == "crear_rutina") {
+                    socioParaRutina = null; objetivoParaRutina = null; generoParaRutina = null
+                    subPantalla = "crear_rutina"
+                }
             )
         }
     ) { scaffoldPad ->
@@ -341,7 +359,7 @@ private fun TabInicio(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Hola, $nombreCorto", color = ENT_GRIS, fontSize = 14.sp)
-                Text("Tu equipo de hoy", color = Color.White, fontSize = 27.sp, lineHeight = 31.sp, letterSpacing = (-0.6).sp, fontWeight = FontWeight.Bold)
+                Text("Tu equipo de hoy", color = PaletaMovil.Texto, fontSize = 27.sp, lineHeight = 31.sp, letterSpacing = (-0.6).sp, fontWeight = FontWeight.Bold)
             }
             EstadoBadge(if (perfil?.activo == false) "Inactivo" else "Activo")
         }
@@ -360,7 +378,7 @@ private fun TabInicio(
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(
                     when (socios) { 0 -> "Aún sin socios"; 1 -> "1 socio a tu cargo"; else -> "$socios socios a tu cargo" },
-                    color = Color.White, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, maxLines = 2
+                    color = PaletaMovil.Texto, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, maxLines = 2
                 )
                 Text(
                     if (recientes.isEmpty()) "Arma un plan y aparecerá en la app de tu socio."
@@ -371,7 +389,7 @@ private fun TabInicio(
                 Button(
                     onClick = onCrearRutina, interactionSource = press,
                     modifier = Modifier.heightIn(min = 48.dp).escalaAlPresionar(press), shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF17171B))
+                    colors = ButtonDefaults.buttonColors(containerColor = PaletaMovil.Texto, contentColor = Color(0xFF17171B))
                 ) {
                     Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -385,17 +403,11 @@ private fun TabInicio(
             "Rutinas" to (dash?.rutinasCreadas?.toString() ?: "—"),
             "Pendientes" to (dash?.evaluacionesPendientes?.toString() ?: "—")
         ))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AccionRapida("Mis socios", Icons.Rounded.People, Modifier.weight(1f)) { onIrA(1) }
-            AccionRapida("Rutinas", Icons.Rounded.FitnessCenter, Modifier.weight(1f)) { onIrA(3) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AccionRapida("Vender", Icons.Rounded.ShoppingCart, Modifier.weight(1f)) { onIrA(2) }
-            AccionRapida("Mi perfil", Icons.Rounded.Person, Modifier.weight(1f)) { onIrA(4) }
-        }
+        // Socios, rutinas y perfil están en la barra de abajo; aquí solo lo que no está ahí.
+        AccionRapida("Vender", Icons.Rounded.ShoppingCart, Modifier.fillMaxWidth()) { onIrA(2) }
         TarjetaHorarioHoy(onHorario)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Rutinas recientes", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("Rutinas recientes", color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (recientes.isNotEmpty()) Text("${recientes.size}", color = ENT_GRIS, fontSize = 12.sp)
         }
         if (recientes.isEmpty()) {
@@ -506,7 +518,7 @@ private fun DetalleSocioEntrenador(
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(nombre, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(nombre, color = PaletaMovil.Texto, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
                         listOfNotNull(socio.email, socio.telefono).joinToString(" · ").ifBlank { "Sin datos de contacto" },
                         color = ENT_GRIS, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -523,7 +535,7 @@ private fun DetalleSocioEntrenador(
                     CircularProgressIndicator(color = ap.accent, strokeWidth = 2.dp)
                 }
                 error != null -> Column {
-                    Text(error!!, color = Color(0xFFFF8A8A), fontSize = 13.sp)
+                    Text(error!!, color = PaletaMovil.Error, fontSize = 13.sp)
                     TextButton(onClick = { intento++ }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reintentar", color = ap.accent) }
                 }
                 else -> {
@@ -542,7 +554,7 @@ private fun DetalleSocioEntrenador(
                         Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(8.dp).background(if (permitido) Color(0xFF22C55E) else Color(0xFFF5A524), CircleShape))
                             Spacer(Modifier.width(10.dp))
-                            Text(fechaHoraLegible(a.fechaHora) ?: "Fecha desconocida", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            Text(fechaHoraLegible(a.fechaHora) ?: "Fecha desconocida", color = PaletaMovil.Texto, fontSize = 13.sp, modifier = Modifier.weight(1f))
                             Text(a.estado ?: "—", color = ENT_GRIS, fontSize = 12.sp)
                         }
                         Box(Modifier.fillMaxWidth().height(1.dp).background(ENT_BORDE))
@@ -587,7 +599,7 @@ private fun ObjetivoFisicoEntrenador(datos: ObjetivoSocioEntrenadorResponse?, ap
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(nombreObjetivo(o.objetivo), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(nombreObjetivo(o.objetivo), color = PaletaMovil.Texto, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text("Registrado ${fechaHoraLegible(o.fecha) ?: ""}", color = ENT_GRIS, fontSize = 11.sp)
                 }
                 Surface(shape = RoundedCornerShape(50), color = (if (asignada) Color(0xFF22C55E) else Color(0xFFF5A524)).copy(alpha = .15f)) {
@@ -611,7 +623,7 @@ private fun ObjetivoFisicoEntrenador(datos: ObjetivoSocioEntrenadorResponse?, ap
                 "${ACTIVIDADES.firstOrNull { it.first == o.actividad }?.second ?: ""} · ${o.categoriaImc ?: ""} · grasa ${textoMetodoGrasa(o.metodoGrasa).replace("tu ", "su ")}",
                 color = ENT_GRIS, fontSize = 12.sp)
             o.analisisFoto?.let { a ->
-                a.observaciones?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color.White, fontSize = 13.sp) }
+                a.observaciones?.takeIf { it.isNotBlank() }?.let { Text(it, color = PaletaMovil.Texto, fontSize = 13.sp) }
                 a.zonasPrioritarias.orEmpty().takeIf { it.isNotEmpty() }?.let {
                     Text("Priorizar: " + it.joinToString(", "), color = ap.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
@@ -621,7 +633,7 @@ private fun ObjetivoFisicoEntrenador(datos: ObjetivoSocioEntrenadorResponse?, ap
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ap.accent),
                 shape = RoundedCornerShape(12.dp)
-            ) { Text(if (asignada) "Crear otra rutina para este objetivo" else "Crear rutina para este objetivo", color = Color.White, fontWeight = FontWeight.Bold) }
+            ) { Text(if (asignada) "Crear otra rutina para este objetivo" else "Crear rutina para este objetivo", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -629,7 +641,7 @@ private fun ObjetivoFisicoEntrenador(datos: ObjetivoSocioEntrenadorResponse?, ap
 @Composable
 private fun DatoObjetivo(nombre: String, valor: String) {
     Column {
-        Text(valor, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(valor, color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Text(nombre, color = ENT_GRIS, fontSize = 11.sp)
     }
 }
@@ -718,15 +730,15 @@ private fun DetalleRutinaEntrenador(r: RutinaResumenResponse, ap: EntAp, onVolve
                 )
                 filas.forEachIndexed { i, (titulo, valor) ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                        Text(titulo, color = Color(0xFFAEAEB8), fontSize = 13.sp, modifier = Modifier.weight(0.32f))
-                        Text(valor, color = Color.White, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.weight(0.68f))
+                        Text(titulo, color = PaletaMovil.TextoSecundario, fontSize = 13.sp, modifier = Modifier.weight(0.32f))
+                        Text(valor, color = PaletaMovil.Texto, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.weight(0.68f))
                     }
-                    if (i < filas.lastIndex) HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
+                    if (i < filas.lastIndex) HorizontalDivider(color = PaletaMovil.Texto.copy(alpha = 0.07f))
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Ejercicios", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("Ejercicios", color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text("${ejercicios.size}", color = ENT_GRIS, fontSize = 12.sp)
         }
         if (ejercicios.isEmpty()) {
@@ -815,13 +827,13 @@ private fun TabPerfil(
         }
     }
     val camposEdicion = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+        focusedTextColor = PaletaMovil.Texto, unfocusedTextColor = PaletaMovil.Texto,
         focusedBorderColor = ap.accent, unfocusedBorderColor = ENT_BORDE,
         focusedLabelColor = ap.accent, unfocusedLabelColor = ENT_GRIS, cursorColor = ap.accent
     )
     if (editando) AlertDialog(
         onDismissRequest = { if (!guardandoPerfil) editando = false },
-        title = { Text("Editar perfil", color = Color.White, fontWeight = FontWeight.Bold) },
+        title = { Text("Editar perfil", color = PaletaMovil.Texto, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(nombres, { nombres = it; errorEdicion = null }, label = { Text("Nombre") }, singleLine = true, colors = camposEdicion)
@@ -829,7 +841,7 @@ private fun TabPerfil(
                 OutlinedTextField(telefono, { telefono = it; errorEdicion = null }, label = { Text("Teléfono") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), colors = camposEdicion)
                 OutlinedTextField(especialidad, { especialidad = it; errorEdicion = null }, label = { Text("Especialidad") }, singleLine = true, colors = camposEdicion)
-                errorEdicion?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 13.sp) }
+                errorEdicion?.let { Text(it, color = PaletaMovil.Error, fontSize = 13.sp) }
             }
         },
         confirmButton = {
@@ -853,8 +865,8 @@ private fun TabPerfil(
                 colors = ButtonDefaults.buttonColors(containerColor = ap.accent),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                if (guardandoPerfil) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
-                else Text("Guardar", color = Color.White, fontWeight = FontWeight.Bold)
+                if (guardandoPerfil) CircularProgressIndicator(Modifier.size(16.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
+                else Text("Guardar", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = { TextButton(onClick = { editando = false }, enabled = !guardandoPerfil) { Text("Cancelar", color = ENT_GRIS) } },
@@ -887,7 +899,7 @@ private fun TabPerfil(
             subiendoFoto = subiendoFoto,
             onCambiarFoto = { foto.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             acciones = {
-                errorPerfil?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 13.sp) }
+                errorPerfil?.let { Text(it, color = PaletaMovil.Error, fontSize = 13.sp) }
                 AccionesPerfil("Editar perfil", { errorEdicion = null; editando = true }, onCerrarSesion)
             }
         )
@@ -989,10 +1001,10 @@ private fun PantallaCrearRutina(
     if (confirmarDescartar) {
         AlertDialog(
             onDismissRequest = { confirmarDescartar = false },
-            title = { Text("¿Descartar cambios?", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = { Text("¿Descartar cambios?", color = PaletaMovil.Texto, fontWeight = FontWeight.Bold) },
             text = { Text("Lo que llevas de esta rutina no se ha guardado.", color = ENT_GRIS) },
             confirmButton = { TextButton(onClick = { confirmarDescartar = false; onVolver() }) { Text("Descartar", color = ap.accent, fontWeight = FontWeight.Bold) } },
-            dismissButton = { TextButton(onClick = { confirmarDescartar = false }) { Text("Seguir editando", color = Color.White) } },
+            dismissButton = { TextButton(onClick = { confirmarDescartar = false }) { Text("Seguir editando", color = PaletaMovil.Texto) } },
             containerColor = ENT_CARD,
             shape = RoundedCornerShape(16.dp)
         )
@@ -1148,9 +1160,9 @@ private fun PantallaCrearRutina(
                     Spacer(Modifier.height(6.dp))
                     Box {
                         EntDrop(tipo, null, ap, false) { openTipo = true }
-                        DropdownMenu(openTipo, { openTipo = false }, Modifier.background(Color(0xFF111111))) {
+                        DropdownMenu(openTipo, { openTipo = false }, Modifier.background(PaletaMovil.Tarjeta)) {
                             TIPOS_RUTINA.forEach { t ->
-                                DropdownMenuItem(text = { Text(t, color = if (t == tipo) ap.accent else Color.White, fontWeight = if (t == tipo) FontWeight.Black else FontWeight.Normal) }, onClick = { tipo = t; openTipo = false })
+                                DropdownMenuItem(text = { Text(t, color = if (t == tipo) ap.accent else PaletaMovil.Texto, fontWeight = if (t == tipo) FontWeight.Black else FontWeight.Normal) }, onClick = { tipo = t; openTipo = false })
                             }
                         }
                     }
@@ -1160,9 +1172,9 @@ private fun PantallaCrearRutina(
                     Spacer(Modifier.height(6.dp))
                     Box {
                         EntDrop(genero, null, ap, false) { openGenero = true }
-                        DropdownMenu(openGenero, { openGenero = false }, Modifier.background(Color(0xFF111111))) {
+                        DropdownMenu(openGenero, { openGenero = false }, Modifier.background(PaletaMovil.Tarjeta)) {
                             GENEROS.forEach { g ->
-                                DropdownMenuItem(text = { Text(g, color = if (g == genero) ap.accent else Color.White, fontWeight = if (g == genero) FontWeight.Black else FontWeight.Normal) }, onClick = { genero = g; openGenero = false })
+                                DropdownMenuItem(text = { Text(g, color = if (g == genero) ap.accent else PaletaMovil.Texto, fontWeight = if (g == genero) FontWeight.Black else FontWeight.Normal) }, onClick = { genero = g; openGenero = false })
                             }
                         }
                     }
@@ -1207,7 +1219,7 @@ private fun PantallaCrearRutina(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(3.dp).height(15.dp).background(ap.accent, RoundedCornerShape(2.dp)))
                         Spacer(Modifier.width(8.dp))
-                        Text("Ejercicios del plan", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                        Text("Ejercicios del plan", color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.Black)
                     }
                     Text(if (listaEj.size == 1) "1 añadido" else "${listaEj.size} añadidos", color = ENT_GRIS, fontSize = 11.sp, modifier = Modifier.padding(start = 11.dp))
                 }
@@ -1292,10 +1304,10 @@ private fun PantallaCrearRutina(
                 colors   = ButtonDefaults.buttonColors(containerColor = ap.accent, disabledContainerColor = ap.soft),
                 shape    = RoundedCornerShape(16.dp)
             ) {
-                if (guardando) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
+                if (guardando) { CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
                 else { Icon(Icons.Rounded.FitnessCenter, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(7.dp)) }
                 Text(if (guardando) "Guardando…" else if (rutinaInicial != null) "Guardar cambios" else if (esGlobal) "Asignar a todos" else "Asignar rutina",
-                    color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                    color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Black, fontSize = 14.sp)
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -1330,9 +1342,9 @@ private fun EjBloque(idx: Int, ej: EjEd, ap: EntAp, onChange: (EjEd) -> Unit, on
             Spacer(Modifier.height(4.dp))
             Box {
                 EntDrop(ej.tipo, null, ap, false) { openTipo = true }
-                DropdownMenu(openTipo, { openTipo = false }, Modifier.background(Color(0xFF111111))) {
+                DropdownMenu(openTipo, { openTipo = false }, Modifier.background(PaletaMovil.Tarjeta)) {
                     TIPOS_EJERCICIO.forEach { t ->
-                        DropdownMenuItem(text = { Text(t, color = if (t == ej.tipo) ap.accent else Color.White) }, onClick = { onChange(ej.copy(tipo = t)); openTipo = false })
+                        DropdownMenuItem(text = { Text(t, color = if (t == ej.tipo) ap.accent else PaletaMovil.Texto) }, onClick = { onChange(ej.copy(tipo = t)); openTipo = false })
                     }
                 }
             }
@@ -1356,7 +1368,7 @@ private fun EjBloque(idx: Int, ej: EjEd, ap: EntAp, onChange: (EjEd) -> Unit, on
                 value = ej.nota, onValueChange = { onChange(ej.copy(nota = it)) },
                 placeholder = { Text("Ej. Controlar técnica, tempo 3-1-1…", color = ENT_GRIS, fontSize = 12.sp) },
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                    focusedTextColor = PaletaMovil.Texto, unfocusedTextColor = PaletaMovil.Texto,
                     focusedBorderColor = ENT_GRIS.copy(.4f), unfocusedBorderColor = ENT_BORDE,
                     focusedContainerColor = ENT_CARD2, unfocusedContainerColor = ENT_CARD2
                 ),
@@ -1385,7 +1397,7 @@ private fun EjBloque(idx: Int, ej: EjEd, ap: EntAp, onChange: (EjEd) -> Unit, on
     Surface(Modifier.fillMaxWidth().clickable { onClick() }, RoundedCornerShape(12.dp), color = ENT_CARD2, border = BorderStroke(1.dp, ENT_BORDE)) {
         Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icono != null) { Icon(icono, null, tint = ENT_GRIS, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(9.dp)) }
-            Text(label, color = if (vacio) ENT_GRIS else Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, color = if (vacio) ENT_GRIS else PaletaMovil.Texto, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(Icons.Rounded.KeyboardArrowDown, null, tint = ENT_GRIS, modifier = Modifier.size(17.dp))
         }
     }
@@ -1396,7 +1408,7 @@ private fun EjBloque(idx: Int, ej: EjEd, ap: EntAp, onChange: (EjEd) -> Unit, on
         Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.CalendarMonth, null, tint = ap.accent, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(9.dp))
-            Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(label, color = PaletaMovil.Texto, fontSize = 13.sp, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -1406,7 +1418,7 @@ private fun EjBloque(idx: Int, ej: EjEd, ap: EntAp, onChange: (EjEd) -> Unit, on
         value = v, onValueChange = onChange,
         placeholder = { Text(ph, color = ENT_GRIS, fontSize = 13.sp) },
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+            focusedTextColor = PaletaMovil.Texto, unfocusedTextColor = PaletaMovil.Texto,
             focusedBorderColor = ap.accent.copy(.7f), unfocusedBorderColor = ENT_BORDE,
             cursorColor = ap.accent, focusedContainerColor = ENT_CARD2, unfocusedContainerColor = ENT_CARD2
         ),
@@ -1419,7 +1431,7 @@ private fun EjBloque(idx: Int, ej: EjEd, ap: EntAp, onChange: (EjEd) -> Unit, on
         value = v, onValueChange = onChange,
         placeholder = { Text(ph, color = ENT_GRIS, fontSize = 13.sp) },
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+            focusedTextColor = PaletaMovil.Texto, unfocusedTextColor = PaletaMovil.Texto,
             focusedBorderColor = ap.accent.copy(.6f), unfocusedBorderColor = ENT_BORDE,
             cursorColor = ap.accent, focusedContainerColor = ENT_CARD2, unfocusedContainerColor = ENT_CARD2
         ),
@@ -1428,13 +1440,13 @@ private fun EjBloque(idx: Int, ej: EjEd, ap: EntAp, onChange: (EjEd) -> Unit, on
 }
 
 @Composable private fun EntNum(label: String, value: String, hint: String, invalido: Boolean, decimal: Boolean = false, onChange: (String) -> Unit) {
-    Surface(Modifier.width(82.dp), RoundedCornerShape(12.dp), color = ENT_CARD, border = BorderStroke(1.dp, if (invalido) Color(0xFFFF8A8A) else ENT_BORDE)) {
+    Surface(Modifier.width(82.dp), RoundedCornerShape(12.dp), color = ENT_CARD, border = BorderStroke(1.dp, if (invalido) PaletaMovil.Error else ENT_BORDE)) {
         Column(Modifier.padding(10.dp)) {
             Text(label, color = ENT_GRIS, fontSize = 9.sp, fontWeight = FontWeight.Black, maxLines = 1)
             Spacer(Modifier.height(4.dp))
             BasicTextField(
                 value = value, onValueChange = onChange,
-                textStyle = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                textStyle = TextStyle(color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.Bold),
                 keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
                 singleLine = true,
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
