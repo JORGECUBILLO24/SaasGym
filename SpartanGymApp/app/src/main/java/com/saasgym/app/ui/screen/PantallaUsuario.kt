@@ -322,7 +322,7 @@ fun PantallaUsuario(
         suspend fun <T> cargar(nombre: String, llamada: suspend () -> retrofit2.Response<T>, aplicar: (T) -> Unit) {
             try {
                 // Un pedido trabado no puede dejar la pantalla esperando: el cliente admite hasta
-                // 180 s (para cuando el servidor despierta), aquí cada sección espera 30 s.
+                // 300 s (para cuando el servidor despierta), aquí cada sección espera 30 s.
                 val r = withTimeoutOrNull(30_000) { llamada() }
                 val cuerpo = r?.body()
                 if (r == null) erroresCarga[nombre] = motivoFallo(null)
