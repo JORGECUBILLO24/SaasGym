@@ -50,6 +50,8 @@ public class RutinaResponseMapper {
         ejercicio.put("grupoMuscular", detalle.getEjercicio().getGrupoMuscular().getNombre());
         ejercicio.put("gifUrl", detalle.getEjercicio().getGifUrl());
         ejercicio.put("instrucciones", detalle.getEjercicio().getInstrucciones());
+        ejercicio.put("equipo", detalle.getEjercicio().getEquipo());
+        ejercicio.put("pesoEsAsistencia", detalle.getEjercicio().isPesoEsAsistencia());
         ejercicio.put("grupoMuscularId", detalle.getEjercicio().getGrupoMuscular().getId());
         ejercicio.put("tipoEjercicio", detalle.getTipoEjercicio());
         ejercicio.put("diaProgramado", detalle.getDiaProgramado());

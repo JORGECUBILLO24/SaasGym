@@ -63,4 +63,8 @@ public class Ejercicio {
 
     @Column(name = "gif_url", length = 255)
     private String gifUrl;
+
+    /** Máquina asistida: más peso es más ayuda, así que no lleva récord. */
+    @Column(name = "peso_es_asistencia", nullable = false)
+    private boolean pesoEsAsistencia;
 }
