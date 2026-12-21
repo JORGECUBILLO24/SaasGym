@@ -125,6 +125,27 @@ export const guardarConfiguracionApp = (configuracion) => {
   return configuracionGuardada;
 };
 
+/**
+ * Guarda la configuración que llega de la API en lugar de la que había. No se mezclan: en el
+ * navegador puede quedar la de otro gimnasio, y lo que este no tenga definido (logo, fondo, nombre
+ * de la app) no puede heredarse de aquel. Solo el tema se conserva, porque es de quien lo usa.
+ */
+export const reemplazarConfiguracionApp = (configuracion) => {
+  const { theme, themeSource } = leerConfiguracionApp();
+  const configuracionGuardada = guardarDatoLocal(CLAVE_CONFIGURACION, {
+    ...CONFIGURACION_DEFECTO,
+    theme,
+    themeSource,
+    ...configuracion,
+  });
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(EVENTO_CONFIGURACION));
+  }
+
+  return configuracionGuardada;
+};
+
 export const obtenerMonedaActual = () => {
   const codigo = leerConfiguracionApp().currency;
 
@@ -202,7 +223,7 @@ export const sincronizarConfiguracionRemota = async () => {
       return leerConfiguracionApp();
     }
 
-    const configuracion = guardarConfiguracionApp(configuracionRemota);
+    const configuracion = reemplazarConfiguracionApp(configuracionRemota);
     aplicarPreferenciaTema(configuracion.theme);
     aplicarApariencia(configuracion);
     return configuracion;
