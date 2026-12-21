@@ -10,6 +10,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import com.saasgym.app.ui.theme.SiempreOscuro
 import com.saasgym.app.ui.theme.LocalSaasGymAccentSoft
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -61,11 +62,19 @@ internal fun PortadaMovil(
                 }
             )
         }
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-            if (bordeABorde) listOf(Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.12f), Color.Black.copy(alpha = 0.35f), PaletaMovil.Fondo)
-            else listOf(Color.Black.copy(alpha = 0.06f), Color.Black.copy(alpha = 0.28f), Color(0xF20D0D12))
-        )))
-        content()
+        Box(Modifier.matchParentSize().background(
+            if (bordeABorde) listOf(
+                // Oscura bajo el texto y fundida con el fondo solo en el último tramo: en modo
+                // claro el fondo es claro y el nombre (blanco) dejaba de leerse.
+                0f to Color.Black.copy(alpha = 0.45f),
+                0.35f to Color.Black.copy(alpha = 0.15f),
+                0.8f to Color.Black.copy(alpha = 0.55f),
+                1f to PaletaMovil.Fondo
+            ).toTypedArray().let { Brush.verticalGradient(*it) }
+            else Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.06f), Color.Black.copy(alpha = 0.28f), Color(0xF20D0D12)))
+        ))
+        // Sobre la foto con su velo el texto siempre es claro, también con el teléfono en modo claro.
+        SiempreOscuro { content() }
     }
 }
 

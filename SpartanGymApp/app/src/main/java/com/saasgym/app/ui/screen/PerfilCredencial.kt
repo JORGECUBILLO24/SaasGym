@@ -1,5 +1,6 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.material3.MaterialTheme
 import android.graphics.BitmapFactory
 import android.util.Base64
 import android.util.LruCache
@@ -83,7 +84,8 @@ internal fun CredencialSistemaCard(
     /** Segunda tarjeta destacada (p. ej. «Socios a cargo»); sin ella, el vencimiento o la sucursal. */
     bloque2: Pair<String, String>? = null
 ) {
-    val acento = remember(appConfig.accentColor) { colorDesdeHex(appConfig.accentColor, Color(0xFFE10613)) }
+    // El acento del tema: la paleta de la web ajustada para leerse en el modo del teléfono.
+    val acento = com.saasgym.app.ui.theme.LocalSaasGymAccent.current
     val press = remember { MutableInteractionSource() }
     val filas = detalles.distinctBy { it.first.lowercase() }
     val vencimiento = filas.firstOrNull { it.first.equals("Vencimiento", true) }?.second
@@ -104,7 +106,7 @@ internal fun CredencialSistemaCard(
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Mi perfil", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("Mi perfil", color = PaletaMovil.Texto, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Surface(shape = RoundedCornerShape(50), color = Color.Black.copy(alpha = 0.56f)) {
                         Text(permisos.ifBlank { "Cuenta" }, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), maxLines = 1)
                     }
@@ -120,15 +122,15 @@ internal fun CredencialSistemaCard(
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Surface(Modifier.size(78.dp), shape = CircleShape, color = Color(0xFF303038), border = BorderStroke(2.5.dp, Color.White.copy(alpha = 0.88f))) {
+                        Surface(Modifier.size(78.dp), shape = CircleShape, color = Color(0xFF303038), border = BorderStroke(2.5.dp, PaletaMovil.Texto.copy(alpha = 0.88f))) {
                             FotoPerfilCredencial(fotoUrl, Modifier.fillMaxSize()) {
-                                Text(iniciales(nombre), color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                                Text(iniciales(nombre), color = PaletaMovil.Texto, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                         if (onCambiarFoto != null) Surface(Modifier.align(Alignment.BottomEnd).size(28.dp), shape = CircleShape, color = acento, border = BorderStroke(2.dp, Color(0xFF0A0A0C))) {
                             Box(contentAlignment = Alignment.Center) {
-                                if (subiendoFoto) CircularProgressIndicator(Modifier.size(15.dp), color = Color.White, strokeWidth = 2.dp)
-                                else Icon(Icons.Outlined.CameraAlt, "Cambiar foto", Modifier.size(16.dp), tint = Color.White)
+                                if (subiendoFoto) CircularProgressIndicator(Modifier.size(15.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
+                                else Icon(Icons.Outlined.CameraAlt, "Cambiar foto", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimary)
                             }
                         }
                     }
@@ -150,7 +152,7 @@ internal fun CredencialSistemaCard(
         }
         // La lista de datos como antes, sin el título «Tu información» y con filas un poco más
         // bajas: así el perfil se ve completo, sin desplazarse.
-        Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF1B1B20), modifier = Modifier.fillMaxWidth().padding(top = 12.dp).padding(horizontal = 20.dp)) {
+        Surface(shape = RoundedCornerShape(16.dp), color = PaletaMovil.Tarjeta, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).padding(horizontal = 20.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 // Si la tarjeta de arriba ya muestra la sucursal (no hay vencimiento), no se repite aquí.
                 val otrasFilas = (if (vencimiento != null || bloque2 != null) listOf("Sucursal" to sucursal) else emptyList()) + filas.filterNot {
@@ -158,11 +160,11 @@ internal fun CredencialSistemaCard(
                 }
                 otrasFilas.forEachIndexed { i, (titulo, valor) ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(titulo, color = Color(0xFFAEAEB8), fontSize = 13.sp, modifier = Modifier.weight(0.42f))
-                        Text(valor.ifBlank { "Sin asignar" }, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        Text(titulo, color = PaletaMovil.TextoSecundario, fontSize = 13.sp, modifier = Modifier.weight(0.42f))
+                        Text(valor.ifBlank { "Sin asignar" }, color = PaletaMovil.Texto, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                             textAlign = TextAlign.End, modifier = Modifier.weight(0.58f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    if (i < otrasFilas.lastIndex) HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
+                    if (i < otrasFilas.lastIndex) HorizontalDivider(color = PaletaMovil.Texto.copy(alpha = 0.07f))
                 }
             }
         }
@@ -178,9 +180,9 @@ internal fun AccionesPerfil(textoEditar: String, onEditar: () -> Unit, onCerrarS
             onClick = onEditar,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+            border = BorderStroke(1.dp, PaletaMovil.Texto.copy(alpha = 0.16f))
         ) {
-            Text(textoEditar, color = Color.White, fontWeight = FontWeight.Bold)
+            Text(textoEditar, color = PaletaMovil.Texto, fontWeight = FontWeight.Bold)
         }
         TextButton(onClick = onCerrarSesion, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
             Icon(Icons.AutoMirrored.Rounded.Logout, null, tint = PaletaMovil.Error, modifier = Modifier.size(18.dp))
@@ -202,8 +204,8 @@ private fun CredencialDatoPrincipal(
     Surface(
         modifier = modifier.heightIn(min = 76.dp),
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF1B1B20),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
+        color = PaletaMovil.Tarjeta,
+        border = BorderStroke(1.dp, PaletaMovil.Texto.copy(alpha = 0.08f))
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
@@ -211,7 +213,7 @@ private fun CredencialDatoPrincipal(
         ) {
             Text(
                 text = titulo.uppercase(),
-                color = Color(0xFFA8B2C2),
+                color = PaletaMovil.TextoSecundario,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Black,
                 letterSpacing = 0.6.sp,
@@ -220,7 +222,7 @@ private fun CredencialDatoPrincipal(
             )
             Text(
                 text = valor,
-                color = Color.White,
+                color = PaletaMovil.Texto,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Black,
                 maxLines = 2,
@@ -314,15 +316,6 @@ internal fun cargarImagenConfiguracion(source: String?): android.graphics.Bitmap
     }
 }
 
-private fun colorDesdeHex(hex: String?, fallback: Color): Color {
-    val clean = hex?.trim()?.removePrefix("#") ?: return fallback
-    if (!clean.matches(Regex("[0-9a-fA-F]{6}"))) return fallback
-    return try {
-        Color(("ff$clean").toLong(16))
-    } catch (_: Exception) {
-        fallback
-    }
-}
 
 internal fun sucursalPrincipalTexto(appConfig: AppConfigResponse): String {
     val nombre = appConfig.nombreVisibleApp()

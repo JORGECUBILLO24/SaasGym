@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,6 +20,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.saasgym.app.ui.components.escalaAlPresionar
 import com.saasgym.app.ui.theme.FuenteTitulo
+import com.saasgym.app.ui.theme.LocalModoOscuro
 
 /**
  * Sistema visual de la app móvil, compartido por la pantalla del socio y la del entrenador.
@@ -33,20 +38,32 @@ import com.saasgym.app.ui.theme.FuenteTitulo
  * errores), y se notaba que eran dos apps distintas.
  */
 internal object PaletaMovil {
-    val Fondo = Color(0xFF0A0A0A)
+    // Cada color tiene versión oscura y clara: la app sigue el modo del teléfono. Los colores de
+    // marca (acento) no van aquí: salen de la paleta elegida en la web (MaterialTheme.colorScheme).
+    private val oscuro: Boolean @Composable @ReadOnlyComposable get() = LocalModoOscuro.current
+    @Composable @ReadOnlyComposable private fun segun(oscuro: Color, claro: Color) = if (this.oscuro) oscuro else claro
+
+    val Fondo: Color @Composable @ReadOnlyComposable get() = segun(Color(0xFF0A0A0A), Color(0xFFF4F5F7))
     /** Tarjetas y bloques principales. */
-    val Tarjeta = Color(0xFF1B1B20)
+    val Tarjeta: Color @Composable @ReadOnlyComposable get() = segun(Color(0xFF1B1B20), Color(0xFFFFFFFF))
     /** Filas de listas sobre el fondo. */
-    val TarjetaOscura = Color(0xFF111111)
-    val Campo = Color(0xFF181818)
-    val Borde = Color(0xFF242424)
-    val TextoSecundario = Color(0xFF8A8A8A)
-    val TextoSuave = Color(0xFFD0D0D6)
+    val TarjetaOscura: Color @Composable @ReadOnlyComposable get() = segun(Color(0xFF111111), Color(0xFFFFFFFF))
+    val Campo: Color @Composable @ReadOnlyComposable get() = segun(Color(0xFF181818), Color(0xFFEEF0F3))
+    val Borde: Color @Composable @ReadOnlyComposable get() = segun(Color(0xFF242424), Color(0xFFE2E4E9))
+    /** Texto principal (títulos, valores). */
+    val Texto: Color @Composable @ReadOnlyComposable get() = segun(Color.White, Color(0xFF16161A))
+    val TextoSecundario: Color @Composable @ReadOnlyComposable get() = segun(Color(0xFF8A8A8A), Color(0xFF5F6370))
+    val TextoSuave: Color @Composable @ReadOnlyComposable get() = segun(Color(0xFFD0D0D6), Color(0xFF3A3D45))
     /** Texto apagado pero legible (días que aún no llegan): 3.3:1 sobre la tarjeta. */
-    val TextoFuturo = Color(0xFF6E6E76)
-    val Verde = Color(0xFF22C55E)
-    val Ambar = Color(0xFFF5A524)
-    val Error = Color(0xFFFF8A8A)
+    val TextoFuturo: Color @Composable @ReadOnlyComposable get() = segun(Color(0xFF6E6E76), Color(0xFF8E929B))
+    val Verde: Color @Composable @ReadOnlyComposable get() = segun(Color(0xFF22C55E), Color(0xFF15803D))
+    val VerdeFondo: Color @Composable @ReadOnlyComposable get() = segun(Color(0xFF0D2B18), Color(0xFFDCFCE7))
+    val Ambar: Color @Composable @ReadOnlyComposable get() = segun(Color(0xFFF5A524), Color(0xFFB45309))
+    val Error: Color @Composable @ReadOnlyComposable get() = segun(Color(0xFFFF8A8A), Color(0xFFC62828))
+    val ErrorFondo: Color @Composable @ReadOnlyComposable get() = segun(Color(0xFF241719), Color(0xFFFDECEC))
+    val ErrorBorde: Color @Composable @ReadOnlyComposable get() = segun(Color(0xFF6B252B), Color(0xFFF5B5B5))
+    /** Texto sobre el acento de la web (botones de marca): siempre blanco. */
+    val SobreAcento = Color.White
 }
 
 /**
@@ -57,54 +74,87 @@ internal object PaletaMovil {
 internal fun tinteAcento(intensidad: Float = 0.12f, sobre: Color = PaletaMovil.TarjetaOscura): Color =
     MaterialTheme.colorScheme.primary.copy(alpha = intensidad).compositeOver(sobre)
 
-/** Pestaña de la barra inferior. [aviso] > 0 pinta un globo con el número. */
-internal data class ItemNavegacion(val etiqueta: String, val icono: ImageVector, val aviso: Int = 0)
+/** Pestaña de la barra inferior. [seccion] es la sección que abre; [aviso] > 0 pinta un globo. */
+internal data class ItemNavegacion(val etiqueta: String, val icono: ImageVector, val seccion: Int, val aviso: Int = 0)
 
-/** Barra inferior flotante (cápsula). El margen del sistema va fuera para no dejar huecos. */
+/** La acción principal, en el botón redondo del centro (con el acento de la web). */
+internal data class AccionCentral(val etiqueta: String, val icono: ImageVector, val activa: Boolean = false, val onClick: () -> Unit)
+
+/**
+ * Barra inferior flotante: dos pestañas, el botón principal en el centro y dos pestañas más.
+ * Solo lo importante; lo demás son accesos del inicio.
+ */
 @Composable
-internal fun BarraInferior(items: List<ItemNavegacion>, seleccionado: Int, onSeleccionar: (Int) -> Unit) {
-    Surface(
-        modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = PaletaMovil.Tarjeta.copy(alpha = 0.95f),
-        tonalElevation = 0.dp,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f))
+internal fun BarraInferior(
+    items: List<ItemNavegacion>,
+    seleccionado: Int,
+    onSeleccionar: (Int) -> Unit,
+    central: AccionCentral
+) {
+    val acento = MaterialTheme.colorScheme.primary
+    val mitad = (items.size + 1) / 2
+    Box(
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp).padding(top = 14.dp, bottom = 8.dp),
+        contentAlignment = Alignment.BottomCenter
     ) {
-        NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp, windowInsets = WindowInsets(0, 0, 0, 0)) {
-            items.forEachIndexed { i, item ->
-                val activo = seleccionado == i
-                NavigationBarItem(
-                    selected = activo,
-                    onClick = { onSeleccionar(i) },
-                    icon = {
-                        BadgedBox(badge = {
-                            if (item.aviso > 0) Badge { Text(if (item.aviso > 99) "99+" else item.aviso.toString()) }
-                        }) {
-                            Icon(item.icono, contentDescription = item.etiqueta, modifier = Modifier.size(24.dp))
-                        }
-                    },
-                    label = {
-                        Text(item.etiqueta, fontSize = 12.sp, maxLines = 1,
-                            fontWeight = if (activo) FontWeight.SemiBold else FontWeight.Medium)
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color.White,
-                        // Blanco y no el acento: el acento de algunos gimnasios es tan oscuro que no se leía.
-                        selectedTextColor = Color.White,
-                        unselectedIconColor = PaletaMovil.TextoSecundario,
-                        unselectedTextColor = PaletaMovil.TextoSecundario,
-                        indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                    )
-                )
+        Surface(
+            modifier = Modifier.fillMaxWidth().height(64.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = PaletaMovil.Tarjeta.copy(alpha = 0.97f),
+            border = BorderStroke(1.dp, PaletaMovil.Texto.copy(alpha = 0.07f)),
+            shadowElevation = 6.dp
+        ) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                items.take(mitad).forEach { PestanaBarra(it, seleccionado == it.seccion, acento, Modifier.weight(1f)) { onSeleccionar(it.seccion) } }
+                Spacer(Modifier.width(76.dp))
+                items.drop(mitad).forEach { PestanaBarra(it, seleccionado == it.seccion, acento, Modifier.weight(1f)) { onSeleccionar(it.seccion) } }
             }
         }
+        // Botón principal: sobresale de la barra, como en las apps de referencia.
+        val interaccion = remember { MutableInteractionSource() }
+        Surface(
+            onClick = central.onClick,
+            interactionSource = interaccion,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp).size(62.dp)
+                .escalaAlPresionar(interaccion)
+                .semantics { contentDescription = central.etiqueta },
+            shape = CircleShape,
+            color = acento,
+            border = BorderStroke(4.dp, PaletaMovil.Fondo),
+            shadowElevation = 8.dp
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(central.icono, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PestanaBarra(item: ItemNavegacion, activo: Boolean, acento: Color, modifier: Modifier, onClick: () -> Unit) {
+    val color = if (activo) acento else PaletaMovil.TextoSecundario
+    Column(
+        modifier.fillMaxHeight().clip(RoundedCornerShape(16.dp))
+            .clickable(role = androidx.compose.ui.semantics.Role.Tab, onClickLabel = item.etiqueta, onClick = onClick)
+            .semantics { selected = activo },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        BadgedBox(badge = {
+            if (item.aviso > 0) Badge { Text(if (item.aviso > 99) "99+" else item.aviso.toString()) }
+        }) {
+            Icon(item.icono, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.height(3.dp))
+        Text(item.etiqueta, color = color, fontSize = 11.sp, maxLines = 1,
+            fontWeight = if (activo) FontWeight.SemiBold else FontWeight.Medium)
     }
 }
 
 /** Título de pantalla con la tipografía de titulares y una línea de contexto. */
 @Composable
 internal fun SeccionHeader(titulo: String, subtitulo: String) {
-    Text(titulo, color = Color.White, fontSize = 30.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
+    Text(titulo, color = PaletaMovil.Texto, fontSize = 30.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
     Text(subtitulo, color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
 }
 
@@ -121,7 +171,7 @@ internal fun BotonVolver(onVolver: () -> Unit) {
 internal fun EstadoBadge(texto: String) {
     // "Inactivo" también contiene "activ": se compara el estado exacto.
     val esActivo = texto.equals("Activo", ignoreCase = true) || texto.lowercase().contains("access")
-    Surface(shape = RoundedCornerShape(16.dp), color = if (esActivo) Color(0xFF0D2B18) else tinteAcento()) {
+    Surface(shape = RoundedCornerShape(16.dp), color = if (esActivo) PaletaMovil.VerdeFondo else tinteAcento()) {
         Text(
             texto,
             color = if (esActivo) PaletaMovil.Verde else MaterialTheme.colorScheme.primary,
@@ -140,7 +190,7 @@ internal fun ResumenMetricas(metricas: List<Pair<String, String>>) {
             metricas.forEachIndexed { i, (etiqueta, valor) ->
                 if (i > 0) Box(Modifier.width(1.dp).height(34.dp).background(PaletaMovil.Borde))
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(valor, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(valor, color = PaletaMovil.Texto, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(etiqueta, color = PaletaMovil.TextoSecundario, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -160,7 +210,7 @@ internal fun AccionRapida(titulo: String, icono: ImageVector, modifier: Modifier
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icono, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
-        Text(titulo, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+        Text(titulo, color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 10.dp))
         Icon(Icons.Rounded.ChevronRight, null, tint = PaletaMovil.TextoSecundario, modifier = Modifier.size(16.dp))
     }
@@ -192,7 +242,7 @@ internal fun FilaTarjeta(
             contentAlignment = Alignment.Center, content = inicio)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(titulo, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(titulo, color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(detalle, color = PaletaMovil.TextoSecundario, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (fin != null) {
@@ -208,7 +258,7 @@ internal fun FilaTarjeta(
 internal fun EstadoVacio(titulo: String, detalle: String) {
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(PaletaMovil.Campo).padding(20.dp)) {
         Column {
-            Text(titulo, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
+            Text(titulo, color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.height(4.dp))
             Text(detalle, color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
         }
@@ -236,13 +286,13 @@ internal fun AvisoCargaParcial(secciones: List<String>, motivo: String, onReinte
     Surface(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF241719),
-        border = BorderStroke(1.dp, Color(0xFF6B252B))
+        color = PaletaMovil.ErrorFondo,
+        border = BorderStroke(1.dp, PaletaMovil.ErrorBorde)
     ) {
         Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("No se pudo actualizar: $lista", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text(motivo, color = Color(0xFFB7A7A8), fontSize = 12.sp)
+                Text("No se pudo actualizar: $lista", color = PaletaMovil.Texto, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(motivo, color = PaletaMovil.TextoSecundario, fontSize = 12.sp)
             }
             TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Reintentar", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)

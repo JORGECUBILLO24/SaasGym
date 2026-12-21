@@ -1,5 +1,7 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -71,10 +73,10 @@ import com.saasgym.app.network.CrearEjercicioRequest
 import com.saasgym.app.network.mensajeDeError
 import kotlinx.coroutines.launch
 
-private val SEL_FONDO = Color(0xFF0C0C0C)
-private val SEL_CAMPO = Color(0xFF181818)
-private val SEL_BORDE = Color(0xFF262626)
-private val SEL_GRIS = Color(0xFF9A9A9A)
+private val SEL_FONDO: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Fondo
+private val SEL_CAMPO: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Campo
+private val SEL_BORDE: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Borde
+private val SEL_GRIS: Color @Composable @ReadOnlyComposable get() = PaletaMovil.TextoSecundario
 
 /**
  * Hoja para elegir un ejercicio de la biblioteca: buscador (sin tildes, en cualquier orden, por
@@ -124,13 +126,13 @@ internal fun SelectorEjercicioSheet(
 
     if (creando.isNotEmpty()) AlertDialog(
         onDismissRequest = { creando = "" },
-        title = { Text(if (creando == "grupo") "Crear grupo muscular" else "Crear ejercicio", color = Color.White, fontWeight = FontWeight.Bold) },
+        title = { Text(if (creando == "grupo") "Crear grupo muscular" else "Crear ejercicio", color = PaletaMovil.Texto, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     nuevoNombre, { nuevoNombre = it; errorCreacion = null }, label = { Text("Nombre") }, singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                        focusedTextColor = PaletaMovil.Texto, unfocusedTextColor = PaletaMovil.Texto,
                         focusedBorderColor = acento, unfocusedBorderColor = SEL_BORDE,
                         focusedLabelColor = acento, unfocusedLabelColor = SEL_GRIS, cursorColor = acento
                     )
@@ -148,13 +150,13 @@ internal fun SelectorEjercicioSheet(
                                     .heightIn(min = 44.dp).padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(grupo.nombre.orEmpty(), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                Text(grupo.nombre.orEmpty(), color = PaletaMovil.Texto, fontSize = 14.sp, modifier = Modifier.weight(1f))
                                 if (elegido) Icon(Icons.Rounded.Check, null, tint = acento, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
                 }
-                errorCreacion?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 13.sp) }
+                errorCreacion?.let { Text(it, color = PaletaMovil.Error, fontSize = 13.sp) }
             }
         },
         confirmButton = {
@@ -202,7 +204,7 @@ internal fun SelectorEjercicioSheet(
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).imePadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Elegir ejercicio", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                    Text("Elegir ejercicio", color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.Black)
                     Text(
                         "${resultados.size} de ${ejercicios.size} en la biblioteca",
                         color = SEL_GRIS, fontSize = 12.sp
@@ -222,10 +224,10 @@ internal fun SelectorEjercicioSheet(
                     }
                 },
                 placeholder = { Text(stringResource(R.string.buscar_ejercicio_ejemplo), color = SEL_GRIS, fontSize = 14.sp) },
-                textStyle = TextStyle(fontSize = 15.sp, color = Color.White),
+                textStyle = TextStyle(fontSize = 15.sp, color = PaletaMovil.Texto),
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                    focusedTextColor = PaletaMovil.Texto, unfocusedTextColor = PaletaMovil.Texto,
                     focusedBorderColor = acento, unfocusedBorderColor = SEL_BORDE,
                     focusedContainerColor = SEL_CAMPO, unfocusedContainerColor = SEL_CAMPO,
                     cursorColor = acento
@@ -256,7 +258,7 @@ internal fun SelectorEjercicioSheet(
             }
             errorGrupos?.let {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(it, color = Color(0xFFFF8A8A), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text(it, color = PaletaMovil.Error, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = { intentoGrupos++ }, modifier = Modifier.height(48.dp)) { Text("Reintentar", color = acento) }
                 }
             }
@@ -289,7 +291,7 @@ private fun ChipGrupo(texto: String, activo: Boolean, acento: Color, onClick: ()
         border = BorderStroke(1.dp, if (activo) acento.copy(alpha = .6f) else SEL_BORDE)
     ) {
         Text(
-            texto, color = if (activo) Color.White else SEL_GRIS, fontSize = 13.sp,
+            texto, color = if (activo) MaterialTheme.colorScheme.onPrimary else SEL_GRIS, fontSize = 13.sp,
             fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
         )
@@ -307,7 +309,7 @@ private fun FilaEjercicio(ejercicio: EjercicioCatalogoResponse, elegido: Boolean
     ) {
         // Miniatura fija (primer cuadro): animar decenas de GIF a la vez gasta batería y memoria.
         Box(
-            Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).background(Color.White),
+            Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).background(PaletaMovil.Texto),
             contentAlignment = Alignment.Center
         ) {
             val url = urlDeGif(ejercicio.gifUrl)
@@ -317,13 +319,13 @@ private fun FilaEjercicio(ejercicio: EjercicioCatalogoResponse, elegido: Boolean
                     modifier = Modifier.size(56.dp)
                 )
             } else {
-                Icon(Icons.Rounded.FitnessCenter, null, tint = Color(0xFF8A8A8A), modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.FitnessCenter, null, tint = PaletaMovil.TextoSecundario, modifier = Modifier.size(20.dp))
             }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                ejercicio.nombre.orEmpty(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                ejercicio.nombre.orEmpty(), color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis
             )
             val detalle = listOfNotNull(ejercicio.grupoMuscular?.nombre, ejercicio.equipo, ejercicio.dificultad)

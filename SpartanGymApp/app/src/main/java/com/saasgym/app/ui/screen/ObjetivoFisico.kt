@@ -1,5 +1,6 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.runtime.ReadOnlyComposable
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -265,7 +266,7 @@ internal fun ObjetivoFisicoUsuario(onVolver: () -> Unit, onRegistrado: () -> Uni
             0 -> {
                 Entrada(0) {
                     Tarjeta {
-                        Text("Tu cuerpo", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Tu cuerpo", color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             CampoNumero("Altura cm", altura, { altura = it }, Modifier.weight(1f))
                             CampoNumero("Peso kg", peso, { peso = it }, Modifier.weight(1f))
@@ -299,7 +300,7 @@ internal fun ObjetivoFisicoUsuario(onVolver: () -> Unit, onRegistrado: () -> Uni
                 }
             }
             1 -> {
-                Text("¿Cuál es tu objetivo?", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("¿Cuál es tu objetivo?", color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 OBJETIVOS.forEachIndexed { i, o -> Entrada(i) { TarjetaObjetivo(o, objetivo == o.valor) { objetivo = o.valor } } }
                 mensaje?.let { Mensaje(it, esError = true) }
                 BotonPrincipal("Siguiente", null) {
@@ -312,7 +313,7 @@ internal fun ObjetivoFisicoUsuario(onVolver: () -> Unit, onRegistrado: () -> Uni
                         Icon(Icons.Rounded.CameraAlt, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Foto de cuerpo entero", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("Foto de cuerpo entero", color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             Text("De frente, ropa deportiva y buena luz", color = PaletaMovil.TextoSecundario, fontSize = 12.sp)
                         }
                     }
@@ -367,11 +368,11 @@ private fun TarjetaObjetivo(o: OpcionObjetivo, elegido: Boolean, onClick: () -> 
     ) {
         Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(50.dp).clip(CircleShape).background(acento.copy(alpha = if (elegido) 0.28f else 0.12f)), contentAlignment = Alignment.Center) {
-                Icon(o.icono, null, tint = if (elegido) Color.White else acento, modifier = Modifier.size(28.dp))
+                Icon(o.icono, null, tint = if (elegido) MaterialTheme.colorScheme.onPrimary else acento, modifier = Modifier.size(28.dp))
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(o.titulo, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(o.titulo, color = PaletaMovil.Texto, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text(o.detalle, color = PaletaMovil.TextoSecundario, fontSize = 14.sp)
             }
             AnimatedVisibility(visible = elegido, enter = scaleIn(spring(dampingRatio = 0.45f)) + fadeIn(), exit = scaleOut() + fadeOut()) {
@@ -395,7 +396,7 @@ private fun TarjetaSexo(texto: String, icono: ImageVector, elegido: Boolean, mod
         Row(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Icon(icono, null, tint = if (elegido) acento else PaletaMovil.TextoSecundario, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(8.dp))
-            Text(texto, color = Color.White, fontSize = 15.sp, fontWeight = if (elegido) FontWeight.Bold else FontWeight.Normal)
+            Text(texto, color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = if (elegido) FontWeight.Bold else FontWeight.Normal)
         }
     }
 }
@@ -417,7 +418,7 @@ internal fun detalleActividad(valor: String): String = when (valor) {
 private fun SelectorActividad(actividad: String, onElegir: (String) -> Unit) {
     val acento = MaterialTheme.colorScheme.primary
     val nivel = ACTIVIDADES.indexOfFirst { it.first == actividad }.coerceAtLeast(0)
-    Text("¿Cuánto entrenas?", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+    Text("¿Cuánto entrenas?", color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     Row(Modifier.fillMaxWidth().height(92.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
         ACTIVIDADES.forEachIndexed { i, (valor, etiqueta) ->
             val activa = i <= nivel
@@ -440,7 +441,7 @@ private fun SelectorActividad(actividad: String, onElegir: (String) -> Unit) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ACTIVIDADES.forEachIndexed { i, (_, etiqueta) ->
-            Text(etiqueta.substringBefore(" días").replace("No entreno", "0"), color = if (i == nivel) Color.White else PaletaMovil.TextoSecundario,
+            Text(etiqueta.substringBefore(" días").replace("No entreno", "0"), color = if (i == nivel) PaletaMovil.Texto else PaletaMovil.TextoSecundario,
                 fontSize = 12.sp, fontWeight = if (i == nivel) FontWeight.Bold else FontWeight.Normal,
                 modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
@@ -471,12 +472,12 @@ private fun ResultadoObjetivo(o: ObjetivoFisicoResponse, rutinaAsignada: Boolean
                         infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "escalaPulso")
                     Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
                         Box(Modifier.size(56.dp).graphicsLayer { scaleX = escala; scaleY = escala }.clip(CircleShape).background(acento.copy(alpha = 0.22f)))
-                        Icon(opcion?.icono ?: Icons.Rounded.Flag, null, tint = Color.White, modifier = Modifier.size(28.dp))
+                        Icon(opcion?.icono ?: Icons.Rounded.Flag, null, tint = PaletaMovil.Texto, modifier = Modifier.size(28.dp))
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Tu objetivo", color = PaletaMovil.TextoSuave, fontSize = 14.sp)
-                        Text(nombreObjetivo(o.objetivo), color = Color.White, fontSize = 28.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
+                        Text(nombreObjetivo(o.objetivo), color = PaletaMovil.Texto, fontSize = 28.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
                     }
                 }
                 EstadoRutina(rutinaAsignada)
@@ -496,7 +497,7 @@ private fun ResultadoObjetivo(o: ObjetivoFisicoResponse, rutinaAsignada: Boolean
                 Text(estrategiaCorta(o.objetivo), color = PaletaMovil.TextoSuave, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             MiniTarjeta(Modifier.weight(1f), centrada = true) {
-                AnilloGrasa(o.grasaCorporalPct ?: 0.0, o.categoriaGrasa?.let(::colorGrasa) ?: acento)
+                AnilloGrasa(o.grasaCorporalPct ?: 0.0, o.categoriaGrasa?.let { colorGrasa(it) } ?: acento)
                 o.categoriaGrasa?.let { EstadoSuave(it, colorGrasa(it)) }
             }
         }
@@ -506,7 +507,7 @@ private fun ResultadoObjetivo(o: ObjetivoFisicoResponse, rutinaAsignada: Boolean
     Entrada(2) {
         Tarjeta {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(numeroCorto(o.pesoKg), color = Color.White, fontSize = 30.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
+                Text(numeroCorto(o.pesoKg), color = PaletaMovil.Texto, fontSize = 30.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(4.dp))
                 Text("kg", color = PaletaMovil.TextoSecundario, fontSize = 14.sp, modifier = Modifier.padding(bottom = 5.dp))
                 Spacer(Modifier.weight(1f))
@@ -553,7 +554,7 @@ private fun ResultadoObjetivo(o: ObjetivoFisicoResponse, rutinaAsignada: Boolean
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(7.dp).clip(CircleShape).background(acento))
                         Spacer(Modifier.width(10.dp))
-                        Text(zona, color = Color.White, fontSize = 15.sp)
+                        Text(zona, color = PaletaMovil.Texto, fontSize = 15.sp)
                     }
                 }
                 Text("Tu entrenador ve este texto, nunca la foto.", color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
@@ -601,9 +602,10 @@ private fun AnilloGrasa(pct: Double, color: Color) {
         tween(1100, easing = FastOutSlowInEasing), label = "anillo")
     Box(Modifier.size(112.dp).semantics(mergeDescendants = true) { contentDescription = "Grasa corporal ${numeroCorto(pct)} por ciento" },
         contentAlignment = Alignment.Center) {
+        val pista = PaletaMovil.TarjetaOscura
         Canvas(Modifier.fillMaxSize()) {
             val grosor = 10.dp.toPx()
-            drawArc(PaletaMovil.TarjetaOscura, 135f, 270f, false, style = Stroke(grosor, cap = StrokeCap.Round))
+            drawArc(pista, 135f, 270f, false, style = Stroke(grosor, cap = StrokeCap.Round))
             drawArc(color, 135f, 270f * avance, false, style = Stroke(grosor, cap = StrokeCap.Round))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -627,7 +629,7 @@ private fun EscalaImc(imc: Double, categoria: String) {
     val posicion by animateFloatAsState(if (iniciado) posicionImc(imc) else 0f, spring(dampingRatio = 0.7f, stiffness = 60f), label = "imc")
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("IMC ${numeroCorto(imc)}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("IMC ${numeroCorto(imc)}", color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             EstadoSuave(categoria, colorImc(categoria))
         }
         BoxWithConstraints(Modifier.fillMaxWidth().height(22.dp)) {
@@ -641,7 +643,7 @@ private fun EscalaImc(imc: Double, categoria: String) {
             val marcador = 18.dp
             Box(
                 Modifier.offset(x = (maxWidth - marcador) * posicion).size(marcador).align(Alignment.CenterStart)
-                    .clip(CircleShape).background(Color.White).border(3.dp, PaletaMovil.Fondo, CircleShape)
+                    .clip(CircleShape).background(PaletaMovil.Texto).border(3.dp, PaletaMovil.Fondo, CircleShape)
             )
         }
         Row(Modifier.fillMaxWidth()) {
@@ -678,15 +680,32 @@ internal fun estrategiaDe(objetivo: String?): String = when (objetivo) {
     else -> "Tu meta de calorías para el día."
 }
 
-internal fun colorImc(categoria: String): Color = when {
-    categoria.startsWith("Peso normal") -> PaletaMovil.Verde
-    categoria.startsWith("Obesidad") -> PaletaMovil.Error
-    categoria.startsWith("No aplica") -> PaletaMovil.TextoSecundario
-    else -> PaletaMovil.Ambar
+/** Cómo está un indicador; el color sale de la paleta del modo (claro u oscuro). */
+internal enum class NivelSalud { BIEN, ATENCION, ALTO, NEUTRO }
+
+internal fun nivelImc(categoria: String): NivelSalud = when {
+    categoria.startsWith("Peso normal") -> NivelSalud.BIEN
+    categoria.startsWith("Obesidad") -> NivelSalud.ALTO
+    categoria.startsWith("No aplica") -> NivelSalud.NEUTRO
+    else -> NivelSalud.ATENCION
 }
 
-internal fun colorGrasa(categoria: String): Color = when (categoria) {
-    "Atlético", "En forma" -> PaletaMovil.Verde
-    "Elevado" -> PaletaMovil.Error
-    else -> PaletaMovil.Ambar
+internal fun nivelGrasa(categoria: String): NivelSalud = when (categoria) {
+    "Atlético", "En forma" -> NivelSalud.BIEN
+    "Elevado" -> NivelSalud.ALTO
+    else -> NivelSalud.ATENCION
 }
+
+@Composable @ReadOnlyComposable
+internal fun colorNivel(nivel: NivelSalud): Color = when (nivel) {
+    NivelSalud.BIEN -> PaletaMovil.Verde
+    NivelSalud.ALTO -> PaletaMovil.Error
+    NivelSalud.ATENCION -> PaletaMovil.Ambar
+    NivelSalud.NEUTRO -> PaletaMovil.TextoSecundario
+}
+
+@Composable @ReadOnlyComposable
+internal fun colorImc(categoria: String): Color = colorNivel(nivelImc(categoria))
+
+@Composable @ReadOnlyComposable
+internal fun colorGrasa(categoria: String): Color = colorNivel(nivelGrasa(categoria))

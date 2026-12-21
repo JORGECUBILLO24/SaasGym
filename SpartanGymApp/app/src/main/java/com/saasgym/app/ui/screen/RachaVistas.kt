@@ -116,7 +116,7 @@ internal fun RecompensasRacha(racha: Int, recompensas: List<RecompensaSocioRespo
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Recompensas", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Recompensas", color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(resumenRecompensas(siguiente), color = if (siguiente == null) PaletaMovil.Verde else PaletaMovil.TextoSuave,
                     fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -166,7 +166,7 @@ internal fun RecompensasRacha(racha: Int, recompensas: List<RecompensaSocioRespo
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(if (ganada) Icons.Rounded.Check else iconoRecompensa(r), null,
-                            tint = if (ganada || esSiguiente) Color.White else PaletaMovil.TextoSecundario, modifier = Modifier.size(16.dp))
+                            tint = if (ganada) Color.White else if (esSiguiente) acento else PaletaMovil.TextoSecundario, modifier = Modifier.size(16.dp))
                     }
                     Text("${r.dias}d", color = if (ganada) PaletaMovil.Verde else PaletaMovil.TextoSecundario, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
@@ -184,7 +184,7 @@ internal fun RecompensasRacha(racha: Int, recompensas: List<RecompensaSocioRespo
                 ) {
                     Icon(Icons.Rounded.Check, null, tint = PaletaMovil.Verde, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Ganadas", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Ganadas", color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(6.dp))
                     Text("$ganadas de ${ordenadas.size}", color = PaletaMovil.TextoSecundario, fontSize = 14.sp, modifier = Modifier.weight(1f))
                     Icon(Icons.Rounded.ExpandMore, if (verGanadas) "Cerrar" else "Abrir", tint = PaletaMovil.TextoSecundario, modifier = Modifier.rotate(giro))
@@ -273,7 +273,7 @@ internal fun CalendarioAsistencia(asistencia: Set<String>, hoy: String, metaSema
     Tarjeta {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Tu mes en el gym", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Tu mes en el gym", color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(MESES_LARGOS[hoy.substring(5, 7).toInt() - 1], color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
             }
             Row(verticalAlignment = Alignment.Bottom) {

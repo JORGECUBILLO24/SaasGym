@@ -312,7 +312,7 @@ private fun SelectorFecha(fecha: String, hoy: String, dias: Map<String, DiaComid
         Column(Modifier.padding(horizontal = 10.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { onElegir(maxOf(sumarDias(fecha, -7), minimo)) }, enabled = semana.first() > minimo) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Semana anterior", tint = if (semana.first() > minimo) Color.White else PaletaMovil.TextoFuturo)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Semana anterior", tint = if (semana.first() > minimo) PaletaMovil.Texto else PaletaMovil.TextoFuturo)
                 }
                 Row(
                     Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(onClick = ::abrirCalendario).padding(vertical = 8.dp),
@@ -321,11 +321,11 @@ private fun SelectorFecha(fecha: String, hoy: String, dias: Map<String, DiaComid
                     Icon(Icons.Rounded.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     AnimatedContent(targetState = tituloFecha(fecha, hoy), transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) }, label = "titulo") {
-                        Text(it, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(it, color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 IconButton(onClick = { onElegir(minOf(sumarDias(fecha, 7), hoy)) }, enabled = semana.last() < hoy) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Semana siguiente", tint = if (semana.last() < hoy) Color.White else PaletaMovil.TextoFuturo)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Semana siguiente", tint = if (semana.last() < hoy) PaletaMovil.Texto else PaletaMovil.TextoFuturo)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -337,9 +337,9 @@ private fun SelectorFecha(fecha: String, hoy: String, dias: Map<String, DiaComid
 
 /** Milisegundos UTC del día (el selector de Material 3 trabaja en UTC). */
 internal fun utcDe(iso: String): Long = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+    val partes = partesIso(iso) ?: return@apply
     clear()
-    val p = iso.split("-")
-    set(p[0].toInt(), p[1].toInt() - 1, p[2].toInt())
+    set(partes.first, partes.second - 1, partes.third)
 }.timeInMillis
 
 internal fun isoDeUtc(millis: Long): String = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).let {
@@ -362,16 +362,16 @@ private fun CalendarioDialogo(fecha: String, hoy: String, onCerrar: () -> Unit, 
     val colores = androidx.compose.material3.DatePickerDefaults.colors(
         containerColor = PaletaMovil.Tarjeta,
         titleContentColor = PaletaMovil.TextoSecundario,
-        headlineContentColor = Color.White,
+        headlineContentColor = PaletaMovil.Texto,
         weekdayContentColor = PaletaMovil.TextoSecundario,
-        navigationContentColor = Color.White,
-        yearContentColor = Color.White,
+        navigationContentColor = PaletaMovil.Texto,
+        yearContentColor = PaletaMovil.Texto,
         currentYearContentColor = acento,
         selectedYearContainerColor = acento,
-        dayContentColor = Color.White,
+        dayContentColor = PaletaMovil.Texto,
         disabledDayContentColor = PaletaMovil.Borde,
         selectedDayContainerColor = acento,
-        selectedDayContentColor = Color.White,
+        selectedDayContentColor = PaletaMovil.Texto,
         todayContentColor = acento,
         todayDateBorderColor = acento,
         dividerColor = PaletaMovil.Borde
@@ -392,7 +392,7 @@ private fun CalendarioDialogo(fecha: String, hoy: String, onCerrar: () -> Unit, 
             showModeToggle = false,
             title = { Text("Elige el día", color = PaletaMovil.TextoSecundario, modifier = Modifier.padding(start = 24.dp, top = 16.dp)) },
             headline = {
-                Text(estado.selectedDateMillis?.let { tituloFecha(isoDeUtc(it), hoy) } ?: "", color = Color.White, fontSize = 22.sp,
+                Text(estado.selectedDateMillis?.let { tituloFecha(isoDeUtc(it), hoy) } ?: "", color = PaletaMovil.Texto, fontSize = 22.sp,
                     fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp))
             }
         )
@@ -414,18 +414,18 @@ private fun CeldaDia(iso: String, elegido: Boolean, esHoy: Boolean, habilitado: 
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         val colorTexto = when {
-            elegido -> Color.White
+            elegido -> PaletaMovil.Texto
             !habilitado -> PaletaMovil.TextoFuturo
             else -> PaletaMovil.TextoSecundario
         }
         Text(diaCorto(iso), color = colorTexto, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Text(numeroDia(iso), color = if (habilitado) Color.White else PaletaMovil.TextoFuturo, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(numeroDia(iso), color = if (habilitado) PaletaMovil.Texto else PaletaMovil.TextoFuturo, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         // Punto: gris si no hay comidas; de verde a rojo según el % de la meta.
         val punto = when {
             comidas == 0 -> if (esHoy && !elegido) acento else Color.Transparent
             else -> colorProgreso((dia?.porcentaje ?: 50) / 100f)
         }
-        Box(Modifier.size(7.dp).clip(CircleShape).background(if (elegido && comidas > 0) Color.White else punto))
+        Box(Modifier.size(7.dp).clip(CircleShape).background(if (elegido && comidas > 0) PaletaMovil.Texto else punto))
     }
 }
 
@@ -495,7 +495,7 @@ private fun MacroBarra(nombre: String, consumido: Double, meta: Int?) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row {
             Text(nombre, color = PaletaMovil.TextoSuave, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text("${numeroCorto(consumido)} / ${meta ?: "—"} g", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("${numeroCorto(consumido)} / ${meta ?: "—"} g", color = PaletaMovil.Texto, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
         BarraAnimada(if (meta != null && meta > 0) (consumido / meta).toFloat() else 0f, alto = 6.dp)
     }
@@ -517,11 +517,11 @@ private fun FilaComida(c: ComidaRegistradaResponse, onEliminar: () -> Unit) {
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(c.nombre ?: "Comida", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(c.nombre ?: "Comida", color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(listOfNotNull(horaCorta(c.hora).ifBlank { null }, c.aportePct?.let { "$it % del día" }, if (c.pesada == true) "pesada" else null)
                         .joinToString(" · "), color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
                 }
-                Text("${c.caloriasKcal ?: 0} kcal", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("${c.caloriasKcal ?: 0} kcal", color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
             AnimatedVisibility(visible = abierta) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -549,7 +549,7 @@ private fun FilaComida(c: ComidaRegistradaResponse, onEliminar: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmar = false },
             icon = { Icon(Icons.Rounded.WarningAmber, null, tint = PaletaMovil.Error) },
-            title = { Text("¿Quitar ${c.nombre}?", color = Color.White) },
+            title = { Text("¿Quitar ${c.nombre}?", color = PaletaMovil.Texto) },
             text = { Text("Se descontarán ${c.caloriasKcal ?: 0} kcal de ese día.", color = PaletaMovil.TextoSecundario) },
             confirmButton = { TextButton(onClick = { confirmar = false; onEliminar() }) { Text("Quitar", color = PaletaMovil.Error, fontWeight = FontWeight.Bold) } },
             dismissButton = { TextButton(onClick = { confirmar = false }) { Text("Cancelar", color = PaletaMovil.TextoSecundario) } },
@@ -587,7 +587,7 @@ private fun ConfirmarComida(
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Lo que analizamos", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Lo que analizamos", color = PaletaMovil.Texto, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Se guardará en: ${tituloFecha(fecha)}", color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
         }
         IconButton(onClick = onCancelar) { Icon(Icons.Rounded.Close, "Cancelar", tint = PaletaMovil.TextoSecundario) }
@@ -604,7 +604,7 @@ private fun ConfirmarComida(
 
     Entrada(1) {
         Tarjeta {
-            Text("¿Pesaste tu comida?", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("¿Pesaste tu comida?", color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pildora("Sí, la pesé", pesada == true) { elegir(true) }
                 Pildora("No, aproximado", pesada == false) { elegir(false) }
@@ -627,7 +627,7 @@ private fun ConfirmarComida(
             Tarjeta {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(e.propuesto.nombre.orEmpty(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(e.propuesto.nombre.orEmpty(), color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Text(preguntaDe(e.propuesto, modo), color = PaletaMovil.TextoSuave, fontSize = 14.sp)
                     }
                     if (ingredientes.size > 1) {

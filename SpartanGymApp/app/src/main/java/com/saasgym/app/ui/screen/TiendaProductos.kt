@@ -1,5 +1,6 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -70,11 +71,11 @@ import com.saasgym.app.network.VentaEntrenadorRequest
 import com.saasgym.app.network.mensajeDeError
 import kotlinx.coroutines.launch
 
-private val T_CARD = PaletaMovil.TarjetaOscura
-private val T_CAMPO = PaletaMovil.Campo
-private val T_BORDE = PaletaMovil.Borde
-private val T_GRIS = PaletaMovil.TextoSecundario
-private val T_VERDE = PaletaMovil.Verde
+private val T_CARD: Color @Composable @ReadOnlyComposable get() = PaletaMovil.TarjetaOscura
+private val T_CAMPO: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Campo
+private val T_BORDE: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Borde
+private val T_GRIS: Color @Composable @ReadOnlyComposable get() = PaletaMovil.TextoSecundario
+private val T_VERDE: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Verde
 
 internal fun simboloDeMoneda(codigo: String?): String = when (codigo?.trim()?.uppercase()) {
     "NIO", "C$", "CORDOBA", "CÓRDOBA" -> "C$"
@@ -128,10 +129,10 @@ internal fun CampoBusqueda(
             if (valor.isNotEmpty()) IconButton(onClick = { onValor("") }) { Icon(Icons.Rounded.Close, "Borrar búsqueda", tint = T_GRIS) }
         },
         placeholder = { Text(placeholder, color = T_GRIS, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        textStyle = TextStyle(fontSize = 15.sp, color = Color.White),
+        textStyle = TextStyle(fontSize = 15.sp, color = PaletaMovil.Texto),
         shape = RoundedCornerShape(14.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+            focusedTextColor = PaletaMovil.Texto, unfocusedTextColor = PaletaMovil.Texto,
             focusedBorderColor = acento, unfocusedBorderColor = T_BORDE,
             focusedContainerColor = T_CAMPO, unfocusedContainerColor = T_CAMPO, cursorColor = acento
         ),
@@ -159,7 +160,7 @@ internal fun BuscadorPersona(
                 Icon(Icons.Rounded.Person, null, tint = acento, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(elegido.nombre, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(elegido.nombre, color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     elegido.detalle?.let { Text(it, color = T_GRIS, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
                 IconButton(onClick = { onElegir(null) }) { Icon(Icons.Rounded.Close, "Cambiar", tint = T_GRIS) }
@@ -182,7 +183,7 @@ internal fun BuscadorPersona(
                         Icon(Icons.Rounded.Person, null, tint = T_GRIS, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(p.nombre, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(p.nombre, color = PaletaMovil.Texto, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             p.detalle?.let { Text(it, color = T_GRIS, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     }
@@ -240,20 +241,20 @@ private fun TarjetaProducto(
             Box {
                 ProductoImagen(
                     imagenUrl = p.imagenUrl,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1.4f).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1A1A1A))
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1.4f).clip(RoundedCornerShape(12.dp)).background(PaletaMovil.Campo)
                 )
                 if (enCarrito > 0) {
                     Surface(shape = RoundedCornerShape(50), color = acento, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-                        Text("$enCarrito", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp))
+                        Text("$enCarrito", color = MaterialTheme.colorScheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp))
                     }
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text(p.nombre.orEmpty(), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp, modifier = Modifier.heightIn(min = 34.dp))
+            Text(p.nombre.orEmpty(), color = PaletaMovil.Texto, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp, modifier = Modifier.heightIn(min = 34.dp))
             Text(p.categoria.orEmpty(), color = T_GRIS, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(precioTexto(p.precio, moneda), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                Text(precioTexto(p.precio, moneda), color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                 Text(if (agotado) "Agotado" else "${p.stock} disp.", color = if (agotado) T_GRIS else T_VERDE, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(8.dp))
@@ -265,8 +266,8 @@ private fun TarjetaProducto(
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = acento, disabledContainerColor = T_BORDE)
             ) {
-                if (ocupado) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
-                else Text(if (agotado) "Agotado" else textoAccion, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                if (ocupado) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                else Text(if (agotado) "Agotado" else textoAccion, color = MaterialTheme.colorScheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
     }
@@ -280,7 +281,7 @@ private fun Chip(texto: String, activo: Boolean, acento: Color, onClick: () -> U
         color = if (activo) acento.copy(alpha = .18f) else T_CAMPO,
         border = BorderStroke(1.dp, if (activo) acento.copy(alpha = .6f) else T_BORDE)
     ) {
-        Text(texto, color = if (activo) Color.White else T_GRIS, fontSize = 13.sp, fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium,
+        Text(texto, color = if (activo) MaterialTheme.colorScheme.onPrimary else T_GRIS, fontSize = 13.sp, fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
     }
 }
@@ -385,15 +386,15 @@ internal fun TabVenderEntrenador(appConfig: AppConfigResponse, acento: Color) {
 
         ValidarPedidoApp(appConfig.currency, acento)
         Spacer(Modifier.height(18.dp))
-        Text("Venta directa", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text("Venta directa", color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
 
         mensaje?.let {
-            Surface(shape = RoundedCornerShape(14.dp), color = if (esError) Color(0xFF1A0608) else Color(0xFF0D2B18),
+            Surface(shape = RoundedCornerShape(14.dp), color = if (esError) PaletaMovil.ErrorFondo else PaletaMovil.VerdeFondo,
                 border = BorderStroke(1.dp, (if (esError) acento else T_VERDE).copy(alpha = .4f)), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (!esError) { Icon(Icons.Rounded.CheckCircle, null, tint = T_VERDE, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }
-                    Text(it, color = if (esError) Color(0xFFFF8A8A) else T_VERDE, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(it, color = if (esError) PaletaMovil.Error else T_VERDE, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -428,17 +429,17 @@ internal fun TabVenderEntrenador(appConfig: AppConfigResponse, acento: Color) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.ShoppingCart, null, tint = acento, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Cobro", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Cobro", color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(10.dp))
                     carrito.toList().forEach { (p, n) ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(p.nombre.orEmpty(), color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(p.nombre.orEmpty(), color = PaletaMovil.Texto, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(precioTexto((p.precio ?: 0.0) * n, appConfig.currency), color = T_GRIS, fontSize = 12.sp)
                             }
                             IconButton(onClick = { cambiar(p, -1) }) { Icon(Icons.Rounded.Remove, "Quitar uno", tint = T_GRIS) }
-                            Text("$n", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("$n", color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             IconButton(onClick = { cambiar(p, 1) }, enabled = n < (p.stock ?: 0)) { Icon(Icons.Rounded.Add, "Agregar uno", tint = T_GRIS) }
                         }
                     }
@@ -453,7 +454,7 @@ internal fun TabVenderEntrenador(appConfig: AppConfigResponse, acento: Color) {
                         OutlinedTextField(
                             value = nombreEventual, onValueChange = { nombreEventual = it }, singleLine = true,
                             placeholder = { Text("Nombre del cliente", color = T_GRIS) },
-                            textStyle = TextStyle(color = Color.White, fontSize = 15.sp), shape = RoundedCornerShape(14.dp),
+                            textStyle = TextStyle(color = PaletaMovil.Texto, fontSize = 15.sp), shape = RoundedCornerShape(14.dp),
                             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = acento, unfocusedBorderColor = T_BORDE,
                                 focusedContainerColor = T_CAMPO, unfocusedContainerColor = T_CAMPO, cursorColor = acento),
                             modifier = Modifier.fillMaxWidth()
@@ -472,7 +473,7 @@ internal fun TabVenderEntrenador(appConfig: AppConfigResponse, acento: Color) {
                             value = recibido, onValueChange = { recibido = it }, singleLine = true,
                             label = { Text("Recibido (${simboloDeMoneda(appConfig.currency)})", color = T_GRIS) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            textStyle = TextStyle(color = Color.White, fontSize = 15.sp), shape = RoundedCornerShape(14.dp),
+                            textStyle = TextStyle(color = PaletaMovil.Texto, fontSize = 15.sp), shape = RoundedCornerShape(14.dp),
                             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = acento, unfocusedBorderColor = T_BORDE,
                                 focusedContainerColor = T_CAMPO, unfocusedContainerColor = T_CAMPO, cursorColor = acento),
                             modifier = Modifier.fillMaxWidth()
@@ -485,14 +486,14 @@ internal fun TabVenderEntrenador(appConfig: AppConfigResponse, acento: Color) {
 
                     Spacer(Modifier.height(12.dp))
                     Row { Text("Subtotal", color = T_GRIS, fontSize = 13.sp, modifier = Modifier.weight(1f)); Text(precioTexto(subtotal, appConfig.currency), color = T_GRIS, fontSize = 13.sp) }
-                    Row { Text("Total con impuesto", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text(precioTexto(total, appConfig.currency), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black) }
+                    Row { Text("Total con impuesto", color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text(precioTexto(total, appConfig.currency), color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Black) }
                     Spacer(Modifier.height(12.dp))
                     Button(
                         onClick = ::vender, enabled = listo, modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = acento, disabledContainerColor = T_BORDE)
                     ) {
-                        if (guardando) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                        else Text("Registrar venta", color = Color.White, fontWeight = FontWeight.Bold)
+                        if (guardando) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        else Text("Registrar venta", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
                     }
                 }
             }

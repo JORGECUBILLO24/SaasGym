@@ -113,19 +113,20 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 // ─── Colores del sistema ────────────────────────────────────────────────────
 // La paleta vive en ComponentesMovil (PaletaMovil), compartida con la pantalla del entrenador.
-private val Negro = PaletaMovil.Fondo
-private val SuperficieOscura = PaletaMovil.TarjetaOscura
-private val Superficie = PaletaMovil.Campo
-private val BordeSutil = PaletaMovil.Borde
-private val GrisTexto = PaletaMovil.TextoSecundario
-internal val VerdeEstado = PaletaMovil.Verde
-private val AmbarEstado = PaletaMovil.Ambar
+private val Negro: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Fondo
+private val SuperficieOscura: Color @Composable @ReadOnlyComposable get() = PaletaMovil.TarjetaOscura
+private val Superficie: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Campo
+private val BordeSutil: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Borde
+private val GrisTexto: Color @Composable @ReadOnlyComposable get() = PaletaMovil.TextoSecundario
+internal val VerdeEstado: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Verde
+private val AmbarEstado: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Ambar
 
 // ─── Modelos internos ──────────────────────────────────────────────────────
 private data class EjercicioSocio(
@@ -226,10 +227,12 @@ private fun montoTexto(valor: Double?, appConfig: AppConfigResponse): String =
     valor?.let { simboloMonedaApp(appConfig) + String.format(java.util.Locale.US, "%,.2f", it) } ?: "—"
 
 /** Etiqueta y color del estado de un pago, según lo que guarda la API. */
+@Composable
+@ReadOnlyComposable
 private fun estadoPago(estado: String?): Pair<String, Color> = when (estado?.trim()?.lowercase()) {
-    null, "", "confirmado" -> "Pagado" to Color(0xFF68D9A4)
+    null, "", "confirmado" -> "Pagado" to PaletaMovil.Verde
     "pendiente" -> "En revisión" to AmbarEstado
-    "rechazado", "rechazada" -> "Rechazado" to Color(0xFFF87171)
+    "rechazado", "rechazada" -> "Rechazado" to PaletaMovil.Error
     "anulado", "anulada" -> "Anulado" to GrisTexto
     else -> estado.trim() to GrisTexto
 }
@@ -318,15 +321,25 @@ fun PantallaUsuario(
         erroresCarga.clear()
         suspend fun <T> cargar(nombre: String, llamada: suspend () -> retrofit2.Response<T>, aplicar: (T) -> Unit) {
             try {
-                val r = llamada()
-                val cuerpo = r.body()
-                if (!r.isSuccessful || cuerpo == null) erroresCarga[nombre] = motivoFallo(r.code())
+                // Un pedido trabado no puede dejar la pantalla esperando: el cliente admite hasta
+                // 180 s (para cuando el servidor despierta), aquí cada sección espera 30 s.
+                val r = withTimeoutOrNull(30_000) { llamada() }
+                val cuerpo = r?.body()
+                if (r == null) erroresCarga[nombre] = motivoFallo(null)
+                else if (!r.isSuccessful || cuerpo == null) erroresCarga[nombre] = motivoFallo(r.code())
                 else aplicar(cuerpo)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) { erroresCarga[nombre] = motivoFallo(null) }
         }
         // En paralelo: antes eran ocho pedidos uno detrás de otro y la pantalla tardaba la suma.
+        // La pantalla se muestra en cuanto llega el inicio; las demás secciones se completan solas.
+        try {
         coroutineScope {
-            launch { cargar("Inicio", { RetrofitClient.apiService.obtenerDashboardSocio(socioId) }) { dashboard = it } }
+            launch {
+                cargar("Inicio", { RetrofitClient.apiService.obtenerDashboardSocio(socioId) }) { dashboard = it }
+                cargadoUnaVez = true
+            }
             launch { cargar("Perfil", { RetrofitClient.apiService.obtenerPerfilActual() }) { perfilActual = it } }
             launch {
                 cargar("Rutinas", { RetrofitClient.apiService.obtenerRutinasSocio(socioId) }) {
@@ -339,8 +352,10 @@ fun PantallaUsuario(
             launch { cargar("Progreso", { RetrofitClient.apiService.obtenerProgresoSocio(socioId) }) { progreso = it } }
             launch { cargar("Membresías", { RetrofitClient.apiService.listarTiposMembresia() }) { tiposMembresia = it } }
         }
-        cargando = false
-        cargadoUnaVez = true
+        } finally {
+            cargando = false
+            cargadoUnaVez = true
+        }
     }
 
     // El botón atrás del teléfono vuelve a la pantalla anterior en vez de cerrar la app.
@@ -352,14 +367,14 @@ fun PantallaUsuario(
         AlertDialog(
             onDismissRequest = { confirmarSalida = false },
             icon = { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-            title = { Text("¿Cerrar sesión?", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = { Text("¿Cerrar sesión?", color = PaletaMovil.Texto, fontWeight = FontWeight.Bold) },
             text = { Text("Tendrás que volver a ingresar tu correo y contraseña (o tu huella) para entrar.", color = GrisTexto) },
             confirmButton = {
                 Button(
                     onClick = { confirmarSalida = false; onCerrarSesion() },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     shape = RoundedCornerShape(12.dp)
-                ) { Text("Cerrar sesión", color = Color.White, fontWeight = FontWeight.Bold) }
+                ) { Text("Cerrar sesión", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold) }
             },
             dismissButton = { TextButton(onClick = { confirmarSalida = false }) { Text("Cancelar", color = GrisTexto) } },
             containerColor = Superficie,
@@ -417,16 +432,18 @@ fun PantallaUsuario(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         bottomBar = {
             BarraInferior(
+                // Pagos sigue en el inicio (acceso «Pagos»); en el centro, el QR para entrar al gimnasio.
                 items = listOf(
-                    ItemNavegacion("Inicio", Icons.Rounded.Home),
-                    ItemNavegacion("Rutina", Icons.Rounded.FitnessCenter),
-                    ItemNavegacion("Pagos", Icons.Rounded.CreditCard),
-                    ItemNavegacion("QR", Icons.Rounded.QrCodeScanner),
-                    ItemNavegacion("Avisos", Icons.Rounded.Notifications, aviso = contarAvisosNoLeidos(notificaciones)),
-                    ItemNavegacion("Perfil", Icons.Rounded.Person)
+                    ItemNavegacion("Inicio", Icons.Rounded.Home, 0),
+                    ItemNavegacion("Rutina", Icons.Rounded.FitnessCenter, 1),
+                    ItemNavegacion("Avisos", Icons.Rounded.Notifications, 4, aviso = contarAvisosNoLeidos(notificaciones)),
+                    ItemNavegacion("Perfil", Icons.Rounded.Person, 5)
                 ),
                 seleccionado = seccionActual,
-                onSeleccionar = { seccionActual = it; subPantalla = "" }
+                onSeleccionar = { seccionActual = it; subPantalla = "" },
+                central = AccionCentral("Mi QR de entrada", Icons.Rounded.QrCodeScanner, activa = seccionActual == 3) {
+                    seccionActual = 3; subPantalla = ""
+                }
             )
         }
     ) { padding ->
@@ -688,7 +705,7 @@ private fun TabInicio(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Hola, $nombreCorto", color = GrisTexto, fontSize = 14.sp)
-                Text("Vamos a entrenar", color = Color.White, fontSize = 27.sp, lineHeight = 31.sp, letterSpacing = (-0.6).sp, fontWeight = FontWeight.Bold)
+                Text("Vamos a entrenar", color = PaletaMovil.Texto, fontSize = 27.sp, lineHeight = 31.sp, letterSpacing = (-0.6).sp, fontWeight = FontWeight.Bold)
             }
             EstadoBadge(dashboard?.estadoAcceso.apiValor())
         }
@@ -755,7 +772,7 @@ private fun ResumenMembresia(tipo: String, vencimiento: String, entrenador: Stri
             }
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
-                Text(tipo.ifBlank { "Membresía" }, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tipo.ifBlank { "Membresía" }, color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     listOfNotNull(
                         vencimiento.takeIf { it.isNotBlank() && it != "N/A" }?.let { "Vence $it" },
@@ -806,7 +823,7 @@ private fun TabRutinas(
 
         rutina.imagenUrl?.takeIf { it.isNotBlank() }?.let { imagen ->
             PortadaMovil(imagen, Modifier.fillMaxWidth().height(190.dp)) {
-                Text(rutina.nombre, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(18.dp))
+                Text(rutina.nombre, color = PaletaMovil.Texto, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(18.dp))
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -819,7 +836,7 @@ private fun TabRutinas(
                 .padding(20.dp)
         ) {
             Column {
-                Text(rutina.nombre, color = Color.White, fontSize = 28.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
+                Text(rutina.nombre, color = PaletaMovil.Texto, fontSize = 28.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
                 Text(rutina.objetivo, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 Text("${rutina.dias} ejercicios · ${rutina.foco}", color = GrisTexto, fontSize = 13.sp)
@@ -832,7 +849,7 @@ private fun TabRutinas(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Ver plan completo", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Ver plan completo", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -871,12 +888,12 @@ private fun TabPagos(
         PortadaMovil(plan?.imagenUrl, Modifier.fillMaxWidth().height(196.dp), mostrarImagenFallback = false) {
             Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.CreditCard, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Rounded.CreditCard, null, tint = PaletaMovil.Texto, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.weight(1f))
                     EstadoBadge(dashboard?.estadoAcceso.apiValor())
                 }
                 Column {
-                    Text(dashboard?.tipoMembresia.apiValor("Sin plan activo"), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text(dashboard?.tipoMembresia.apiValor("Sin plan activo"), color = PaletaMovil.Texto, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Text(
                         dashboard?.fechaVencimiento?.takeIf { it.isNotBlank() }
                             ?.let { "Válida hasta el ${fechaMovil(it)}" }
@@ -890,20 +907,20 @@ private fun TabPagos(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val press = remember { MutableInteractionSource() }
             Button(onClick = onRenovar, interactionSource = press, modifier = Modifier.weight(1f).heightIn(min = 50.dp).escalaAlPresionar(press), shape = RoundedCornerShape(16.dp)) { Text("Renovar plan", fontWeight = FontWeight.SemiBold) }
-            OutlinedButton(onClick = onDetalles, modifier = Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Color(0xFF38383D))) { Text("Ver detalles", color = Color.White) }
+            OutlinedButton(onClick = onDetalles, modifier = Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, PaletaMovil.Borde)) { Text("Ver detalles", color = PaletaMovil.Texto) }
         }
         if (plan != null) {
-            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF1B1B20), modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(16.dp), color = PaletaMovil.Tarjeta, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Tu plan incluye", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Tu plan incluye", color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         Text("${plan.duracionDias ?: 0} días", color = GrisTexto, fontSize = 12.sp)
                     }
                     if (beneficios.isEmpty()) Text("Consulta los detalles de tu membresía.", color = GrisTexto, fontSize = 12.sp)
                     beneficios.take(3).forEach { beneficio ->
                         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Text("✓", color = Color(0xFF68D9A4), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Text(beneficio, color = Color(0xFFE2E2E7), fontSize = 13.sp, lineHeight = 18.sp)
+                            Text("✓", color = PaletaMovil.Verde, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(beneficio, color = PaletaMovil.TextoSuave, fontSize = 13.sp, lineHeight = 18.sp)
                         }
                     }
                     if (beneficios.size > 3) Text("Y ${beneficios.size - 3} más en Ver detalles", color = GrisTexto, fontSize = 12.sp)
@@ -911,10 +928,10 @@ private fun TabPagos(
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Movimientos", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("Movimientos", color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text(if (pagos.size == 1) "1 pago" else "${pagos.size} pagos", color = GrisTexto, fontSize = 12.sp)
         }
-        Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF1B1B20)) {
+        Surface(shape = RoundedCornerShape(16.dp), color = PaletaMovil.Tarjeta) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 if (pagos.isEmpty()) Text("Tus pagos aparecerán aquí.", color = GrisTexto, modifier = Modifier.padding(vertical = 22.dp))
                 pagos.forEachIndexed { index, pago ->
@@ -922,15 +939,15 @@ private fun TabPagos(
                     Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Payments, null, tint = colorEstado, modifier = Modifier.size(23.dp))
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text(pago.metodoPago.apiValor(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(pago.metodoPago.apiValor(), color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Text(fechaMovil(pago.fechaTransaccion), color = GrisTexto, fontSize = 12.sp)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(montoTexto(pago.monto, appConfig), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                            Text(montoTexto(pago.monto, appConfig), color = PaletaMovil.Texto, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                             Text(etiquetaEstado, color = colorEstado, fontSize = 11.sp)
                         }
                     }
-                    if (index < pagos.lastIndex) HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
+                    if (index < pagos.lastIndex) HorizontalDivider(color = PaletaMovil.Texto.copy(alpha = 0.07f))
                 }
             }
         }
@@ -998,9 +1015,9 @@ private fun DetalleMembresiaUsuario(
             Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 EstadoBadge(dashboard?.estadoAcceso.apiValor())
                 Column {
-                    Text(dashboard?.tipoMembresia.apiValor("Sin plan activo"), color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                    Text(dashboard?.tipoMembresia.apiValor("Sin plan activo"), color = PaletaMovil.Texto, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                     dashboard?.fechaVencimiento?.takeIf { it.isNotBlank() }?.let {
-                        Text("Vence el ${fechaMovil(it)}", color = Color(0xFFE2E2E7), fontSize = 13.sp)
+                        Text("Vence el ${fechaMovil(it)}", color = PaletaMovil.TextoSuave, fontSize = 13.sp)
                     }
                 }
             }
@@ -1008,30 +1025,30 @@ private fun DetalleMembresiaUsuario(
         Spacer(Modifier.height(16.dp))
         if (plan != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(Modifier.weight(1f), shape = RoundedCornerShape(16.dp), color = Color(0xFF1B1B20)) {
+                Surface(Modifier.weight(1f), shape = RoundedCornerShape(16.dp), color = PaletaMovil.Tarjeta) {
                     Column(Modifier.padding(16.dp)) {
                         Text("DURACIÓN", color = GrisTexto, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        Text("${plan.duracionDias ?: 0} días", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text("${plan.duracionDias ?: 0} días", color = PaletaMovil.Texto, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                Surface(Modifier.weight(1f), shape = RoundedCornerShape(16.dp), color = Color(0xFF1B1B20)) {
+                Surface(Modifier.weight(1f), shape = RoundedCornerShape(16.dp), color = PaletaMovil.Tarjeta) {
                     Column(Modifier.padding(16.dp)) {
                         Text("PRECIO", color = GrisTexto, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        Text(montoTexto(plan.precio, appConfig), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text(montoTexto(plan.precio, appConfig), color = PaletaMovil.Texto, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
             Spacer(Modifier.height(18.dp))
         }
-        Text("Beneficios", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text("Beneficios", color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
-        Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF1B1B20), modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(16.dp), color = PaletaMovil.Tarjeta, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (beneficios.isEmpty()) Text("Este plan todavía no tiene beneficios descritos.", color = GrisTexto, fontSize = 13.sp)
                 beneficios.forEach { beneficio ->
                     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("✓", color = Color(0xFF68D9A4), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text(beneficio, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp)
+                        Text("✓", color = PaletaMovil.Verde, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(beneficio, color = PaletaMovil.Texto, fontSize = 14.sp, lineHeight = 20.sp)
                     }
                 }
             }
@@ -1040,7 +1057,7 @@ private fun DetalleMembresiaUsuario(
         FilaDato("Entrenador", dashboard?.nombreEntrenador.apiValor())
         FilaDato("Rutina objetivo", dashboard?.objetivoRutina.apiValor())
         Spacer(Modifier.height(20.dp))
-        Text("Plan para el próximo período", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text("Plan para el próximo período", color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Text(
             "Tu plan actual seguirá vigente hasta su vencimiento. El plan elegido se aplicará cuando pagues la próxima membresía.",
@@ -1092,7 +1109,7 @@ private fun DetalleMembresiaUsuario(
             }
         }
         mensajePlan?.let {
-            Text(it, color = if (errorPlan) MaterialTheme.colorScheme.error else Color(0xFF68D9A4))
+            Text(it, color = if (errorPlan) MaterialTheme.colorScheme.error else PaletaMovil.Verde)
         }
     }
 }
@@ -1120,7 +1137,7 @@ private fun DetalleRutinaUsuario(
             RingProgreso(rutina.progreso, Modifier.size(80.dp))
             Spacer(Modifier.width(16.dp))
             Column {
-                Text("${rutina.ejercicios.size} ejercicios", color = Color.White, fontSize = 24.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
+                Text("${rutina.ejercicios.size} ejercicios", color = PaletaMovil.Texto, fontSize = 24.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
                 Text(rutina.foco, color = GrisTexto, fontSize = 13.sp)
                 Text(rutina.dificultad, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
@@ -1262,10 +1279,10 @@ private fun RenovarMembresiaUsuario(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(20.dp)) {
-                    Text("Pago en revisión", color = Color.White, fontSize = 22.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
+                    Text("Pago en revisión", color = PaletaMovil.Texto, fontSize = 22.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Text("Recepción confirmará tu transferencia y te avisaremos cuando la membresía esté activa.",
-                        color = Color(0xFFD4D4D8), fontSize = 13.sp, lineHeight = 18.sp)
+                        color = PaletaMovil.TextoSuave, fontSize = 13.sp, lineHeight = 18.sp)
                     Spacer(Modifier.height(10.dp))
                     FilaDato("Plan", pendiente.tipoMembresia.apiValor())
                     FilaDato("Monto", "${simboloMoneda(appConfig.currency)}${"%.2f".format(pendiente.monto ?: 0.0)}")
@@ -1281,7 +1298,7 @@ private fun RenovarMembresiaUsuario(
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Listo", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Listo", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
             }
         } else if (cargando) {
             Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
@@ -1300,12 +1317,12 @@ private fun RenovarMembresiaUsuario(
             ultimaRechazada?.let { rechazo ->
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF2A0D0D),
-                    border = BorderStroke(1.dp, Color(0xFFF87171).copy(alpha = 0.5f)),
+                    color = PaletaMovil.ErrorFondo,
+                    border = BorderStroke(1.dp, PaletaMovil.Error.copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Tu último pago (ref. ${rechazo.referencia.orEmpty()}) no se confirmó: ${rechazo.motivoRechazo.orEmpty()}",
-                        color = Color(0xFFFECACA), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(12.dp))
+                        color = PaletaMovil.Error, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(12.dp))
                 }
                 Spacer(Modifier.height(12.dp))
             }
@@ -1314,7 +1331,7 @@ private fun RenovarMembresiaUsuario(
             descuentoRacha?.let { d ->
                 Spacer(Modifier.height(6.dp))
                 Text("Tu racha te da ${d.porcentaje ?: 0} % de descuento: transfiere el precio con descuento.",
-                    color = Color(0xFF68D9A4), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    color = PaletaMovil.Verde, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(10.dp))
             tipos.forEach { tipo ->
@@ -1329,14 +1346,14 @@ private fun RenovarMembresiaUsuario(
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(tipo.nombre.apiValor(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text(tipo.nombre.apiValor(), color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 Text("${tipo.duracionDias ?: 0} días", color = GrisTexto, fontSize = 12.sp)
                             }
                             val precioFinal = precioConDescuento(tipo.precio, descuentoRacha?.porcentaje) ?: 0.0
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
                                     "${simboloMoneda(appConfig.currency)}${"%.2f".format(precioFinal)}",
-                                    color = Color.White,
+                                    color = PaletaMovil.Texto,
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Black
                                 )
@@ -1354,8 +1371,8 @@ private fun RenovarMembresiaUsuario(
                             val beneficios = tipo.beneficios.orEmpty().lines().map { it.trim() }.filter { it.isNotBlank() }
                             if (beneficios.isNotEmpty()) beneficios.forEach { beneficio ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                                    Text("✓", color = Color(0xFF68D9A4), fontSize = 13.sp)
-                                    Text(beneficio, color = Color(0xFFE2E2E7), fontSize = 12.sp, lineHeight = 17.sp)
+                                    Text("✓", color = PaletaMovil.Verde, fontSize = 13.sp)
+                                    Text(beneficio, color = PaletaMovil.TextoSuave, fontSize = 12.sp, lineHeight = 17.sp)
                                 }
                             } else Text("Aún no hay beneficios descritos para este plan.", color = GrisTexto, fontSize = 12.sp)
                         }
@@ -1379,10 +1396,10 @@ private fun RenovarMembresiaUsuario(
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("${cuenta.banco.apiValor()} · ${cuenta.tipoCuenta.apiValor()} · ${cuenta.moneda.apiValor()}",
-                                color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Text(cuenta.numeroCuenta.apiValor(), color = Color.White, fontSize = 16.sp,
+                                color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(cuenta.numeroCuenta.apiValor(), color = PaletaMovil.Texto, fontSize = 16.sp,
                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
-                            Text(cuenta.titular.apiValor(), color = Color(0xFFBDBDC4), fontSize = 12.sp)
+                            Text(cuenta.titular.apiValor(), color = PaletaMovil.TextoSecundario, fontSize = 12.sp)
                         }
                         TextButton(onClick = {
                             portapapeles.setText(androidx.compose.ui.text.AnnotatedString(cuenta.numeroCuenta.orEmpty()))
@@ -1403,14 +1420,14 @@ private fun RenovarMembresiaUsuario(
                 value = referencia,
                 onValueChange = { referencia = it.take(40); errorEnvio = null },
                 singleLine = true,
-                label = { Text("Número de referencia", color = Color(0xFFBDBDC4)) },
-                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
+                label = { Text("Número de referencia", color = PaletaMovil.TextoSecundario) },
+                textStyle = androidx.compose.ui.text.TextStyle(color = PaletaMovil.Texto, fontSize = 15.sp),
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
                     unfocusedBorderColor = BordeSutil,
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
+                    focusedTextColor = PaletaMovil.Texto,
+                    unfocusedTextColor = PaletaMovil.Texto,
                     cursorColor = MaterialTheme.colorScheme.primary,
                     focusedContainerColor = Superficie,
                     unfocusedContainerColor = Superficie
@@ -1420,7 +1437,7 @@ private fun RenovarMembresiaUsuario(
 
             errorEnvio?.let {
                 Spacer(Modifier.height(12.dp))
-                Text(it, color = Color(0xFFF87171), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(it, color = PaletaMovil.Error, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
 
             Spacer(Modifier.height(16.dp))
@@ -1435,14 +1452,14 @@ private fun RenovarMembresiaUsuario(
                 shape = RoundedCornerShape(12.dp)
             ) {
                 if (procesando) {
-                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(10.dp))
                 }
-                Text(if (procesando) "Enviando" else "Ya transferí, enviar comprobante", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(if (procesando) "Enviando" else "Ya transferí, enviar comprobante", color = PaletaMovil.Texto, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(8.dp))
             Text("Tu membresía se activa cuando recepción confirma el pago en el banco.",
-                color = Color(0xFFBDBDC4), fontSize = 12.sp, lineHeight = 17.sp)
+                color = PaletaMovil.TextoSecundario, fontSize = 12.sp, lineHeight = 17.sp)
         }
     }
 }
@@ -1591,7 +1608,7 @@ private fun ProductosUsuario(
         val anteriores = pedidos.filter { it.codigoPedido != pedidoNuevo?.codigoPedido }
         if (anteriores.isNotEmpty()) {
             Spacer(Modifier.height(22.dp))
-            Text("Mis pedidos", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("Mis pedidos", color = PaletaMovil.Texto, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             anteriores.take(10).forEach {
                 TarjetaPedido(it, appConfig.currency, acento)
@@ -1682,7 +1699,7 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
             ) {
                 Text(
                     "Escanea el QR de recepción",
-                    color = Color.White,
+                    color = PaletaMovil.Texto,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Black,
                     textAlign = TextAlign.Center
@@ -1779,7 +1796,7 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     if (validando) {
-                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(10.dp))
                     }
                     Text(
@@ -1788,7 +1805,7 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
                             tokenEscaneado.isBlank() -> "Esperando QR"
                             else -> "Reintentar validación"
                         },
-                        color = Color.White,
+                        color = PaletaMovil.Texto,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1913,7 +1930,7 @@ private fun QrScannerCamera(
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Permitir cámara", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Permitir cámara", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
             }
         }
     } else {
@@ -1971,12 +1988,12 @@ private fun FilaDato(titulo: String, valor: String, etiqueta: String? = null) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(titulo, color = GrisTexto, fontSize = 12.sp)
-            Text(valor, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(valor, color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
         etiqueta?.let {
             Surface(
                 shape = RoundedCornerShape(6.dp),
-                color = Color(0xFF1A1A1A)
+                color = PaletaMovil.Campo
             ) {
                 Text(it, color = GrisTexto, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
             }
@@ -1997,7 +2014,7 @@ private fun ItemEjercicio(
             .fillMaxWidth()
             .padding(bottom = 7.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(if (ejercicio.completado) Color(0xFF0D2116) else SuperficieOscura)
+            .background(if (ejercicio.completado) PaletaMovil.VerdeFondo else SuperficieOscura)
             .clickable(interactionSource = interaccion, indication = null, role = Role.Button, onClick = onOpen)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -2020,7 +2037,7 @@ private fun ItemEjercicio(
         }
         Spacer(Modifier.width(11.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(ejercicio.nombre, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(ejercicio.nombre, color = PaletaMovil.Texto, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(ejercicio.detalle, color = GrisTexto, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (ejercicio.zona.isNotBlank()) {
@@ -2053,7 +2070,7 @@ private fun Chip(texto: String, selected: Boolean, onClick: () -> Unit) {
         border = if (!selected) BorderStroke(1.dp, BordeSutil) else null
     ) {
         Box(modifier = Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-            Text(texto, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(texto, color = PaletaMovil.Texto, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -2081,12 +2098,13 @@ private fun BarraProgreso(progreso: Float) {
 @Composable
 private fun RingProgreso(progreso: Float, modifier: Modifier = Modifier) {
     val colorPrincipal = MaterialTheme.colorScheme.primary
+    val pista = PaletaMovil.Borde
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawArc(Color(0xFF242424), -90f, 360f, false, style = Stroke(8f, cap = StrokeCap.Round))
+            drawArc(pista, -90f, 360f, false, style = Stroke(8f, cap = StrokeCap.Round))
             drawArc(colorPrincipal, -90f, 360f * progreso, false, style = Stroke(8f, cap = StrokeCap.Round))
         }
-        Text("${(progreso * 100).toInt()}%", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black)
+        Text("${(progreso * 100).toInt()}%", color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.Black)
     }
 }
 
@@ -2199,7 +2217,7 @@ private fun EditarContactoUsuario(
     }
 
     val colores = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+        focusedTextColor = PaletaMovil.Texto, unfocusedTextColor = PaletaMovil.Texto,
         focusedBorderColor = MaterialTheme.colorScheme.primary, unfocusedBorderColor = BordeSutil,
         focusedLabelColor = MaterialTheme.colorScheme.primary, unfocusedLabelColor = GrisTexto,
         cursorColor = MaterialTheme.colorScheme.primary
@@ -2269,10 +2287,10 @@ private fun EditarContactoUsuario(
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     if (guardando) {
-                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(10.dp))
                     }
-                    Text(if (guardando) "Guardando" else "Guardar cambios", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(if (guardando) "Guardando" else "Guardar cambios", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
                 }
             }
         }

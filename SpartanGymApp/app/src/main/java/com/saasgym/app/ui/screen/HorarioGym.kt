@@ -149,7 +149,7 @@ fun HorarioGymUsuario(onVolver: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(if (cargando && diaHoy == null) "Cargando…" else mensajeDia(diaHoy, esHoy = true),
-                        color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     diaHoy?.nota?.let { Text(it, color = PaletaMovil.Ambar, fontSize = 13.sp) }
                 }
             }
@@ -161,7 +161,7 @@ fun HorarioGymUsuario(onVolver: () -> Unit) {
                 Column(Modifier.fillMaxWidth().padding(14.dp)) {
                     Text("HORARIO GENERAL", color = PaletaMovil.TextoSecundario, fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
                     Text("${textoDiasSemana(g.diasSemana)} · ${hora12(g.apertura)} a ${hora12(g.cierre)}",
-                        color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+                        color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }
@@ -173,7 +173,7 @@ fun HorarioGymUsuario(onVolver: () -> Unit) {
                     IconButton(onClick = {
                         if (eligiendoMes) anio-- else if (mes == 0) { mes = 11; anio-- } else mes--
                         seleccionado = null
-                    }) { Icon(Icons.Rounded.ChevronLeft, if (eligiendoMes) "Año anterior" else "Mes anterior", tint = Color.White) }
+                    }) { Icon(Icons.Rounded.ChevronLeft, if (eligiendoMes) "Año anterior" else "Mes anterior", tint = PaletaMovil.Texto) }
                     // Al tocar el mes salen los meses del año para ir a cualquiera (solo consulta).
                     Row(
                         Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
@@ -182,14 +182,14 @@ fun HorarioGymUsuario(onVolver: () -> Unit) {
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(if (eligiendoMes) "$anio" else tituloMes(anio, mes).replaceFirstChar { it.uppercase() },
-                            color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            color = PaletaMovil.Texto, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Icon(if (eligiendoMes) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null,
                             tint = PaletaMovil.TextoSecundario, modifier = Modifier.padding(start = 4.dp).size(20.dp))
                     }
                     IconButton(onClick = {
                         if (eligiendoMes) anio++ else if (mes == 11) { mes = 0; anio++ } else mes++
                         seleccionado = null
-                    }) { Icon(Icons.Rounded.ChevronRight, if (eligiendoMes) "Año siguiente" else "Mes siguiente", tint = Color.White) }
+                    }) { Icon(Icons.Rounded.ChevronRight, if (eligiendoMes) "Año siguiente" else "Mes siguiente", tint = PaletaMovil.Texto) }
                 }
                 if (eligiendoMes) {
                     SelectorMeses(anio, mesElegido = mes, esteAnio = anio == inicio.get(Calendar.YEAR)) { m ->
@@ -228,7 +228,7 @@ fun HorarioGymUsuario(onVolver: () -> Unit) {
             val dia = dias[iso]
             Surface(shape = RoundedCornerShape(16.dp), color = PaletaMovil.TarjetaOscura, border = BorderStroke(1.dp, PaletaMovil.Borde)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(tituloFecha(iso, hoy), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(tituloFecha(iso, hoy), color = PaletaMovil.Texto, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(mensajeDia(dia, esHoy = iso == hoy), color = PaletaMovil.TextoSuave, fontSize = 14.sp)
                     dia?.nota?.let { Text(it, color = PaletaMovil.Ambar, fontSize = 13.sp) }
                 }
@@ -238,7 +238,7 @@ fun HorarioGymUsuario(onVolver: () -> Unit) {
         // Días especiales del mes
         val especiales = celdas.filterNotNull().mapNotNull { dias[it] }.filter { it.especial == true }
         if (especiales.isNotEmpty()) {
-            Text("Días especiales de ${tituloMes(anio, mes)}", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Días especiales de ${tituloMes(anio, mes)}", color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             especiales.forEach { d ->
                 FilaTarjeta(
                     titulo = tituloFecha(d.fecha!!, hoy),
@@ -268,16 +268,16 @@ private fun CeldaDia(iso: String, dia: DiaHorarioResponse?, esHoy: Boolean, eleg
     Box(
         Modifier.fillMaxSize().clip(CircleShape).background(fondo)
             // Hoy lleva un aro del color del gimnasio.
-            .then(if (esHoy && !elegido) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.75f), CircleShape) else Modifier)
+            .then(if (esHoy && !elegido) Modifier.border(1.5.dp, PaletaMovil.Texto.copy(alpha = 0.75f), CircleShape) else Modifier)
             .escalaAlPresionar(interaccion)
             .clickable(interactionSource = interaccion, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "${tituloFecha(iso)}: ${mensajeDia(dia, esHoy).lowercase()}" },
         contentAlignment = Alignment.Center
     ) {
         Text(numero.toString(), color = when {
-            elegido -> Color.White
+            elegido -> PaletaMovil.Texto
             dia?.estado == "SIN_HORARIO" || dia == null -> PaletaMovil.TextoFuturo
-            else -> Color.White
+            else -> PaletaMovil.Texto
         }, fontSize = 13.sp, fontWeight = if (esHoy) FontWeight.Bold else FontWeight.Normal)
         if (dia?.especial == true) {
             Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp).size(5.dp).clip(CircleShape).background(PaletaMovil.Ambar))
@@ -299,12 +299,12 @@ private fun SelectorMeses(anio: Int, mesElegido: Int, esteAnio: Boolean, onElegi
                     Box(
                         Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(23.dp))
                             .background(if (elegido) primario else Color.Transparent)
-                            .then(if (esteAnio && m == mesActual && !elegido) Modifier.border(1.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(23.dp)) else Modifier)
+                            .then(if (esteAnio && m == mesActual && !elegido) Modifier.border(1.dp, PaletaMovil.Texto.copy(alpha = 0.6f), RoundedCornerShape(23.dp)) else Modifier)
                             .clickable(role = Role.Button, onClickLabel = "Ver ${MESES_HORARIO[m]} de $anio") { onElegir(m) }
                             .semantics { contentDescription = "${MESES_HORARIO[m]} de $anio" },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(corto, color = Color.White, fontSize = 14.sp, fontWeight = if (elegido) FontWeight.Bold else FontWeight.Normal)
+                        Text(corto, color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = if (elegido) FontWeight.Bold else FontWeight.Normal)
                     }
                 }
             }
@@ -341,7 +341,7 @@ internal fun TarjetaHorarioHoy(onClick: () -> Unit) {
     ) {
         Icon(Icons.Rounded.Schedule, null, tint = if (abierto) PaletaMovil.Verde else PaletaMovil.Error, modifier = Modifier.size(21.dp))
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-            Text("Horario", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text("Horario", color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Text(if (!listo) "Cargando…" else mensajeDia(dia, esHoy = true), color = PaletaMovil.TextoSecundario, fontSize = 12.sp, maxLines = 1)
             dia?.nota?.let { Text(it, color = PaletaMovil.Ambar, fontSize = 12.sp, maxLines = 1) }
         }

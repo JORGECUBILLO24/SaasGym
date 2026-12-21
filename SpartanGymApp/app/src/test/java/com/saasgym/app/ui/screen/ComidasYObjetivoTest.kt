@@ -50,11 +50,15 @@ class ComidasYObjetivoTest {
 
     @Test
     fun laBarraVaDeVerdeARojo() {
-        assertEquals(PaletaMovil.Verde, colorProgreso(0f))
-        assertEquals(PaletaMovil.Ambar, colorProgreso(0.5f))
-        val rojo = colorProgreso(1f)
-        assertTrue(rojo.red > 0.9f && rojo.green < 0.35f)
-        assertEquals(rojo, colorProgreso(1.4f))
+        val verde = androidx.compose.ui.graphics.Color(0xFF22C55E)
+        val ambar = androidx.compose.ui.graphics.Color(0xFFF5A524)
+        val rojo = androidx.compose.ui.graphics.Color(0xFFEF4444)
+        assertEquals(verde, mezclaProgreso(0f, verde, ambar, rojo))
+        assertEquals(ambar, mezclaProgreso(0.5f, verde, ambar, rojo))
+        assertEquals(rojo, mezclaProgreso(1f, verde, ambar, rojo))
+        assertEquals(rojo, mezclaProgreso(1.4f, verde, ambar, rojo))
+        // Un valor inválido (división entre cero) no rompe la barra.
+        assertEquals(verde, mezclaProgreso(Float.NaN, verde, ambar, rojo))
     }
 
     @Test
