@@ -55,6 +55,11 @@ android {
     }
 }
 
+// El esquema de cada versión de la base local se guarda en el repositorio: con él se prueban las migraciones.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     // 1. BOM de Jetpack Compose (Version Catalog)
     implementation(platform(libs.androidx.compose.bom))
