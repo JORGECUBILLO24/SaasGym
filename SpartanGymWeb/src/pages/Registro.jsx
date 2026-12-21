@@ -16,10 +16,13 @@ import { useLogosApp } from '../utils/logosApp';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuracionApp';
 import { authApi, authStorage, sucursalesApi, imagenApi } from '../services/api';
 import VerificarCorreo from '../components/VerificarCorreo';
+import { MENSAJE_ACTIVANDO, useDespertarApi } from '../utils/despertarApi';
 
 const showcaseImage = imagenApi('gym-youngla-athlete.webp');
 const Registro = () => {
   const navigate = useNavigate();
+  // Despierta la API al abrir la página; mientras no responda, el botón queda en espera.
+  const { activando } = useDespertarApi();
   const logos = useLogosApp();
   const configuracionApp = useConfiguracionApp();
   const nombreGimnasio = obtenerNombreGimnasio(configuracionApp);
@@ -271,8 +274,14 @@ const Registro = () => {
               </div>
             )}
 
+            {activando && (
+              <p role="status" className="text-center text-[11px] leading-4 text-gray-400">
+                {MENSAJE_ACTIVANDO}
+              </p>
+            )}
+
             <button
-              disabled={isSubmitting || cargandoSucursales || sucursales.length === 0}
+              disabled={isSubmitting || activando || cargandoSucursales || sucursales.length === 0}
               type="submit"
               aria-describedby={sucursalesError || cargandoSucursales ? 'sucursal-status' : undefined}
               className="w-full h-11 mt-1 rounded-2xl bg-black border border-white/25 text-white font-bold text-xs sm:text-sm tracking-wide uppercase transition-all duration-200 hover:bg-neutral-900 hover:border-white/40 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed shadow-xl shadow-black/80 flex items-center justify-center gap-2 cursor-pointer"
@@ -286,7 +295,9 @@ const Registro = () => {
                 <>
                   <UserPlus className="h-4 w-4" />
                   <span>
-                    {cargandoSucursales
+                    {activando
+                      ? 'Esperando al servidor…'
+                      : cargandoSucursales
                       ? 'Cargando sucursales…'
                       : sucursales.length === 0
                         ? 'Registro no disponible'
