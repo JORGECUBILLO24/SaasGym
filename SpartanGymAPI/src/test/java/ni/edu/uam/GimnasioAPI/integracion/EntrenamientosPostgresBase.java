@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
@@ -178,6 +179,11 @@ abstract class EntrenamientosPostgresBase extends IntegracionPostgresBase {
     protected JsonNode sincronizar(Cuenta cuenta, Object cuerpo) throws Exception {
         return json.readTree(enviar(cuenta, cuerpo).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    protected JsonNode leer(Cuenta cuenta, String ruta) throws Exception {
+        return json.readTree(mvc.perform(get("/api/entrenamientos" + ruta).header("Authorization", cuenta.autorizacion()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
     /** Los estados de la respuesta, en el orden en que se enviaron las series. */

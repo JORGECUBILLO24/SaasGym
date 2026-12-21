@@ -90,4 +90,23 @@ public final class EntrenamientoDtos {
             boolean eliminada
     ) {
     }
+
+    /** La última vez y el récord de cada ejercicio de las rutinas del socio que tenga historial. */
+    public record ResumenResponse(List<ResumenEjercicio> ejercicios) {
+    }
+
+    /** @param record nulo en las máquinas asistidas: ahí más peso es más ayuda */
+    public record ResumenEjercicio(Long ejercicioId, SesionDeEjercicio ultimaSesion, RecordPersonal record) {
+    }
+
+    /** Lo que se hizo de un solo ejercicio en una sesión, en orden y sin lo borrado. */
+    public record SesionDeEjercicio(UUID id, LocalDate fecha, List<SerieAnotada> series) {
+    }
+
+    public record SerieAnotada(UUID id, int numero, BigDecimal pesoKg, int repeticiones, int revision) {
+    }
+
+    /** El mayor peso y, si empata, más repeticiones. Si se repite, vale la primera vez. */
+    public record RecordPersonal(UUID serieId, BigDecimal pesoKg, int repeticiones, LocalDate fecha) {
+    }
 }
