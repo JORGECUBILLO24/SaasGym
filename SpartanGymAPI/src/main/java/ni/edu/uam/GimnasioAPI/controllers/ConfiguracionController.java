@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.services.ConfiguracionAppService;
 import ni.edu.uam.GimnasioAPI.util.ValidadorConfiguracion;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -21,6 +20,7 @@ import java.util.LinkedHashMap;
 @RequiredArgsConstructor
 public class ConfiguracionController {
 
+    // Si una petición no las manda, se conservan: guardar otra cosa no puede dejar al gimnasio sin marca.
     private static final Set<String> CONFIGURACION_DE_MARCA = Set.of(
             "gymName", "appName", "appLogo", "appLogoNombre",
             "logoPrincipal", "logoPrincipalNombre", "logoAcceso", "logoAccesoNombre",
@@ -37,23 +37,15 @@ public class ConfiguracionController {
     @PutMapping
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
     public ResponseEntity<Map<String, Object>> guardar(
-            @RequestBody Map<String, Object> configuracion,
-            Authentication authentication
+            @RequestBody Map<String, Object> configuracion
     ) {
         Map<String, Object> actual = service.obtener();
         Map<String, Object> cambios = configuracion == null ? new LinkedHashMap<>() : new LinkedHashMap<>(configuracion);
-        boolean puedeEditarMarca = authentication != null && authentication.getAuthorities().stream()
-                .anyMatch(authority -> "ROLE_SUPERADMIN".equals(authority.getAuthority()));
-
-        if (!puedeEditarMarca) {
-            CONFIGURACION_DE_MARCA.forEach(clave -> {
-                if (actual.containsKey(clave)) {
-                    cambios.put(clave, actual.get(clave));
-                } else {
-                    cambios.remove(clave);
-                }
-            });
-        }
+        CONFIGURACION_DE_MARCA.forEach(clave -> {
+            if (!cambios.containsKey(clave) && actual.containsKey(clave)) {
+                cambios.put(clave, actual.get(clave));
+            }
+        });
 
         ValidadorConfiguracion.validar(cambios, actual);
         return ResponseEntity.ok(service.guardar(cambios));
