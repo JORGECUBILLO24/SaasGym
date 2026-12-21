@@ -36,10 +36,8 @@ public class ConfiguracionAppService {
                 ? new LinkedHashMap<>()
                 : new LinkedHashMap<>(configuracion);
 
-        ConfiguracionApp entidad = delGimnasioActual().orElseGet(ConfiguracionApp::new);
-        entidad.setId(CONFIG_ID);
-        entidad.setConfiguracionJson(escribirJson(normalizada));
-        repository.save(entidad);
+        repository.guardarDelGimnasio(
+                ni.edu.uam.GimnasioAPI.security.TenantContext.gimnasioActual(), CONFIG_ID, escribirJson(normalizada));
 
         return normalizada;
     }
