@@ -36,10 +36,16 @@ public class EjercicioCompletadoService {
     public ProgresoSemana calcularProgreso(Rutina rutina) {
         RangoSemana semana = RangoSemana.deLunesADomingo(FechaNegocio.hoy());
 
+        Set<Long> enRutina = rutina.getDetalles().stream()
+                .map(detalle -> detalle.getEjercicio().getId())
+                .collect(Collectors.toSet());
+
+        // El historial conserva los ejercicios que el entrenador quitó: no cuentan en el avance.
         Set<Long> completados = ejercicioCompletadoRepository
                 .findByRutinaIdAndFechaBetween(rutina.getId(), semana.inicio(), semana.fin())
                 .stream()
                 .map(EjercicioCompletado::getEjercicioId)
+                .filter(enRutina::contains)
                 .collect(Collectors.toSet());
 
         int planificados = rutina.getDetalles().size();
