@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
   CreditCard,
@@ -21,9 +21,9 @@ import {
   guardarConfiguracionApp,
   leerConfiguracionApp,
   MONEDAS_DISPONIBLES,
-  sincronizarConfiguracionRemota,
+  reemplazarConfiguracionApp,
 } from '../../../utils/configuracionApp';
-import { LOGOS_APP_DEFECTO, obtenerLogosApp } from '../../../utils/logosApp';
+import { conservarLogosAlRenombrar, LOGOS_APP_DEFECTO, obtenerLogosApp } from '../../../utils/logosApp';
 import { aplicarPreferenciaTema, obtenerPreferenciaTemaGuardada } from '../../../utils/tema';
 import { configuracionApi } from '../../../services/api';
 
@@ -93,11 +93,16 @@ const Configuracion = () => {
   const [logoError, setLogoError] = useState('');
   const [errorGuardar, setErrorGuardar] = useState('');
   const [config, setConfig] = useState(cargarConfigInicial);
-  const logosVigentes = obtenerLogosApp(config);
+  // Hasta leer la configuración de la API no se puede guardar: se mandaría encima la que hubiera
+  // en este navegador, que puede ser la de otro gimnasio o la de fábrica.
+  const [estadoCarga, setEstadoCarga] = useState('cargando');
+  const [nombreGuardado, setNombreGuardado] = useState('');
+  const configConLogos = conservarLogosAlRenombrar(config, nombreGuardado);
+  const logosVigentes = obtenerLogosApp(configConLogos);
   const nombreGimnasio = String(config.gymName || '').trim() || CONFIGURACION_DEFECTO.gymName;
   const monedaSeleccionada = MONEDAS_DISPONIBLES.find((moneda) => moneda.codigo === config.currency) || MONEDAS_DISPONIBLES[1];
   const nombreApp = String(config.appName || '').trim() || nombreGimnasio;
-  const logoAppNombre = String(config.appLogoNombre || '').trim();
+  const logoAppNombre = String(configConLogos.appLogoNombre || '').trim();
   const logoAppVigente = (logoAppNombre
     ? logoAppNombre.toLowerCase() === nombreApp.toLowerCase()
     : nombreApp.toLowerCase() === 'saasgym') ? config.appLogo : '';
@@ -113,16 +118,27 @@ const Configuracion = () => {
     String(accentHoverColor).toLowerCase() === CONFIGURACION_DEFECTO.accentHoverColor &&
     String(accentSoftColor).toLowerCase() === CONFIGURACION_DEFECTO.accentSoftColor;
 
-  useEffect(() => {
-    sincronizarConfiguracionRemota().then((configuracion) => {
-      setConfig((configActual) => ({
-        ...configActual,
-        ...configuracion,
-        theme: configuracion.theme || configActual.theme,
-        themeSource: configuracion.themeSource || configActual.themeSource,
-      }));
-    });
+  const cargarConfiguracion = useCallback(async () => {
+    try {
+      const remota = await configuracionApi.obtenerDelGimnasio();
+      const configuracion = reemplazarConfiguracionApp(remota || {});
+      // Los datos propios del gimnasio que falten se muestran vacíos, no con los de ejemplo.
+      setConfig({ ...configuracion, gymName: '', email: '', phone: '', ...remota });
+      setNombreGuardado(remota?.gymName || '');
+      setEstadoCarga('lista');
+    } catch {
+      setEstadoCarga('error');
+    }
   }, []);
+
+  useEffect(() => {
+    void Promise.resolve().then(cargarConfiguracion);
+  }, [cargarConfiguracion]);
+
+  const reintentarCarga = () => {
+    setEstadoCarga('cargando');
+    void cargarConfiguracion();
+  };
 
   useEffect(() => {
     const apariencia = {
@@ -202,13 +218,14 @@ const Configuracion = () => {
 
     try {
       const configuracionParaGuardar = {
-        ...config,
+        ...configConLogos,
         gymName: String(config.gymName || '').trim(),
         themeSource: config.theme === 'system' ? 'system' : 'user',
       };
       const respuesta = await configuracionApi.guardar(configuracionParaGuardar);
-      const configuracionGuardada = guardarConfiguracionApp(respuesta || configuracionParaGuardar);
+      const configuracionGuardada = reemplazarConfiguracionApp(respuesta || configuracionParaGuardar);
       setConfig((actual) => ({ ...actual, ...configuracionGuardada }));
+      setNombreGuardado(configuracionGuardada.gymName);
       setIsSubmitting(false);
       setIsSaved(true);
       setTimeout(() => setIsSaved(false), 3000);
@@ -235,7 +252,19 @@ const Configuracion = () => {
         <div className="relative min-w-0 overflow-hidden rounded-xl border border-white/[0.08] bg-[#090909] p-4 sm:p-6">
           <div className="absolute left-0 top-0 h-px w-full bg-red-600/50" />
 
-          <form onSubmit={handleSave} className="relative z-10 space-y-8">
+          {estadoCarga === 'cargando' && (
+            <p role="status" className="py-10 text-center text-sm text-gray-400">Cargando la configuración…</p>
+          )}
+          {estadoCarga === 'error' && (
+            <div role="alert" className="flex flex-col items-center gap-4 py-10 text-center text-sm text-gray-300">
+              <p>No se pudo cargar la configuración del gimnasio.</p>
+              <button type="button" onClick={reintentarCarga} className="rounded-xl border border-white/10 px-5 py-2.5 text-sm font-bold text-white hover:bg-white/5">
+                Reintentar
+              </button>
+            </div>
+          )}
+
+          {estadoCarga === 'lista' && <form onSubmit={handleSave} className="relative z-10 space-y-8">
             {activeTab === 'general' && (
               <div className="animate-in fade-in space-y-6 duration-300">
                 <TituloSeccion icon={Settings} titulo="Configuración general" />
@@ -464,7 +493,7 @@ const Configuracion = () => {
                 {isSubmitting ? 'Guardando cambios...' : isSaved ? <><CheckCircle2 size={18} /> Ajustes guardados</> : <><Save size={18} /> Guardar configuración</>}
               </button>
             </div>
-          </form>
+          </form>}
         </div>
       </div>
     </div>

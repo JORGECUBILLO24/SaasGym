@@ -31,12 +31,13 @@ vi.mock('../../../utils/configuracionApp', () => ({
   MONEDAS_DISPONIBLES: [
     { codigo: 'USD', nombre: 'Dolares', simbolo: '$', locale: 'en-US' },
   ],
-  sincronizarConfiguracionRemota: vi.fn(() => Promise.resolve({})),
+  reemplazarConfiguracionApp: vi.fn((configuracion) => ({ currency: 'USD', ...configuracion })),
 }));
 
 vi.mock('../../../utils/logosApp', () => ({
   LOGOS_APP_DEFECTO: { principal: '', acceso: '', fondoLogin: '' },
   obtenerLogosApp: () => ({ principal: '', acceso: '', fondoLogin: '' }),
+  conservarLogosAlRenombrar: (configuracion) => configuracion,
 }));
 
 vi.mock('../../../utils/tema', () => ({
@@ -45,13 +46,13 @@ vi.mock('../../../utils/tema', () => ({
 }));
 
 vi.mock('../../../services/api', () => ({
-  authStorage: { getUser: () => ({ rol: 'ROLE_ADMIN' }) },
-  configuracionApi: { guardar: vi.fn() },
+  configuracionApi: { guardar: vi.fn(), obtenerDelGimnasio: vi.fn(() => Promise.resolve({ gymName: 'Spartan Gym' })) },
 }));
 
 describe('configuración del sistema', () => {
-  it('oculta los controles de alertas y de autenticación de dos pasos no implementados', () => {
+  it('oculta los controles de alertas y de autenticación de dos pasos no implementados', async () => {
     render(<Configuracion />);
+    await screen.findByRole('button', { name: /Guardar configuración/ });
 
     expect(screen.queryByRole('button', { name: 'Notificaciones' })).not.toBeInTheDocument();
     expect(screen.queryByText('Correos de Bienvenida')).not.toBeInTheDocument();
@@ -64,10 +65,10 @@ describe('configuración del sistema', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
-  it('el administrador edita el nombre, los logos y los colores de su gimnasio', () => {
+  it('el administrador edita el nombre, los logos y los colores de su gimnasio', async () => {
     render(<Configuracion />);
 
-    expect(screen.getByLabelText(/Nombre del Gimnasio/)).toHaveValue('Spartan Gym');
+    expect(await screen.findByLabelText(/Nombre del Gimnasio/)).toHaveValue('Spartan Gym');
     expect(screen.queryByText(/superadmin/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Apariencia' }));
@@ -83,7 +84,7 @@ describe('configuración del sistema', () => {
     );
     render(<Configuracion />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Guardar configuración/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Guardar configuración/ }));
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Ya hay otro gimnasio registrado con ese nombre.'));
   });
