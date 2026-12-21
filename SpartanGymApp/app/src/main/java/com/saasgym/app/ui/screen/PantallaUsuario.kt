@@ -5,6 +5,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.util.Size as CameraSize
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -87,7 +88,6 @@ import com.saasgym.app.network.ControlBiometricoResponse
 import com.saasgym.app.network.DashboardResponse
 import com.saasgym.app.network.EjercicioRutinaResponse
 import com.saasgym.app.network.TipoMembresiaResponse
-import com.saasgym.app.network.MarcarEjercicioRequest
 import com.saasgym.app.network.PagoSocioResponse
 import com.saasgym.app.network.NotificacionResponse
 import com.saasgym.app.network.PerfilActualResponse
@@ -98,6 +98,7 @@ import com.saasgym.app.network.RegistroProgresoRequest
 import com.saasgym.app.network.RetrofitClient
 import com.saasgym.app.network.SessionStore
 import com.saasgym.app.datos.DatosLocales
+import com.saasgym.app.datos.DatosSocio
 import com.saasgym.app.network.mensajeDeError
 import com.saasgym.app.network.RutinaResumenResponse
 import com.saasgym.app.util.comprimirParaPerfil
@@ -255,6 +256,7 @@ fun PantallaUsuario(
     var rutinaSeleccionada by rememberSaveable { mutableStateOf(0) }
 
     val rutinas = remember { mutableStateListOf<RutinaSocio>() }
+    var subida by remember { mutableStateOf(DatosSocio()) }
     var dashboard by remember { mutableStateOf<DashboardResponse?>(null) }
     var perfilActual by remember { mutableStateOf<PerfilActualResponse?>(null) }
     var pagos by remember { mutableStateOf<List<PagoSocioResponse>>(emptyList()) }
@@ -272,7 +274,8 @@ fun PantallaUsuario(
     val erroresCarga = remember { mutableStateMapOf<String, String>() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val repositorio = remember { DatosLocales.repositorio(context) }
+    val datosLocales = remember { DatosLocales.de(context) }
+    val repositorio = datosLocales.repositorio
     val cuenta = remember(socioId) { SessionStore.ultimaCuenta(context)?.takeIf { it.usuarioId == socioId } }
     // Mensaje local para el flujo de foto de perfil: NO reutiliza `error`, ya que
     // `error != null` reemplaza toda la pantalla (PantallaError) — no queremos que
@@ -323,12 +326,13 @@ fun PantallaUsuario(
 
     // Primero lo guardado en el celular: si hay rutina, no se espera a la API.
     LaunchedEffect(cuenta) {
-        if (cuenta == null) { rutinas.clear(); return@LaunchedEffect }
+        if (cuenta == null) { rutinas.clear(); subida = DatosSocio(); return@LaunchedEffect }
         repositorio.observar(cuenta)
             .catch { erroresCarga["Rutinas"] = "No se pudo leer lo guardado en el celular." }
             .collect { datos ->
                 rutinas.clear()
                 rutinas.addAll(datos.rutinas.mapIndexed { i, rutina -> rutina.toRutinaSocio(i) })
+                subida = datos.copy(rutinas = emptyList())
                 if (rutinas.isNotEmpty()) cargadoUnaVez = true
             }
     }
@@ -509,43 +513,23 @@ fun PantallaUsuario(
                         DetalleRutinaUsuario(
                             rutina = rutinas[indiceRutina],
                             onToggleEjercicio = { idx ->
-                                val posicionRutina = indiceRutina
-                                val r = rutinas[posicionRutina]
+                                val r = rutinas[indiceRutina]
                                 val ejercicio = r.ejercicios[idx]
-                                val nuevoEstado = !ejercicio.completado
-
-                                // Actualizacion optimista: refleja el cambio de inmediato
-                                val listaOptimista = r.ejercicios.toMutableList()
-                                listaOptimista[idx] = ejercicio.copy(completado = nuevoEstado)
-                                val completadosOptimista = listaOptimista.count { it.completado }
-                                val progresoOptimista = if (listaOptimista.isEmpty()) 0f
-                                    else completadosOptimista.toFloat() / listaOptimista.size
-                                rutinas[posicionRutina] = r.copy(ejercicios = listaOptimista, progreso = progresoOptimista)
-
-                                scope.launch {
+                                // Se guarda en el celular, y de ahí se pinta y se sube cuando haya red.
+                                // Fuera del alcance de la pantalla: salir enseguida no puede perder el toque.
+                                if (cuenta != null) datosLocales.alcance.launch {
                                     try {
-                                        val resp = RetrofitClient.apiService.marcarEjercicioCompletado(
-                                            rutinaId = r.id,
-                                            ejercicioId = ejercicio.ejercicioId,
-                                            request = MarcarEjercicioRequest(completado = nuevoEstado)
-                                        )
-                                        if (!resp.isSuccessful) {
-                                            throw java.io.IOException("No se pudo actualizar el ejercicio (${resp.code()}).")
-                                        }
+                                        repositorio.marcar(cuenta, r.id, ejercicio.ejercicioId, !ejercicio.completado)
                                     } catch (_: Exception) {
-                                        // Revertir si la llamada falla
-                                        val listaRevertida = rutinas[posicionRutina].ejercicios.toMutableList()
-                                        listaRevertida[idx] = ejercicio.copy(completado = !nuevoEstado)
-                                        val completadosRevertido = listaRevertida.count { it.completado }
-                                        val progresoRevertido = if (listaRevertida.isEmpty()) 0f
-                                            else completadosRevertido.toFloat() / listaRevertida.size
-                                        rutinas[posicionRutina] = rutinas[posicionRutina].copy(
-                                            ejercicios = listaRevertida,
-                                            progreso = progresoRevertido
-                                        )
+                                        withContext(Dispatchers.Main) {
+                                            Toast.makeText(context.applicationContext, "No se pudo guardar el check en el celular.", Toast.LENGTH_LONG).show()
+                                        }
                                     }
                                 }
                             },
+                            subida = subida,
+                            onReintentarSubida = { if (cuenta != null) datosLocales.alcance.launch { runCatching { repositorio.reintentarDetenidos(cuenta) } } },
+                            onDescartarSubida = { if (cuenta != null) datosLocales.alcance.launch { runCatching { repositorio.descartarDetenidos(cuenta) } } },
                             onVolver = { subPantalla = "" }
                         )
                     subPantalla == "progreso" -> ProgresoSocio(
@@ -1133,10 +1117,34 @@ private fun DetalleMembresiaUsuario(
     }
 }
 
+/** Lo que falta subir y lo que la API no aceptó. No aparece si todo está subido. */
+@Composable
+private fun AvisoSubida(subida: DatosSocio, onReintentar: () -> Unit, onDescartar: () -> Unit) {
+    textoPorSubir(subida.porSubir)?.let {
+        Spacer(Modifier.height(16.dp))
+        Text(it, color = GrisTexto, fontSize = 13.sp)
+    }
+    textoDetenidos(subida.detenidos, subida.motivo)?.let {
+        Spacer(Modifier.height(16.dp))
+        Text(it, color = PaletaMovil.Error, fontSize = 13.sp, lineHeight = 18.sp)
+        Row {
+            TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Reintentar", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+            TextButton(onClick = onDescartar, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Descartar", color = GrisTexto)
+            }
+        }
+    }
+}
+
 @Composable
 private fun DetalleRutinaUsuario(
     rutina: RutinaSocio,
     onToggleEjercicio: (Int) -> Unit,
+    subida: DatosSocio,
+    onReintentarSubida: () -> Unit,
+    onDescartarSubida: () -> Unit,
     onVolver: () -> Unit
 ) {
     // Índice y no copia del ejercicio: así el check de la hoja refleja el estado actualizado.
@@ -1161,6 +1169,8 @@ private fun DetalleRutinaUsuario(
                 Text(rutina.dificultad, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
+
+        AvisoSubida(subida, onReintentarSubida, onDescartarSubida)
 
         Spacer(Modifier.height(24.dp))
         Text("Ejercicios", color = GrisTexto, fontSize = 12.sp, fontWeight = FontWeight.Bold)

@@ -26,6 +26,7 @@ object SessionStore {
     private const val KEY_SLUG = "slug"
     const val SLUG_POR_DEFECTO = "spartan-gym"
 
+    @Synchronized
     fun guardar(context: Context, sesion: SesionGuardada) {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
             .putString(KEY_TOKEN, sesion.token)
@@ -39,8 +40,9 @@ object SessionStore {
     fun cargar(context: Context): SesionGuardada? {
         val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         val token = prefs.getString(KEY_TOKEN, null)?.trim().orEmpty()
-        if (token.isBlank() || tokenExpirado(token)) {
-            limpiar(context)
+        if (token.isBlank()) return null
+        if (tokenExpirado(token)) {
+            vencer(context, token)
             return null
         }
         return SesionGuardada(
@@ -63,6 +65,19 @@ object SessionStore {
         return Cuenta(gimnasio, usuario)
     }
 
+    /**
+     * La sesión venció: se olvida el token, no de quién son los datos guardados en el celular.
+     * No hace nada si mientras tanto se guardó otra sesión.
+     */
+    @Synchronized
+    fun vencer(context: Context, token: String) {
+        val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        if (prefs.getString(KEY_TOKEN, null)?.trim() != token) return
+        prefs.edit().putString(KEY_GIMNASIO_ID, gimnasioDe(context, token)).remove(KEY_TOKEN).apply()
+    }
+
+    /** Cerró sesión: no queda rastro de la cuenta. */
+    @Synchronized
     fun limpiar(context: Context) {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().clear().apply()
     }
