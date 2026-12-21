@@ -33,7 +33,24 @@ Falta de la tarea 7:
 
 ### `feat/app-entrenar` (entrenamiento, PR 4)
 
-En curso en otra copia de trabajo. Lo que hay está en su último commit. Falta la revisión independiente y abrir el PR, con los pasos para probarlo en un celular.
+**No está lista para mergear.** En `d445836e` está la base sin interfaz: 240 pruebas unitarias sin fallos y `assembleDebug` compila. No se probó en un celular.
+
+- **Hecho:** kg/lb, precarga, descanso, Room versión 2 con migración a mano, registro y subida de series con reintentos, `ID_NO_DISPONIBLE`, limpieza por cuenta, `subirTodo()` y `EntrenarViewModel`.
+- **Desvío del plan:** con `ID_NO_DISPONIBLE` la serie siempre estrena id; la sesión, solo si la API no la confirmó como del socio.
+
+Falta:
+
+1. Crear `ui/screen/PantallaEntrenar.kt` sobre `EntrenarViewModel`: pregunta de kg/lb, controles, descanso con vibración, pantalla encendida, TalkBack y estado de la subida.
+2. Botón «Entrenar» en la rutina y llamar a `actualizarResumen`, que hoy nadie llama.
+3. `MainActivity` y `Reapertura.kt`: seguir entrenando si vence la sesión y «Entrenar sin conexión» en el login.
+4. Diálogo «Subir y cerrar / Cerrar igual / Cancelar». `TextosSubida.kt` llama «checks» también a las series.
+5. `versionCode` 3, `assembleRelease`, revisión independiente y PR con los pasos para el celular.
+
+Puntos débiles conocidos:
+
+- Si el resumen llega después de subir la primera serie, «la vez pasada» sale vacía ese día.
+- Si la API de series falla, los checks de esos ejercicios esperan con ellas.
+- `assembleDebugAndroidTest` no compila: `AvisosScreenInstrumentedTest.kt:71` usa `BarraNavegacion`, que no existe. Según el informe de esa rama, ya fallaba en `main`.
 
 ## Orden que hay que respetar
 
@@ -81,7 +98,7 @@ Los avisos para los PR 3 y 4 de roles están dentro de su plan, en las tareas 6,
 ## Siguiente paso
 
 1. Terminar la tarea 7 en `feat/superadmin-fuera-del-gimnasio`, con la lista de arriba.
-2. Revisar `feat/app-entrenar` y abrir su PR.
+2. Terminar `feat/app-entrenar`, con su lista, revisarla y abrir su PR.
 3. Roles, PR 4.
 
 ## Cómo se trabaja
