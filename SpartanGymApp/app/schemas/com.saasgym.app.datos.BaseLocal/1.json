@@ -1,0 +1,63 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "fe377bacb5b12d8bc64d788dffbc4db9",
+    "entities": [
+      {
+        "tableName": "rutinas_guardadas",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`gimnasio` TEXT NOT NULL, `usuarioId` TEXT NOT NULL, `rutinaId` TEXT NOT NULL, `posicion` INTEGER NOT NULL, `semana` TEXT NOT NULL, `contenido` TEXT NOT NULL, PRIMARY KEY(`gimnasio`, `usuarioId`, `rutinaId`))",
+        "fields": [
+          {
+            "fieldPath": "gimnasio",
+            "columnName": "gimnasio",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "usuarioId",
+            "columnName": "usuarioId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rutinaId",
+            "columnName": "rutinaId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "posicion",
+            "columnName": "posicion",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "semana",
+            "columnName": "semana",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contenido",
+            "columnName": "contenido",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "gimnasio",
+            "usuarioId",
+            "rutinaId"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'fe377bacb5b12d8bc64d788dffbc4db9')"
+    ]
+  }
+}

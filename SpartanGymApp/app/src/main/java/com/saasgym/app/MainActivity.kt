@@ -26,7 +26,6 @@ import kotlinx.coroutines.delay
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        RetrofitClient.init(applicationContext)
         val sesionGuardada = SessionStore.cargar(applicationContext)
         sesionGuardada?.let {
             RetrofitClient.setAuthToken(it.token)

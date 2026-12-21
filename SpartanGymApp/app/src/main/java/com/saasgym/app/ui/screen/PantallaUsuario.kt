@@ -96,6 +96,8 @@ import com.saasgym.app.network.PlanSiguienteResponse
 import com.saasgym.app.network.ProductoCatalogoResponse
 import com.saasgym.app.network.RegistroProgresoRequest
 import com.saasgym.app.network.RetrofitClient
+import com.saasgym.app.network.SessionStore
+import com.saasgym.app.datos.DatosLocales
 import com.saasgym.app.network.mensajeDeError
 import com.saasgym.app.network.RutinaResumenResponse
 import com.saasgym.app.util.comprimirParaPerfil
@@ -111,6 +113,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -269,6 +272,8 @@ fun PantallaUsuario(
     val erroresCarga = remember { mutableStateMapOf<String, String>() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val repositorio = remember { DatosLocales.repositorio(context) }
+    val cuenta = remember(socioId) { SessionStore.ultimaCuenta(context)?.takeIf { it.usuarioId == socioId } }
     // Mensaje local para el flujo de foto de perfil: NO reutiliza `error`, ya que
     // `error != null` reemplaza toda la pantalla (PantallaError) — no queremos que
     // un fallo al subir la foto saque al socio de la pestaña en la que está.
@@ -316,6 +321,18 @@ fun PantallaUsuario(
         }
     }
 
+    // Primero lo guardado en el celular: si hay rutina, no se espera a la API.
+    LaunchedEffect(cuenta) {
+        if (cuenta == null) { rutinas.clear(); return@LaunchedEffect }
+        repositorio.observar(cuenta)
+            .catch { erroresCarga["Rutinas"] = "No se pudo leer lo guardado en el celular." }
+            .collect { datos ->
+                rutinas.clear()
+                rutinas.addAll(datos.rutinas.mapIndexed { i, rutina -> rutina.toRutinaSocio(i) })
+                if (rutinas.isNotEmpty()) cargadoUnaVez = true
+            }
+    }
+
     LaunchedEffect(socioId, refreshKey) {
         cargando = true
         erroresCarga.clear()
@@ -342,9 +359,8 @@ fun PantallaUsuario(
             }
             launch { cargar("Perfil", { RetrofitClient.apiService.obtenerPerfilActual() }) { perfilActual = it } }
             launch {
-                cargar("Rutinas", { RetrofitClient.apiService.obtenerRutinasSocio(socioId) }) {
-                    rutinas.clear(); rutinas.addAll(it.mapIndexed { i, rutina -> rutina.toRutinaSocio(i) })
-                }
+                // Se guarda en el celular y la pantalla la recibe de ahí.
+                if (cuenta != null) cargar("Rutinas", { repositorio.actualizar(cuenta) }) {}
             }
             launch { cargar("Pagos", { RetrofitClient.apiService.obtenerPagosSocio(socioId) }) { pagos = it } }
             launch { cargar("Avisos", { RetrofitClient.apiService.obtenerNotificaciones() }) { notificaciones = it } }
@@ -383,8 +399,11 @@ fun PantallaUsuario(
     }
 
     LaunchedEffect(rutinas.size) {
-        if (rutinaSeleccionada >= rutinas.size) rutinaSeleccionada = 0
+        // Vacía mientras se lee del celular: no se pierde la rutina que tenía elegida.
+        if (rutinas.isNotEmpty() && rutinaSeleccionada >= rutinas.size) rutinaSeleccionada = 0
     }
+    // La lista puede encogerse al actualizarse por detrás: el índice nunca apunta fuera de ella.
+    val indiceRutina = if (rutinaSeleccionada in rutinas.indices) rutinaSeleccionada else 0
 
     LaunchedEffect(seccionActual) {
         if (seccionActual == 4) {
@@ -488,9 +507,9 @@ fun PantallaUsuario(
                     )
                     subPantalla == "rutina_detalle" && rutinas.isNotEmpty() ->
                         DetalleRutinaUsuario(
-                            rutina = rutinas[rutinaSeleccionada],
+                            rutina = rutinas[indiceRutina],
                             onToggleEjercicio = { idx ->
-                                val posicionRutina = rutinaSeleccionada
+                                val posicionRutina = indiceRutina
                                 val r = rutinas[posicionRutina]
                                 val ejercicio = r.ejercicios[idx]
                                 val nuevoEstado = !ejercicio.completado
@@ -578,7 +597,7 @@ fun PantallaUsuario(
                             desplazamiento = { scrollPantalla.value.toFloat() },
                             appConfig = appConfig,
                             dashboard = dashboard,
-                            rutina = rutinas.getOrNull(rutinaSeleccionada),
+                            rutina = rutinas.getOrNull(indiceRutina),
                             productosCount = productos.size,
                             onMembresia = { subPantalla = "membresia" },
                             onRutina = { if (rutinas.isNotEmpty()) subPantalla = "rutina_detalle" else seccionActual = 1 },
@@ -591,7 +610,7 @@ fun PantallaUsuario(
                         )
                         1 -> TabRutinas(
                             rutinas = rutinas,
-                            rutinaSeleccionada = rutinaSeleccionada,
+                            rutinaSeleccionada = indiceRutina,
                             onSeleccionar = { rutinaSeleccionada = it },
                             onAbrirDetalle = { subPantalla = "rutina_detalle" }
                         )
