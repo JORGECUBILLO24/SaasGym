@@ -4,5 +4,7 @@ package ni.edu.uam.GimnasioAPI.dto;
 public record ContactoSocioRequest(
         String email,
         String telefono,
-        String direccion
+        String direccion,
+        /** Solo hace falta si cambia el correo. */
+        String passwordActual
 ) {}

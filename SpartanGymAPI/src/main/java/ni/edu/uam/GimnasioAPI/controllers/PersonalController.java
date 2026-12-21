@@ -2,6 +2,7 @@ package ni.edu.uam.GimnasioAPI.controllers;
 
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.*;
+import ni.edu.uam.GimnasioAPI.services.ConfirmacionCambioCorreo;
 import ni.edu.uam.GimnasioAPI.services.PersonalService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,6 +17,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PersonalController {
     private final PersonalService personalService;
+    private final ConfirmacionCambioCorreo confirmacionCambioCorreo;
 
     // Recepción lo usa en solo lectura para mostrar su equipo en el perfil.
     @GetMapping
@@ -52,6 +54,7 @@ public class PersonalController {
     @PutMapping("/me")
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA', 'ENTRENADOR')")
     public ResponseEntity<PersonalResponse> actualizarPerfil(@RequestBody ActualizarPerfilRequest request, Authentication auth) {
+        confirmacionCambioCorreo.exigir(auth.getName(), request.getEmail(), request.getPasswordActual());
         return ResponseEntity.ok(personalService.actualizarPerfilActual(auth, request));
     }
 }

@@ -9,6 +9,7 @@ import ni.edu.uam.GimnasioAPI.dto.PlanSiguienteRequest;
 import ni.edu.uam.GimnasioAPI.dto.PlanSiguienteResponse;
 import ni.edu.uam.GimnasioAPI.dto.SocioCambioResponse;
 import ni.edu.uam.GimnasioAPI.dto.SocioResponse;
+import ni.edu.uam.GimnasioAPI.services.ConfirmacionCambioCorreo;
 import ni.edu.uam.GimnasioAPI.services.EdicionSocioService;
 import ni.edu.uam.GimnasioAPI.services.FichaSocioService;
 import ni.edu.uam.GimnasioAPI.services.PlanSiguienteService;
@@ -30,6 +31,7 @@ public class SocioController {
     private final EdicionSocioService edicionSocioService;
     private final FichaSocioService fichaSocioService;
     private final PlanSiguienteService planSiguienteService;
+    private final ConfirmacionCambioCorreo confirmacionCambioCorreo;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA', 'ENTRENADOR')")
@@ -52,6 +54,7 @@ public class SocioController {
     @PreAuthorize("hasRole('SOCIO')")
     public ResponseEntity<SocioResponse> actualizarContactoPropio(@RequestBody ContactoSocioRequest request,
                                                                   Authentication auth) {
+        confirmacionCambioCorreo.exigir(auth.getName(), request.email(), request.passwordActual());
         return ResponseEntity.ok(edicionSocioService.actualizarContactoPropio(request, auth));
     }
 

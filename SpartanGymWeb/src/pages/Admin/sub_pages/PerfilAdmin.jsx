@@ -82,8 +82,17 @@ const separarNombre = (nombreCompleto) => {
   return { nombres: partes.slice(0, corte).join(' '), apellidos: partes.slice(corte).join(' ') };
 };
 
+/** Cambiar el correo (el usuario de inicio de sesión) exige la contraseña actual. */
+const cambiaElCorreoDeSesion = (cuenta, correoNuevo) => {
+  const correoSesion = (cuenta.email || authStorage.getUser()?.email || '').trim().toLowerCase();
+  const correo = correoNuevo.trim().toLowerCase();
+  return Boolean(correo) && correo !== correoSesion;
+};
+
 const PerfilAdmin = () => {
   const [perfil, setPerfil] = useState(cargarPerfilInicial);
+  // Aparte del perfil a propósito: el perfil se guarda en el navegador y la contraseña no.
+  const [passwordActual, setPasswordActual] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [guardado, setGuardado] = useState(false);
   const [errorPerfil, setErrorPerfil] = useState('');
@@ -267,14 +276,14 @@ const PerfilAdmin = () => {
       ubicacion: perfil.ubicacion.trim(),
     };
     const cuentaPrevia = leerCuentaActual();
-    const correoAnterior = (cuentaPrevia.email || authStorage.getUser()?.email || '').trim().toLowerCase();
-    const cambiaCorreo = Boolean(perfilNormalizado.correo) && perfilNormalizado.correo.toLowerCase() !== correoAnterior;
+    const cambiaCorreo = cambiaElCorreoDeSesion(cuentaPrevia, perfilNormalizado.correo);
 
     try {
       await personalApi.actualizarPerfil({
         ...separarNombre(perfilNormalizado.nombre),
         email: perfilNormalizado.correo || undefined,
         telefono: perfilNormalizado.telefono,
+        passwordActual: cambiaCorreo ? passwordActual : undefined,
       });
     } catch (error) {
       setErrorPerfil(error.message || 'No se pudieron guardar los datos.');
@@ -301,6 +310,7 @@ const PerfilAdmin = () => {
       updatedAt: new Date().toISOString(),
     });
 
+    setPasswordActual('');
     setPerfil(perfilNormalizado);
     setCuentaActual(cuentaGuardada);
     setGuardando(false);
@@ -425,6 +435,17 @@ const PerfilAdmin = () => {
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <CampoPerfil icono={User} etiqueta="Nombre completo" nombre="nombre" valor={perfil.nombre} onChange={actualizarCampo} />
           <CampoPerfil icono={Mail} etiqueta="Correo administrativo" nombre="correo" type="email" valor={perfil.correo} onChange={actualizarCampo} />
+          {cambiaElCorreoDeSesion(cuentaActual, perfil.correo) && (
+            <CampoPerfil
+              icono={KeyRound}
+              etiqueta="Contraseña actual (para cambiar el correo)"
+              nombre="passwordActual"
+              type="password"
+              autoComplete="current-password"
+              valor={passwordActual}
+              onChange={(evento) => setPasswordActual(evento.target.value)}
+            />
+          )}
           <CampoPerfil icono={Phone} etiqueta="Teléfono / WhatsApp" nombre="telefono" valor={perfil.telefono} onChange={actualizarCampo} />
           <CampoPerfil icono={KeyRound} etiqueta="Cargo" nombre="cargo" valor={perfil.cargo} onChange={actualizarCampo} />
           <CampoPerfil icono={Building2} etiqueta="Sucursal principal" nombre="sucursal" valor={perfil.sucursal} onChange={actualizarCampo} />
@@ -692,7 +713,7 @@ const DatoPerfil = ({ icono: Icono, etiqueta, valor }) => (
   </div>
 );
 
-const CampoPerfil = ({ icono: Icono, etiqueta, nombre, valor, onChange, type = 'text' }) => (
+const CampoPerfil = ({ icono: Icono, etiqueta, nombre, valor, onChange, type = 'text', autoComplete }) => (
   <label className="block">
     <span className="mb-2 block text-xs font-bold text-gray-400">{etiqueta}</span>
     <span className="relative block">
@@ -701,6 +722,7 @@ const CampoPerfil = ({ icono: Icono, etiqueta, nombre, valor, onChange, type = '
         required
         type={type}
         name={nombre}
+        autoComplete={autoComplete}
         value={valor}
         onChange={onChange}
         className="w-full rounded-xl border border-white/10 bg-[#111] py-3 pl-10 pr-4 text-sm text-white outline-none transition-colors focus:border-red-600"
