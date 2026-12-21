@@ -154,9 +154,30 @@ describe('inicio del administrador', () => {
     render(<MemoryRouter><Inicio /></MemoryRouter>);
 
     const rendimiento = await screen.findByRole('region', { name: 'Rendimiento' });
-    expect(await within(rendimiento).findByLabelText('Ingresos suben 20 %')).toHaveTextContent('+20%');
-    expect(within(rendimiento).getByText(/vs 1–21 nov/)).toBeInTheDocument();
+    const porcentaje = await within(rendimiento).findByLabelText('Ingresos suben 20 %');
+    expect(porcentaje).toHaveTextContent('+20%');
+    expect(porcentaje).toHaveAttribute('title', expect.stringMatching(/vs 1–21 nov/));
     expect(within(rendimiento).getByText('Renovación 30 días: 50% (2 de 4)')).toBeInTheDocument();
+  });
+
+  it('Rendimiento es la cuarta tarjeta del bloque, junto a Stock bajo, Sucursales y Planes', async () => {
+    render(<MemoryRouter><Inicio /></MemoryRouter>);
+
+    const rendimiento = await screen.findByRole('region', { name: 'Rendimiento' });
+    const bloque = screen.getByText('Planes').closest('.inicio-pulso-grid');
+    expect(bloque).not.toBeNull();
+    expect(bloque.children).toHaveLength(4);
+    expect(bloque.lastElementChild).toBe(rendimiento);
+    expect(rendimiento).toHaveClass('pulso-operativo');
+  });
+
+  it('sin ingresos en el mes el margen dice "—" y no "0%"', async () => {
+    inicioMes = () => Promise.resolve({ ingresosMes: 0, margenMes: 0, variacionIngresos: null, tasaRenovacion: null });
+    render(<MemoryRouter><Inicio /></MemoryRouter>);
+
+    const ingresos = (await screen.findByText('Ingresos mes')).closest('article');
+    expect(await within(ingresos).findByText('— margen del mes')).toBeInTheDocument();
+    expect(within(ingresos).queryByText(/0% margen/)).not.toBeInTheDocument();
   });
 
   it('Rendimiento marca la baja con flecha hacia abajo', async () => {

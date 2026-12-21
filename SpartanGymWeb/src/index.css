@@ -1532,6 +1532,21 @@ input,select,textarea{
 .workspace-capacity-progress.is-active { transform: scaleX(1); }
 .workspace-notification-list article { transition: background-color 150ms ease-out; }
 
+/* Inicio del admin: Stock bajo, Sucursales, Planes y Rendimiento en 2×2; angosto, una columna. */
+.inicio-pulso-grid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .85rem;
+}
+@container workspace (min-width: 30rem) {
+  .inicio-pulso-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* En tema claro, los tonos 400 casi no se leen sobre blanco. */
+:root[data-theme="light"] .inicio-admin .text-green-400 { color: #15803d; }
+:root[data-theme="light"] .inicio-admin .text-red-400 { color: #b91c1c; }
+:root[data-theme="light"] .inicio-admin .text-orange-400 { color: #c2410c; }
+
 @container workspace (min-width: 48rem) {
   .workspace-grid--cards,
   .workspace-report-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
