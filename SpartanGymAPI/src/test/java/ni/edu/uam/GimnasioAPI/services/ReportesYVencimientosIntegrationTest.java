@@ -77,9 +77,10 @@ class ReportesYVencimientosIntegrationTest extends IntegracionPostgresBase {
 
         jdbc.update("INSERT INTO asistencias (gimnasio_id, socio_id, fecha_hora) VALUES "
                         + "(?, ?, ?::timestamp), (?, ?, ?::timestamp), (?, ?, ?::timestamp)",
-                gimnasioPruebasId, socioVigente, hoy + " 07:10:00",
-                gimnasioPruebasId, socioVigente, hoy + " 07:40:00",
-                gimnasioPruebasId, socioVencido, hoy + " 18:00:00");
+                // Las horas se guardan en UTC (como en Render); el gimnasio las ve en hora de Managua (UTC-6).
+                gimnasioPruebasId, socioVigente, hoy + " 13:10:00",   // 07:10 en Managua
+                gimnasioPruebasId, socioVigente, hoy + " 13:40:00",   // 07:40 en Managua
+                gimnasioPruebasId, socioVencido, hoy + " 18:00:00");  // 12:00 en Managua
         jdbc.update("INSERT INTO movimientos_financieros (gimnasio_id, concepto, monto, tipo, metodo, categoria, usuario, sucursal_id) "
                         + "VALUES (?, 'Venta IT', 10.00, 'ingreso', 'Efectivo', 'Ventas', 'it', ?), "
                         + "(?, 'Luz IT', 15.00, 'gasto', 'Efectivo', 'Servicios', 'it', ?)",
@@ -131,6 +132,48 @@ class ReportesYVencimientosIntegrationTest extends IntegracionPostgresBase {
     void elReporteDeAsistenciaCalculaLaHoraPicoEnLaBase() {
         ReporteGeneradoResponse reporte = reporteService.generar("asi", sucursalId.toString());
 
+        assertThat(reporte.getRows()).contains(
+                List.of("Hora pico de ingresos", "07:00 hrs", "Hora con más check-ins registrados"));
+    }
+
+    @Test
+    void laHoraPicoSeCuentaEnLaZonaDelGimnasioAunqueElServidorEsteEnUtc() {
+        // Render corre en UTC: un ingreso a las 19:00 de Managua se guarda como 01:00 del día siguiente.
+        java.util.TimeZone original = java.util.TimeZone.getDefault();
+        java.time.Clock relojDelGimnasio = java.time.Clock.system(java.time.ZoneId.of("America/Managua"));
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"));
+            FechaNegocio.usarReloj(relojDelGimnasio);
+            String manana = FechaNegocio.hoy().plusDays(1).toString();
+            jdbc.update("INSERT INTO asistencias (gimnasio_id, socio_id, fecha_hora) VALUES "
+                            + "(?, ?, ?::timestamp), (?, ?, ?::timestamp), (?, ?, ?::timestamp)",
+                    gimnasioPruebasId, socioVigente, manana + " 01:00:00",
+                    gimnasioPruebasId, socioVigente, manana + " 01:20:00",
+                    gimnasioPruebasId, socioVencido, manana + " 01:40:00");
+
+            ReporteGeneradoResponse reporte = reporteService.generar("asi", sucursalId.toString());
+
+            // Las 3 de la 1:00 UTC son las 19 h del gimnasio; las de las 07:xx UTC son la 1 h.
+            assertThat(reporte.getRows()).contains(
+                    List.of("Hora pico de ingresos", "19:00 hrs", "Hora con más check-ins registrados"));
+            assertThat(reporte.getRows()).doesNotContain(
+                    List.of("Hora pico de ingresos", "01:00 hrs", "Hora con más check-ins registrados"));
+        } finally {
+            java.util.TimeZone.setDefault(original);
+            FechaNegocio.restablecer();
+        }
+    }
+
+    @Test
+    void laHoraPicoSinSucursalNoCuentaLasAsistenciasDeOtroGimnasio() {
+        for (int i = 0; i < 5; i++) {
+            jdbc.update("INSERT INTO asistencias (gimnasio_id, socio_id, fecha_hora) VALUES (?, ?, ?::timestamp)",
+                    gimnasioB, socioOtroGimnasio, FechaNegocio.hoy() + " 21:00:00");
+        }
+
+        ReporteGeneradoResponse reporte = reporteService.generar("asi", null);
+
+        // Con 5 ingresos a las 15 h (21:00 UTC) el gimnasio B ganaría la hora pico si se mezclaran.
         assertThat(reporte.getRows()).contains(
                 List.of("Hora pico de ingresos", "07:00 hrs", "Hora con más check-ins registrados"));
     }

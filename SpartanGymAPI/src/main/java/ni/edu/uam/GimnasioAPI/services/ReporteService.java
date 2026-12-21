@@ -7,12 +7,12 @@ import ni.edu.uam.GimnasioAPI.dto.ReporteTablaResponse;
 import ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException;
 import ni.edu.uam.GimnasioAPI.models.*;
 import ni.edu.uam.GimnasioAPI.repositories.*;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -85,11 +85,11 @@ public class ReporteService {
         ReporteContenido contenido = contenido(tipoNormalizado, sucursalId);
 
         return ReporteGeneradoResponse.builder()
-                .id("REP-" + LocalDateTime.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT))
+                .id("REP-" + FechaNegocio.ahora().getYear() + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT))
                 .titulo(titulo + " (Generado)")
                 .tipo(tipoNormalizado)
                 .formato("PDF")
-                .fecha(LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm", new Locale("es", "ES"))))
+                .fecha(FechaNegocio.ahora().format(DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm", new Locale("es", "ES"))))
                 .tamano("Datos API")
                 .headers(contenido.headers())
                 .rows(contenido.rows())
