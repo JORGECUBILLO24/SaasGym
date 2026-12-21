@@ -15,9 +15,24 @@ Actualizado: 21-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 | Rama | Contenido | Migración | Estado |
 |---|---|---|---|
-| `feat/plataforma-api` | Roles, PR 2: login de plataforma y `/api/plataforma/**` | V24 | Programado y con la suite en verde; en revisión independiente |
+| `feat/plataforma-api` | Roles, PR 2: login de plataforma y `/api/plataforma/**` | V24 | Programado, suite en verde, en revisión independiente |
 | `feat/api-registro-series` | Entrenamiento, PR 2: tablas y endpoints de series | V25 | En curso |
 | `feat/app-base-local` | Entrenamiento, PR 3: Room, WorkManager y rutina sin conexión | — | En curso |
+
+### Qué falta en cada una
+
+**`feat/plataforma-api`**
+- Corregir lo grave que encuentre la revisión, abrir el PR y mergearlo.
+
+**`feat/api-registro-series`**
+- Hecho: tablas V25 y sincronización sin duplicados.
+- Falta: última sesión, historial y récord; marca automática del completado; campos nuevos de la rutina; suite completa y PR.
+- Revisión independiente, si el PR dice que quedó pendiente. No mergear antes que `feat/plataforma-api`.
+
+**`feat/app-base-local`**
+- Hecho: Room, KSP y WorkManager comprobados; plan actualizado; rutina guardada en el celular.
+- Falta: checks que se suben después; borrado al cerrar sesión o cambiar de cuenta, conservando lo pendiente; PR.
+- Falta probar en un celular real: la lista va en la descripción del PR.
 
 ## Orden que hay que respetar
 
@@ -49,7 +64,9 @@ Actualizado: 21-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Siguiente paso
 
-Corregir lo que encuentre la revisión de `feat/plataforma-api` y abrir su PR. Después, PR 3 de roles: tareas 6 y 7 del plan, en `feat/superadmin-fuera-del-gimnasio`.
+1. Mergear `feat/plataforma-api` y sincronizar el fork.
+2. Revisar y mergear `feat/api-registro-series` y `feat/app-base-local`.
+3. Roles, PR 3: rama `feat/superadmin-fuera-del-gimnasio` desde `main`, tareas 6 y 7 del plan. No empezarlo sin el visto bueno de Gabo.
 
 ## Cómo se trabaja
 
