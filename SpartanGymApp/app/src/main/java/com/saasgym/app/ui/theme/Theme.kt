@@ -146,8 +146,13 @@ fun SaasGymAppTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
-            shapes = Formas,
-            content = content
-        )
+            shapes = Formas
+        ) {
+            // Todo lo que se toca rebota un poco (dentro de MaterialTheme, que pone su propia onda).
+            CompositionLocalProvider(
+                androidx.compose.foundation.LocalIndication provides com.saasgym.app.ui.components.IndicacionRebote,
+                content = content
+            )
+        }
     }
 }
