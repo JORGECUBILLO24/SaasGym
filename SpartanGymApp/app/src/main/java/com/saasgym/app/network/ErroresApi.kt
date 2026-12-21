@@ -18,12 +18,16 @@ const val ACCEPT_ERRORES = "application/json, application/problem+json;q=0.9, */
 fun mensajeDeError(cuerpo: String?): String? {
     val texto = cuerpo?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     if (!texto.startsWith("{")) return texto
-    // Gson().fromJson y no JsonParser.parseString: este último no existe en la Gson 2.8.5
-    // que trae converter-gson 2.9.0.
-    val detalle: String? = runCatching {
-        val json: JsonObject = Gson().fromJson(texto, JsonObject::class.java)
-        val valor = json.get("detail")
-        if (valor == null || valor.isJsonNull) null else valor.asString
-    }.getOrNull()
-    return detalle?.takeIf { it.isNotBlank() } ?: texto
+    return campo(texto, "detail") ?: texto
 }
+
+/** El campo `codigo` de un error de la API («ACCESO_DENEGADO»…); null si no lo trae. */
+fun codigoDeError(cuerpo: String?): String? =
+    cuerpo?.trim()?.takeIf { it.startsWith("{") }?.let { campo(it, "codigo") }
+
+// Gson().fromJson y no JsonParser.parseString: este último no existe en la Gson 2.8.5
+// que trae converter-gson 2.9.0.
+private fun campo(json: String, nombre: String): String? = runCatching {
+    val valor = Gson().fromJson(json, JsonObject::class.java).get(nombre)
+    if (valor == null || valor.isJsonNull) null else valor.asString
+}.getOrNull()?.takeIf { it.isNotBlank() }

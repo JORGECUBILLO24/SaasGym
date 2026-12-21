@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "fe377bacb5b12d8bc64d788dffbc4db9",
+    "identityHash": "e95da3d4f4b58147ac6a24301e9260b2",
     "entities": [
       {
         "tableName": "rutinas_guardadas",
@@ -53,11 +53,80 @@
             "rutinaId"
           ]
         }
+      },
+      {
+        "tableName": "checks_locales",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`gimnasio` TEXT NOT NULL, `usuarioId` TEXT NOT NULL, `rutinaId` TEXT NOT NULL, `ejercicioId` INTEGER NOT NULL, `fecha` TEXT NOT NULL, `completado` INTEGER NOT NULL, `revision` INTEGER NOT NULL, `estado` TEXT NOT NULL, `motivo` TEXT, PRIMARY KEY(`gimnasio`, `usuarioId`, `rutinaId`, `ejercicioId`, `fecha`))",
+        "fields": [
+          {
+            "fieldPath": "gimnasio",
+            "columnName": "gimnasio",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "usuarioId",
+            "columnName": "usuarioId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rutinaId",
+            "columnName": "rutinaId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ejercicioId",
+            "columnName": "ejercicioId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fecha",
+            "columnName": "fecha",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "completado",
+            "columnName": "completado",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "estado",
+            "columnName": "estado",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "motivo",
+            "columnName": "motivo",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "gimnasio",
+            "usuarioId",
+            "rutinaId",
+            "ejercicioId",
+            "fecha"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'fe377bacb5b12d8bc64d788dffbc4db9')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e95da3d4f4b58147ac6a24301e9260b2')"
     ]
   }
 }

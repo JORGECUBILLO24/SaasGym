@@ -33,6 +33,7 @@ object RetrofitClient {
         gimnasioSlug = SessionStore.gimnasio(context.applicationContext)
     }
 
+    @Synchronized
     fun setAuthToken(token: String?) {
         authToken = token
         if (token.isNullOrBlank()) {
@@ -50,27 +51,40 @@ object RetrofitClient {
 
     fun gimnasioActual(): String = gimnasioSlug
 
+    /** Firma cada pedido y detecta la sesión vencida. */
+    internal val interceptor = Interceptor { chain ->
+        // La subida de lo pendiente trae su propia sesión: la del dueño de esos datos.
+        val propia = chain.request().header("Authorization")
+        val token = propia?.removePrefix("Bearer ") ?: authToken
+        val builder: Request.Builder = chain.request().newBuilder()
+            // Pide el formato de error RFC 9457; ver mensajeDeError().
+            .header("Accept", ACCEPT_ERRORES)
+            .header("X-Gimnasio-Slug", gimnasioSlug)
+        if (propia == null && !token.isNullOrBlank()) {
+            builder.addHeader("Authorization", "Bearer $token")
+        }
+        val response = chain.proceed(builder.build())
+        if (response.code == 401 && !token.isNullOrBlank() && soltarVencido(token)) {
+            appContext?.let { SessionStore.vencer(it, token) }
+            _sesionExpirada.value = _sesionExpirada.value + 1
+        }
+        response
+    }
+
+    /**
+     * Solo cuenta si el token rechazado es el vigente: dos pedidos que fallan a la vez con el mismo
+     * token avisan una sola vez, y el rechazo de una sesión anterior no cierra la nueva.
+     */
+    @Synchronized
+    private fun soltarVencido(token: String): Boolean {
+        if (token != authToken) return false
+        authToken = null
+        return true
+    }
+
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .addInterceptor(Interceptor { chain ->
-                val token = authToken
-                val builder: Request.Builder = chain.request().newBuilder()
-                    // Pide el formato de error RFC 9457; ver mensajeDeError().
-                    .header("Accept", ACCEPT_ERRORES)
-                    .header("X-Gimnasio-Slug", gimnasioSlug)
-                if (!token.isNullOrBlank()) {
-                    builder.addHeader("Authorization", "Bearer $token")
-                }
-                val response = chain.proceed(builder.build())
-                // Solo cuenta si el token rechazado es el vigente: dos pedidos que fallan a la vez
-                // con el mismo token avisan una sola vez.
-                if (response.code == 401 && !token.isNullOrBlank() && token == authToken) {
-                    authToken = null
-                    appContext?.let(SessionStore::limpiar)
-                    _sesionExpirada.value = _sesionExpirada.value + 1
-                }
-                response
-            })
+            .addInterceptor(interceptor)
             // OkHttp corta a los 10 s por defecto. En el plan gratis de Render la API se duerme
             // y el primer pedido espera a que arranque (hoy ~3,5 min): con 10 s el primer login
             // siempre fallaba por timeout aunque la API respondiera bien un rato después.

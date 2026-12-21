@@ -3,6 +3,7 @@ package com.saasgym.app.datos
 import android.content.Context
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.Delete
 import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -35,12 +36,61 @@ interface RutinasDao {
 }
 
 /**
+ * Un check de «completado» hecho en este celular. Uno por ejercicio y día: tocarlo dos veces no
+ * crea otro, y [revision] distingue lo que ya se envió de lo que cambió mientras se enviaba.
+ */
+@Entity(tableName = "checks_locales", primaryKeys = ["gimnasio", "usuarioId", "rutinaId", "ejercicioId", "fecha"])
+data class CheckLocal(
+    val gimnasio: String,
+    val usuarioId: String,
+    val rutinaId: String,
+    val ejercicioId: Long,
+    /** Día en que se tocó (aaaa-mm-dd): se sube con esta fecha aunque llegue otro día. */
+    val fecha: String,
+    val completado: Boolean,
+    val revision: Int = 1,
+    val estado: String = PENDIENTE,
+    /** Por qué la API no lo aceptó, si quedó [DETENIDO]. */
+    val motivo: String? = null
+) {
+    companion object {
+        /** Falta subirlo. */
+        const val PENDIENTE = "PENDIENTE"
+
+        /** La API lo rechazó: se conserva, pero no se insiste hasta que el socio lo pida. */
+        const val DETENIDO = "DETENIDO"
+
+        /** Ya subió; se conserva hasta que la rutina se actualice con ese cambio incluido. */
+        const val SUBIDO = "SUBIDO"
+    }
+}
+
+@Dao
+interface ChecksDao {
+    @Query("SELECT * FROM checks_locales WHERE gimnasio = :gimnasio AND usuarioId = :usuarioId ORDER BY fecha, rutinaId, ejercicioId")
+    suspend fun de(gimnasio: String, usuarioId: String): List<CheckLocal>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun guardar(check: CheckLocal)
+
+    @Query(
+        "SELECT * FROM checks_locales WHERE gimnasio = :gimnasio AND usuarioId = :usuarioId " +
+            "AND rutinaId = :rutinaId AND ejercicioId = :ejercicioId AND fecha >= :desde"
+    )
+    suspend fun delEjercicio(gimnasio: String, usuarioId: String, rutinaId: String, ejercicioId: Long, desde: String): List<CheckLocal>
+
+    @Delete
+    suspend fun borrar(check: CheckLocal)
+}
+
+/**
  * Base local de la app. Para agregar tablas (las series, por ejemplo) se sube la versión con una
  * migración. Nunca `fallbackToDestructiveMigration`: borraría lo que el socio aún no ha subido.
  */
-@Database(entities = [RutinaGuardada::class], version = 1)
+@Database(entities = [RutinaGuardada::class, CheckLocal::class], version = 1)
 abstract class BaseLocal : RoomDatabase() {
     abstract fun rutinas(): RutinasDao
+    abstract fun checks(): ChecksDao
 
     companion object {
         const val NOMBRE = "saasgym_local.db"

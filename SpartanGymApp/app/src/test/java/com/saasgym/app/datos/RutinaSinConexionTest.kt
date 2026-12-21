@@ -25,7 +25,7 @@ class RutinaSinConexionTest {
     private var activa: Cuenta? = ANA
     private var hoy = "2026-12-23" // miércoles
     private var responder: suspend (String) -> Response<List<RutinaResumenResponse>> = { throw IOException("sin red") }
-    private val repo = RepositorioRutinas(base, { activa }, { responder(it) }, { hoy })
+    private val repo = RepositorioRutinas(base, { activa }, { responder(it) }, hoy = { hoy })
 
     @After fun cerrar() = base.close()
 
