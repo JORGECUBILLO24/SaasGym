@@ -2177,12 +2177,18 @@ private fun EditarContactoUsuario(
     var correo by rememberSaveable { mutableStateOf(perfil?.email.orEmpty()) }
     var telefono by rememberSaveable { mutableStateOf(perfil?.telefono.orEmpty()) }
     var direccion by rememberSaveable { mutableStateOf(perfil?.direccion.orEmpty()) }
+    // Sin rememberSaveable: la contraseña no debe quedar en el estado guardado de la actividad.
+    var passwordActual by remember { mutableStateOf("") }
     var guardando by remember { mutableStateOf(false) }
     var mensaje by remember { mutableStateOf<String?>(null) }
 
     fun guardar() {
         if (guardando) return
-        val contacto = when (val resultado = validarContactoSocio(correo, telefono, direccion)) {
+        val datos = when (val resultado = validarContactoSocio(correo, telefono, direccion)) {
+            is ResultadoContacto.Invalido -> { mensaje = resultado.mensaje; return }
+            is ResultadoContacto.Valido -> resultado.request
+        }
+        val contacto = when (val resultado = conPasswordActual(datos, perfil?.email, passwordActual)) {
             is ResultadoContacto.Invalido -> { mensaje = resultado.mensaje; return }
             is ResultadoContacto.Valido -> resultado.request
         }
@@ -2246,6 +2252,21 @@ private fun EditarContactoUsuario(
                     modifier = Modifier.fillMaxWidth(),
                     colors = colores
                 )
+                if (cambiaElCorreo(perfil?.email, correo.trim())) {
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = passwordActual,
+                        onValueChange = { passwordActual = it },
+                        label = { Text("Contraseña actual") },
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Password
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = colores
+                    )
+                }
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = telefono,

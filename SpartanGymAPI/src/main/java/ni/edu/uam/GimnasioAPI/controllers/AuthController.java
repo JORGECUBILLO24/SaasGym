@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     // Fallos de contraseña por cuenta: 8 en 15 minutos y hay que esperar (nunca un bloqueo fijo).
-    static final Regla LOGIN_CUENTA = new Regla(8, 15 * 60);
+    static final Regla LOGIN_CUENTA = LimitadorIntentos.FALLOS_DE_PASSWORD;
     // Por IP es amplio: todos los usuarios del web salen por las mismas IPs de Vercel.
     static final Regla LOGIN_IP = new Regla(300, 5 * 60);
     static final Regla GOOGLE_IP = new Regla(60, 5 * 60);

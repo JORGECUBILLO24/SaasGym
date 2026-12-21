@@ -38,6 +38,24 @@ class ContactoSocioTest {
     }
 
     @Test
+    fun laContrasenaSoloSeExigeYSeMandaSiCambiaElCorreo() {
+        val contacto = ContactoSocioRequest("ana.nueva@ejemplo.com", "+505 8888 1111", null)
+        assertEquals(
+            ResultadoContacto.Invalido("Escribe tu contraseña actual para cambiar el correo."),
+            conPasswordActual(contacto, "ana@ejemplo.com", "  ")
+        )
+        assertEquals(
+            ResultadoContacto.Valido(contacto.copy(passwordActual = "ClaveDePrueba1!")),
+            conPasswordActual(contacto, "ana@ejemplo.com", "ClaveDePrueba1!")
+        )
+        // Mismo correo: aunque haya algo escrito en el campo, no viaja.
+        assertEquals(
+            ResultadoContacto.Valido(contacto),
+            conPasswordActual(contacto, "Ana.Nueva@Ejemplo.com", "ClaveDePrueba1!")
+        )
+    }
+
+    @Test
     fun soloCambiarMayusculasNoEsCambiarDeCorreo() {
         assertFalse(cambiaElCorreo("Ana@Ejemplo.com", "ana@ejemplo.com"))
         assertTrue(cambiaElCorreo("ana@ejemplo.com", "ana.nueva@ejemplo.com"))
