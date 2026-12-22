@@ -76,7 +76,7 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
     Promise.resolve()
       .then(cargarDatos)
       .catch(() => {
-        setMensaje({ tipo: 'error', texto: 'No se pudieron cargar los pagos desde la API.' });
+        setMensaje({ tipo: 'error', texto: 'No se pudieron cargar los pagos.' });
       });
   }, []);
 
@@ -90,12 +90,20 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
     return () => { vigente = false; };
   }, [datosPago.idSocio]);
 
-  // Al elegir socio se propone el plan que pidió, si todavía existe.
+  const actualizar = () => cargarDatos()
+    .catch(() => setMensaje({ tipo: 'error', texto: 'No se pudieron actualizar los pagos.' }));
+
+  // Al elegir socio se propone el plan que pidió, si todavía existe. Si no pidió, se conserva el ya
+  // elegido, salvo que fuera la propuesta del socio anterior.
   const elegirSocio = (idSocio) => {
     const socio = socios.find((item) => String(item.id) === idSocio);
     const planSiguienteId = socio?.tipoMembresiaSiguienteId;
     const planDisponible = tiposMembresia.some((tipo) => String(tipo.id) === String(planSiguienteId));
-    setDatosPago({ ...datosPago, idSocio, idTipoMembresia: planDisponible ? String(planSiguienteId) : '' });
+    const anterior = socios.find((item) => String(item.id) === datosPago.idSocio);
+    const eraPropuesta = anterior?.tipoMembresiaSiguienteId != null
+      && String(anterior.tipoMembresiaSiguienteId) === datosPago.idTipoMembresia;
+    const planPropio = eraPropuesta ? '' : datosPago.idTipoMembresia;
+    setDatosPago({ ...datosPago, idSocio, idTipoMembresia: planDisponible ? String(planSiguienteId) : planPropio });
   };
 
   const registrarPago = async (evento) => {
@@ -120,8 +128,12 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
         setFacturaAbierta(true);
         conNumero = ` Factura ${cobro.numeroFactura} generada.`;
       }
-      setMensaje({ tipo: 'exito', texto: `Pago y membresía guardados en la base de datos.${conNumero}${conDescuento}` });
-      await cargarDatos();
+      const hecho = `Pago registrado y membresía renovada.${conNumero}${conDescuento}`;
+      setMensaje({ tipo: 'exito', texto: hecho });
+      // El cobro ya entró: si la lista no carga, no puede parecer que falló, o se cobraría otra vez.
+      await cargarDatos().catch(() => setMensaje({
+        tipo: 'exito', texto: `${hecho} La lista no se pudo actualizar. No hace falta repetirlo.`,
+      }));
     } catch (error) {
       setMensaje({ tipo: 'error', texto: error.message || 'No se pudo registrar el pago.' });
     } finally {
@@ -149,7 +161,7 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
         </div>
         <button
           type="button"
-          onClick={cargarDatos}
+          onClick={actualizar}
           className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#050505] px-4 py-2 text-sm font-bold text-gray-300 hover:bg-white/5"
         >
           <RefreshCw size={15} />
@@ -157,7 +169,7 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
         </button>
       </div>
 
-      {mostrarTransferencias && <TransferenciasPendientes onAprobada={cargarDatos} />}
+      {mostrarTransferencias && <TransferenciasPendientes onAprobada={actualizar} />}
 
       <div className="workspace-grid--cards">
         <Resumen
@@ -174,7 +186,7 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
             detail={`${resumenPagos.pendientes} ${resumenPagos.pendientes === 1 ? 'pago' : 'pagos'}`}
           />
         )}
-        <Resumen icon={CreditCard} title="Planes activos" value={tiposMembresia.length} detail="Catálogo BD" />
+        <Resumen icon={CreditCard} title="Planes activos" value={tiposMembresia.length} detail="Disponibles para renovar" />
         <Resumen icon={User} title="Socios" value={socios.length} detail="Registrados" />
       </div>
 

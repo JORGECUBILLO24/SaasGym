@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Finanzas from './Finanzas';
 
@@ -55,6 +55,55 @@ describe('pantalla de Finanzas', () => {
     expect(screen.queryByText('Transferencias por confirmar')).not.toBeInTheDocument();
     expect(mocks.socios).not.toHaveBeenCalled();
     expect(mocks.tipos).not.toHaveBeenCalled();
+  });
+});
+
+describe('movimientos', () => {
+  const montos = () => [...document.querySelectorAll('.finance-transaction-amount')].map((nodo) => nodo.textContent);
+  const guardarGasto = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Gasto' }));
+    fireEvent.change(screen.getByLabelText('Concepto'), { target: { value: 'Luz' } });
+    fireEvent.change(screen.getByLabelText(/^Monto/), { target: { value: '12.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar movimiento' }));
+  };
+
+  it('egresos, cantidad de ingresos y signos salen de los movimientos', async () => {
+    render(<Finanzas />);
+    await screen.findByText('Concepto 1');
+    const tarjeta = (titulo) => within(screen.getByRole('region', { name: 'Resumen financiero' })).getByText(titulo).parentElement;
+    expect(tarjeta('Egresos')).toHaveTextContent('US$ 50.00');
+    expect(tarjeta('Ingresos')).toHaveTextContent('US$ 200.00');
+    expect(tarjeta('Ingresos')).toHaveTextContent('1 registro');
+    expect(montos()).toEqual(['+ US$ 200.00', '− US$ 50.00']);
+  });
+
+  it('el filtro deja solo lo elegido', async () => {
+    render(<Finanzas />);
+    await screen.findByText('Concepto 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Gastos' }));
+    expect(montos()).toEqual(['− US$ 50.00']);
+    fireEvent.click(screen.getByRole('button', { name: 'Ingresos' }));
+    expect(montos()).toEqual(['+ US$ 200.00']);
+  });
+
+  it('un gasto se guarda como gasto', async () => {
+    mocks.crear.mockResolvedValue({});
+    render(<Finanzas />);
+    await screen.findByText('Concepto 1');
+    guardarGasto();
+    await waitFor(() => expect(mocks.crear).toHaveBeenCalledWith({
+      tipo: 'gasto', concepto: 'Luz', monto: 12.5, metodo: 'Efectivo', categoria: 'Membresía',
+    }));
+  });
+
+  it('si se guarda pero la lista no se actualiza, no parece que falló', async () => {
+    mocks.crear.mockResolvedValue({});
+    render(<Finanzas />);
+    await screen.findByText('Concepto 1');
+    mocks.listar.mockRejectedValue(new TypeError('Failed to fetch'));
+    guardarGasto();
+    expect(await screen.findByRole('alert')).toHaveTextContent('El movimiento se guardó, pero la lista no se pudo actualizar.');
+    expect(screen.getByLabelText('Concepto')).toHaveValue('');
   });
 });
 
