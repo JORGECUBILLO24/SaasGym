@@ -124,4 +124,12 @@ describe('registro por pasos', () => {
     expect(screen.getByRole('status')).toHaveTextContent('El servidor se está activando');
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled();
   });
+
+  it('si el gimnasio está suspendido lo dice, sin ofrecer un reintento que no sirve', async () => {
+    mocks.listarDisponibles.mockRejectedValue(falla('El gimnasio no está disponible en este momento.', 403));
+    await abrir();
+    expect(await screen.findByRole('alert')).toHaveTextContent('El gimnasio no está disponible en este momento.');
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+  });
 });
