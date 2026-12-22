@@ -7,6 +7,7 @@ import {
   guardarCuentaActual,
   haySesionActiva,
   leerCuentaActual,
+  mensajeDelUltimoCierre,
   obtenerEtiquetaCuentaActual,
   obtenerInicialesCuenta,
 } from './cuentaActual';
@@ -87,6 +88,25 @@ describe('cuentaActual', () => {
     cerrarSesionActual();
 
     expect(JSON.parse(localStorage.getItem(CLAVE_ULTIMO_CIERRE) ?? '{}').motivo).toBe('manual');
+  });
+
+  it('el mensaje del cierre dura un minuto: después puede que ya no sea cierto', () => {
+    vi.useFakeTimers();
+    try {
+      cerrarSesionActual('sesion-expirada', 'Sin servicio.');
+      expect(mensajeDelUltimoCierre()).toBe('Sin servicio.');
+
+      vi.advanceTimersByTime(61_000);
+      expect(mensajeDelUltimoCierre()).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('un cierre normal no deja mensaje', () => {
+    cerrarSesionActual();
+
+    expect(mensajeDelUltimoCierre()).toBe('');
   });
 
   it('obtenerEtiquetaCuentaActual muestra usuario y rol', () => {
