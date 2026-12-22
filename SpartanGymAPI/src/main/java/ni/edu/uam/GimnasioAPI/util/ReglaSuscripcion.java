@@ -1,6 +1,8 @@
 package ni.edu.uam.GimnasioAPI.util;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
@@ -93,6 +95,19 @@ public final class ReglaSuscripcion {
 
     public static LocalDate primerDiaSuspendido(LocalDate venceEl) {
         return venceEl.plusDays(DIAS_DE_MARGEN + 1L);
+    }
+
+    /**
+     * Cuándo quedó sin servicio uno que está suspendido: la medianoche en que se acabó el margen; o el
+     * momento del cambio, si se puso una fecha que ya había pasado, porque hasta entonces trabajó.
+     */
+    public static Instant inicioSuspension(LocalDate venceEl, Instant vigenciaCambiadaEn, ZoneId zona) {
+        Instant porFecha = primerDiaSuspendido(venceEl).atStartOfDay(zona).toInstant();
+        return porFecha.isAfter(vigenciaCambiadaEn) ? porFecha : vigenciaCambiadaEn;
+    }
+
+    public static LocalDate suspendidoDesde(LocalDate venceEl, Instant vigenciaCambiadaEn, ZoneId zona) {
+        return inicioSuspension(venceEl, vigenciaCambiadaEn, zona).atZone(zona).toLocalDate();
     }
 
     /** Solo es una marca para la plataforma: no borra ni apaga nada. */
