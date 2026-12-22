@@ -48,7 +48,7 @@ const crearHtmlFacturaMembresia = (factura, configuracion, formatearMonto) => {
   const logos = obtenerLogosApp(configuracion);
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
   const logoFactura = logos.principal;
-  const concepto = `Membresia ${factura.tipoMembresia || ''}`.trim();
+  const concepto = `Membresía ${factura.tipoMembresia || ''}`.trim();
 
   return `
     <!doctype html>
@@ -100,8 +100,8 @@ const crearHtmlFacturaMembresia = (factura, configuracion, formatearMonto) => {
               </div>
             </div>
             <div class="right">
-              <h1>FACTURA DE MEMBRESIA</h1>
-              <p class="muted strong">${escaparHtml(factura.numeroFactura || 'Sin numero')}</p>
+              <h1>FACTURA DE MEMBRESÍA</h1>
+              <p class="muted strong">${escaparHtml(factura.numeroFactura || 'Sin número')}</p>
               <p class="muted">${escaparHtml(formatearFechaHora(factura.fechaTransaccion))}</p>
             </div>
           </header>
@@ -110,13 +110,13 @@ const crearHtmlFacturaMembresia = (factura, configuracion, formatearMonto) => {
             <div>
               <p class="label">Socio</p>
               <h2>${escaparHtml(factura.socio || 'Socio')}</h2>
-              <p class="muted">Renovacion de membresia</p>
+              <p class="muted">Renovación de membresía</p>
             </div>
             <div>
               <p class="label">Vigencia</p>
               <p class="muted"><strong>Inicio:</strong> ${escaparHtml(formatearFecha(factura.fechaInicio))}</p>
               <p class="muted"><strong>Vence:</strong> ${escaparHtml(formatearFecha(factura.fechaVencimiento))}</p>
-              <p class="muted"><strong>Metodo:</strong> ${escaparHtml(factura.metodoPago || 'No especificado')}</p>
+              <p class="muted"><strong>Método:</strong> ${escaparHtml(factura.metodoPago || 'No especificado')}</p>
             </div>
           </section>
 
@@ -142,9 +142,9 @@ const crearHtmlFacturaMembresia = (factura, configuracion, formatearMonto) => {
           <section class="bottom">
             <div class="box">
               <p class="label">Detalles de pago</p>
-              <div class="pay-row"><span>Metodo de pago</span><strong>${escaparHtml(factura.metodoPago || 'No especificado')}</strong></div>
+              <div class="pay-row"><span>Método de pago</span><strong>${escaparHtml(factura.metodoPago || 'No especificado')}</strong></div>
               <div class="pay-row"><span>Estado de pago</span><strong>Pagado</strong></div>
-              <div class="pay-row"><span>Tipo de membresia</span><strong>${escaparHtml(factura.tipoMembresia || '—')}</strong></div>
+              <div class="pay-row"><span>Tipo de membresía</span><strong>${escaparHtml(factura.tipoMembresia || '—')}</strong></div>
               ${descuentoRacha ? `<div class="pay-row"><span>Descuento por racha</span><strong>${escaparHtml(descuentoRacha)}</strong></div>` : ''}
             </div>
             <div class="box">
@@ -154,7 +154,7 @@ const crearHtmlFacturaMembresia = (factura, configuracion, formatearMonto) => {
             </div>
           </section>
 
-          <footer>Gracias por renovar tu membresia. Documento generado desde ${escaparHtml(nombreGimnasio)}.</footer>
+          <footer>Gracias por renovar tu membresía. Documento generado desde ${escaparHtml(nombreGimnasio)}.</footer>
         </main>
       </body>
     </html>
@@ -232,10 +232,10 @@ export const descargarFacturaMembresiaPdf = async (factura, configuracion, forma
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(20);
   pdf.setTextColor(18, 18, 18);
-  pdf.text('FACTURA DE MEMBRESIA', anchoPagina - margen, y + 16, { align: 'right' });
+  pdf.text('FACTURA DE MEMBRESÍA', anchoPagina - margen, y + 16, { align: 'right' });
   pdf.setFontSize(10);
   pdf.setTextColor(90, 90, 90);
-  pdf.text(factura.numeroFactura || 'Sin numero', anchoPagina - margen, y + 36, { align: 'right' });
+  pdf.text(factura.numeroFactura || 'Sin número', anchoPagina - margen, y + 36, { align: 'right' });
   pdf.text(formatearFechaHora(factura.fechaTransaccion), anchoPagina - margen, y + 52, { align: 'right' });
 
   y += 82;
@@ -255,7 +255,7 @@ export const descargarFacturaMembresiaPdf = async (factura, configuracion, forma
   pdf.text(configuracion.email || 'admin@saasgym.com', margen, y + 16);
   pdf.text(configuracion.phone || '+505 0000 0000', margen, y + 31);
   pdf.text(factura.socio || 'Socio', margen + 285, y + 16, { maxWidth: 220 });
-  pdf.text(`Membresia: ${factura.tipoMembresia || '—'}`, margen + 285, y + 31, { maxWidth: 220 });
+  pdf.text(`Membresía: ${factura.tipoMembresia || '—'}`, margen + 285, y + 31, { maxWidth: 220 });
   pdf.text(`Vence: ${formatearFecha(factura.fechaVencimiento)}`, margen + 285, y + 46);
 
   y += 78;
@@ -277,7 +277,7 @@ export const descargarFacturaMembresiaPdf = async (factura, configuracion, forma
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(9);
   pdf.setTextColor(30, 30, 30);
-  pdf.text(`Membresia ${factura.tipoMembresia || ''}`.trim(), margen + 12, y + 20);
+  pdf.text(`Membresía ${factura.tipoMembresia || ''}`.trim(), margen + 12, y + 20);
   pdf.text('1', margen + 300, y + 20);
   pdf.text(formatearMonto(factura.subtotal), margen + 390, y + 20, { align: 'right' });
   pdf.setFont('helvetica', 'bold');
@@ -310,7 +310,7 @@ export const descargarFacturaMembresiaPdf = async (factura, configuracion, forma
   pdf.setFontSize(9);
   pdf.setTextColor(75, 75, 75);
   const detallesPago = [
-    ['Metodo de pago', factura.metodoPago || 'No especificado'],
+    ['Método de pago', factura.metodoPago || 'No especificado'],
     ['Estado de pago', 'Pagado'],
     ['Inicio', formatearFecha(factura.fechaInicio)],
   ];
@@ -326,7 +326,7 @@ export const descargarFacturaMembresiaPdf = async (factura, configuracion, forma
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(9);
   pdf.setTextColor(110, 110, 110);
-  pdf.text(`Gracias por renovar tu membresia. Documento generado desde ${obtenerNombreGimnasio(configuracion)}.`, margen, y, { maxWidth: anchoTabla });
+  pdf.text(`Gracias por renovar tu membresía. Documento generado desde ${obtenerNombreGimnasio(configuracion)}.`, margen, y, { maxWidth: anchoTabla });
 
   pdf.save(`${crearSlugFactura(factura.numeroFactura)}.pdf`);
 };
@@ -354,7 +354,7 @@ export const FacturaMembresiaModal = ({
       <section className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#101010] shadow-2xl">
         <header className="flex flex-col gap-4 border-b border-white/10 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-red-400">Factura de membresia</p>
+            <p className="text-xs font-black uppercase tracking-[0.22em] text-red-400">Factura de membresía</p>
             <h2 className="mt-1 font-mono text-lg font-black text-white">{factura.numeroFactura}</h2>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -401,24 +401,24 @@ export const FacturaMembresiaModal = ({
                 </div>
               </div>
               <div className="text-left sm:text-right">
-                <h1 className="text-2xl font-black uppercase tracking-wider text-neutral-950">Factura de membresia</h1>
-                <p className="mt-2 font-mono text-sm font-black text-neutral-700">{factura.numeroFactura || 'Sin numero'}</p>
+                <h1 className="text-2xl font-black uppercase tracking-wider text-neutral-950">Factura de membresía</h1>
+                <p className="mt-2 font-mono text-sm font-black text-neutral-700">{factura.numeroFactura || 'Sin número'}</p>
                 <p className="mt-1 text-sm text-neutral-600">{formatearFechaHora(factura.fechaTransaccion)}</p>
               </div>
             </header>
 
             <section className="grid grid-cols-1 gap-6 border-b border-neutral-200 py-7 md:grid-cols-2">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-neutral-500">Socio</p>
+                <p className="text-xs font-black uppercase tracking-[0.18em] text-neutral-500">Socio</p>
                 <h3 className="mt-2 text-lg font-black text-neutral-950">{factura.socio || 'Socio'}</h3>
-                <p className="mt-1 text-sm text-neutral-600">Renovacion de membresia</p>
+                <p className="mt-1 text-sm text-neutral-600">Renovación de membresía</p>
               </div>
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-neutral-500">Vigencia</p>
+                <p className="text-xs font-black uppercase tracking-[0.18em] text-neutral-500">Vigencia</p>
                 <div className="mt-2 space-y-1 text-sm text-neutral-700">
                   <p><span className="font-bold text-neutral-950">Inicio:</span> {formatearFecha(factura.fechaInicio)}</p>
                   <p><span className="font-bold text-neutral-950">Vence:</span> {formatearFecha(factura.fechaVencimiento)}</p>
-                  <p><span className="font-bold text-neutral-950">Metodo:</span> {factura.metodoPago || 'No especificado'}</p>
+                  <p><span className="font-bold text-neutral-950">Método:</span> {factura.metodoPago || 'No especificado'}</p>
                 </div>
               </div>
             </section>
@@ -426,7 +426,7 @@ export const FacturaMembresiaModal = ({
             <div className="mt-7 overflow-x-auto">
               <table className="w-full min-w-[520px] border-collapse text-sm">
                 <thead>
-                  <tr className="superficie-oscura bg-neutral-950 text-left text-[11px] uppercase text-white">
+                  <tr className="superficie-oscura bg-neutral-950 text-left text-xs uppercase text-white">
                     <th className="px-4 py-3">Concepto</th>
                     <th className="px-4 py-3 text-center">Cant.</th>
                     <th className="px-4 py-3 text-right">Precio</th>
@@ -435,7 +435,7 @@ export const FacturaMembresiaModal = ({
                 </thead>
                 <tbody>
                   <tr className="border-b border-neutral-200">
-                    <td className="px-4 py-4 font-bold text-neutral-950">Membresia {factura.tipoMembresia}</td>
+                    <td className="px-4 py-4 font-bold text-neutral-950">Membresía {factura.tipoMembresia}</td>
                     <td className="px-4 py-4 text-center text-neutral-700">1</td>
                     <td className="px-4 py-4 text-right text-neutral-700">{formatearMonto(factura.subtotal)}</td>
                     <td className="px-4 py-4 text-right font-black text-neutral-950">{formatearMonto(factura.subtotal)}</td>
@@ -446,10 +446,10 @@ export const FacturaMembresiaModal = ({
 
             <section className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_280px]">
               <div className="border border-neutral-200 bg-neutral-50 p-5">
-                <p className="mb-3 text-[10px] font-black uppercase tracking-[0.18em] text-neutral-500">Detalles de pago</p>
+                <p className="mb-3 text-xs font-black uppercase tracking-[0.18em] text-neutral-500">Detalles de pago</p>
                 <div className="space-y-2 text-sm">
                   <div className="flex items-start justify-between gap-5">
-                    <span className="text-neutral-600">Metodo de pago</span>
+                    <span className="text-neutral-600">Método de pago</span>
                     <strong className="text-right text-neutral-950">{factura.metodoPago || 'No especificado'}</strong>
                   </div>
                   <div className="flex items-start justify-between gap-5">
@@ -457,7 +457,7 @@ export const FacturaMembresiaModal = ({
                     <strong className="text-right text-neutral-950">Pagado</strong>
                   </div>
                   <div className="flex items-start justify-between gap-5">
-                    <span className="text-neutral-600">Tipo de membresia</span>
+                    <span className="text-neutral-600">Tipo de membresía</span>
                     <strong className="text-right text-neutral-950">{factura.tipoMembresia || '—'}</strong>
                   </div>
                   {textoDescuentoRacha(factura, formatearMonto) && (
@@ -487,7 +487,7 @@ export const FacturaMembresiaModal = ({
             </section>
 
             <footer className="mt-10 border-t border-neutral-200 pt-4 text-sm text-neutral-500">
-              Gracias por renovar tu membresia. Documento generado desde {nombreGimnasio}.
+              Gracias por renovar tu membresía. Documento generado desde {nombreGimnasio}.
             </footer>
           </article>
         </div>
@@ -500,7 +500,7 @@ export const FacturaMembresiaResumen = ({ factura, formatearMonto, onAbrir }) =>
   <section className="rounded-2xl border border-green-500/20 bg-green-500/10 p-5">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-green-400">Factura generada</p>
+        <p className="text-xs font-black uppercase tracking-[0.22em] text-green-400">Factura generada</p>
         <h2 className="mt-1 font-mono text-lg font-black text-white">{factura.numeroFactura}</h2>
         <p className="mt-1 text-sm text-gray-300">
           {factura.socio} - {formatearMonto(factura.total)}

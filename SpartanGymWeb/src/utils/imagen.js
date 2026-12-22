@@ -19,7 +19,7 @@ export const prepararImagen = async (
   { maxLado = 720, calidad = 0.86, maxBytesEntrada = 3 * 1024 * 1024 } = {}
 ) => {
   if (!archivo?.type?.startsWith('image/')) {
-    throw new Error('Selecciona un archivo de imagen valido.');
+    throw new Error('Selecciona un archivo de imagen válido.');
   }
   if (archivo.size > maxBytesEntrada) {
     const mb = Math.round(maxBytesEntrada / (1024 * 1024));

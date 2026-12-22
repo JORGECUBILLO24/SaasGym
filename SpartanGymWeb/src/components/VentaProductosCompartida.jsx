@@ -268,7 +268,7 @@ const VentaProductosCompartida = ({
         <div className="min-w-0">
           <div>
             <p className="sales-eyebrow">{subtitulo}</p>
-            <h1 className="sales-title">{titulo}</h1>
+            <h2 className="sales-title">{titulo}</h2>
             <p className="sales-description">{descripcion}</p>
           </div>
         </div>
@@ -669,7 +669,7 @@ const crearDetallesPago = (factura, configuracion, formatearMonto, formatearMont
   const montoConvertido = obtenerNumero(factura.montoRecibidoConvertido, montoRecibido * tipoCambio);
 
   const detalles = [
-    ['Metodo de pago', metodoPago],
+    ['Método de pago', metodoPago],
     ['Moneda de venta', monedaVenta],
   ];
 
@@ -756,7 +756,7 @@ const dibujarPieFacturaPdf = (pdf) => {
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(8);
     pdf.setTextColor(110, 110, 110);
-    pdf.text(`Pagina ${pagina} de ${paginas}`, anchoPagina - 42, altoPagina - 26, { align: 'right' });
+    pdf.text(`Página ${pagina} de ${paginas}`, anchoPagina - 42, altoPagina - 26, { align: 'right' });
   }
 };
 
@@ -816,7 +816,7 @@ const descargarFacturaPdf = async (factura, configuracion, formatearMonto, forma
   pdf.text('FACTURA COMERCIAL', anchoPagina - margen, y + 16, { align: 'right' });
   pdf.setFontSize(10);
   pdf.setTextColor(90, 90, 90);
-  pdf.text(factura.numeroFactura || 'Sin numero', anchoPagina - margen, y + 36, { align: 'right' });
+  pdf.text(factura.numeroFactura || 'Sin número', anchoPagina - margen, y + 36, { align: 'right' });
   pdf.text(formatearFechaFactura(factura), anchoPagina - margen, y + 52, { align: 'right' });
 
   y += 82;
@@ -995,7 +995,7 @@ const crearHtmlFactura = (factura, configuracion, formatearMonto, formatearMonto
             </div>
             <div class="right">
               <h1>FACTURA COMERCIAL</h1>
-              <p class="muted strong">${escaparHtml(factura.numeroFactura || 'Sin numero')}</p>
+              <p class="muted strong">${escaparHtml(factura.numeroFactura || 'Sin número')}</p>
               <p class="muted">${escaparHtml(formatearFechaFactura(factura))}</p>
             </div>
           </header>
@@ -1011,7 +1011,7 @@ const crearHtmlFactura = (factura, configuracion, formatearMonto, formatearMonto
               <p class="label">Venta</p>
               <p class="muted"><strong>Vendedor:</strong> ${escaparHtml(factura.vendedor || 'Sistema')}</p>
               <p class="muted"><strong>Sucursal:</strong> ${escaparHtml(factura.sucursal || 'Sin sucursal')}</p>
-              <p class="muted"><strong>Metodo:</strong> ${escaparHtml(factura.metodoPago || 'No especificado')}</p>
+              <p class="muted"><strong>Método:</strong> ${escaparHtml(factura.metodoPago || 'No especificado')}</p>
             </div>
           </section>
 
@@ -1061,7 +1061,7 @@ const FacturaGeneradaResumen = ({ factura, formatearMonto, onAbrir }) => (
   <section className="rounded-2xl border border-green-500/20 bg-green-500/10 p-5">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-green-400">Factura generada</p>
+        <p className="text-xs font-black uppercase tracking-[0.22em] text-green-400">Factura generada</p>
         <h2 className="mt-1 font-mono text-lg font-black text-white">{factura.numeroFactura}</h2>
         <p className="mt-1 text-sm text-gray-300">
           {factura.clienteNombre} - {formatearMonto(factura.total)}
@@ -1098,7 +1098,7 @@ const FacturaComercialModal = ({
     <section className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#101010] shadow-2xl">
       <header className="flex flex-col gap-4 border-b border-white/10 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.22em] text-red-400">Documento comercial</p>
+          <p className="text-xs font-black uppercase tracking-[0.22em] text-red-400">Documento comercial</p>
           <h2 className="mt-1 font-mono text-lg font-black text-white">{factura.numeroFactura}</h2>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -1165,14 +1165,14 @@ const FacturaComercialVista = ({ factura, configuracion, formatearMonto, formate
         </div>
         <div className="text-left sm:text-right">
           <h1 className="text-2xl font-black uppercase tracking-wider text-neutral-950">Factura comercial</h1>
-          <p className="mt-2 font-mono text-sm font-black text-neutral-700">{factura.numeroFactura || 'Sin numero'}</p>
+          <p className="mt-2 font-mono text-sm font-black text-neutral-700">{factura.numeroFactura || 'Sin número'}</p>
           <p className="mt-1 text-sm text-neutral-600">{formatearFechaFactura(factura)}</p>
         </div>
       </header>
 
       <section className="grid grid-cols-1 gap-6 border-b border-neutral-200 py-7 md:grid-cols-2">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-neutral-500">Cliente</p>
+          <p className="text-xs font-black uppercase tracking-[0.18em] text-neutral-500">Cliente</p>
           <h3 className="mt-2 text-lg font-black text-neutral-950">{factura.clienteNombre || 'Cliente'}</h3>
           <p className="mt-1 text-sm text-neutral-600">{factura.clienteEventual ? 'Cliente eventual' : 'Socio registrado'}</p>
           <p className="text-sm text-neutral-600">
@@ -1180,11 +1180,11 @@ const FacturaComercialVista = ({ factura, configuracion, formatearMonto, formate
           </p>
         </div>
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-neutral-500">Datos de venta</p>
+          <p className="text-xs font-black uppercase tracking-[0.18em] text-neutral-500">Datos de venta</p>
           <div className="mt-2 space-y-1 text-sm text-neutral-700">
             <p><span className="font-bold text-neutral-950">Vendedor:</span> {factura.vendedor || 'Sistema'}</p>
             <p><span className="font-bold text-neutral-950">Sucursal:</span> {factura.sucursal || 'Sin sucursal'}</p>
-            <p><span className="font-bold text-neutral-950">Metodo:</span> {factura.metodoPago || 'No especificado'}</p>
+            <p><span className="font-bold text-neutral-950">Método:</span> {factura.metodoPago || 'No especificado'}</p>
           </div>
         </div>
       </section>
@@ -1192,7 +1192,7 @@ const FacturaComercialVista = ({ factura, configuracion, formatearMonto, formate
       <div className="mt-7 overflow-x-auto">
         <table className="w-full min-w-[620px] border-collapse text-sm">
           <thead>
-            <tr className="superficie-oscura bg-neutral-950 text-left text-[11px] uppercase text-white">
+            <tr className="superficie-oscura bg-neutral-950 text-left text-xs uppercase text-white">
               <th className="px-4 py-3">Producto</th>
               <th className="px-4 py-3 text-center">Cant.</th>
               <th className="px-4 py-3 text-right">Unitario</th>
@@ -1214,7 +1214,7 @@ const FacturaComercialVista = ({ factura, configuracion, formatearMonto, formate
 
       <section className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_280px]">
         <div className="border border-neutral-200 bg-neutral-50 p-5">
-          <p className="mb-3 text-[10px] font-black uppercase tracking-[0.18em] text-neutral-500">Detalles de pago</p>
+          <p className="mb-3 text-xs font-black uppercase tracking-[0.18em] text-neutral-500">Detalles de pago</p>
           <div className="space-y-2">
             {detallesPago.map(([etiqueta, valor]) => (
               <div key={etiqueta} className="flex items-start justify-between gap-5 text-sm">
