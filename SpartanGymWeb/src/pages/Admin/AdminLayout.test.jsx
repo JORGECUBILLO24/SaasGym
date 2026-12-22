@@ -86,6 +86,11 @@ describe('navegación del panel de administración', () => {
     expect(montajes.mock.calls).toEqual([[null], ['s2']]);
   });
 
+  it.each(['/admin', '/admin/finanzas', '/admin/reportes'])('en %s se puede elegir la sucursal', async (ruta) => {
+    renderizar(ruta);
+    expect(await screen.findByLabelText('Sucursal que se muestra')).toBeInTheDocument();
+  });
+
   it('donde la sucursal no cambia nada, no se ofrece', async () => {
     window.localStorage.setItem('global_sucursal_id', 's2');
     renderizar('/admin/socios');
