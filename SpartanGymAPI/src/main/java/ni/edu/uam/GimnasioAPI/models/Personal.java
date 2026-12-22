@@ -36,4 +36,9 @@ public class Personal {
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "sucursal_id")
     private Sucursal sucursal;
+
+    /** El personal cambia de rol: solo quien hoy es entrenador puede atender socios. */
+    public boolean esEntrenador() {
+        return usuario != null && "ROLE_ENTRENADOR".equals(usuario.nombreRol());
+    }
 }

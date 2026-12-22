@@ -67,6 +67,7 @@ class PedidoProductoIntegrationTest extends IntegracionPostgresBase {
 
     @BeforeEach
     void preparar() {
+        cobrarEnCordobas();
         Sucursal nueva = new Sucursal();
         nueva.setNombre("Sucursal pedidos " + UUID.randomUUID().toString().substring(0, 8));
         nueva.setUbicacion("Prueba");
