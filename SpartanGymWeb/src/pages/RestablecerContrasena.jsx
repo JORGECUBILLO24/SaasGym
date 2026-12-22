@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, Eye, EyeOff, KeyRound, Lock } from 'lucide-react';
-import { authApi } from '../services/api';
-import { useLogosApp } from '../utils/logosApp';
-import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuracionApp';
+import { authApi, authStorage } from '../services/api';
+import { AvisoError, AvisoServidor, BotonAcceso, CampoClave, MarcoAcceso } from '../components/acceso/Acceso';
+import { errorDeClave } from '../utils/claves';
+import { esErrorDeArranque, useDespertarApi } from '../utils/despertarApi';
+import { useMarcaAcceso } from '../utils/marcaAcceso';
 
 const RestablecerContrasena = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const logos = useLogosApp();
-  const configuracion = useConfiguracionApp();
-  const nombreGimnasio = obtenerNombreGimnasio(configuracion);
-  const logoAcceso = logos.acceso || logos.principal;
+  const { activando, reintentar } = useDespertarApi();
   // El token se lee una vez y se quita de la barra de direcciones: así no queda en el historial
   // del navegador ni se reenvía a otros sitios como página de origen.
   const [token] = useState(() => (searchParams.get('token') || '').trim());
@@ -22,6 +20,8 @@ const RestablecerContrasena = () => {
     }
   }, [searchParams]);
 
+  const marca = useMarcaAcceso(gimnasioSlug || authStorage.getGymSlugConocido());
+
   // Con su gimnasio ya puesto, el dueño no tiene que adivinar el identificador para entrar.
   const rutaLogin = gimnasioSlug ? `/login?gimnasio=${encodeURIComponent(gimnasioSlug)}` : '/login';
 
@@ -29,32 +29,30 @@ const RestablecerContrasena = () => {
   const [confirmacion, setConfirmacion] = useState('');
   const [mensaje, setMensaje] = useState('');
   const [error, setError] = useState('');
-  const [campoMalo, setCampoMalo] = useState('');
+  const [errores, setErrores] = useState({});
+  const [servidorArrancando, setServidorArrancando] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const guardar = async (evento) => {
     evento.preventDefault();
     setMensaje('');
     setError('');
-    setCampoMalo('');
+    setServidorArrancando(false);
 
     if (!token) {
       setError('Este enlace está incompleto. Ábrelo de nuevo desde el correo o solicita uno nuevo.');
       return;
     }
-    if (password.length < 8) {
-      setError('La contraseña debe tener al menos 8 caracteres.');
-      setCampoMalo('nueva');
-      return;
-    }
-    if (new TextEncoder().encode(password).length > 72) {
-      setError('La contraseña es demasiado larga: usa hasta 72 caracteres.');
-      setCampoMalo('nueva');
-      return;
-    }
-    if (password !== confirmacion) {
-      setError('Las contraseñas no coinciden.');
-      setCampoMalo('confirmacion');
+    const nuevos = {
+      nueva: errorDeClave(password),
+      confirmacion: password === confirmacion ? '' : 'Las contraseñas no coinciden.',
+    };
+    // Con una contraseña que no sirve, todavía no se reclama la segunda.
+    if (nuevos.nueva) nuevos.confirmacion = '';
+    setErrores(nuevos);
+    const malo = Object.keys(nuevos).find((campo) => nuevos[campo]);
+    if (malo) {
+      document.getElementById(`restablecer-${malo}`)?.focus();
       return;
     }
 
@@ -64,112 +62,59 @@ const RestablecerContrasena = () => {
       setMensaje(response?.mensaje || 'Contraseña actualizada correctamente.');
       setTimeout(() => navigate(rutaLogin, { replace: true }), 1600);
     } catch (errorApi) {
-      setError(errorApi.message || 'No se pudo actualizar la contraseña.');
+      if (esErrorDeArranque(errorApi) && errorApi.status) {
+        reintentar();
+        setServidorArrancando(true);
+      } else if (/^(la|esa) contraseña/i.test(errorApi.message || '')) {
+        setErrores({ nueva: errorApi.message });
+        document.getElementById('restablecer-nueva')?.focus();
+      } else {
+        setError(errorApi.message || 'No se pudo actualizar la contraseña.');
+      }
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <main className="auth-screen relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-black p-4">
-      <div
-        className="auth-photograph absolute inset-0 bg-cover bg-center opacity-20"
-        style={{ backgroundImage: `url(${logos.fondoLogin})` }}
-      />
-      <div className="auth-scrim absolute inset-0 bg-gradient-to-b from-black/55 via-black/80 to-black" />
-
-      <Link to="/" className="relative z-10 mb-10" aria-label="Volver al inicio">
-        {logoAcceso ? (
-          <img src={logoAcceso} alt={nombreGimnasio} width="512" height="512" decoding="async" className="h-auto w-32 object-contain sm:w-36" />
-        ) : <span className="text-lg font-black uppercase tracking-wide text-white">{nombreGimnasio}</span>}
-      </Link>
-
-      <section className="auth-panel relative z-10 w-full max-w-sm rounded-2xl border border-white/10 bg-[#0c0c0d] p-6 sm:p-8">
-        <div className="mb-6 text-center">
-          <p className="text-xs font-black uppercase tracking-[0.25em] text-red-500">Acceso seguro</p>
-          <h1 className="mt-2 text-2xl font-black text-white">Restablecer contraseña</h1>
-        </div>
-
-        <form onSubmit={guardar} className="space-y-5">
-          <CampoPassword
-            label="Nueva contraseña"
-            value={password}
-            onChange={(valor) => { setPassword(valor); setCampoMalo(''); }}
-            conError={campoMalo === 'nueva'}
-            placeholder="Mínimo 8 caracteres"
-          />
-          <CampoPassword
-            label="Confirmar contraseña"
-            value={confirmacion}
-            onChange={(valor) => { setConfirmacion(valor); setCampoMalo(''); }}
-            conError={campoMalo === 'confirmacion'}
-            placeholder="Repite la nueva contraseña"
-          />
-
-          {mensaje && (
-            <div className="flex items-start gap-2 rounded-xl border border-green-500/20 bg-green-500/10 p-3 text-xs text-green-300">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{mensaje}</span>
-            </div>
-          )}
-
-          {error && (
-            <div className="flex items-start gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs text-error">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                {error}{' '}
-                <Link to={rutaLogin} className="font-bold text-white underline underline-offset-2">
-                  Pedir un enlace nuevo
-                </Link>
-              </span>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 py-3.5 font-bold text-white shadow-lg shadow-red-900/20 transition-all hover:bg-red-700 active:scale-[0.98] disabled:cursor-wait disabled:bg-red-900"
-          >
-            <KeyRound size={17} />
-            {loading ? 'Actualizando...' : 'Guardar nueva contraseña'}
-          </button>
-        </form>
-      </section>
-    </main>
-  );
-};
-
-export const CampoPassword = ({ id, label, value, onChange, placeholder, minLength = 8, conError = false }) => {
-  const [mostrar, setMostrar] = useState(false);
-
-  return (
-    <label className="block">
-      <span className="text-xs font-bold uppercase text-gray-500">{label}</span>
-      <span className="group relative mt-2 block">
-        <Lock className="absolute left-3 top-3.5 h-4 w-4 text-gray-600 transition-colors group-focus-within:text-red-500" />
-        <input
-          id={id}
-          type={mostrar ? 'text' : 'password'}
-          autoComplete="new-password"
-          minLength={minLength}
+    <MarcoAcceso
+      marca={marca}
+      volver="/"
+      titulo="Crea otra contraseña"
+      descripcion="Al guardarla podrás entrar con ella."
+      frase="Tu contraseña es solo tuya."
+    >
+      <form onSubmit={guardar} noValidate aria-busy={loading}>
+        <CampoClave
+          id="restablecer-nueva"
+          etiqueta="Nueva contraseña"
+          conRequisitos
           required
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          aria-invalid={conError}
-          className="w-full rounded-xl border border-white/5 bg-[#171717] py-3 pl-10 pr-11 text-white outline-none transition-colors focus:border-red-600 focus:bg-[#1a1a1a]"
-          placeholder={placeholder}
+          value={password}
+          onChange={(valor) => { setPassword(valor); setErrores({ ...errores, nueva: '' }); }}
+          error={errores.nueva}
         />
-        <button
-          type="button"
-          onClick={() => setMostrar((v) => !v)}
-          className="absolute right-3 top-3.5 text-gray-500 transition-colors hover:text-red-500"
-          aria-label={mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-          tabIndex={-1}
-        >
-          {mostrar ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-        </button>
-      </span>
-    </label>
+        <CampoClave
+          id="restablecer-confirmacion"
+          etiqueta="Escríbela otra vez"
+          required
+          value={confirmacion}
+          onChange={(valor) => { setConfirmacion(valor); setErrores({ ...errores, confirmacion: '' }); }}
+          error={errores.confirmacion}
+        />
+
+        {mensaje && <p role="status" className="acceso-aviso">{mensaje}</p>}
+        {(activando || servidorArrancando) && <AvisoServidor />}
+        {error && (
+          <AvisoError>
+            <p>{error}</p>
+            <Link to={rutaLogin} className="acceso-enlace">Pedir un enlace nuevo</Link>
+          </AvisoError>
+        )}
+
+        <BotonAcceso ocupado={loading || activando}>{loading ? 'Guardando…' : 'Guardar nueva contraseña'}</BotonAcceso>
+      </form>
+    </MarcoAcceso>
   );
 };
 

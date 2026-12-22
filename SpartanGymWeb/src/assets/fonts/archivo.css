@@ -1,0 +1,8 @@
+@font-face{
+	font-family:"Archivo";
+	src:url("./Archivo-latin.woff2") format("woff2");
+	font-weight:100 900;
+	font-stretch:62% 125%;
+	font-style:normal;
+	font-display:swap;
+}

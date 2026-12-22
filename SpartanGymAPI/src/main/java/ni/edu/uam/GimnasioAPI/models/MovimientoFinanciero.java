@@ -1,10 +1,14 @@
 package ni.edu.uam.GimnasioAPI.models;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.UUID;
 
 @Data
@@ -40,6 +44,14 @@ public class MovimientoFinanciero {
     @JoinColumn(name = "sucursal_id")
     private Sucursal sucursal;
 
+    /** En la hora del servidor (UTC en Render). */
+    @JsonIgnore
     @Column(name = "fecha_transaccion", updatable = false)
     private LocalDateTime fechaTransaccion = LocalDateTime.now();
+
+    /** Con su zona, para que la web la muestre en la hora del gimnasio y no con la fecha del día siguiente. */
+    @JsonProperty("fechaTransaccion")
+    public Instant momentoDeLaTransaccion() {
+        return fechaTransaccion == null ? null : fechaTransaccion.atZone(ZoneId.systemDefault()).toInstant();
+    }
 }

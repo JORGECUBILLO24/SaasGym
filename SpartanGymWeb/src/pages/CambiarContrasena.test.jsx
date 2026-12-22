@@ -7,13 +7,12 @@ const mocks = vi.hoisted(() => ({ cambiarPassword: vi.fn(), usuario: null }));
 
 vi.mock('../services/api', () => ({
   authApi: { cambiarPassword: mocks.cambiarPassword },
-  authStorage: { getUser: () => mocks.usuario, setSession: vi.fn() },
+  authStorage: { getUser: () => mocks.usuario, setSession: vi.fn(), getGymSlugConocido: () => 'iron-norte' },
 }));
-vi.mock('../utils/logosApp', () => ({ useLogosApp: () => ({ principal: '', acceso: '', fondoLogin: '' }) }));
-vi.mock('../utils/configuracionApp', () => ({
-  useConfiguracionApp: () => ({}),
-  obtenerNombreGimnasio: () => 'Iron Norte',
-}));
+vi.mock('../utils/marcaAcceso', () => {
+  const marca = { nombre: 'Iron Norte', logo: '', esProducto: false, estado: 'lista', estilo: {} };
+  return { useMarcaAcceso: () => marca, MARCA_PRODUCTO: { ...marca, nombre: 'SaasGym', esProducto: true } };
+});
 
 const cambiarComo = (rol) => {
   mocks.usuario = { id: '1', email: 'cuenta@ejemplo.com', rol };

@@ -18,6 +18,7 @@ vi.mock('../../../utils/configuracionApp', () => ({
 vi.mock('../../../components/TransferenciasPendientes', () => ({ default: () => null }));
 
 vi.mock('../../../services/api', () => ({
+  imagenApi: (nombre) => nombre,
   membresiasApi: { tipos: mocks.tipos },
   operacionApi: { pagos: mocks.pagos },
   pagosApi: { renovar: mocks.renovar },
@@ -87,6 +88,53 @@ describe('pagos de recepción', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Guardar pago' }));
     expect(await screen.findByText(/Se aplicó el descuento por racha: cobrado C\$ 18 en vez de C\$ 20/)).toBeInTheDocument();
+  });
+
+  describe('el plan al elegir socio', () => {
+    const elegir = async () => {
+      mocks.listarSocios.mockResolvedValue([
+        { id: 'socio-1', nombres: 'Ana', apellidos: 'López', tipoMembresiaSiguienteId: 2 },
+        { id: 'socio-2', nombres: 'Luis', apellidos: 'Mora' },
+      ]);
+      render(<Pagos />);
+      await screen.findByRole('option', { name: 'Luis Mora' });
+      return screen.getAllByRole('combobox');
+    };
+
+    it('conserva el plan que ya se había elegido', async () => {
+      const [socio, plan] = await elegir();
+      fireEvent.change(plan, { target: { value: '1' } });
+      fireEvent.change(socio, { target: { value: 'socio-2' } });
+      expect(plan).toHaveValue('1');
+    });
+
+    it('el plan que pidió un socio no se le queda al siguiente', async () => {
+      const [socio, plan] = await elegir();
+      fireEvent.change(socio, { target: { value: 'socio-1' } });
+      expect(plan).toHaveValue('2');
+      fireEvent.change(socio, { target: { value: 'socio-2' } });
+      expect(plan).toHaveValue('');
+    });
+  });
+
+  it('si el pago entra pero la lista no se actualiza, no parece que falló el cobro', async () => {
+    render(<Pagos />);
+    const [socio] = await screen.findAllByRole('combobox');
+    await screen.findByRole('option', { name: 'Ana López' });
+    fireEvent.change(socio, { target: { value: 'socio-1' } });
+    mocks.pagos.mockRejectedValue(new TypeError('Failed to fetch'));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar pago' }));
+
+    expect(await screen.findByText(/Pago registrado y membresía renovada\..*No hace falta repetirlo/)).toBeInTheDocument();
+    expect(screen.queryByText('Failed to fetch')).not.toBeInTheDocument();
+  });
+
+  it('si «Actualizar» falla, lo dice', async () => {
+    render(<Pagos />);
+    await screen.findByRole('option', { name: 'Ana López' });
+    mocks.pagos.mockRejectedValue(new TypeError('Failed to fetch'));
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+    expect(await screen.findByText('No se pudieron actualizar los pagos.')).toBeInTheDocument();
   });
 
   it('cada pago del historial dice si está confirmado o pendiente', async () => {
