@@ -252,7 +252,7 @@ const Perfil = () => {
 
 const IndicadorPerfil = ({ titulo, valor }) => (
   <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-    <p className="text-xs font-black uppercase tracking-widest text-gray-500">{titulo}</p>
+    <p className="text-xs font-black uppercase tracking-tight text-gray-500 sm:tracking-widest">{titulo}</p>
     <p className="mt-1 text-2xl font-black text-white">{valor}</p>
   </div>
 );
@@ -301,7 +301,7 @@ const TarjetaRecepcionista = ({ recepcionista, esActual }) => {
 };
 
 const MiniDato = ({ icono: Icono, valor }) => (
-  <div className="flex min-w-0 items-center gap-2 rounded-xl bg-black/20 px-3 py-2 text-xs font-bold text-gray-400">
+  <div className="flex min-w-0 items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs font-bold text-gray-400">
     <Icono size={14} className="shrink-0 text-red-500" />
     <span className="min-w-0 truncate">{valor}</span>
   </div>

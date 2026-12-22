@@ -174,7 +174,7 @@ const Rachas = () => {
               const nivel = nivelDe(r.dias);
               const Icono = (TIPOS.find((t) => t.valor === r.tipo) || TIPOS[0]).icono;
               return (
-                <li key={r.id} className={`flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3 ${r.activa ? '' : 'opacity-50'}`}>
+                <li key={r.id} className={`flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3 ${r.activa ? '' : 'opacity-75'}`}>
                   <div className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl border border-white/10 bg-[#151515]">
                     <Flame size={16} className={nivel.clase} />
                     <span className="text-lg font-black leading-none">{r.dias}</span>
