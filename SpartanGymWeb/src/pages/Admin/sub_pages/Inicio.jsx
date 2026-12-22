@@ -1,18 +1,15 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 import {
   ArrowDownRight,
   ArrowUpRight,
-  Building2,
   Calendar,
   ChevronRight,
   ClipboardList,
-  CreditCard,
   DollarSign,
   Landmark,
   Package,
   ShoppingBag,
-  Sparkles,
   TrendingUp,
   UserCheck,
   Users,
@@ -20,7 +17,7 @@ import {
 
 import { formatearMoneda, obtenerNombreGimnasio, useConfiguracionApp } from '../../../utils/configuracionApp';
 import { existenciaDe, productosEnAlerta } from '../../../utils/alertaStock';
-import { inventarioApi, membresiasApi, operacionApi, personalApi, reportesApi, sucursalesApi } from '../../../services/api';
+import { inventarioApi, operacionApi, personalApi, reportesApi, sucursalesApi } from '../../../services/api';
 
 // La API devuelve hasta 8 vencimientos de los próximos 15 días.
 const MAXIMO_VENCIMIENTOS = 8;
@@ -69,8 +66,6 @@ const estadoInicialAdmin = {
   transferenciasPorValidar: 0,
   pedidosPorRetirar: 0,
   personalActivo: 0,
-  tiposMembresia: 0,
-  sucursales: 0,
   vencimientos: [],
   stockBajo: [],
   nombresSucursal: {},
@@ -78,6 +73,10 @@ const estadoInicialAdmin = {
 
 const Inicio = () => {
   const navegar = useNavigate();
+  // Con una sucursal elegida, el personal, los vencimientos y el inventario siguen siendo de todas:
+  // la API no los filtra. Se dice en cada bloque para no mezclar cifras.
+  const { unaSucursal = false } = useOutletContext() || {};
+  const alcance = unaSucursal ? 'Todas las sucursales' : '';
   const configuracion = useConfiguracionApp();
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
@@ -99,17 +98,15 @@ const Inicio = () => {
       personalApi.listar(),
       inventarioApi.listar(),
       operacionApi.inicioRecepcion(),
-      membresiasApi.tipos(),
       sucursalesApi.listar(),
       reportesApi.inicio(),
-    ]).then(([reporte, personal, inventario, recepcion, tipos, sucursales, inicioMes]) => {
+    ]).then(([reporte, personal, inventario, recepcion, sucursales, inicioMes]) => {
       if (!vigente) return;
       const reporteDatos = reporte.status === 'fulfilled' ? reporte.value : {};
       const mesDatos = inicioMes.status === 'fulfilled' ? inicioMes.value : {};
       const personalDatos = personal.status === 'fulfilled' ? personal.value : [];
       const inventarioDatos = inventario.status === 'fulfilled' ? inventario.value : [];
       const recepcionDatos = recepcion.status === 'fulfilled' ? recepcion.value : {};
-      const tiposDatos = tipos.status === 'fulfilled' ? tipos.value : [];
       const sucursalesDatos = sucursales.status === 'fulfilled' ? sucursales.value : [];
 
       setResumenAdmin({
@@ -132,8 +129,6 @@ const Inicio = () => {
         transferenciasPorValidar: Number(mesDatos.transferenciasPorValidar || 0),
         pedidosPorRetirar: Number(mesDatos.pedidosPorRetirar || 0),
         personalActivo: personalDatos.filter((persona) => persona.activo).length,
-        tiposMembresia: tiposDatos.length,
-        sucursales: sucursalesDatos.length,
         vencimientos: recepcionDatos.proximosVencimientos || [],
         stockBajo: productosEnAlerta(inventarioDatos),
         nombresSucursal: Object.fromEntries(sucursalesDatos.map((sucursal) => [sucursal.id, sucursal.nombre])),
@@ -145,8 +140,6 @@ const Inicio = () => {
         personal: personal.status !== 'fulfilled',
         inventario: inventario.status !== 'fulfilled',
         recepcion: recepcion.status !== 'fulfilled',
-        tipos: tipos.status !== 'fulfilled',
-        sucursales: sucursales.status !== 'fulfilled',
         inicioMes: inicioMes.status !== 'fulfilled',
       });
       setCargando(false);
@@ -157,88 +150,11 @@ const Inicio = () => {
   }, [intento]);
 
   const totalVencimientos = resumenAdmin.vencimientos.length;
-  const indicadoresDinamicos = [
-    {
-      titulo: 'Socios activos',
-      valor: resumenAdmin.sociosActivos,
-      falla: fallos.sociosActivos,
-      detalle: resumenAdmin.sociosRegistrados > 0
-        ? `De ${resumenAdmin.sociosRegistrados} registrados`
-        : 'Con membresía vigente',
-      icono: Users,
-      color: 'text-blue-500',
-    },
-    {
-      titulo: 'Ingresos mes',
-      valorMonto: resumenAdmin.ingresosMes,
-      falla: fallos.inicioMes,
-      // Sin ingresos no hay margen que calcular: "0%" se leería como un dato real.
-      detalle: resumenAdmin.ingresosMes > 0 ? `${resumenAdmin.margenMes}% margen del mes` : '— margen del mes',
-      icono: DollarSign,
-      color: 'text-green-500',
-    },
-    {
-      titulo: 'Por vencer',
-      valor: totalVencimientos >= MAXIMO_VENCIMIENTOS ? `${totalVencimientos}+` : totalVencimientos,
-      falla: fallos.recepcion,
-      detalle: 'Próximos 15 días',
-      icono: Calendar,
-      color: 'text-red-500',
-    },
-    { titulo: 'Personal', valor: resumenAdmin.personalActivo, falla: fallos.personal, detalle: 'Cuentas activas', icono: UserCheck, color: 'text-orange-500' },
-  ];
-
-  // Datos que no repiten las tarjetas de abajo.
-  const pulsoDinamico = [
-    { etiqueta: 'Stock bajo', valor: String(resumenAdmin.stockBajo.length), falla: fallos.inventario, icono: Package },
-    { etiqueta: 'Sucursales', valor: String(resumenAdmin.sucursales), falla: fallos.sucursales, icono: Building2 },
-    { etiqueta: 'Planes', valor: String(resumenAdmin.tiposMembresia), falla: fallos.tipos, icono: CreditCard },
-  ];
+  const totalStockBajo = resumenAdmin.stockBajo.length;
 
   return (
     <div className="inicio-admin workspace-page min-h-full w-full text-white">
-      <section className="panel-operativo relative overflow-hidden rounded-2xl border border-white/10 bg-[#090909] p-5 shadow-2xl sm:p-6 lg:p-7">
-        <div className="brillo-acento-operativo pointer-events-none absolute inset-y-0 right-0 hidden w-1/2 lg:block" />
-        <div className="workspace-grid workspace-grid--split-wide relative z-10 items-center">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-xs font-black uppercase tracking-[0.22em] text-red-400">
-              <Sparkles size={13} />
-              Centro de mando
-            </div>
-            <h2 className="mt-4 text-2xl font-black leading-tight text-white sm:text-3xl lg:text-4xl">
-              Operación de {nombreGimnasio}
-            </h2>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-gray-400">
-              Lo que necesita atención hoy: pagos y pedidos pendientes, membresías por vencer y productos por reponer.
-            </p>
-          </div>
-
-          {/* 2×2: Stock bajo, Sucursales, Planes y Rendimiento; en pantallas angostas, una columna. */}
-          <div className="inicio-pulso-grid">
-            {pulsoDinamico.map((pulso) => (
-              <PulsoOperativo key={pulso.etiqueta} {...pulso} cargando={cargando} onReintentar={reintentar} />
-            ))}
-            <TarjetaRendimiento
-              {...resumenAdmin.rendimiento}
-              falla={fallos.inicioMes}
-              cargando={cargando}
-              onReintentar={reintentar}
-            />
-          </div>
-        </div>
-      </section>
-
-      <div className="grid [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))] gap-3 sm:gap-4">
-        {indicadoresDinamicos.map((indicador) => (
-          <TarjetaIndicador
-            key={indicador.titulo}
-            {...indicador}
-            cargando={cargando}
-            onReintentar={reintentar}
-            valor={indicador.valorMonto != null ? formatearMonto(indicador.valorMonto) : indicador.valor}
-          />
-        ))}
-      </div>
+      <h2 className="text-xl font-black leading-tight text-white sm:text-2xl">Operación de {nombreGimnasio}</h2>
 
       <BloquePendientes
         falla={fallos.inicioMes}
@@ -265,6 +181,8 @@ const Inicio = () => {
       <div className="grid gap-4 lg:grid-cols-2">
         <ListaAtencion
           titulo="Membresías por vencer"
+          detalle={['Próximos 15 días', alcance].filter(Boolean).join(' · ')}
+          cantidad={totalVencimientos >= MAXIMO_VENCIMIENTOS ? `${totalVencimientos}+` : totalVencimientos}
           icono={Calendar}
           vacio="Ninguna membresía vence en los próximos 15 días."
           falla={fallos.recepcion}
@@ -281,6 +199,8 @@ const Inicio = () => {
         />
         <ListaAtencion
           titulo="Productos por reponer"
+          detalle={['Con stock bajo', alcance].filter(Boolean).join(' · ')}
+          cantidad={totalStockBajo}
           icono={Package}
           vacio="No hay productos con stock bajo."
           falla={fallos.inventario}
@@ -294,15 +214,48 @@ const Inicio = () => {
             secundario: resumenAdmin.nombresSucursal[producto.sucursalId] || producto.sucursal?.nombre || producto.categoria || '',
             valor: `${existenciaDe(producto)} ${!producto.unidad || producto.unidad === 'unidad' ? 'unid.' : producto.unidad}`,
           }))}
-          extra={resumenAdmin.stockBajo.length > MAXIMO_STOCK_BAJO
-            ? `y ${resumenAdmin.stockBajo.length - MAXIMO_STOCK_BAJO} más`
-            : ''}
+          extra={totalStockBajo > MAXIMO_STOCK_BAJO ? `y ${totalStockBajo - MAXIMO_STOCK_BAJO} más` : ''}
         />
       </div>
 
-      <footer className="mt-2 border-t border-white/5 pt-4 text-xs text-gray-600">
-        <p>© {new Date().getFullYear()} {nombreGimnasio}. Todos los derechos reservados.</p>
-      </footer>
+      <div className="inicio-cifras">
+        <TarjetaIndicador
+          titulo="Ingresos mes"
+          valor={formatearMonto(resumenAdmin.ingresosMes)}
+          // Sin ingresos no hay margen que calcular: "0%" se leería como un dato real.
+          detalle={resumenAdmin.ingresosMes > 0 ? `${resumenAdmin.margenMes}% margen del mes` : '— margen del mes'}
+          falla={fallos.inicioMes}
+          cargando={cargando}
+          onReintentar={reintentar}
+          icono={DollarSign}
+        />
+        <TarjetaRendimiento
+          {...resumenAdmin.rendimiento}
+          falla={fallos.inicioMes}
+          cargando={cargando}
+          onReintentar={reintentar}
+        />
+        <TarjetaIndicador
+          titulo="Socios activos"
+          valor={resumenAdmin.sociosActivos}
+          detalle={resumenAdmin.sociosRegistrados > 0
+            ? `De ${resumenAdmin.sociosRegistrados} registrados`
+            : 'Con membresía vigente'}
+          falla={fallos.sociosActivos}
+          cargando={cargando}
+          onReintentar={reintentar}
+          icono={Users}
+        />
+        <TarjetaIndicador
+          titulo="Personal"
+          valor={resumenAdmin.personalActivo}
+          detalle={['Cuentas activas', alcance].filter(Boolean).join(' · ')}
+          falla={fallos.personal}
+          cargando={cargando}
+          onReintentar={reintentar}
+          icono={UserCheck}
+        />
+      </div>
     </div>
   );
 };
@@ -311,31 +264,37 @@ const BotonReintentar = ({ onClick, className = '' }) => (
   <button
     type="button"
     onClick={onClick}
-    className={`rounded-md border border-white/15 bg-white/[0.05] px-2 py-0.5 text-xs font-black uppercase text-white transition-colors hover:border-red-600 hover:bg-red-600 ${className}`}
+    className={`min-h-11 rounded-md border border-white/15 bg-white/[0.05] px-3 text-xs font-black uppercase text-white transition-colors hover:border-red-600 hover:bg-red-600 ${className}`}
   >
     Reintentar
   </button>
 );
 
-const PulsoOperativo = ({ etiqueta, valor, falla, cargando, onReintentar, icono: Icono }) => (
-  <article className="pulso-operativo rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-center backdrop-blur-sm">
-    <Icono className="mx-auto text-red-500" size={18} />
+const Cifra = ({ titulo, icono: Icono, falla, cargando, onReintentar, children, ...resto }) => (
+  <article className="tarjeta-indicador inicio-cifra rounded-xl border border-white/5 bg-[#090909] p-4 shadow-xl" {...resto}>
+    <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500">
+      <Icono size={16} className="shrink-0" aria-hidden="true" />
+      {titulo}
+    </p>
     {cargando ? (
-      <p className="mt-2 text-lg font-black text-gray-600" aria-label="Cargando">…</p>
+      <p className="inicio-cifra__valor text-gray-600" role="status" aria-label="Cargando">…</p>
     ) : falla ? (
-      <div role="alert" className="mt-2">
-        <p className="text-xs font-bold leading-3 text-error">No se pudo cargar</p>
-        <BotonReintentar onClick={onReintentar} className="mt-1" />
+      <div role="alert">
+        <p className="mt-2 text-sm font-black leading-tight text-error">No se pudo cargar</p>
+        <BotonReintentar onClick={onReintentar} className="mt-2" />
       </div>
-    ) : (
-      <p className="mt-2 text-lg font-black text-white">{valor}</p>
-    )}
-    <p className="mt-0.5 truncate text-xs font-black uppercase tracking-widest text-gray-500">{etiqueta}</p>
+    ) : children}
   </article>
 );
 
+const TarjetaIndicador = ({ titulo, valor, detalle, ...cifra }) => (
+  <Cifra titulo={titulo} {...cifra}>
+    <p className="inicio-cifra__valor">{valor}</p>
+    <p className="mt-1 text-xs font-bold text-gray-500">{detalle}</p>
+  </Cifra>
+);
+
 // Ingresos de lo que va del mes contra el mismo tramo del mes anterior, y renovación de 30 días.
-// Mismo tamaño y formato que Stock bajo, Sucursales y Planes: el dato arriba, el detalle en chico.
 const TarjetaRendimiento = ({
   variacion,
   inicioTramoAnterior,
@@ -343,48 +302,34 @@ const TarjetaRendimiento = ({
   tasaRenovacion,
   sociosConVencimiento,
   sociosRenovados,
-  falla,
-  cargando,
-  onReintentar,
+  ...cifra
 }) => {
   const sube = variacion != null && variacion > 0;
   const baja = variacion != null && variacion < 0;
   const Flecha = baja ? ArrowDownRight : ArrowUpRight;
   const tramo = textoTramo(inicioTramoAnterior, finTramoAnterior);
   return (
-    <section
-      aria-label="Rendimiento"
-      className="pulso-operativo flex flex-col items-center rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-center backdrop-blur-sm"
-    >
-      <TrendingUp className="text-red-500" size={18} aria-hidden="true" />
-      {cargando ? (
-        <p className="mt-2 text-lg font-black text-gray-600" aria-label="Cargando">…</p>
-      ) : falla ? (
-        <div role="alert" className="mt-2">
-          <p className="text-xs font-bold leading-3 text-error">No se pudo cargar</p>
-          <BotonReintentar onClick={onReintentar} className="mt-1" />
-        </div>
-      ) : variacion == null ? (
-        <p className="mt-2 text-xs font-black leading-tight text-gray-400">Sin datos del mes anterior</p>
+    <Cifra titulo="Rendimiento" icono={TrendingUp} role="region" aria-label="Rendimiento" {...cifra}>
+      {variacion == null ? (
+        <p className="mt-2 text-sm font-black leading-tight text-gray-400">Sin datos del mes anterior</p>
       ) : (
-        <p
-          className={`mt-2 inline-flex items-center gap-0.5 text-lg font-black ${sube ? 'text-ok' : baja ? 'text-aviso' : 'text-white'}`}
-          aria-label={`Ingresos ${sube ? 'suben' : baja ? 'bajan' : 'sin cambio'} ${Math.abs(variacion)} %`}
-          title={tramo ? `Ingresos ${tramo}` : undefined}
-        >
-          {(sube || baja) && <Flecha size={16} aria-hidden="true" />}
-          {sube ? '+' : baja ? '−' : ''}{Math.abs(variacion)}%
-        </p>
+        <>
+          <p className={`inicio-cifra__valor ${sube ? 'text-ok' : baja ? 'text-aviso' : 'text-white'}`}>
+            <span className="sr-only">{`Ingresos ${sube ? 'suben' : baja ? 'bajan' : 'sin cambio'} ${Math.abs(variacion)} %`}</span>
+            <span aria-hidden="true" className="inline-flex items-center gap-0.5">
+              {(sube || baja) && <Flecha size={20} />}
+              {sube ? '+' : baja ? '−' : ''}{Math.abs(variacion)}%
+            </span>
+          </p>
+          <p className="mt-1 text-xs font-bold text-gray-500">{tramo ? `Ingresos ${tramo}` : 'Ingresos'}</p>
+        </>
       )}
-      <p className="mt-0.5 truncate text-xs font-black uppercase tracking-widest text-gray-500">Rendimiento</p>
-      {!cargando && !falla && (
-        <p className="mt-1 text-xs font-bold leading-3 text-gray-500">
-          {tasaRenovacion == null
-            ? 'Renovación 30 días: nadie venció'
-            : `Renovación 30 días: ${tasaRenovacion}% (${sociosRenovados} de ${sociosConVencimiento})`}
-        </p>
-      )}
-    </section>
+      <p className="mt-1 text-xs font-bold text-gray-500">
+        {tasaRenovacion == null
+          ? 'Renovación 30 días: nadie venció'
+          : `Renovación 30 días: ${tasaRenovacion}% (${sociosRenovados} de ${sociosConVencimiento})`}
+      </p>
+    </Cifra>
   );
 };
 
@@ -409,17 +354,17 @@ const BloquePendientes = ({ pendientes, falla, cargando, onReintentar }) => (
             <button
               type="button"
               onClick={onAbrir}
-              className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left transition-colors hover:border-red-600"
+              className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left transition-colors hover:border-red-600"
             >
               <span className="flex min-w-0 items-center gap-2">
                 <Icono size={16} className="shrink-0 text-red-500" aria-hidden="true" />
-                <span className="truncate text-sm font-bold text-white">{etiqueta}</span>
+                <span className="text-sm font-bold text-white">{etiqueta}</span>
               </span>
               <span className="flex shrink-0 items-center gap-1">
                 {cantidad > 0 ? (
-                  <span className="text-lg font-black text-orange-400">{cantidad}</span>
+                  <span className="text-2xl font-black text-aviso">{cantidad}</span>
                 ) : (
-                  <span className="text-xs font-bold text-green-400">Todo al día</span>
+                  <span className="text-xs font-bold text-ok">Todo al día</span>
                 )}
                 <ChevronRight size={14} className="text-gray-500" aria-hidden="true" />
               </span>
@@ -431,41 +376,23 @@ const BloquePendientes = ({ pendientes, falla, cargando, onReintentar }) => (
   </section>
 );
 
-const TarjetaIndicador = ({ titulo, valor, detalle, falla, cargando, onReintentar, icono: Icono, color }) => (
-  <article className="tarjeta-indicador flex items-center justify-between rounded-xl border border-white/5 bg-[#090909] p-3 shadow-xl sm:p-4">
-    <div className="min-w-0 overflow-hidden">
-      <p className="mb-1 truncate text-xs font-bold uppercase tracking-wider text-gray-500 sm:text-xs">{titulo}</p>
-      {cargando ? (
-        <h2 className="text-xl font-black leading-none text-gray-600 sm:text-2xl" aria-label="Cargando">…</h2>
-      ) : falla ? (
-        <div role="alert">
-          <h2 className="text-sm font-black leading-tight text-error">No se pudo cargar</h2>
-          <BotonReintentar onClick={onReintentar} className="mt-2" />
-        </div>
-      ) : (
-        <>
-          <h2 className="text-xl font-black leading-none sm:text-2xl">{valor}</h2>
-          <p className="mt-2 text-xs font-bold text-gray-500">{detalle}</p>
-        </>
-      )}
-    </div>
-    <div className={`ml-2 shrink-0 rounded-lg bg-white/5 p-2 ${color}`}>
-      <Icono size={18} className="sm:h-5 sm:w-5" />
-    </div>
-  </article>
-);
-
-const ListaAtencion = ({ titulo, icono: Icono, elementos, vacio, accion, onAccion, extra, falla, cargando, onReintentar }) => (
+const ListaAtencion = ({ titulo, detalle, cantidad, icono: Icono, elementos, vacio, accion, onAccion, extra, falla, cargando, onReintentar }) => (
   <section className="rounded-2xl border border-white/10 bg-[#090909] p-4 shadow-xl sm:p-5" aria-label={titulo}>
     <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-white">
-        <Icono size={16} className="text-red-500" aria-hidden="true" />
-        {titulo}
-      </h2>
+      <div className="min-w-0">
+        <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-white">
+          <Icono size={16} className="shrink-0 text-red-500" aria-hidden="true" />
+          <span>
+            {titulo}
+            {!cargando && !falla && Boolean(cantidad) && <span className="text-aviso"> {cantidad}</span>}
+          </span>
+        </h2>
+        <p className="mt-1 text-xs text-gray-500">{detalle}</p>
+      </div>
       <button
         type="button"
         onClick={onAccion}
-        className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-black uppercase text-white transition-colors hover:border-red-600 hover:bg-red-600"
+        className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-black uppercase text-white transition-colors hover:border-red-600 hover:bg-red-600"
       >
         {accion} <ChevronRight size={12} />
       </button>
@@ -487,7 +414,7 @@ const ListaAtencion = ({ titulo, icono: Icono, elementos, vacio, accion, onAccio
               <span className="block truncate text-sm font-bold text-white">{elemento.principal}</span>
               {elemento.secundario && <span className="block truncate text-xs text-gray-500">{elemento.secundario}</span>}
             </span>
-            <span className="shrink-0 text-xs font-black text-orange-400">{elemento.valor}</span>
+            <span className="shrink-0 text-xs font-black text-aviso">{elemento.valor}</span>
           </li>
         ))}
       </ul>
