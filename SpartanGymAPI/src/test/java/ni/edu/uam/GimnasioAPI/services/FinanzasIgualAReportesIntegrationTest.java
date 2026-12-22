@@ -6,6 +6,9 @@ import ni.edu.uam.GimnasioAPI.dto.MovimientoFinancieroRequest;
 import ni.edu.uam.GimnasioAPI.dto.MovimientoFinancieroResponse;
 import ni.edu.uam.GimnasioAPI.integracion.IntegracionPostgresBase;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +22,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.TimeZone;
 import java.util.UUID;
@@ -37,6 +41,7 @@ class FinanzasIgualAReportesIntegrationTest extends IntegracionPostgresBase {
     @Autowired private FinanzaController finanzas;
     @Autowired private ReporteService reportes;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private EntityManagerFactory fabrica;
 
     private TimeZone zonaOriginal;
     private UUID gimnasioB;
@@ -46,6 +51,7 @@ class FinanzasIgualAReportesIntegrationTest extends IntegracionPostgresBase {
     private UUID socioCentro;
     private UUID socioNorte;
     private UUID socioB;
+    private final List<UUID> extras = new ArrayList<>();
 
     @BeforeEach
     void preparar() {
@@ -77,6 +83,11 @@ class FinanzasIgualAReportesIntegrationTest extends IntegracionPostgresBase {
     void limpiar() {
         TimeZone.setDefault(zonaOriginal);
         FechaNegocio.restablecer();
+        for (UUID extra : extras) {
+            jdbc.update("DELETE FROM pagos WHERE socio_id = ?", extra);
+            jdbc.update("DELETE FROM socios WHERE usuario_id = ?", extra);
+            jdbc.update("DELETE FROM usuarios WHERE id = ?", extra);
+        }
         jdbc.update("DELETE FROM pagos WHERE socio_id IN (?, ?, ?)", socioCentro, socioNorte, socioB);
         jdbc.update("DELETE FROM movimientos_financieros WHERE sucursal_id IN (?, ?) OR concepto = 'Finanzas IT'", centro, norte);
         jdbc.update("DELETE FROM socios WHERE usuario_id IN (?, ?, ?)", socioCentro, socioNorte, socioB);
@@ -130,6 +141,29 @@ class FinanzasIgualAReportesIntegrationTest extends IntegracionPostgresBase {
         Long antes = jdbc.queryForObject("SELECT count(*) FROM movimientos_financieros", Long.class);
         listar(null);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM movimientos_financieros", Long.class)).isEqualTo(antes);
+    }
+
+    @Test
+    void masSociosConPagosNoSonMasConsultas() {
+        Statistics estadisticas = fabrica.unwrap(SessionFactory.class).getStatistics();
+        estadisticas.setStatisticsEnabled(true);
+        try {
+            for (UUID sucursal : new UUID[]{null, centro}) {
+                long antes = consultas(estadisticas, sucursal);
+                UUID nuevo = socio(gimnasioPruebasId, centro, "Nuevo", "Socio");
+                extras.add(nuevo);
+                pago(gimnasioPruebasId, nuevo, "10.00", "Confirmado", "2032-12-17 15:00:00");
+                assertThat(consultas(estadisticas, sucursal)).isEqualTo(antes);
+            }
+        } finally {
+            estadisticas.setStatisticsEnabled(false);
+        }
+    }
+
+    private long consultas(Statistics estadisticas, UUID sucursal) {
+        estadisticas.clear();
+        listar(sucursal);
+        return estadisticas.getPrepareStatementCount();
     }
 
     @Test

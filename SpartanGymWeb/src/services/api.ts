@@ -50,7 +50,10 @@ export const authStorage = {
   getGymSlug: (): string => localStorage.getItem('saasgym_gym_slug') || DEFAULT_GYM_SLUG,
   setGymSlug: (slug: string): void => {
     const normalized = String(slug ?? '').trim().toLowerCase();
-    if (normalized) localStorage.setItem('saasgym_gym_slug', normalized);
+    if (!normalized) return;
+    // La sucursal elegida es de un gimnasio: en otro dejaría Finanzas y Reportes en cero.
+    if (normalized !== localStorage.getItem('saasgym_gym_slug')) localStorage.removeItem('global_sucursal_id');
+    localStorage.setItem('saasgym_gym_slug', normalized);
   },
   getToken: (): string | null => localStorage.getItem('saasgym_token'),
   haySesion: (): boolean => Boolean(localStorage.getItem('saasgym_user')),
