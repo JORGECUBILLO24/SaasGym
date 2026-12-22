@@ -41,7 +41,7 @@ const escaparHtml = (valor) =>
 export const textoDescuentoRacha = (factura, formatearMonto) => {
   if (factura?.descuento == null || Number(factura.descuento) <= 0) return null;
   const porcentaje = factura.descuentoPorcentaje != null ? `${factura.descuentoPorcentaje} %, ` : '';
-  return `${porcentaje}-${formatearMonto(factura.descuento)} sobre ${formatearMonto(factura.precioLista)}`;
+  return `${porcentaje}- ${formatearMonto(factura.descuento)} sobre ${formatearMonto(factura.precioLista)}`;
 };
 
 export const crearHtmlFacturaMembresia = (factura, configuracion, formatearMonto) => {

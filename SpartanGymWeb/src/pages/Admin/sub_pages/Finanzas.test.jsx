@@ -123,3 +123,13 @@ describe('balance por categoría', () => {
     expect(dd).toHaveClass('text-gray-200');
   });
 });
+
+it('un balance negativo se lee «- US$ 165.00» en el resumen y en su categoría', async () => {
+  mocks.listar.mockResolvedValue([movimiento('1', 'gasto', 165, 'Servicios')]);
+  render(<Finanzas />);
+  await screen.findByText('Concepto 1');
+
+  const resumen = screen.getByRole('region', { name: 'Resumen financiero' });
+  expect(within(resumen).getByText('Balance neto').parentElement.querySelector('strong').textContent).toBe('- US$ 165.00');
+  expect(leerCategorias().Servicios.querySelector('dd').textContent).toBe('- US$ 165.00');
+});
