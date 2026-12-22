@@ -25,17 +25,21 @@ const CambiarContrasena = () => {
   const [nueva, setNueva] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
   const [error, setError] = useState('');
+  const [campoMalo, setCampoMalo] = useState('');
   const [loading, setLoading] = useState(false);
 
   const guardar = async (evento) => {
     evento.preventDefault();
     setError('');
+    setCampoMalo('');
     if (nueva !== confirmacion) {
       setError('Las contraseñas nuevas no coinciden.');
+      setCampoMalo('confirmacion');
       return;
     }
     if (nueva === actual) {
       setError('La nueva contraseña debe ser distinta de la que usaste para entrar.');
+      setCampoMalo('nueva');
       return;
     }
 
@@ -90,14 +94,16 @@ const CambiarContrasena = () => {
             id="cambio-nueva"
             label="Nueva contraseña"
             value={nueva}
-            onChange={setNueva}
+            onChange={(valor) => { setNueva(valor); setCampoMalo(''); }}
+            conError={campoMalo === 'nueva'}
             placeholder="Mínimo 8 caracteres"
           />
           <CampoPassword
             id="cambio-confirmacion"
             label="Confirmar contraseña"
             value={confirmacion}
-            onChange={setConfirmacion}
+            onChange={(valor) => { setConfirmacion(valor); setCampoMalo(''); }}
+            conError={campoMalo === 'confirmacion'}
             placeholder="Repite la nueva contraseña"
           />
 

@@ -478,7 +478,7 @@ const VentaProductosCompartida = ({
                   {requiereTipoCambio && (
                     <CampoTexto etiqueta={`Cambio · ${monedaVenta} por ${monedaPagoActual}`} name="tipoCambio" type="number" step="0.0001" min="0" value={formulario.tipoCambio} onChange={actualizarCampo} placeholder="36.50" required />
                   )}
-                  <CampoTexto etiqueta={`Recibido · ${monedaPagoActual}`} name="montoRecibido" type="number" step="0.01" min="0" value={formulario.montoRecibido} onChange={actualizarCampo} placeholder="0.00" required />
+                  <CampoTexto etiqueta={`Recibido · ${monedaPagoActual}`} name="montoRecibido" type="number" step="0.01" min="0" value={formulario.montoRecibido} onChange={actualizarCampo} aria-invalid={montoRecibidoNumerico > 0 && cambioEstimado < 0} placeholder="0.00" required />
                 </div>
               </fieldset>
             )}

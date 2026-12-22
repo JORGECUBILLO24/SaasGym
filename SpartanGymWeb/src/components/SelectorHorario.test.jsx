@@ -174,3 +174,17 @@ describe('utilidades de horario', () => {
     expect(diasDesdeApi('SA,LU')).toEqual(['LU', 'SA']);
   });
 });
+
+describe('error en los selectores', () => {
+  it('sin ningún día, el grupo de días queda marcado con error', () => {
+    const { rerender } = render(<SelectorDias value={['LU']} onChange={() => {}} error="" />);
+    expect(screen.getByRole('group', { name: 'Días que abre' })).not.toHaveAttribute('aria-invalid', 'true');
+    rerender(<SelectorDias value={[]} onChange={() => {}} error="Elige al menos un día." />);
+    expect(screen.getByRole('group', { name: 'Días que abre' })).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('la hora marca el error en el control que se ve como campo', () => {
+    render(<CampoHora id="h" etiqueta="Cierre" value="05:00" onChange={() => {}} conError />);
+    expect(screen.getByLabelText('Cierre')).toHaveAttribute('aria-invalid', 'true');
+  });
+});

@@ -69,7 +69,10 @@ const Horario = () => {
     return () => { vigente = false; };
   }, [cargar]);
 
+  // La hora se marca al intentar guardar, no mientras se elige.
+  const [intento, setIntento] = useState(false);
   const pedirMeses = () => {
+    setIntento(true);
     setMensaje(null);
     if (!form.dias.length) return setMensaje({ tipo: 'error', texto: 'Elige al menos un día de la semana.' });
     if (form.cierre <= form.apertura) return setMensaje({ tipo: 'error', texto: 'La hora de cierre tiene que ser después de la de apertura.' });
@@ -125,7 +128,7 @@ const Horario = () => {
             error={form.dias.length ? '' : 'Elige al menos un día.'} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <CampoHora id="horario-apertura" etiqueta="Hora de apertura" value={form.apertura} onChange={(h) => setForm({ ...form, apertura: h })} />
-            <CampoHora id="horario-cierre" etiqueta="Hora de cierre" value={form.cierre} onChange={(h) => setForm({ ...form, cierre: h })} />
+            <CampoHora id="horario-cierre" etiqueta="Hora de cierre" value={form.cierre} onChange={(h) => setForm({ ...form, cierre: h })} conError={intento && form.cierre <= form.apertura} />
           </div>
           <div className="flex justify-end">
             <button type="button" onClick={pedirMeses}
@@ -324,7 +327,7 @@ const DialogoDia = ({ dia, general, onCancelar, onGuardar }) => {
             {horarioEspecial && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <CampoHora id="dia-apertura" etiqueta="Abre" value={apertura} onChange={setApertura} />
-                <CampoHora id="dia-cierre" etiqueta="Cierra" value={cierre} onChange={setCierre} />
+                <CampoHora id="dia-cierre" etiqueta="Cierra" value={cierre} onChange={setCierre} conError={Boolean(error) && cierre <= apertura} />
               </div>
             )}
           </div>

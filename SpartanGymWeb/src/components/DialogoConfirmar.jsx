@@ -14,6 +14,7 @@ const DialogoConfirmar = ({ titulo, mensaje, textoConfirmar, textoCancelar = 'Ca
   const [texto, setTexto] = useState(campo?.valorInicial || '');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
+  const [campoMalo, setCampoMalo] = useState(false);
   const enviandoRef = useRef(false);
   const campoRef = useRef(null);
   const cancelar = () => { if (!enviandoRef.current) onCancelar(); };
@@ -25,6 +26,7 @@ const DialogoConfirmar = ({ titulo, mensaje, textoConfirmar, textoCancelar = 'Ca
     const limpio = texto.trim();
     if (campo && limpio.length < (campo.minLength || 1)) {
       setError(`Escribe al menos ${campo.minLength || 1} letras.`);
+      setCampoMalo(true);
       campoRef.current?.focus();
       return;
     }
@@ -68,8 +70,8 @@ const DialogoConfirmar = ({ titulo, mensaje, textoConfirmar, textoCancelar = 'Ca
               required
               maxLength={campo.maxLength}
               value={texto}
-              onChange={(evento) => { setTexto(evento.target.value); setError(''); }}
-              aria-invalid={Boolean(error)}
+              onChange={(evento) => { setTexto(evento.target.value); setError(''); setCampoMalo(false); }}
+              aria-invalid={campoMalo}
               aria-describedby={campo.ayuda ? `${id}-ayuda` : undefined}
               className="campo-sistema mt-1.5 w-full rounded-xl border border-white/10 bg-[#050505] px-3 py-2.5 text-sm font-normal text-white outline-none focus:border-red-600"
             />

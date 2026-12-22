@@ -200,7 +200,7 @@ export const CampoFecha = ({ id, etiqueta, value, onChange, min, max, placeholde
   return (
     <div>
       {etiqueta && <label htmlFor={id} className="mb-2 block text-xs font-bold uppercase text-gray-500">{etiqueta}</label>}
-      <button id={id} type="button" className={claseCampo} onClick={() => setAbierto(true)} aria-haspopup="dialog">
+      <button id={id} type="button" className={claseCampo} onClick={() => setAbierto(true)} aria-haspopup="dialog" aria-expanded={abierto}>
         <CalendarDays size={17} className="shrink-0 text-gray-500" aria-hidden="true" />
         <span className={value ? '' : 'sfh-campo-vacio'}>{value ? fechaLarga(value) : placeholder}</span>
       </button>
@@ -217,13 +217,13 @@ export const CampoFecha = ({ id, etiqueta, value, onChange, min, max, placeholde
  * Campo de hora: muestra «06:00 AM» y abre el reloj. El valor va en 24 h («06:00»); con
  * formato12 lee y entrega «06:00 AM» (las sucursales lo guardan así).
  */
-export const CampoHora = ({ id, etiqueta, value, onChange, formato12 = false, placeholder = 'Elegir hora' }) => {
+export const CampoHora = ({ id, etiqueta, value, onChange, formato12 = false, placeholder = 'Elegir hora', conError = false }) => {
   const [abierto, setAbierto] = useState(false);
   const valor24 = value ? a24(value) : '';
   return (
     <div>
       {etiqueta && <label htmlFor={id} className="mb-2 block text-xs font-bold uppercase text-gray-500">{etiqueta}</label>}
-      <button id={id} type="button" className={claseCampo} onClick={() => setAbierto(true)} aria-haspopup="dialog">
+      <button id={id} type="button" className={claseCampo} onClick={() => setAbierto(true)} aria-haspopup="dialog" aria-expanded={abierto} aria-invalid={conError}>
         <Clock size={17} className="shrink-0 text-gray-500" aria-hidden="true" />
         <span className={valor24 ? '' : 'sfh-campo-vacio'}>{valor24 ? a12(valor24) : placeholder}</span>
       </button>

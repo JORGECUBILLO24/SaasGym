@@ -73,11 +73,14 @@ const Login = () => {
   const logoMarca = logos.acceso || logos.principal;
   const mostrarLogoMarca = Boolean(logoMarca);
 
+  const [rolMalo, setRolMalo] = useState(false);
+
   const completarSesion = (session) => {
     const apiRole = session.rol?.toUpperCase();
     const selectedRole = role?.toUpperCase();
     if (selectedRole && apiRole !== selectedRole) {
       setError('El rol seleccionado no coincide con el usuario autenticado.');
+      setRolMalo(true);
       authStorage.clear();
       return;
     }
@@ -106,6 +109,7 @@ const Login = () => {
   const handleLogin = async (e) => {
     e?.preventDefault();
     setError('');
+    setRolMalo(false);
     setLoading(true);
 
     try {
@@ -146,6 +150,7 @@ const Login = () => {
 
   const handleGoogle = async (credential) => {
     setError('');
+    setRolMalo(false);
     setLoading(true);
     try {
       const session = await authApi.loginGoogle(credential, gimnasioSlug);
@@ -321,7 +326,8 @@ const Login = () => {
                 <select
                   id="login-role"
                   value={role}
-                  onChange={(e) => setRole(e.target.value)}
+                  onChange={(e) => { setRole(e.target.value); setRolMalo(false); }}
+                  aria-invalid={rolMalo}
                   className="w-full appearance-none rounded-2xl border border-white/10 bg-[#121111] px-4 py-2.5 text-sm text-white outline-none transition-all focus:border-white/30 focus:bg-[#181616] focus:ring-1 focus:ring-white/20"
                 >
                   <option value="">Detectar automáticamente</option>
