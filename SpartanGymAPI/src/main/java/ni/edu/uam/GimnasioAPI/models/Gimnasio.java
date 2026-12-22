@@ -49,4 +49,7 @@ public class Gimnasio {
     @JsonIgnore
     @Column(name = "es_plataforma", nullable = false, updatable = false)
     private Boolean esPlataforma = false;
+
+    @Column(nullable = false, length = 3)
+    private String moneda = "NIO";
 }

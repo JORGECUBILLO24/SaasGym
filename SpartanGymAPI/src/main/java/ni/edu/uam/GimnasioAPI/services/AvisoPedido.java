@@ -20,6 +20,7 @@ public class AvisoPedido {
 
     private final PersonalRepository personalRepository;
     private final NotificacionService notificacionService;
+    private final ConfiguracionAppService configuracionAppService;
 
     public void enviarAlConfirmar(VentaProducto venta) {
         List<Usuario> destinatarios = personalRepository
@@ -37,7 +38,8 @@ public class AvisoPedido {
                 .sum();
         String cantidad = cantidadProductos == 1 ? "producto" : "productos";
         String mensaje = "Nuevo pedido " + venta.getCodigoPedido() + ": " + cantidadProductos + " "
-                + cantidad + ", total C$" + venta.getTotal().setScale(2, RoundingMode.HALF_UP).toPlainString();
+                + cantidad + ", total " + ni.edu.uam.GimnasioAPI.util.FormatoMoneda.formato(
+                        venta.getTotal(), configuracionAppService.monedaActual());
 
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override

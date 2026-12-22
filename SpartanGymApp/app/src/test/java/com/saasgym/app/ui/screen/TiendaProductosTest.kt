@@ -35,7 +35,7 @@ class TiendaProductosTest {
     @Test
     fun simboloDeMoneda_yPrecio() {
         assertEquals("C$", simboloDeMoneda("NIO"))
-        assertEquals("$", simboloDeMoneda("USD"))
-        assertEquals("C$120.00", precioTexto(120.0, "NIO"))
+        assertEquals("US$", simboloDeMoneda("USD"))
+        assertEquals("C$ 120.00", precioTexto(120.0, "NIO"))
     }
 }
