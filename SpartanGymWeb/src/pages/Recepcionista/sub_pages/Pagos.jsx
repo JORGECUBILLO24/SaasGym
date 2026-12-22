@@ -3,6 +3,7 @@ import {
   AlertCircle,
   Calendar,
   CheckCircle2,
+  Clock,
   CreditCard,
   DollarSign,
   PlusCircle,
@@ -14,6 +15,7 @@ import {
 import { membresiasApi, operacionApi, pagosApi, sociosApi } from '../../../services/api';
 import TransferenciasPendientes from '../../../components/TransferenciasPendientes';
 import { formatearMoneda, useConfiguracionApp } from '../../../utils/configuracionApp';
+import { resumirPagos } from '../../../utils/pagos';
 
 const pagoVacio = {
   idSocio: '',
@@ -103,10 +105,7 @@ const Pagos = () => {
     String(pago.socio || '').toLowerCase().includes(terminoBusqueda.toLowerCase().trim())
   );
 
-  const totalRecaudado = useMemo(
-    () => historialPagos.reduce((suma, pago) => suma + Number(pago.monto || 0), 0),
-    [historialPagos]
-  );
+  const resumenPagos = useMemo(() => resumirPagos(historialPagos), [historialPagos]);
   const socioSeleccionado = socios.find((socio) => String(socio.id) === datosPago.idSocio);
   const planSeleccionado = tiposMembresia.find((tipo) => String(tipo.id) === String(datosPago.idTipoMembresia));
   const descuentoVisible = datosPago.idSocio ? descuento : null;
@@ -133,7 +132,20 @@ const Pagos = () => {
       <TransferenciasPendientes onAprobada={cargarDatos} />
 
       <div className="workspace-grid--cards">
-        <Resumen icon={DollarSign} title="Total recaudado" value={formatearMonto(totalRecaudado)} detail={`${historialPagos.length} pagos`} />
+        <Resumen
+          icon={DollarSign}
+          title="Total recaudado"
+          value={formatearMonto(resumenPagos.recaudado)}
+          detail={`${resumenPagos.confirmados} ${resumenPagos.confirmados === 1 ? 'pago confirmado' : 'pagos confirmados'}`}
+        />
+        {resumenPagos.pendientes > 0 && (
+          <Resumen
+            icon={Clock}
+            title="Pendiente de confirmar"
+            value={formatearMonto(resumenPagos.porConfirmar)}
+            detail={`${resumenPagos.pendientes} ${resumenPagos.pendientes === 1 ? 'pago' : 'pagos'}`}
+          />
+        )}
         <Resumen icon={CreditCard} title="Planes activos" value={tiposMembresia.length} detail="Catálogo BD" />
         <Resumen icon={User} title="Socios" value={socios.length} detail="Registrados" />
       </div>

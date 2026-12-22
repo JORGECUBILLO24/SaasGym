@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { CampoFecha as SelectorFecha } from '../../../components/SelectorFechaHora';
 import { prepararImagen } from '../../../utils/imagen';
-import { textoVisible } from '../../../utils/textos';
+import { ETIQUETAS_ROL, textoVisible } from '../../../utils/textos';
 import { catalogoApi, personalApi, rutinasApi, sociosApi } from '../../../services/api';
 import SelectorEjercicio from '../../../components/SelectorEjercicio';
 import BuscadorSocio from '../../../components/BuscadorSocio';
@@ -341,11 +341,11 @@ const Rutinas = () => {
         const respuesta = await rutinasApi.crearGlobal(payload);
         setMensaje({
           tipo: 'exito',
-          texto: `Rutina global asignada a ${respuesta.rutinasCreadas || 0} socios activos. Se envió aviso por correo.`,
+          texto: `Rutina global asignada a ${respuesta.rutinasCreadas || 0} socios activos.`,
         });
       } else {
         await rutinasApi.crear(payload);
-        setMensaje({ tipo: 'exito', texto: 'Rutina personal asignada. Se envió aviso por correo al socio.' });
+        setMensaje({ tipo: 'exito', texto: 'Rutina personal asignada.' });
       }
 
       await cargarDatos();
@@ -462,7 +462,7 @@ const Rutinas = () => {
               >
                 <option value="">Selecciona entrenador</option>
                 {entrenadores.map((persona) => (
-                  <option key={persona.id} value={persona.id}>{persona.nombres} {persona.apellidos} - {persona.rol}</option>
+                  <option key={persona.id} value={persona.id}>{persona.nombres} {persona.apellidos} - {ETIQUETAS_ROL[persona.rol]}</option>
                 ))}
               </CampoSelect>
 

@@ -24,8 +24,8 @@ export const MONEDAS_DISPONIBLES = [
 
 export const CONFIGURACION_DEFECTO = {
   gymName: 'SaasGym',
-  email: 'admin@saasgym.com',
-  phone: '+505 0000 0000',
+  email: '',
+  phone: '',
   currency: 'USD',
   taxRate: '15',
   theme: 'system',
@@ -39,11 +39,6 @@ export const CONFIGURACION_DEFECTO = {
   logoAcceso: '',
   logoAccesoNombre: '',
   fondoLogin: '',
-  emailAlerts: true,
-  smsAlerts: false,
-  dailyReports: true,
-  twoFactor: false,
-  sessionTimeout: '30',
 };
 
 const hexAEntero = (hex) => Number.parseInt(hex, 16);
