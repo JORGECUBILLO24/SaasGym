@@ -39,11 +39,6 @@ export const CONFIGURACION_DEFECTO = {
   logoAcceso: '',
   logoAccesoNombre: '',
   fondoLogin: '',
-  emailAlerts: true,
-  smsAlerts: false,
-  dailyReports: true,
-  twoFactor: false,
-  sessionTimeout: '30',
 };
 
 const hexAEntero = (hex) => Number.parseInt(hex, 16);

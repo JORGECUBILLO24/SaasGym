@@ -10,8 +10,6 @@ const archivos = (carpeta) => fs.readdirSync(carpeta, { withFileTypes: true }).f
 });
 const corta = (ruta) => path.relative(RAIZ, ruta).replaceAll('\\', '/');
 const TODOS = archivos(RAIZ);
-// La portada tiene su propia rama.
-const EN_OTRA_RAMA = ['pages/Home.jsx', 'pages/Home.css'];
 
 const estaEnCapa = (nodo) => {
   for (let padre = nodo.parent; padre; padre = padre.parent) {
@@ -54,13 +52,13 @@ describe('hojas de estilo', () => {
 
   it('ningún texto baja de 12 px', () => {
     const chicos = [];
-    TODOS.filter((ruta) => ruta.endsWith('.css') && !EN_OTRA_RAMA.includes(corta(ruta))).forEach((ruta) => {
+    TODOS.filter((ruta) => ruta.endsWith('.css')).forEach((ruta) => {
       postcss.parse(fs.readFileSync(ruta, 'utf8')).walkDecls('font-size', (declaracion) => {
         const px = enPixeles(declaracion.value);
         if (px !== null && px < 12) chicos.push(`${corta(ruta)}:${declaracion.source.start.line} ${declaracion.value}`);
       });
     });
-    TODOS.filter((ruta) => /\.(jsx|tsx)$/.test(ruta) && !/\.test\./.test(ruta) && !EN_OTRA_RAMA.includes(corta(ruta))).forEach((ruta) => {
+    TODOS.filter((ruta) => /\.(jsx|tsx)$/.test(ruta) && !/\.test\./.test(ruta)).forEach((ruta) => {
       fs.readFileSync(ruta, 'utf8').split('\n').forEach((linea, indice) => {
         for (const [clase, valor] of linea.matchAll(/text-\[([\d.]+(?:px|rem))\]/g)) {
           if (enPixeles(valor) < 12) chicos.push(`${corta(ruta)}:${indice + 1} ${clase}`);
@@ -143,7 +141,7 @@ describe('hojas de estilo', () => {
 
     it('en las pantallas, el efecto del mouse va solo en lo que se presiona', () => {
       const sinAccion = [];
-      TODOS.filter((ruta) => /\.(jsx|tsx)$/.test(ruta) && !/\.test\./.test(ruta) && !EN_OTRA_RAMA.includes(corta(ruta))).forEach((ruta) => {
+      TODOS.filter((ruta) => /\.(jsx|tsx)$/.test(ruta) && !/\.test\./.test(ruta)).forEach((ruta) => {
         const texto = fs.readFileSync(ruta, 'utf8');
         for (const [, etiqueta, atributos] of texto.matchAll(/<(article|section|form|div|li)\b((?:=>|[^<>])*)>/g)) {
           const efecto = /(?<![\w-])hover:(border|bg|shadow|scale|-?translate)[^\s"'`]*/.exec(atributos);
