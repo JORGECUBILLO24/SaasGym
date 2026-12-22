@@ -247,7 +247,9 @@ fun PantallaUsuario(
     onCerrarSesion: () -> Unit = {},
     socioId: String,
     appConfig: AppConfigResponse,
-    onEntrenar: (rutinaId: String) -> Unit = {}
+    onEntrenar: (rutinaId: String) -> Unit = {},
+    onAbrirMensajes: () -> Unit = {},
+    mensajesNoLeidos: Int = 0
 ) {
     var seccionActual by rememberSaveable { mutableStateOf(0) }
     var subPantalla by rememberSaveable { mutableStateOf("") }
@@ -469,10 +471,13 @@ fun PantallaUsuario(
                     ItemNavegacion("Inicio", Icons.Rounded.Home, 0),
                     ItemNavegacion("Rutina", Icons.Rounded.FitnessCenter, 1),
                     ItemNavegacion("Avisos", Icons.Rounded.Notifications, 4, aviso = contarAvisosNoLeidos(notificaciones)),
+                    ItemNavegacion("Mensajes", Icons.Rounded.Notifications, 6, aviso = mensajesNoLeidos),
                     ItemNavegacion("Perfil", Icons.Rounded.Person, 5)
                 ),
                 seleccionado = seccionActual,
-                onSeleccionar = { seccionActual = it; subPantalla = "" },
+                onSeleccionar = { destino ->
+                    if (destino == 6) onAbrirMensajes() else { seccionActual = destino; subPantalla = "" }
+                },
                 central = AccionCentral("Mi QR de entrada", Icons.Rounded.QrCodeScanner, activa = seccionActual == 3) {
                     seccionActual = 3; subPantalla = ""
                 }

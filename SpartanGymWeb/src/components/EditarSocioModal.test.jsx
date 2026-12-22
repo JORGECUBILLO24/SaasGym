@@ -5,10 +5,17 @@ import EditarSocioModal from './EditarSocioModal';
 const mocks = vi.hoisted(() => ({
   actualizar: vi.fn(),
   cambios: vi.fn(),
+  asignarEntrenador: vi.fn(),
+  listarPersonal: vi.fn(),
 }));
 
 vi.mock('../services/api', () => ({
-  sociosApi: { actualizar: mocks.actualizar, cambios: mocks.cambios },
+  sociosApi: {
+    actualizar: mocks.actualizar,
+    cambios: mocks.cambios,
+    asignarEntrenador: mocks.asignarEntrenador,
+  },
+  personalApi: { listar: mocks.listarPersonal },
 }));
 
 const socio = {
@@ -27,6 +34,8 @@ describe('HU-08 editar datos del socio', () => {
     mocks.cambios.mockResolvedValue([
       { fecha: '2026-12-03T22:30:00Z', actorEmail: 'recepcion@ejemplo.com', campos: ['teléfono', 'dirección'] },
     ]);
+    mocks.listarPersonal.mockResolvedValue([]);
+    mocks.asignarEntrenador.mockResolvedValue(undefined);
   });
 
   it('precarga los datos, muestra quién hizo el último cambio y envía los datos limpios', async () => {
