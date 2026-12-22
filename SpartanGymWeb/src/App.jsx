@@ -53,6 +53,7 @@ const Notificaciones = lazy(() => import('./pages/Recepcionista/sub_pages/Notifi
 const Perfil = lazy(() => import('./pages/Recepcionista/sub_pages/Perfil.jsx'));
 const FichaSocios = lazy(() => import('./components/FichaSocios.jsx'));
 const PantallaAsistencia = lazy(() => import('./pages/PantallaAsistencia/PantallaAsistencia.jsx'));
+const FinanzasUnificadaAdmin = lazy(() => import('./pages/Admin/sub_pages/FinanzasUnificada.jsx'));
 const MembresiasUnificadasAdmin = lazy(() => import('./pages/Admin/sub_pages/MembresiasUnificadas.jsx'));
 const TiendaUnificadaAdmin = lazy(() => import('./pages/Admin/sub_pages/TiendaUnificada.jsx'));
 const MembresiasUnificadasRecepcion = lazy(() => import('./pages/Recepcionista/sub_pages/MembresiasUnificadas.jsx'));
@@ -182,10 +183,12 @@ function App() {
               <Route index element={<InicioAdmin />} />
               <Route path="usuarios" element={<Usuarios />} />
               <Route path="rutinas" element={<Rutinas />} />
-              <Route path="finanzas" element={<Finanzas />} />
               <Route path="inventario" element={<Navigate to="/admin/tienda/inventario" replace />} />
               <Route path="ventas" element={<Navigate to="/admin/tienda/ventas" replace />} />
-              <Route path="reportes" element={<Reportes />} />
+              <Route element={<FinanzasUnificadaAdmin />}>
+                <Route path="finanzas" element={<Finanzas />} />
+                <Route path="reportes" element={<Reportes />} />
+              </Route>
               <Route path="sucursales" element={<Navigate to="/admin/configuracion/sucursales" replace />} />
               <Route path="membresias" element={<MembresiasUnificadasAdmin />}>
                 <Route index element={<Navigate to="planes" replace />} />
