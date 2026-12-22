@@ -37,7 +37,7 @@ const Notificaciones = () => {
     <div className="workspace-page mx-auto w-full max-w-5xl pb-4">
       <div className="workspace-notification-list overflow-hidden rounded-2xl border border-white/5 bg-[#0d0d0d]">
         {errorApi && (
-          <div className="flex items-center gap-2 border-b border-red-500/10 bg-red-500/10 p-4 text-xs font-bold text-red-400">
+          <div className="flex items-center gap-2 border-b border-error/30 bg-error/10 p-4 text-xs font-bold text-error">
             <AlertCircle size={15} />
             {errorApi}
           </div>
@@ -58,7 +58,7 @@ const Notificaciones = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-sm font-bold text-white">{notif.titulo}</h4>
                   {notif.tipo === 'global' && (
-                    <span className="rounded-full border border-red-500/20 bg-red-500/10 px-2 py-0.5 text-[9px] font-bold uppercase text-red-500">
+                    <span className="rounded-full border border-red-500/20 bg-red-500/10 px-2 py-0.5 text-xs font-bold uppercase text-red-500">
                       {notif.categoria}
                     </span>
                   )}
@@ -67,7 +67,7 @@ const Notificaciones = () => {
                 {notif.tipo === 'global' && (
                   <div className="mt-3 flex flex-wrap gap-2">
                     {notif.canales.map((canal) => (
-                      <span key={canal} className="inline-flex items-center gap-1 rounded-full border border-white/5 bg-white/5 px-2 py-1 text-[10px] font-bold uppercase text-gray-500">
+                      <span key={canal} className="inline-flex items-center gap-1 rounded-full border border-white/5 bg-white/5 px-2 py-1 text-xs font-bold uppercase text-gray-500">
                         {canal === 'email' ? <Mail size={10} /> : <Smartphone size={10} />}
                         {canal === 'email' ? 'Correo' : 'App'}
                       </span>
@@ -76,7 +76,7 @@ const Notificaciones = () => {
                 )}
               </div>
 
-              <div className="flex shrink-0 items-center gap-1 text-[10px] font-bold uppercase text-gray-500">
+              <div className="flex shrink-0 items-center gap-1 text-xs font-bold uppercase text-gray-500">
                 <Clock size={12} />
                 {notif.tiempo}
               </div>

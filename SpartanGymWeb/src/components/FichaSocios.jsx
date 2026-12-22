@@ -4,6 +4,7 @@ import Avatar from './Avatar';
 import EditarSocioModal from './EditarSocioModal';
 import { filtrarSocios } from './BuscadorSocio';
 import { sociosApi } from '../services/api';
+import { claseEstado, textoVisible } from '../utils/textos';
 
 // HU-07: recepción busca a un socio por nombre o cédula y ve sus datos, su membresía, su racha
 // de asistencia y sus últimas asistencias. La API ya limita el listado y la ficha a la sucursal
@@ -38,16 +39,10 @@ const textoFaltas = (faltasMes, faltasPermitidas) => {
   return hechas === 0 ? `Puede faltar ${margen} ${unidad} este mes.` : `Puede faltar ${margen} ${unidad} más este mes.`;
 };
 
-const colorEstado = (estado) => {
-  if (estado === 'Activo') return 'border-green-500/30 bg-green-500/10 text-green-400';
-  if (estado === 'Pendiente de primer pago') return 'border-amber-400/30 bg-amber-400/10 text-amber-300';
-  return 'border-red-500/30 bg-red-500/10 text-red-400';
-};
-
 const NIVELES_RACHA = {
   APAGADA: { texto: 'Sin racha', color: 'text-gray-500' },
   ENCENDIDA: { texto: 'Encendida', color: 'text-orange-400' },
-  EPICA: { texto: 'Épica', color: 'text-red-400' },
+  EPICA: { texto: 'Épica', color: 'text-purple-400' },
   LEGENDARIA: { texto: 'Legendaria', color: 'text-fuchsia-400' },
 };
 
@@ -137,7 +132,7 @@ const FichaSocios = () => {
       )}
 
       {error && (
-        <div role="alert" className="flex max-w-xl items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs font-bold text-red-400">
+        <div role="alert" className="flex max-w-xl items-center gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs font-bold text-error">
           <AlertCircle size={15} /> {error}
         </div>
       )}
@@ -153,7 +148,7 @@ const FichaSocios = () => {
                 <h3 className="break-words text-xl font-black">{nombreCompleto(ficha.socio)}</h3>
                 <p className="text-xs text-gray-500">{ficha.socio.sucursal || 'Sin sucursal'}</p>
                 {ficha.socio.estadoAcceso && (
-                  <span className={`mt-2 inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wide ${colorEstado(ficha.socio.estadoAcceso)}`}>
+                  <span className={`mt-2 inline-block rounded-full border px-2.5 py-0.5 text-xs font-black uppercase tracking-wide ${claseEstado(ficha.socio.estadoAcceso)}`}>
                     {ficha.socio.estadoAcceso}
                   </span>
                 )}
@@ -204,11 +199,11 @@ const FichaSocios = () => {
                 {ficha.ultimasAsistencias.map((asistencia) => (
                   <li
                     key={asistencia.id}
-                    className={`rounded-xl border px-3 py-2 text-xs ${rechazada(asistencia) ? 'border-red-500/20 bg-red-500/5 text-gray-400' : 'border-white/5 bg-black/20 text-gray-300'}`}
+                    className={`rounded-xl border px-3 py-2 text-xs ${rechazada(asistencia) ? 'border-aviso/30 bg-aviso/5 text-gray-400' : 'border-white/5 bg-black/20 text-gray-300'}`}
                   >
                     <span className="capitalize">{fechaHora(asistencia.fechaHora)}</span>
                     {rechazada(asistencia) && (
-                      <span className="mt-0.5 block text-[10px] font-bold text-red-400">Rechazada: {asistencia.estado}</span>
+                      <span className="mt-0.5 block text-xs font-bold text-aviso">Rechazada: {textoVisible(asistencia.estado)}</span>
                     )}
                   </li>
                 ))}
@@ -252,7 +247,7 @@ const RachaFicha = ({ racha }) => {
       </div>
       {racha.alcanzadas?.length > 0 && (
         <div className="mt-4 space-y-2">
-          <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">Recompensas alcanzadas</p>
+          <p className="text-xs font-black uppercase tracking-widest text-gray-500">Recompensas alcanzadas</p>
           <div className="flex flex-wrap gap-2">
             {racha.alcanzadas.map((r) => (
               <span key={r.id} className="flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300">
@@ -274,7 +269,7 @@ const RachaFicha = ({ racha }) => {
 
 const Dato = ({ icono, etiqueta, valor }) => (
   <div className="rounded-xl border border-white/5 bg-black/20 p-3">
-    <dt className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-gray-500">{icono} {etiqueta}</dt>
+    <dt className="flex items-center gap-1.5 text-xs font-black uppercase tracking-widest text-gray-500">{icono} {etiqueta}</dt>
     <dd className="mt-1 break-words text-sm font-bold">{valor || '—'}</dd>
   </div>
 );

@@ -118,7 +118,7 @@ const CuentasBancarias = () => {
               <X size={15} /> Cancelar
             </button>
           )}
-          {mensaje && <span role="status" className={`text-xs font-semibold ${mensaje.tipo === 'exito' ? 'text-green-500' : 'text-red-500'}`}>{mensaje.texto}</span>}
+          {mensaje && <span role="status" className={`text-xs font-semibold ${mensaje.tipo === 'exito' ? 'text-green-500' : 'text-error'}`}>{mensaje.texto}</span>}
         </div>
       </form>
 

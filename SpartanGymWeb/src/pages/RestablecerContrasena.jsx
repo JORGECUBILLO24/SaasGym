@@ -66,7 +66,7 @@ const RestablecerContrasena = () => {
   };
 
   return (
-    <div className="auth-screen relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-black p-4">
+    <main className="auth-screen relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-black p-4">
       <div
         className="auth-photograph absolute inset-0 bg-cover bg-center opacity-20"
         style={{ backgroundImage: `url(${logos.fondoLogin})` }}
@@ -81,7 +81,7 @@ const RestablecerContrasena = () => {
 
       <section className="auth-panel relative z-10 w-full max-w-sm rounded-2xl border border-white/10 bg-[#0c0c0d] p-6 sm:p-8">
         <div className="mb-6 text-center">
-          <p className="text-[10px] font-black uppercase tracking-[0.25em] text-red-500">Acceso seguro</p>
+          <p className="text-xs font-black uppercase tracking-[0.25em] text-red-500">Acceso seguro</p>
           <h1 className="mt-2 text-2xl font-black text-white">Restablecer contraseña</h1>
         </div>
 
@@ -107,7 +107,7 @@ const RestablecerContrasena = () => {
           )}
 
           {error && (
-            <div className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200">
+            <div className="flex items-start gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs text-error">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 {error}{' '}
@@ -128,7 +128,7 @@ const RestablecerContrasena = () => {
           </button>
         </form>
       </section>
-    </div>
+    </main>
   );
 };
 

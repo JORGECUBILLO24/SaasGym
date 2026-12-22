@@ -90,7 +90,7 @@ const Pagos = () => {
       const conDescuento = factura?.descuento != null && Number(factura.descuento) > 0
         ? ` Se aplicó el descuento por racha: cobrado ${formatearMonto(factura.total)} en vez de ${formatearMonto(factura.precioLista)}.`
         : '';
-      setMensaje({ tipo: 'exito', texto: `Pago y membresia guardados en la base de datos.${conDescuento}` });
+      setMensaje({ tipo: 'exito', texto: `Pago y membresía guardados en la base de datos.${conDescuento}` });
       await cargarDatos();
     } catch (error) {
       setMensaje({ tipo: 'error', texto: error.message || 'No se pudo registrar el pago.' });
@@ -118,7 +118,7 @@ const Pagos = () => {
       <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-white/5 bg-[#111111] p-4 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-xl font-bold text-white">Flujo de Caja</h2>
-          <p className="text-sm text-gray-400">Registra pagos reales y renovaciones de membresia.</p>
+          <p className="text-sm text-gray-400">Registra pagos reales y renovaciones de membresía.</p>
         </div>
         <button
           type="button"
@@ -134,7 +134,7 @@ const Pagos = () => {
 
       <div className="workspace-grid--cards">
         <Resumen icon={DollarSign} title="Total recaudado" value={formatearMonto(totalRecaudado)} detail={`${historialPagos.length} pagos`} />
-        <Resumen icon={CreditCard} title="Planes activos" value={tiposMembresia.length} detail="Catalogo BD" />
+        <Resumen icon={CreditCard} title="Planes activos" value={tiposMembresia.length} detail="Catálogo BD" />
         <Resumen icon={User} title="Socios" value={socios.length} detail="Registrados" />
       </div>
 
@@ -142,7 +142,7 @@ const Pagos = () => {
         <div className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
           mensaje.tipo === 'exito'
             ? 'border-green-500/20 bg-green-500/10 text-green-400'
-            : 'border-red-500/20 bg-red-500/10 text-red-400'
+            : 'border-error/30 bg-error/10 text-error'
         }`}>
           {mensaje.tipo === 'exito' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
           {mensaje.texto}
@@ -161,7 +161,7 @@ const Pagos = () => {
               <Search className="absolute left-3 top-2.5 text-gray-500" size={16} />
               <input
                 type="text"
-                placeholder="Buscar por socio..."
+                aria-label="Buscar por socio" placeholder="Buscar por socio..."
                 value={terminoBusqueda}
                 onChange={(evento) => setTerminoBusqueda(evento.target.value)}
                 className="w-full rounded-xl border border-white/10 bg-[#050505] py-2 pl-9 pr-4 text-sm text-white outline-none transition-colors focus:border-red-500/50"
@@ -176,7 +176,7 @@ const Pagos = () => {
                   <th className="pb-3 pr-4 font-medium">Socio</th>
                   <th className="pb-3 pr-4 font-medium">Monto</th>
                   <th className="pb-3 pr-4 font-medium">Fecha y hora</th>
-                  <th className="pb-3 font-medium">Metodo</th>
+                  <th className="pb-3 font-medium">Método</th>
                 </tr>
               </thead>
               <tbody>
@@ -203,7 +203,7 @@ const Pagos = () => {
                 {!pagosFiltrados.length && (
                   <tr>
                     <td colSpan="4" className="py-10 text-center text-sm font-medium text-gray-500">
-                      No hay pagos para esta busqueda.
+                      No hay pagos para esta búsqueda.
                     </td>
                   </tr>
                 )}
@@ -250,7 +250,7 @@ const Pagos = () => {
             )}
 
             <label className="block">
-              <span className="mb-2 block text-xs font-bold uppercase text-gray-500">Membresia</span>
+              <span className="mb-2 block text-xs font-bold uppercase text-gray-500">Membresía</span>
               <select
                 required
                 value={datosPago.idTipoMembresia}
@@ -272,7 +272,7 @@ const Pagos = () => {
             )}
 
             <label className="block">
-              <span className="mb-2 block text-xs font-bold uppercase text-gray-500">Metodo</span>
+              <span className="mb-2 block text-xs font-bold uppercase text-gray-500">Método</span>
               <select
                 value={datosPago.metodoPago}
                 onChange={(evento) => setDatosPago({ ...datosPago, metodoPago: evento.target.value })}

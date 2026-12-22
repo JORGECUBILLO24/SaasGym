@@ -54,7 +54,7 @@ const DialogoConfirmar = ({ titulo, mensaje, textoConfirmar, textoCancelar = 'Ca
         className="dialogo-confirmar w-full max-w-md rounded-2xl border border-white/10 bg-[#0a0a0a] p-6 text-left shadow-2xl"
       >
         <h2 id={`${id}-titulo`} className="flex items-start gap-2 text-lg font-black text-white">
-          <AlertTriangle size={20} aria-hidden="true" className="mt-1 shrink-0 text-amber-400" /> {titulo}
+          <AlertTriangle size={20} aria-hidden="true" className="mt-1 shrink-0 text-aviso" /> {titulo}
         </h2>
         {mensaje && <p id={`${id}-mensaje`} className="mt-3 text-sm leading-6 text-gray-300">{mensaje}</p>}
 
@@ -77,7 +77,7 @@ const DialogoConfirmar = ({ titulo, mensaje, textoConfirmar, textoCancelar = 'Ca
           </label>
         )}
 
-        {error && <p role="alert" className="texto-error mt-4 text-sm font-semibold">{error}</p>}
+        {error && <p role="alert" className="text-error mt-4 text-sm font-semibold">{error}</p>}
 
         <div className="mt-6 flex flex-wrap gap-3">
           <button type="button" data-foco-inicial={campo ? undefined : true} disabled={enviando} onClick={cancelar} className="min-h-11 flex-1 rounded-xl border border-white/15 px-4 text-sm font-semibold text-gray-300 hover:bg-white/10 disabled:opacity-60">

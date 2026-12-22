@@ -166,7 +166,7 @@ const Finanzas = () => {
     <div className="workspace-page workspace-finance-page pb-4 text-white">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold sm:text-2xl">Finanzas</h1>
+          <h2 className="text-xl font-bold sm:text-2xl">Finanzas</h2>
           <p className="mt-1 text-sm text-gray-400">Balance, operaciones e historial de caja.</p>
         </div>
         <button
@@ -195,7 +195,7 @@ const Finanzas = () => {
         </div>
         <div className="finance-summary-item">
           <span>Egresos</span>
-          <strong className="text-rose-300">{formatearMonto(egresos)}</strong>
+          <strong className="text-white">{formatearMonto(egresos)}</strong>
           <small>Gastos registrados</small>
         </div>
         <div className="finance-summary-item">
@@ -213,7 +213,7 @@ const Finanzas = () => {
           {resumenCategorias.map((item) => (
             <div key={item.categoria} className="finance-category-item">
               <dt>{item.categoria}</dt>
-              <dd className={item.balance > 0 ? 'text-emerald-300' : item.balance < 0 ? 'text-rose-300' : 'text-gray-200'}>
+              <dd className={item.balance > 0 ? 'text-ok' : item.balance < 0 ? 'text-error' : 'text-gray-200'}>
                 {formatearMonto(item.balance)}
               </dd>
               <small>{item.movimientos} {item.movimientos === 1 ? 'movimiento' : 'movimientos'}</small>

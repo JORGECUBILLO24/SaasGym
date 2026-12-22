@@ -45,7 +45,7 @@ const calcularDiasRestantes = (fecha) => {
   const vence = fechaLocal(fecha);
   const dias = Math.ceil((vence.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24));
   if (dias <= 0) return 'Hoy';
-  return `${dias} dias`;
+  return `${dias} días`;
 };
 
 const Inicio = () => {
@@ -58,7 +58,7 @@ const Inicio = () => {
   useEffect(() => {
     operacionApi.inicioRecepcion()
       .then((datos) => setDatosInicio({ ...estadoInicialRecepcion, ...datos }))
-      .catch(() => setErrorApi('No se pudo cargar el resumen de recepcion desde la API.'));
+      .catch(() => setErrorApi('No se pudo cargar el resumen de recepción desde la API.'));
   }, []);
 
   const pagosRecientes = datosInicio.pagosRecientes || [];
@@ -67,14 +67,14 @@ const Inicio = () => {
   const indicadoresRecepcion = [
     { icono: QrCode, titulo: 'Check-ins', valor: String(pagosRecientes.length), detalle: 'Recientes', ruta: '/recepcion/check-in' },
     { icono: DollarSign, titulo: 'Pagos', valorMonto: totalPagos, detalle: 'Registrados', ruta: '/recepcion/pagos' },
-    { icono: CalendarClock, titulo: 'Vencimientos', valor: String(proximosVencimientos.length), detalle: 'Proximos dias', ruta: '/recepcion/membresias' },
-    { icono: UserPlus, titulo: 'Socios activos', valor: String(datosInicio.sociosActivos || 0), detalle: 'Con membresia activa', ruta: '/recepcion/registrar-socio' },
+    { icono: CalendarClock, titulo: 'Vencimientos', valor: String(proximosVencimientos.length), detalle: 'Próximos días', ruta: '/recepcion/membresias' },
+    { icono: UserPlus, titulo: 'Socios activos', valor: String(datosInicio.sociosActivos || 0), detalle: 'Con membresía activa', ruta: '/recepcion/registrar-socio' },
   ];
 
   return (
     <div className="workspace-page">
       {errorApi && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs font-bold text-red-400">
+        <div className="flex items-center gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs font-bold text-error">
           <AlertCircle size={15} />
           {errorApi}
         </div>
@@ -84,13 +84,13 @@ const Inicio = () => {
         <div className="brillo-panel" />
         <div className="workspace-grid workspace-grid--split-wide relative z-10 items-center">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.22em] text-red-400">
+            <div className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-xs font-black uppercase tracking-[0.22em] text-red-400">
               <Sparkles size={13} />
-              Recepcion en vivo
+              Recepción en vivo
             </div>
-            <h1 className="mt-4 text-2xl font-black leading-tight text-white sm:text-3xl">
-              Flujo rapido para acceso, caja y socios
-            </h1>
+            <h2 className="mt-4 text-2xl font-black leading-tight text-white sm:text-3xl">
+              Flujo rápido para acceso, caja y socios
+            </h2>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-gray-400">
               Ten a mano check-in, pagos, vencimientos y registro sin perder tiempo entre pantallas.
             </p>
@@ -119,7 +119,7 @@ const Inicio = () => {
         <TarjetaAccion
           icono={QrCode}
           titulo="Control de acceso"
-          descripcion="Valida membresias activas y registra el check-in para ingresar al gimnasio."
+          descripcion="Valida membresías activas y registra el check-in para ingresar al gimnasio."
           boton="Registrar check-in"
           onClick={() => navegar('/recepcion/check-in')}
         >
@@ -129,7 +129,7 @@ const Inicio = () => {
         <TarjetaAccion
           icono={UserPlus}
           titulo="Registro de nuevos socios"
-          descripcion="Crea registros y asigna el plan de membresia correcto desde recepcion."
+          descripcion="Crea registros y asigna el plan de membresía correcto desde recepción."
           boton="Registrar socio"
           onClick={() => navegar('/recepcion/registrar-socio')}
         >
@@ -143,7 +143,7 @@ const Inicio = () => {
         <TablaInicio
           titulo="Pagos recientes"
           icono={DollarSign}
-          columnas={['Socio', 'Membresia', 'Monto', 'Fecha', 'Estado']}
+          columnas={['Socio', 'Membresía', 'Monto', 'Fecha', 'Estado']}
           accion="Ver todos los pagos"
           onClick={() => navegar('/recepcion/pagos')}
         >
@@ -175,9 +175,9 @@ const Inicio = () => {
         </TablaInicio>
 
         <TablaInicio
-          titulo="Proximos vencimientos"
+          titulo="Próximos vencimientos"
           icono={CalendarClock}
-          columnas={['Socio', 'Membresia', 'Vence el', 'Dias restantes']}
+          columnas={['Socio', 'Membresía', 'Vence el', 'Días restantes']}
           accion="Ver vencimientos"
           onClick={() => navegar('/recepcion/membresias')}
         >
@@ -197,7 +197,7 @@ const Inicio = () => {
           {proximosVencimientos.length === 0 && (
             <tr>
               <td colSpan="4" className="py-8 text-center text-sm text-gray-500">
-                No hay vencimientos proximos.
+                No hay vencimientos próximos.
               </td>
             </tr>
           )}
@@ -211,7 +211,7 @@ const MiniPulso = ({ icono: Icono, etiqueta, valor }) => (
   <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-center">
     <Icono className="mx-auto text-red-500" size={18} />
     <p className="mt-2 truncate text-sm font-black text-white">{valor}</p>
-    <p className="mt-1 truncate text-[9px] font-black uppercase tracking-widest text-gray-500">{etiqueta}</p>
+    <p className="mt-1 truncate text-xs font-black uppercase tracking-widest text-gray-500">{etiqueta}</p>
   </article>
 );
 
@@ -226,9 +226,9 @@ const TarjetaResumen = ({ icono: Icono, titulo, valor, detalle, onClick }) => (
         <Icono size={20} />
       </div>
       <div>
-        <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">{titulo}</span>
+        <span className="text-xs font-bold uppercase tracking-wider text-gray-500">{titulo}</span>
         <p className="mt-1 text-2xl font-black text-white">{valor}</p>
-        <span className="text-[10px] font-bold text-gray-500">{detalle}</span>
+        <span className="text-xs font-bold text-gray-500">{detalle}</span>
       </div>
     </div>
     <ChevronRight size={16} className="self-end text-gray-600 transition-colors group-hover:text-white sm:self-auto" />
@@ -269,7 +269,7 @@ const VisualQr = () => (
       <QrCode size={48} className="text-white/70" />
     </div>
     <div className="mt-4 flex items-center gap-2 rounded-full border border-green-500/20 bg-green-500/10 px-3 py-1 text-xs text-green-500">
-      <CheckCircle2 size={12} /> App movil valida
+      <CheckCircle2 size={12} /> App móvil valida
     </div>
   </div>
 );

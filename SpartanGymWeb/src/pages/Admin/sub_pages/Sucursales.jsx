@@ -7,6 +7,7 @@ import { sucursalesApi, imagenApi } from '../../../services/api';
 import { SelectorDias } from '../../../components/SelectorHorario';
 import { CampoHora } from '../../../components/SelectorFechaHora';
 import { TODOS_LOS_DIAS, diasDesdeApi, textoDias } from '../../../utils/horario';
+import { claseEstado } from '../../../utils/textos';
 
 const imgGymCard = imagenApi('estadisticas.webp');
 
@@ -110,7 +111,7 @@ const Sucursales = () => {
   return (
     <div className="workspace-page text-white">
       {errorApi && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs font-bold text-red-400">
+        <div className="flex items-center gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs font-bold text-error">
           <AlertCircle size={15} />
           {errorApi}
         </div>
@@ -127,10 +128,10 @@ const Sucursales = () => {
             {/* NOMBRE Y UBICACIÓN */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">Nombre de la Sucursal</label>
+                <label htmlFor="sucursal-nombre" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Nombre de la sucursal</label>
                 <div className="relative">
                   <Building2 className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input 
+                  <input id="sucursal-nombre" 
                     type="text" name="nombreSucursal" required value={formData.nombreSucursal} onChange={handleChange}
                     placeholder="Ej. Sucursal Central, Sucursal Norte..." 
                     className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
@@ -139,10 +140,10 @@ const Sucursales = () => {
               </div>
               
               <div>
-                <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">Dirección / Ubicación</label>
+                <label htmlFor="sucursal-ubicacion" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Dirección / Ubicación</label>
                 <div className="relative">
                   <MapPin className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input 
+                  <input id="sucursal-ubicacion" 
                     type="text" name="ubicacion" required value={formData.ubicacion} onChange={handleChange}
                     placeholder="Ej. Km 10.5 Carretera a Masaya, Managua" 
                     className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
@@ -154,10 +155,10 @@ const Sucursales = () => {
             {/* TELÉFONO Y CAPACIDAD */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">Teléfono de Contacto</label>
+                <label htmlFor="sucursal-telefono" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Teléfono de contacto</label>
                 <div className="relative">
                   <Phone className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input 
+                  <input id="sucursal-telefono" 
                     type="tel" name="telefono" value={formData.telefono} onChange={handleChange}
                     placeholder="Ej. +505 2222 0000" 
                     className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
@@ -166,10 +167,10 @@ const Sucursales = () => {
               </div>
               
               <div>
-                <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">Capacidad Máxima (Aforo)</label>
+                <label htmlFor="sucursal-capacidad" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Capacidad máxima (aforo)</label>
                 <div className="relative">
                   <Users2 className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input 
+                  <input id="sucursal-capacidad" 
                     type="number" name="capacidad" required value={formData.capacidad} onChange={handleChange}
                     placeholder="Ej. 150 socios" 
                     className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
@@ -193,16 +194,16 @@ const Sucursales = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">Estado Inicial</label>
+                <label htmlFor="sucursal-estado" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Estado inicial</label>
                 <div className="relative">
                   <Activity className="absolute left-4 top-3.5 text-gray-500 z-10" size={18} />
-                  <select 
+                  <select id="sucursal-estado" 
                     name="estado" value={formData.estado} onChange={handleChange}
                     className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 transition-all appearance-none cursor-pointer relative z-0"
                   >
-                    <option value="Operativa">Operativa (Activa)</option>
-                    <option value="Mantenimiento">En Mantenimiento</option>
-                    <option value="Próximamente">Próxima Apertura</option>
+                    <option value="Operativa">Operativa (activa)</option>
+                    <option value="Mantenimiento">En mantenimiento</option>
+                    <option value="Próximamente">Próxima apertura</option>
                   </select>
                 </div>
               </div>
@@ -257,18 +258,14 @@ const Sucursales = () => {
             {/* Header de tarjeta */}
             <div className="flex justify-between items-start w-full gap-4 mb-4 relative z-10">
               <div className="overflow-hidden flex-1">
-                <p className="text-[9px] uppercase font-black text-red-500 tracking-widest mb-1 flex items-center gap-1">
-                  <Dumbbell size={10} /> {formData.principal ? 'Sede principal' : 'Sucursal'}
+                <p className="text-xs uppercase font-black text-red-500 tracking-widest mb-1 flex items-center gap-1">
+                  <Dumbbell size={10} /> {formData.principal ? 'Sucursal principal' : 'Sucursal'}
                 </p>
                 <h4 className="text-lg font-black text-white tracking-tight leading-tight break-words w-full">
                   {formData.nombreSucursal || 'NOMBRE DE SUCURSAL'}
                 </h4>
               </div>
-              <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider shrink-0 mt-1
-                ${formData.estado === 'Operativa' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
-                  formData.estado === 'Mantenimiento' ? 'bg-orange-500/10 text-orange-500 border border-orange-500/20' : 
-                  'bg-blue-500/10 text-blue-500 border border-blue-500/20'}`}
-              >
+              <span className={`mt-1 shrink-0 rounded border px-2 py-0.5 text-xs font-black uppercase tracking-wider ${claseEstado(formData.estado)}`}>
                 {formData.estado}
               </span>
             </div>
@@ -295,7 +292,7 @@ const Sucursales = () => {
 
             {/* Medidor de Capacidad y aforo */}
             <div className="w-full bg-[#0a0a0a] rounded-xl p-3 border border-white/5 mt-4 relative z-10">
-              <div className="flex justify-between items-center text-[10px] uppercase font-bold tracking-wider text-gray-500 mb-1.5">
+              <div className="flex justify-between items-center text-xs uppercase font-bold tracking-wider text-gray-500 mb-1.5">
                 <span>Capacidad Asignada</span>
                 <span className="text-white font-mono">{formData.capacidad || '0'} Socios</span>
               </div>
@@ -305,7 +302,7 @@ const Sucursales = () => {
             </div>
 
             {/* Footer interno de validación */}
-            <div className="w-full mt-4 flex items-center gap-1.5 text-gray-600 text-[10px] relative z-10">
+            <div className="w-full mt-4 flex items-center gap-1.5 text-gray-600 text-xs relative z-10">
               <ShieldCheck size={12} className="text-red-600" />
               <span className="uppercase font-bold tracking-wider">Sincronización de Turnos Activa</span>
             </div>
@@ -318,11 +315,11 @@ const Sucursales = () => {
       <section className="rounded-2xl border border-white/10 bg-[#090909] p-5 shadow-2xl sm:p-6">
         <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-gray-500">Base de datos</p>
+            <p className="text-xs font-black uppercase tracking-[0.22em] text-gray-500">Base de datos</p>
             <h3 className="text-lg font-black text-white">Sucursales registradas</h3>
-            <p className="mt-1 text-xs text-gray-500">Gimnasios disponibles para administracion y operacion.</p>
+            <p className="mt-1 text-xs text-gray-500">Sucursales de tu gimnasio disponibles para administración y operación.</p>
           </div>
-          <span className="w-fit rounded-full bg-white/5 px-3 py-1 text-[10px] font-black text-gray-400">
+          <span className="w-fit rounded-full bg-white/5 px-3 py-1 text-xs font-black text-gray-400">
             {sucursales.length} sucursales
           </span>
         </div>
@@ -335,13 +332,13 @@ const Sucursales = () => {
                   <div className="flex flex-wrap items-center gap-2">
                     <h4 className="break-words text-sm font-black text-white">{sucursal.nombre}</h4>
                     {sucursal.principal && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-400/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-amber-300">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-400/10 px-2 py-0.5 text-xs font-black uppercase tracking-wide text-amber-300">
                         <Star size={10} fill="currentColor" aria-hidden="true" />
                         Principal
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 flex items-center gap-1 text-[10px] font-bold text-gray-500">
+                  <p className="mt-1 flex items-center gap-1 text-xs font-bold text-gray-500">
                     <MapPin size={11} />
                     <span className="truncate">{sucursal.ubicacion}</span>
                   </p>
@@ -371,7 +368,7 @@ const Sucursales = () => {
               </div>
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <DatoSucursal etiqueta="Capacidad" valor={`${sucursal.capacidad} socios`} />
-                <DatoSucursal etiqueta="Estado" valor={sucursal.estado} />
+                <DatoSucursal etiqueta="Estado" valor={<span className={`rounded border px-2 py-0.5 text-xs ${claseEstado(sucursal.estado)}`}>{sucursal.estado}</span>} />
                 <DatoSucursal etiqueta="Apertura" valor={sucursal.horarioApertura} />
                 <DatoSucursal etiqueta="Cierre" valor={sucursal.horarioCierre} />
                 <div className="col-span-2">
@@ -393,7 +390,7 @@ const Sucursales = () => {
 
 const DatoSucursal = ({ etiqueta, valor }) => (
   <div className="rounded-xl border border-white/5 bg-black/20 p-3">
-    <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">{etiqueta}</p>
+    <p className="text-xs font-black uppercase tracking-widest text-gray-500">{etiqueta}</p>
     <p className="mt-1 truncate font-bold text-white">{valor}</p>
   </div>
 );

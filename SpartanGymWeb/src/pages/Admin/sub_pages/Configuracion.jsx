@@ -237,7 +237,7 @@ const Configuracion = () => {
   return (
     <div className="workspace-page pb-4 text-white">
       <div>
-        <h1 className="mb-1 text-2xl font-bold text-white">Ajustes del Sistema</h1>
+        <h2 className="mb-1 text-2xl font-bold text-white">Ajustes del Sistema</h2>
         <p className="text-sm text-gray-400">Configura los datos, la marca y la apariencia de tu gimnasio.</p>
       </div>
 
@@ -274,7 +274,7 @@ const Configuracion = () => {
 
                 <div className="workspace-grid--cards">
                   <div>
-                    <label htmlFor="config-currency" className="mb-1.5 block text-[10px] font-bold uppercase text-gray-500">Moneda base</label>
+                    <label htmlFor="config-currency" className="mb-1.5 block text-xs font-bold uppercase text-gray-500">Moneda base</label>
                     <div className="relative">
                       <Globe className="absolute left-3 top-3 text-gray-600" size={16} />
                       <select
@@ -291,7 +291,7 @@ const Configuracion = () => {
                         ))}
                       </select>
                     </div>
-                    <p className="mt-1 text-[10px] font-bold text-gray-500">
+                    <p className="mt-1 text-xs font-bold text-gray-500">
                       Los cobros usarán {monedaSeleccionada.simbolo} después de guardar.
                     </p>
                   </div>
@@ -299,7 +299,7 @@ const Configuracion = () => {
                   <CampoTexto etiqueta="Teléfono / WhatsApp" name="phone" value={config.phone} onChange={handleChange} />
 
                   <div>
-                    <label htmlFor="config-taxRate" className="mb-1.5 block text-[10px] font-bold uppercase text-gray-500">Impuesto aplicable (%)</label>
+                    <label htmlFor="config-taxRate" className="mb-1.5 block text-xs font-bold uppercase text-gray-500">Impuesto aplicable (%)</label>
                     <div className="relative">
                       <CreditCard className="absolute left-3 top-3 text-gray-600" size={16} />
                       <input
@@ -321,7 +321,7 @@ const Configuracion = () => {
                     </span>
                     <div>
                       <h3 className="text-sm font-black text-white">Marca de la aplicación móvil</h3>
-                      <p className="mt-0.5 text-[11px] text-gray-500">El nombre, logo, color y fondo se sincronizan con la app móvil desde la API.</p>
+                      <p className="mt-0.5 text-xs text-gray-500">El nombre, logo, color y fondo se sincronizan con la app móvil desde la API.</p>
                     </div>
                   </div>
 
@@ -334,13 +334,13 @@ const Configuracion = () => {
                       placeholder={nombreGimnasio}
                       maxLength={80}
                     />
-                    <p className="mt-2 text-[11px] leading-5 text-gray-500">
+                    <p className="mt-2 text-xs leading-5 text-gray-500">
                       Se actualiza dentro de la app al sincronizar. Si el logo incluye el nombre, vuelve a subirlo al cambiarlo. El nombre e icono del launcher de Android requieren generar y distribuir una APK nueva.
                     </p>
                   </div>
 
                   {logoError && (
-                    <p className="mb-3 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-[11px] font-bold text-red-400">
+                    <p className="mb-3 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs font-bold text-red-400">
                       {logoError}
                     </p>
                   )}
@@ -427,7 +427,7 @@ const Configuracion = () => {
                 </div>
 
                 <div className="rounded-xl border border-white/5 bg-[#111] p-4">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">Vista previa y colores</p>
+                  <p className="text-xs font-bold uppercase tracking-widest text-gray-500">Vista previa y colores</p>
 
                   <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <SelectorColor label="Principal" name="accentColor" value={config.accentColor} onChange={actualizarColor} />
@@ -449,7 +449,7 @@ const Configuracion = () => {
 
             <div className="mt-8 flex flex-wrap items-center justify-end gap-3 border-t border-white/5 pt-4">
               {errorGuardar && (
-                <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs font-bold text-red-400">
+                <p role="alert" className="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-xs font-bold text-error">
                   {errorGuardar}
                 </p>
               )}
@@ -479,7 +479,7 @@ const TituloSeccion = ({ icon: Icon, titulo }) => (
 
 const CampoTexto = ({ etiqueta, type = 'text', name, value, onChange, ...inputProps }) => (
   <div>
-    <label htmlFor={`config-${name}`} className="mb-1.5 block text-[10px] font-bold uppercase text-gray-500">{etiqueta}</label>
+    <label htmlFor={`config-${name}`} className="mb-1.5 block text-xs font-bold uppercase text-gray-500">{etiqueta}</label>
     <input
       id={`config-${name}`}
       type={type}
@@ -517,14 +517,14 @@ const OpcionTema = ({ active, icon: Icon, title, desc, onClick }) => (
     </span>
     <span>
       <span className="block text-sm font-bold text-white">{title}</span>
-      <span className="mt-1 block text-[11px] leading-4 text-gray-500">{desc}</span>
+      <span className="mt-1 block text-xs leading-4 text-gray-500">{desc}</span>
     </span>
   </button>
 );
 
 const SelectorColor = ({ label, name, value, onChange }) => (
   <label className="group cursor-pointer rounded-xl border border-white/10 bg-[#090909] p-3 transition-all hover:-translate-y-0.5 hover:border-red-500/50">
-    <span className="mb-2 block text-[10px] font-black uppercase tracking-widest text-gray-500">{label}</span>
+    <span className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">{label}</span>
     <span className="flex items-center gap-3">
       <span className="h-10 w-10 rounded-xl border border-white/15 shadow-inner" style={{ backgroundColor: value }} />
       <span className="font-mono text-xs font-bold text-white">{value}</span>
@@ -555,11 +555,11 @@ const SelectorLogo = ({ titulo, descripcion, accion = 'Subir logo', valor, hayVa
 
     <div className="mt-4">
       <h4 className="text-sm font-black text-white">{titulo}</h4>
-      <p className="mt-1 min-h-8 text-[11px] leading-4 text-gray-500">{descripcion}</p>
+      <p className="mt-1 min-h-8 text-xs leading-4 text-gray-500">{descripcion}</p>
     </div>
 
     <div className="mt-4 flex flex-wrap gap-2">
-      <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-red-600 px-3 py-2 text-[10px] font-black uppercase tracking-wide text-white transition-all hover:bg-red-700">
+      <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-red-600 px-3 py-2 text-xs font-black uppercase tracking-wide text-white transition-all hover:bg-red-700">
         <UploadCloud size={14} />
         <span>{accion}</span><span className="sr-only">: {titulo}</span>
         <input
@@ -576,7 +576,7 @@ const SelectorLogo = ({ titulo, descripcion, accion = 'Subir logo', valor, hayVa
         type="button"
         onClick={onReset}
         disabled={!hayValor}
-        className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[10px] font-black uppercase tracking-wide text-gray-300 transition-all hover:border-red-500/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+        className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-black uppercase tracking-wide text-gray-300 transition-all hover:border-red-500/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
       >
         <RotateCcw size={14} />
         Original<span className="sr-only">: {titulo}</span>

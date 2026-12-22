@@ -201,13 +201,13 @@ const Inicio = () => {
         <div className="brillo-acento-operativo pointer-events-none absolute inset-y-0 right-0 hidden w-1/2 lg:block" />
         <div className="workspace-grid workspace-grid--split-wide relative z-10 items-center">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.22em] text-red-400">
+            <div className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-xs font-black uppercase tracking-[0.22em] text-red-400">
               <Sparkles size={13} />
               Centro de mando
             </div>
-            <h1 className="mt-4 text-2xl font-black leading-tight text-white sm:text-3xl lg:text-4xl">
+            <h2 className="mt-4 text-2xl font-black leading-tight text-white sm:text-3xl lg:text-4xl">
               Operación {nombreGimnasio} en tiempo real
-            </h1>
+            </h2>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-gray-400">
               Lo que necesita atención hoy: pagos y pedidos pendientes, membresías por vencer y productos por reponer.
             </p>
@@ -300,9 +300,9 @@ const Inicio = () => {
         />
       </div>
 
-      <footer className="mt-2 flex flex-col gap-2 border-t border-white/5 pt-4 text-[10px] text-gray-600 sm:flex-row sm:items-center sm:justify-between sm:text-xs">
+      <footer className="mt-2 flex flex-col gap-2 border-t border-white/5 pt-4 text-xs text-gray-600 sm:flex-row sm:items-center sm:justify-between sm:text-xs">
         <p>© {new Date().getFullYear()} {nombreGimnasio}. Todos los derechos reservados.</p>
-        <p>Version 1.0.0</p>
+        <p>Versión 1.0.0</p>
       </footer>
     </div>
   );
@@ -312,7 +312,7 @@ const BotonReintentar = ({ onClick, className = '' }) => (
   <button
     type="button"
     onClick={onClick}
-    className={`rounded-md border border-white/15 bg-white/[0.05] px-2 py-0.5 text-[10px] font-black uppercase text-white transition-colors hover:border-red-600 hover:bg-red-600 ${className}`}
+    className={`rounded-md border border-white/15 bg-white/[0.05] px-2 py-0.5 text-xs font-black uppercase text-white transition-colors hover:border-red-600 hover:bg-red-600 ${className}`}
   >
     Reintentar
   </button>
@@ -325,13 +325,13 @@ const PulsoOperativo = ({ etiqueta, valor, falla, cargando, onReintentar, icono:
       <p className="mt-2 text-lg font-black text-gray-600" aria-label="Cargando">…</p>
     ) : falla ? (
       <div role="alert" className="mt-2">
-        <p className="text-[10px] font-bold leading-3 text-orange-400">No se pudo cargar</p>
+        <p className="text-xs font-bold leading-3 text-error">No se pudo cargar</p>
         <BotonReintentar onClick={onReintentar} className="mt-1" />
       </div>
     ) : (
       <p className="mt-2 text-lg font-black text-white">{valor}</p>
     )}
-    <p className="mt-0.5 truncate text-[9px] font-black uppercase tracking-widest text-gray-500">{etiqueta}</p>
+    <p className="mt-0.5 truncate text-xs font-black uppercase tracking-widest text-gray-500">{etiqueta}</p>
   </article>
 );
 
@@ -362,14 +362,14 @@ const TarjetaRendimiento = ({
         <p className="mt-2 text-lg font-black text-gray-600" aria-label="Cargando">…</p>
       ) : falla ? (
         <div role="alert" className="mt-2">
-          <p className="text-[10px] font-bold leading-3 text-orange-400">No se pudo cargar</p>
+          <p className="text-xs font-bold leading-3 text-error">No se pudo cargar</p>
           <BotonReintentar onClick={onReintentar} className="mt-1" />
         </div>
       ) : variacion == null ? (
         <p className="mt-2 text-xs font-black leading-tight text-gray-400">Sin datos del mes anterior</p>
       ) : (
         <p
-          className={`mt-2 inline-flex items-center gap-0.5 text-lg font-black ${sube ? 'text-green-400' : baja ? 'text-red-400' : 'text-white'}`}
+          className={`mt-2 inline-flex items-center gap-0.5 text-lg font-black ${sube ? 'text-ok' : baja ? 'text-aviso' : 'text-white'}`}
           aria-label={`Ingresos ${sube ? 'suben' : baja ? 'bajan' : 'sin cambio'} ${Math.abs(variacion)} %`}
           title={tramo ? `Ingresos ${tramo}` : undefined}
         >
@@ -377,9 +377,9 @@ const TarjetaRendimiento = ({
           {sube ? '+' : baja ? '−' : ''}{Math.abs(variacion)}%
         </p>
       )}
-      <p className="mt-0.5 truncate text-[9px] font-black uppercase tracking-widest text-gray-500">Rendimiento</p>
+      <p className="mt-0.5 truncate text-xs font-black uppercase tracking-widest text-gray-500">Rendimiento</p>
       {!cargando && !falla && (
-        <p className="mt-1 text-[9px] font-bold leading-3 text-gray-500">
+        <p className="mt-1 text-xs font-bold leading-3 text-gray-500">
           {tasaRenovacion == null
             ? 'Renovación 30 días: nadie venció'
             : `Renovación 30 días: ${tasaRenovacion}% (${sociosRenovados} de ${sociosConVencimiento})`}
@@ -400,7 +400,7 @@ const BloquePendientes = ({ pendientes, falla, cargando, onReintentar }) => (
       <p className="py-3 text-center text-sm text-gray-600">Cargando…</p>
     ) : falla ? (
       <div role="alert" className="py-3 text-center">
-        <p className="text-sm font-bold text-orange-400">No se pudo cargar</p>
+        <p className="text-sm font-bold text-error">No se pudo cargar</p>
         <BotonReintentar onClick={onReintentar} className="mt-2" />
       </div>
     ) : (
@@ -435,18 +435,18 @@ const BloquePendientes = ({ pendientes, falla, cargando, onReintentar }) => (
 const TarjetaIndicador = ({ titulo, valor, detalle, falla, cargando, onReintentar, icono: Icono, color }) => (
   <article className="tarjeta-indicador flex items-center justify-between rounded-xl border border-white/5 bg-[#090909] p-3 shadow-xl transition-all duration-300 hover:-translate-y-0.5 hover:border-white/10 sm:p-4">
     <div className="min-w-0 overflow-hidden">
-      <p className="mb-1 truncate text-[9px] font-bold uppercase tracking-wider text-gray-500 sm:text-[10px]">{titulo}</p>
+      <p className="mb-1 truncate text-xs font-bold uppercase tracking-wider text-gray-500 sm:text-xs">{titulo}</p>
       {cargando ? (
         <h2 className="text-xl font-black leading-none text-gray-600 sm:text-2xl" aria-label="Cargando">…</h2>
       ) : falla ? (
         <div role="alert">
-          <h2 className="text-sm font-black leading-tight text-orange-400">No se pudo cargar</h2>
+          <h2 className="text-sm font-black leading-tight text-error">No se pudo cargar</h2>
           <BotonReintentar onClick={onReintentar} className="mt-2" />
         </div>
       ) : (
         <>
           <h2 className="text-xl font-black leading-none sm:text-2xl">{valor}</h2>
-          <p className="mt-2 truncate text-[10px] font-bold text-gray-500">{detalle}</p>
+          <p className="mt-2 truncate text-xs font-bold text-gray-500">{detalle}</p>
         </>
       )}
     </div>
@@ -466,7 +466,7 @@ const ListaAtencion = ({ titulo, icono: Icono, elementos, vacio, accion, onAccio
       <button
         type="button"
         onClick={onAccion}
-        className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] font-black uppercase text-white transition-colors hover:border-red-600 hover:bg-red-600"
+        className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-black uppercase text-white transition-colors hover:border-red-600 hover:bg-red-600"
       >
         {accion} <ChevronRight size={12} />
       </button>
@@ -475,7 +475,7 @@ const ListaAtencion = ({ titulo, icono: Icono, elementos, vacio, accion, onAccio
       <p className="py-6 text-center text-sm text-gray-600">Cargando…</p>
     ) : falla ? (
       <div role="alert" className="py-6 text-center">
-        <p className="text-sm font-bold text-orange-400">No se pudo cargar</p>
+        <p className="text-sm font-bold text-error">No se pudo cargar</p>
         <BotonReintentar onClick={onReintentar} className="mt-2" />
       </div>
     ) : elementos.length === 0 ? (

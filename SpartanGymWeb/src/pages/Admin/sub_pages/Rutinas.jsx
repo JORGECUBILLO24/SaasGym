@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { CampoFecha as SelectorFecha } from '../../../components/SelectorFechaHora';
 import { prepararImagen } from '../../../utils/imagen';
+import { textoVisible } from '../../../utils/textos';
 import { catalogoApi, personalApi, rutinasApi, sociosApi } from '../../../services/api';
 import SelectorEjercicio from '../../../components/SelectorEjercicio';
 import BuscadorSocio from '../../../components/BuscadorSocio';
@@ -25,10 +26,10 @@ const tiposEjercicio = ['Fuerza', 'Cardio', 'Movilidad', 'Funcional', 'Estiramie
 const diasSemana = [
   { value: 1, label: 'Lunes' },
   { value: 2, label: 'Martes' },
-  { value: 3, label: 'Miercoles' },
+  { value: 3, label: 'Miércoles' },
   { value: 4, label: 'Jueves' },
   { value: 5, label: 'Viernes' },
-  { value: 6, label: 'Sabado' },
+  { value: 6, label: 'Sábado' },
   { value: 7, label: 'Domingo' },
 ];
 
@@ -49,8 +50,8 @@ const ETIQUETAS_CAMPO = {
   pesoSugeridoKg: 'Peso kg',
   tiempoDescansoSegundos: 'Descanso (s)',
   velocidadNivel: 'Vel/Nivel',
-  inclinacion: 'Inclinacion %',
-  duracionSegundos: 'Duracion (s)',
+  inclinacion: 'Inclinación %',
+  duracionSegundos: 'Duración (s)',
   distanciaMetros: 'Distancia (m)',
 };
 
@@ -60,12 +61,12 @@ const plantillasGenero = [
   {
     id: 'Hombres',
     titulo: 'Rutina para hombre',
-    objetivo: 'Hipertrofia, fuerza progresiva y control tecnico.',
+    objetivo: 'Hipertrofia, fuerza progresiva y control técnico.',
   },
   {
     id: 'Mujeres',
     titulo: 'Rutina para mujer',
-    objetivo: 'Tonificacion, gluteos, fuerza funcional y resistencia.',
+    objetivo: 'Tonificación, glúteos, fuerza funcional y resistencia.',
   },
   {
     id: 'Todos',
@@ -116,7 +117,7 @@ const crearFormularioInicial = () => ({
   tipoRutina: 'Hipertrofia',
   fechaInicio: obtenerFechaIso(),
   fechaFin: sumarDiasIso(28),
-  objetivo: 'Hipertrofia, fuerza progresiva y control tecnico.',
+  objetivo: 'Hipertrofia, fuerza progresiva y control técnico.',
   notas: '',
   detalles: [crearDetalleInicial()],
 });
@@ -340,11 +341,11 @@ const Rutinas = () => {
         const respuesta = await rutinasApi.crearGlobal(payload);
         setMensaje({
           tipo: 'exito',
-          texto: `Rutina global asignada a ${respuesta.rutinasCreadas || 0} socios activos. Se envio aviso por correo.`,
+          texto: `Rutina global asignada a ${respuesta.rutinasCreadas || 0} socios activos. Se envió aviso por correo.`,
         });
       } else {
         await rutinasApi.crear(payload);
-        setMensaje({ tipo: 'exito', texto: 'Rutina personal asignada. Se envio aviso por correo al socio.' });
+        setMensaje({ tipo: 'exito', texto: 'Rutina personal asignada. Se envió aviso por correo al socio.' });
       }
 
       await cargarDatos();
@@ -383,7 +384,7 @@ const Rutinas = () => {
       <section className="tarjeta-sistema rounded-2xl border border-white/10 bg-[#101010] p-4 shadow-2xl sm:p-5 lg:p-6">
         <div className="mb-6 flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-red-400">Panel administrativo</p>
+            <p className="text-xs font-black uppercase tracking-[0.22em] text-red-400">Panel administrativo</p>
             <h2 className="mt-1 flex items-center gap-2 text-xl font-black text-white">
               <Dumbbell className="text-red-500" />
               Constructor de rutinas
@@ -482,7 +483,7 @@ const Rutinas = () => {
                 label="Nombre de rutina"
                 value={formulario.nombre}
                 onChange={(valor) => actualizarCampo('nombre', valor)}
-                placeholder="Ej. Rutina mujer - Gluteos"
+                placeholder="Ej. Rutina mujer - Glúteos"
               />
 
               <CampoSelect
@@ -490,7 +491,7 @@ const Rutinas = () => {
                 value={formulario.tipoRutina}
                 onChange={(valor) => actualizarCampo('tipoRutina', valor)}
               >
-                {tiposRutina.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
+                {tiposRutina.map((tipo) => <option key={tipo} value={tipo}>{textoVisible(tipo)}</option>)}
               </CampoSelect>
 
               <CampoFecha
@@ -511,7 +512,7 @@ const Rutinas = () => {
                   label="Objetivo"
                   value={formulario.objetivo}
                   onChange={(valor) => actualizarCampo('objetivo', valor)}
-                  placeholder="Ej. Gluteos, fuerza, hipertrofia, definicion"
+                  placeholder="Ej. Glúteos, fuerza, hipertrofia, definición"
                 />
               </div>
 
@@ -544,7 +545,7 @@ const Rutinas = () => {
             </div>
 
             {!ejercicios.length && (
-              <Mensaje tipo="error" texto="No hay ejercicios en el catalogo. Registra ejercicios en la base de datos antes de asignar rutinas." />
+              <Mensaje tipo="error" texto="No hay ejercicios en el catálogo. Registra ejercicios en la base de datos antes de asignar rutinas." />
             )}
 
             <div className="space-y-3">
@@ -555,7 +556,7 @@ const Rutinas = () => {
                   <div key={`detalle-${index}`} className="rounded-2xl border border-white/10 bg-[#080808] p-4">
                     <div className="mb-4 flex items-center justify-between gap-3">
                       <div>
-                        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-red-400">Ejercicio {index + 1}</p>
+                        <p className="text-xs font-black uppercase tracking-[0.22em] text-red-400">Ejercicio {index + 1}</p>
                         <p className="mt-1 text-xs text-gray-500">Configura el bloque de entrenamiento.</p>
                       </div>
                       <button
@@ -595,11 +596,11 @@ const Rutinas = () => {
                         value={detalle.tipoEjercicio}
                         onChange={(valor) => actualizarDetalle(index, 'tipoEjercicio', valor)}
                       >
-                        {tiposEjercicio.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
+                        {tiposEjercicio.map((tipo) => <option key={tipo} value={tipo}>{textoVisible(tipo)}</option>)}
                       </CampoSelect>
 
                       <CampoSelect
-                        label="Dia de la semana"
+                        label="Día de la semana"
                         value={String(detalle.diaSemana)}
                         onChange={(valor) => actualizarDetalle(index, 'diaSemana', Number(valor))}
                       >
@@ -625,7 +626,7 @@ const Rutinas = () => {
                         label="Nota del ejercicio"
                         value={detalle.notas}
                         onChange={(valor) => actualizarDetalle(index, 'notas', valor)}
-                        placeholder="Ej. Controlar tecnica, tempo 3-1-1, no bloquear rodillas"
+                        placeholder="Ej. Controlar técnica, tempo 3-1-1, no bloquear rodillas"
                         requerido={false}
                       />
                     </div>
@@ -655,10 +656,10 @@ const Rutinas = () => {
       <section className="tarjeta-sistema rounded-2xl border border-white/10 bg-[#101010] p-5 shadow-2xl sm:p-6">
         <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-gray-500">Historial API</p>
+            <p className="text-xs font-black uppercase tracking-[0.22em] text-gray-500">Historial API</p>
             <h3 className="text-lg font-black text-white">Rutinas asignadas</h3>
           </div>
-          <span className="w-fit rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-black uppercase text-gray-400">
+          <span className="w-fit rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-black uppercase text-gray-400">
             {rutinas.length} registros
           </span>
         </div>
@@ -666,7 +667,7 @@ const Rutinas = () => {
         <div className="overflow-x-auto">
           <table className="w-full whitespace-nowrap text-left text-sm">
             <thead>
-              <tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-gray-500">
+              <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-gray-500">
                 <th className="pb-3 pr-4">Rutina</th>
                 <th className="pb-3 pr-4">Alcance</th>
                 <th className="pb-3 pr-4">Socio</th>
@@ -686,10 +687,10 @@ const Rutinas = () => {
                       <input type="file" accept="image/jpeg,image/png,image/webp" aria-label={`Cambiar portada de ${rutina.nombre || 'rutina'}`} className="absolute inset-0 cursor-pointer opacity-0" onChange={e => { subirPortada(e.target.files?.[0], rutina.id); e.target.value = ''; }} />
                     </label>
                     <p className="max-w-[260px] truncate font-black text-white">{rutina.nombre || rutina.objetivo}</p>
-                    <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-red-300">{rutina.generoObjetivo || 'Todos'} / {rutina.tipoRutina || 'General'}</p>
+                    <p className="mt-1 text-xs font-bold uppercase tracking-wider text-red-300">{rutina.generoObjetivo || 'Todos'} / {textoVisible(rutina.tipoRutina) || 'General'}</p>
                   </td>
                   <td className="py-4 pr-4">
-                    <span className={`rounded-full px-2 py-1 text-[10px] font-black uppercase ${
+                    <span className={`rounded-full px-2 py-1 text-xs font-black uppercase ${
                       rutina.esGlobal ? 'bg-blue-500/10 text-blue-300' : 'bg-green-500/10 text-green-400'
                     }`}>
                       {rutina.esGlobal ? 'Global' : 'Personal'}
@@ -716,7 +717,7 @@ const Rutinas = () => {
               {!rutinas.length && (
                 <tr>
                   <td colSpan="8" className="py-10 text-center text-sm text-gray-500">
-                    No hay rutinas asignadas todavia.
+                    No hay rutinas asignadas todavía.
                   </td>
                 </tr>
               )}
@@ -752,7 +753,7 @@ const normalizarDetalles = (detalles, ejercicios) => {
 const ResumenMini = ({ valor, etiqueta }) => (
   <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
     <p className="text-lg font-black text-white">{valor}</p>
-    <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">{etiqueta}</p>
+    <p className="text-xs font-black uppercase tracking-widest text-gray-500">{etiqueta}</p>
   </div>
 );
 
@@ -773,7 +774,7 @@ const Mensaje = ({ tipo, texto }) => (
   <div className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
     tipo === 'exito'
       ? 'border-green-500/20 bg-green-500/10 text-green-400'
-      : 'border-red-500/20 bg-red-500/10 text-red-400'
+      : 'border-error/30 bg-error/10 text-error'
   }`}>
     {tipo === 'exito' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
     {texto}

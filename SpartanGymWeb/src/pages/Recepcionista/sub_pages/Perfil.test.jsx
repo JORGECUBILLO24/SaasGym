@@ -46,7 +46,7 @@ describe('perfil de recepción', () => {
   it('muestra el gimnasio y la sucursal de la API en vez de datos de relleno', async () => {
     render(<Perfil />);
 
-    const ubicacion = await screen.findByText('Ubicacion');
+    const ubicacion = await screen.findByText('Ubicación');
     expect(within(ubicacion.parentElement.parentElement).getByText('Sucursal Centro')).toBeInTheDocument();
     expect(await screen.findAllByText('Spartan Gym')).not.toHaveLength(0);
     expect(screen.queryByText('Base de datos')).not.toBeInTheDocument();
