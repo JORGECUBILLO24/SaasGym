@@ -20,6 +20,7 @@ La API aplica sola los cambios de base de datos al arrancar. Ya no se corre SQL 
 | `V10__sucursal_principal_existente.sql` | A cada gimnasio que no tenía sucursal principal le marca una (la operativa con más socios). |
 | `V11__lecturas_notificaciones_por_usuario.sql` | Guarda por usuario quién leyó cada notificación global. |
 | `V12__plan_membresia_siguiente.sql` | Permite elegir un plan para el siguiente período y almacenar renovaciones pagadas como programadas. |
+| `V29__suscripciones.sql` | Lo que cada gimnasio paga a la plataforma: precio, extras, pagos, movimientos del vencimiento e historial. No crea filas: los que ya existen quedan sin cobro. |
 | `V24__gimnasio_plataforma.sql` | Fila reservada de la plataforma en `gimnasios`, marca de los enlaces de acceso y registro de quién generó cada uno. |
 
 La tabla resume las principales; la lista completa es la carpeta.

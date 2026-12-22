@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
@@ -26,7 +27,8 @@ object RetrofitClient {
     /**
      * Sube cada vez que la API rechaza el token guardado (401). La navegación lo escucha para
      * volver al inicio de sesión: antes el token se borraba en silencio y la pantalla quedaba
-     * llena de errores sin decir por qué.
+     * llena de errores sin decir por qué. También sube si, sin sesión, se sabe que el gimnasio se
+     * quedó sin servicio.
      */
     val sesionExpirada: StateFlow<Int> = _sesionExpirada.asStateFlow()
 
@@ -57,9 +59,19 @@ object RetrofitClient {
 
     fun gimnasioActual(): String = gimnasioSlug
 
-    /** Si el gimnasio se quedó sin servicio, lo que dice la API: volver a entrar no serviría. */
-    private fun avisoDeCierre(cuerpo: String?): String =
-        detalleDeError(cuerpo)?.takeIf { codigoDeError(cuerpo) in SIN_SERVICIO } ?: SESION_EXPIRADA
+    /** Lo que dice la API si el gimnasio se quedó sin servicio; null si el rechazo es por otra cosa. */
+    private fun motivoSinServicio(respuesta: Response): String? {
+        // Sin gastar el cuerpo: la pantalla que hizo el pedido también lo lee.
+        val cuerpo = runCatching { respuesta.peekBody(MAXIMO_AVISO).string() }.getOrNull()
+        return if (codigoDeError(cuerpo) in SIN_SERVICIO) detalleDeError(cuerpo) ?: SESION_EXPIRADA else null
+    }
+
+    /** Un intento de entrar a otro gimnasio no dice nada del que tiene datos en este celular. */
+    private fun anotarSinServicio(context: Context) {
+        if (SessionStore.gimnasio(context) != gimnasioSlug) return
+        SessionStore.marcarSinServicio(context)
+        _sesionExpirada.value = _sesionExpirada.value + 1
+    }
 
     /** Firma cada pedido y detecta la sesión vencida. */
     internal val interceptor = Interceptor { chain ->
@@ -75,10 +87,13 @@ object RetrofitClient {
         }
         val response = chain.proceed(builder.build())
         if (response.code == 401 && !token.isNullOrBlank() && soltarVencido(token)) {
-            appContext?.let { SessionStore.vencer(it, token) }
-            // Sin gastar el cuerpo: la pantalla que hizo el pedido también lo lee.
-            avisoDeCierre = avisoDeCierre(runCatching { response.peekBody(MAXIMO_AVISO).string() }.getOrNull())
+            val motivo = motivoSinServicio(response)
+            appContext?.let { SessionStore.vencer(it, token, sinServicio = motivo != null) }
+            avisoDeCierre = motivo ?: SESION_EXPIRADA
             _sesionExpirada.value = _sesionExpirada.value + 1
+        } else if (response.code == 403 && authToken.isNullOrBlank() && motivoSinServicio(response) != null) {
+            // La sesión ya había vencido: del corte se entera al intentar entrar.
+            appContext?.let(::anotarSinServicio)
         }
         response
     }

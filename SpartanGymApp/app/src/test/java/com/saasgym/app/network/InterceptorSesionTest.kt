@@ -98,6 +98,53 @@ class InterceptorSesionTest {
     }
 
     @Test
+    fun sinServicioNoSeEntrenaSinConexionHastaVolverAEntrar() {
+        entrar(ana)
+        codigo = 401
+        cuerpo = """{"codigo":"GIMNASIO_NO_DISPONIBLE","detail":"Motivo de la API."}"""
+        pedir()
+        assertNull(SessionStore.cuentaSinConexion(app))
+        // Se sabe de quién son las series sin subir: no se pierden.
+        assertEquals(Cuenta("gym-1", "ana"), SessionStore.ultimaCuenta(app))
+
+        entrar(ana)
+        assertEquals(Cuenta("gym-1", "ana"), SessionStore.cuentaSinConexion(app))
+    }
+
+    @Test
+    fun siSoloVencioSeSigueEntrenandoSinConexion() {
+        entrar(ana)
+        codigo = 401
+        cuerpo = """{"codigo":"SESION_INVALIDA","detail":"Otro texto."}"""
+        pedir()
+        assertEquals(Cuenta("gym-1", "ana"), SessionStore.cuentaSinConexion(app))
+    }
+
+    /** La sesión ya había vencido: del corte se entera al intentar entrar, que responde 403. */
+    @Test
+    fun elCorteTambienSeSabeAlIntentarEntrar() {
+        SessionStore.guardarGimnasio(app, "gym-uno")
+        entrar(ana)
+        SessionStore.vencer(app, ana.token)
+        RetrofitClient.setAuthToken(null)
+        codigo = 403
+        cuerpo = """{"codigo":"GIMNASIO_NO_DISPONIBLE","detail":"Motivo de la API."}"""
+
+        RetrofitClient.setGimnasioSlug("gym-dos") // otro gimnasio: el de Ana sigue
+        pedir()
+        assertEquals(Cuenta("gym-1", "ana"), SessionStore.cuentaSinConexion(app))
+
+        RetrofitClient.setGimnasioSlug("gym-uno")
+        cuerpo = """{"codigo":"CORREO_NO_VERIFICADO","detail":"Falta el código."}"""
+        pedir()
+        assertEquals(Cuenta("gym-1", "ana"), SessionStore.cuentaSinConexion(app))
+
+        cuerpo = """{"codigo":"SUSCRIPCION_VENCIDA","detail":"Motivo de la API."}"""
+        pedir()
+        assertNull(SessionStore.cuentaSinConexion(app))
+    }
+
+    @Test
     fun siBetoEntraMientrasRechazanLaDeAnaLaSuyaSigue() {
         entrar(ana)
         codigo = 401
