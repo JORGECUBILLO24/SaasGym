@@ -9,6 +9,12 @@ const CON_TILDE = {
 
 export const textoVisible = (valor) => CON_TILDE[valor] || valor || '';
 
+export const ETIQUETAS_ROL = {
+  ROLE_ADMIN: 'Administrador',
+  ROLE_RECEPCIONISTA: 'Recepcionista',
+  ROLE_ENTRENADOR: 'Entrenador',
+};
+
 const VERDES = ['operativa', 'activo', 'activa', 'permitido', 'presente', 'completada', 'confirmado', 'pagado'];
 const AMBAR = ['pendiente', 'pendiente de primer pago', 'próximamente', 'mantenimiento', 'vencida', 'vencido', 'sin membresia', 'suspendido', 'suspendida'];
 

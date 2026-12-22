@@ -4,10 +4,8 @@ import {
   Bell,
   CheckCircle2,
   Clock,
-  Mail,
   Send,
   Tag,
-  Users,
 } from 'lucide-react';
 import { notificacionesApi } from '../../../services/api';
 import { textoVisible } from '../../../utils/textos';
@@ -70,7 +68,7 @@ const MensajesGlobales = () => {
       });
       setFormulario(mensajeVacio);
       await cargarHistorial();
-      setMensajeEstado({ tipo: 'exito', texto: 'Mensaje global publicado y enviado por correo a los usuarios activos.' });
+      setMensajeEstado({ tipo: 'exito', texto: 'Mensaje publicado.' });
     } catch {
       setMensajeEstado({ tipo: 'error', texto: 'No se pudo enviar el mensaje. Verifica tu sesión admin.' });
     } finally {
@@ -81,8 +79,6 @@ const MensajesGlobales = () => {
   return (
     <div className="workspace-page pb-4 text-white">
       <div className="workspace-grid--cards">
-        <ResumenCard icon={Users} title="Audiencia" value="Todos" detail="Usuarios con acceso" />
-        <ResumenCard icon={Mail} title="Canal" value="App + correo" detail="Notificación y email" />
         <ResumenCard icon={Bell} title="Historial" value={historial.length} detail="Mensajes globales" />
       </div>
 
