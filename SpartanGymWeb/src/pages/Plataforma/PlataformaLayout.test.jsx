@@ -13,11 +13,12 @@ vi.mock('../../components/ControlSesion', () => ({
   default: (props) => { mocks.controlSesion(props); return null; },
 }));
 
-const renderizar = () => render(
-  <MemoryRouter initialEntries={['/plataforma']}>
+const renderizar = (ruta = '/plataforma') => render(
+  <MemoryRouter initialEntries={[ruta]}>
     <Routes>
       <Route path="/plataforma" element={<PlataformaLayout />}>
         <Route index element={<p>Lista de gimnasios</p>} />
+        <Route path="gimnasios/:id" element={<p>Detalle</p>} />
       </Route>
       <Route path="/plataforma/acceso" element={<p>Acceso de plataforma</p>} />
     </Routes>
@@ -36,6 +37,12 @@ describe('layout de la plataforma', () => {
     expect(enlaces).toEqual(expect.arrayContaining(['/plataforma', '/plataforma/registrar']));
     expect(enlaces.filter((href) => /^\/(admin|recepcion)/.test(href))).toEqual([]);
     expect(screen.getByText('Lista de gimnasios')).toBeInTheDocument();
+  });
+
+  it('en el detalle de un gimnasio sigue marcado «Gimnasios»', () => {
+    renderizar('/plataforma/gimnasios/g1');
+    expect(screen.getByRole('link', { name: 'Gimnasios' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Registrar gimnasio' })).not.toHaveAttribute('aria-current');
   });
 
   it('tiene su propio color, que no es rojo ni el que otro gimnasio dejó en este navegador', () => {

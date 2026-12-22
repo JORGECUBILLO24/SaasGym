@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import ControlSesion from '../../components/ControlSesion';
 import { authStorage, cerrarSesionServidor } from '../../services/api';
@@ -13,7 +13,7 @@ const RUTA_ACCESO = rutaAcceso(ROL_PLATAFORMA);
 const PlataformaLayout = () => {
   const navigate = useNavigate();
   // El detalle de un gimnasio es parte de «Gimnasios».
-  const enGimnasios = !useLocation().pathname.startsWith('/plataforma/registrar');
+  const registrando = useLocation().pathname.startsWith('/plataforma/registrar');
   const correo = authStorage.getUser()?.email;
 
   const cerrarSesion = () => {
@@ -28,8 +28,8 @@ const PlataformaLayout = () => {
       <header className="pf-cabecera">
         <p className="pf-marca">Plataforma SaasGym</p>
         <nav aria-label="Plataforma" className="pf-menu">
-          <NavLink to="/plataforma" end aria-current={enGimnasios ? 'page' : undefined}>Gimnasios</NavLink>
-          <NavLink to="/plataforma/registrar">Registrar gimnasio</NavLink>
+          <Link to="/plataforma" aria-current={registrando ? undefined : 'page'}>Gimnasios</Link>
+          <Link to="/plataforma/registrar" aria-current={registrando ? 'page' : undefined}>Registrar gimnasio</Link>
         </nav>
         <div className="pf-cuenta">
           {correo && <span>{correo}</span>}

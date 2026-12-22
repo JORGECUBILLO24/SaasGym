@@ -1,5 +1,5 @@
 const mesDe = (mes, opciones) => new Intl.DateTimeFormat('es-NI', { timeZone: 'UTC', ...opciones })
-  .format(new Date(`${mes}-01T00:00:00Z`)).replace('.', '');
+  .format(new Date(`${mes}-01T00:00:00Z`)).replace('.', '').replace('sept', 'sep');
 
 /** Barras de 12 meses. Se rotulan la más alta y la del mes actual; las demás, al pasar el mouse. */
 const SociosPorMes = ({ meses }) => {

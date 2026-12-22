@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import GimnasiosPlataforma from './GimnasiosPlataforma';
+import Volver from './Volver';
 
 const mocks = vi.hoisted(() => ({ listar: vi.fn(), resumen: vi.fn() }));
 vi.mock('../../services/api', () => ({ plataformaApi: mocks }));
@@ -28,7 +29,7 @@ const abrir = (ruta = '/plataforma') => render(
     <Direccion />
     <Routes>
       <Route path="/plataforma" element={<GimnasiosPlataforma />} />
-      <Route path="/plataforma/gimnasios/:id" element={<p>Detalle</p>} />
+      <Route path="/plataforma/gimnasios/:id" element={<Volver />} />
     </Routes>
   </MemoryRouter>,
 );
@@ -109,6 +110,14 @@ describe('gimnasios de la plataforma', () => {
     expect(await nombres()).toEqual(['Iron Norte']);
     expect(screen.getByText('1 de 3')).toBeInTheDocument();
     expect(screen.getByTestId('direccion')).toHaveTextContent('buscar=iron');
+  });
+
+  it('«Gimnasios» en el detalle vuelve a la misma búsqueda', async () => {
+    abrir('/plataforma?buscar=i&mostrar=al-dia');
+    fireEvent.click(within(await fila('Iron Norte')).getByRole('link'));
+    fireEvent.click(screen.getByRole('link', { name: 'Gimnasios' }));
+    expect(await nombres()).toEqual(['Iron Norte']);
+    expect(screen.getByLabelText('Buscar gimnasio')).toHaveValue('i');
   });
 
   it('abre con lo que diga la dirección', async () => {

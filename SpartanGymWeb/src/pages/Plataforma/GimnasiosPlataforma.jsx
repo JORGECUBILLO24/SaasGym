@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, RefreshCw } from 'lucide-react';
 import { plataformaApi } from '../../services/api';
 import { formatearMoneda } from '../../utils/configuracionApp';
@@ -11,7 +11,11 @@ import Estado from './Estado';
 
 const URGENTES = 5;
 const numero = new Intl.NumberFormat('en-US');
-const rutaDetalle = ({ id }) => `/plataforma/gimnasios/${id}`;
+
+/** Lleva al detalle, y con él la dirección de esta lista para poder volver a ella. */
+const Nombre = ({ gimnasio }) => (
+  <Link to={`/plataforma/gimnasios/${gimnasio.id}`} state={{ lista: useLocation().search }} className="pf-nombre">{gimnasio.nombre}</Link>
+);
 
 /** Todos los gimnasios: cómo va el conjunto, a cuáles hay que mirar y la lista completa. */
 const GimnasiosPlataforma = () => {
@@ -98,7 +102,7 @@ const Atencion = ({ gimnasios }) => {
       <ul>
         {(todos ? lista : lista.slice(0, URGENTES)).map(({ gimnasio, motivos, tono }) => (
           <li key={gimnasio.id}>
-            <Link to={rutaDetalle(gimnasio)} className="pf-nombre">{gimnasio.nombre}</Link>
+            <Nombre gimnasio={gimnasio} />
             <Estado etiqueta={motivos.join('. ')} tono={tono} />
           </li>
         ))}
@@ -195,7 +199,7 @@ const Fila = ({ gimnasio }) => {
   const { proximoCobro, diasRestantes } = suscripcion;
   return (
     <tr role="row">
-      <td role="cell"><Link to={rutaDetalle(gimnasio)} className="pf-nombre">{gimnasio.nombre}</Link><small>{gimnasio.slug}</small></td>
+      <td role="cell"><Nombre gimnasio={gimnasio} /><small>{gimnasio.slug}</small></td>
       <td role="cell"><Estado {...estadoGimnasio(gimnasio)} /></td>
       <td role="cell" data-etiqueta="Suscripción"><Estado {...etiquetaSuscripcion(suscripcion)} /></td>
       <td role="cell" data-etiqueta="Próximo cobro" className="pf-cifra">
