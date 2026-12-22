@@ -1,0 +1,166 @@
+# Suscripciones de los gimnasios
+
+Lo que cada gimnasio le paga a la plataforma: precio, prueba, pagos y suspensión por falta de pago. Este documento cubre la API; la pantalla de `/plataforma` y el aviso en `/admin` van en otra rama. Los montos, correos y fechas de los ejemplos son inventados.
+
+## Reglas
+
+El vencimiento es el **último día pagado** (o el último de la prueba). Ese día se trabaja normal.
+
+| Días que faltan | Estado |
+| --- | --- |
+| Sin fecha | `SIN_COBRO` |
+| 8 o más | `AL_DIA`, o `PRUEBA` si está en prueba |
+| 7 a 0 | `POR_VENCER` |
+| −1 a −3 | `VENCIDO` (margen: todo sigue funcionando) |
+| −4 o menos | `SUSPENDIDO_POR_PAGO` |
+
+- El estado **no se guarda**: se calcula con la fecha de hoy en la zona del gimnasio (`APP_ZONA_HORARIA`). No depende de una tarea programada, porque la API se duerme en Render.
+- A los 30 días suspendido se marca `porDarDeBaja`. Es solo una marca: nunca se borra nada.
+- Un gimnasio nuevo empieza con 30 días de prueba. Los que ya existían no tienen fila en `suscripciones`, y sin fila es `SIN_COBRO`: ninguno puede suspenderse al desplegar.
+- El total es el precio base más los extras. Los extras no activan ni apagan funciones.
+- La suspensión manual (`gimnasios.activo = false`) y la de pago son independientes. Un pago no quita la manual, y reactivar a mano no quita la de pago.
+
+### Desde cuándo cuenta un pago
+
+- Al día, por vencer o en el margen: se suma al vencimiento que tenía. Los días de margen ya los usó.
+- Suspendido o sin cobro: cuenta desde el día en que se registra. El tiempo cerrado no se le cobra.
+- Los días de regalo siguen la misma regla.
+- Los meses conservan el día: quien vence el 31 pasa por el 28 de febrero y vuelve al 31 de marzo.
+
+### Anular un pago
+
+Se repasan en orden todos los movimientos (fechas fijadas, días y pagos) sin el anulado. Por eso los pagos y los días posteriores se conservan. Una fecha fijada a mano manda sobre lo anterior: anular un pago de antes de esa fecha no la mueve.
+
+Si al anular, o al fijar una fecha, el gimnasio queda suspendido en ese momento, la API responde `409 CONFIRMAR_SUSPENSION` y no guarda nada. Se repite con `confirmarSuspension: true`.
+
+### Suspendido por pago
+
+Nadie usa nada, ni en la web ni en la app.
+
+| Quién o qué | Respuesta |
+| --- | --- |
+| Login o Google con credenciales correctas, dueño (`ROLE_ADMIN`) | `403 SUSCRIPCION_VENCIDA`: debe renovar |
+| Login o Google con credenciales correctas, los demás | `403 GIMNASIO_NO_DISPONIBLE`, sin hablar de pagos |
+| Credenciales incorrectas | La de siempre: no revela que está suspendido |
+| Sesión abierta del dueño | `401 SUSCRIPCION_VENCIDA` en la siguiente petición |
+| Sesión abierta de los demás | `401 GIMNASIO_NO_DISPONIBLE` |
+| Registro, códigos del correo, olvidé/restablecer contraseña y demás rutas públicas | `403 GIMNASIO_NO_DISPONIBLE` |
+| `GET /api/configuracion` por slug (nombre, logo y colores) | Sigue, para pintar el inicio de sesión |
+
+El login responde 403 porque la app instalada traduce cualquier 400 o 401 a «Correo o contraseña incorrectos». Al reactivarse, las sesiones de antes no reviven: cada quien vuelve a entrar.
+
+## Contrato
+
+Todo lo de `/api/plataforma/**` es solo de `ROLE_SUPERADMIN`. Los errores llegan como `application/problem+json` con `codigo` y `detail`. Una fecha es `AAAA-MM-DD`; un instante, ISO en UTC. Un gimnasio que no existe, o la propia plataforma, da `404 NO_ENCONTRADO`.
+
+### `GET /api/plataforma/resumen`
+
+```json
+{
+  "gimnasiosActivos": 3,
+  "sociosConAcceso": 120,
+  "ingresoMensualEsperado": [{ "moneda": "NIO", "total": 111.00 }, { "moneda": "USD", "total": 13.50 }],
+  "cobrosPorVencer": 1,
+  "cobrosVencidos": 0,
+  "suspendidosPorPago": 1,
+  "porDarDeBaja": 0
+}
+```
+
+Nunca se suman monedas distintas. El ingreso cuenta los gimnasios activos con cobro, no los que están en prueba. `cobrosPorVencer` sí incluye las pruebas que terminan.
+
+### `GET /api/plataforma/gimnasios`
+
+Lo que ya traía cada gimnasio, más `suspendidoManual` y `suscripcion`. `activo` sigue hablando solo de la suspensión manual.
+
+```json
+{
+  "id": "…", "nombre": "Gimnasio Ejemplo", "slug": "gimnasio-ejemplo", "moneda": "NIO", "activo": true,
+  "fechaAlta": "2027-01-10T15:00:00Z", "sucursales": 2, "sociosRegistrados": 80, "sociosConAccesoHoy": 60,
+  "ultimaActividad": "2027-03-10T14:20:00Z",
+  "suspendidoManual": false,
+  "suscripcion": {
+    "estado": "POR_VENCER", "enPrueba": false, "proximoCobro": "2027-03-15", "diasRestantes": 5,
+    "total": 13.50, "monedaCobro": "USD", "porDarDeBaja": false
+  }
+}
+```
+
+`proximoCobro` y `diasRestantes` van en `null` si es `SIN_COBRO`. `diasRestantes` es negativo si ya venció. `enPrueba` sigue en `true` cuando una prueba pasa a `POR_VENCER`, `VENCIDO` o `SUSPENDIDO_POR_PAGO`.
+
+### `GET /api/plataforma/gimnasios/{id}`
+
+Los campos de la lista, con `suscripcion` completa, más:
+
+```json
+{
+  "correo": "contacto@gimnasio-ejemplo.test", "telefono": "0000-0000",
+  "sociosNuevosPorMes": [{ "mes": "2026-04", "cantidad": 0 }, { "mes": "2027-03", "cantidad": 7 }],
+  "suscripcion": {
+    "estado": "POR_VENCER", "enPrueba": false, "proximoCobro": "2027-03-15", "diasRestantes": 5,
+    "total": 13.50, "monedaCobro": "USD", "porDarDeBaja": false,
+    "modalidad": "COBRO", "precioBase": 10.00, "extras": [{ "nombre": "Sucursal extra", "monto": 3.50 }],
+    "seSuspendeEl": "2027-03-19", "suspendidoDesde": null
+  },
+  "pagos": [{
+    "id": "…", "fecha": "2027-02-14", "monto": 13.50, "moneda": "USD", "metodo": "Transferencia", "meses": 1, "nota": null,
+    "registradoPor": "plataforma@ejemplo.test", "registradoEn": "2027-02-14T16:00:00Z",
+    "anulado": false, "anuladoPor": null, "anuladoEn": null, "anuladoMotivo": null
+  }],
+  "historial": [{ "tipo": "PAGO_REGISTRADO", "autor": "plataforma@ejemplo.test", "fecha": "2027-02-14T16:00:00Z", "detalle": "…" }]
+}
+```
+
+- `sociosNuevosPorMes` trae siempre 12 meses, del más viejo al actual, con ceros.
+- `pagos` e `historial` van del más nuevo al más viejo. El historial trae como mucho 200 eventos guardados.
+- `autor` es `null` en lo que pasó solo, al cumplirse la fecha. `detalle` puede ser `null`.
+- Tipos: `GIMNASIO_REGISTRADO`, `PRECIO_CAMBIADO`, `VIGENCIA_CAMBIADA`, `DIAS_AGREGADOS`, `PAGO_REGISTRADO`, `PAGO_ANULADO`, `SUSPENDIDO_MANUAL`, `REACTIVADO_MANUAL`, `SUSPENDIDO_POR_PAGO`, `REACTIVADO_POR_PAGO`, `ENLACE_GENERADO`.
+- Los administradores siguen en `GET /api/plataforma/gimnasios/{id}/administradores`.
+
+### Cambios
+
+`Detalle` es el objeto `suscripcion` del detalle, completo.
+
+| Ruta (tras `/api/plataforma/gimnasios/{id}/suscripcion`) | Cuerpo | Respuesta |
+| --- | --- | --- |
+| `PUT /precio` | `{"precioBase": 10.00, "monedaCobro": "USD", "extras": [{"nombre": "Sucursal extra", "monto": 3.50}]}` | `200` Detalle |
+| `PUT /vigencia` | `{"modalidad": "COBRO", "venceEl": "2027-04-15", "confirmarSuspension": false}` | `200` Detalle |
+| `POST /dias` | `{"clave": "<uuid>", "dias": 5, "nota": "Cortesía"}` | `200` Detalle |
+| `POST /pagos` | `{"clave": "<uuid>", "fecha": "2027-03-10", "monto": 13.50, "metodo": "Transferencia", "meses": 1, "nota": null}` | `201`, o `200` si se repite: `{"pago": …, "suscripcion": Detalle}` |
+| `POST /pagos/{pagoId}/anular` | `{"motivo": "Se registró dos veces", "confirmarSuspension": false}` | `200` `{"pago": …, "suscripcion": Detalle}` |
+
+- **Precio:** reemplaza todo, así que los extras que no vengan se quitan. Hasta 20. `monedaCobro` es `NIO` o `USD`.
+- **Vigencia:** `modalidad` es `SIN_COBRO` (sin `venceEl`), `PRUEBA` o `COBRO` (con `venceEl`, entre un año atrás y cinco adelante). Sirve para empezar a cobrar, dejar de cobrar y corregir la fecha.
+- **Días:** de 1 a 365. En un gimnasio sin cobro da `409`.
+- **Pago:** `metodo` es `Efectivo`, `Transferencia`, `Tarjeta` u `Otro`; de 1 a 24 meses; la fecha no puede ser futura ni de hace más de un año. La moneda es la de cobro del gimnasio en ese momento. El monto se escribe a mano y no se compara con el precio.
+- **`clave`:** un UUID que la web genera al abrir el formulario y repite si reintenta. La misma clave devuelve lo ya guardado; con otros datos da `409 CONFLICTO`.
+- **Anular** un pago ya anulado devuelve lo mismo y no anota nada.
+
+La suspensión manual, la moneda, el alta y los enlaces de acceso siguen en sus rutas. Generar un enlace para un gimnasio suspendido por pago da `409`: no serviría.
+
+### `GET /api/suscripcion/aviso`
+
+Solo `ROLE_ADMIN`, sobre su propio gimnasio. Siempre `200`, sin montos.
+
+```json
+{ "avisar": true, "estado": "POR_VENCER", "enPrueba": false, "venceEl": "2027-03-15", "diasRestantes": 5, "seSuspendeEl": "2027-03-19" }
+```
+
+Con `avisar: false` lo demás va en `null`. Avisa desde 7 días antes y durante el margen.
+
+## Decisiones
+
+1. La prueba usa el mismo calendario que un pago: avisa a los 7 días y tiene 3 de margen.
+2. Registrar un pago en un gimnasio sin cobro empieza a cobrarle.
+3. El precio 0 es válido, pero no evita la suspensión: para no cobrar está `SIN_COBRO`.
+4. Los 30 días para `porDarDeBaja` cuentan los días que de verdad estuvo suspendido. Fijar hoy una fecha de hace dos meses no lo marca en el acto.
+5. La suspensión por pago ocurre sola. Mientras dura, el historial la muestra calculada; queda guardada cuando termina.
+6. Las suspensiones manuales anteriores a este cambio no se anotaban, así que no aparecen.
+7. El historial dice quién generó un enlace y cuándo, no para quién ni cuál era.
+8. Las tareas diarias (vencimientos, avisos) se saltan los gimnasios suspendidos por pago, como ya hacían con los manuales.
+9. Con las dos suspensiones a la vez manda la manual: el dueño no ve el mensaje de renovar, porque pagar no lo arreglaría.
+10. Todos los gimnasios comparten la zona de `APP_ZONA_HORARIA`; no hay una por gimnasio.
+
+## Base de datos (V29)
+
+`suscripciones`, `suscripcion_extras`, `suscripcion_pagos`, `suscripcion_movimientos` y `plataforma_eventos`. La migración no crea ninguna fila. La V28 está en `fix/entregas-correcciones` y **tiene que entrar antes**.
