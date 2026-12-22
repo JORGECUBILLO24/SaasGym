@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Clock, Info, Mail, Smartphone } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, Info, Mail } from 'lucide-react';
 import { operacionApi } from '../../../services/api';
 
 const normalizarTipo = (tipo) => {
@@ -27,7 +27,6 @@ const Notificaciones = () => {
         tipo: normalizarTipo(notif.tipo),
         tiempo: formatearTiempo(notif.fechaCreacion),
         categoria: notif.tipo || 'Sistema',
-        canales: ['app'],
       }))))
       .catch(() => setErrorApi('No se pudieron cargar las notificaciones desde la API.'))
       .finally(() => setCargando(false));
@@ -64,16 +63,6 @@ const Notificaciones = () => {
                   )}
                 </div>
                 <p className="text-xs text-gray-400 mt-1">{notif.mensaje}</p>
-                {notif.tipo === 'global' && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {notif.canales.map((canal) => (
-                      <span key={canal} className="inline-flex items-center gap-1 rounded-full border border-white/5 bg-white/5 px-2 py-1 text-xs font-bold uppercase text-gray-500">
-                        {canal === 'email' ? <Mail size={10} /> : <Smartphone size={10} />}
-                        {canal === 'email' ? 'Correo' : 'App'}
-                      </span>
-                    ))}
-                  </div>
-                )}
               </div>
 
               <div className="flex shrink-0 items-center gap-1 text-xs font-bold uppercase text-gray-500">
