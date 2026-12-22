@@ -29,9 +29,7 @@ const GUARDADA = {
 
 const abrir = async () => {
   render(<Rutinas />);
-  const boton = screen.getByRole('button', { name: 'Nueva rutina' });
-  await waitFor(() => expect(boton).toBeEnabled());
-  fireEvent.click(boton);
+  fireEvent.click(await screen.findByRole('button', { name: 'Armar la primera rutina' }));
 };
 const anadir = (nombre) => {
   fireEvent.focus(screen.getByPlaceholderText(/^Busca:/));
@@ -127,7 +125,7 @@ describe('armar una rutina', () => {
     await abrir();
     anadir('Sentadilla');
     fireEvent.click(screen.getByRole('button', { name: 'Volver a rutinas' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Nueva rutina' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Armar la primera rutina' }));
     expect(screen.getByRole('button', { name: 'Lunes: 1 ejercicio' })).toBeInTheDocument();
   });
 
@@ -147,7 +145,7 @@ describe('rutinas asignadas', () => {
     fireEvent.change(screen.getByLabelText(/^Buscar por/), { target: { value: 'rosa' } });
     expect(within(tabla).getAllByRole('row')).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'Para todos' }));
-    expect(screen.getByText('Ninguna rutina coincide con la búsqueda.')).toBeInTheDocument();
+    expect(screen.getByText('Sin resultados')).toBeInTheDocument();
   });
 
   it('una rutina sirve de base para otra: solo falta el socio', async () => {

@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, KeyRound, Send, Settings2, Unlock, UserPlus, UserX } from 'lucide-react';
+import { useCallback, useRef, useState } from 'react';
+import { Camera, KeyRound, Send, Settings2, Unlock, UserPlus, Users, UserX } from 'lucide-react';
 import DialogoConfirmar from '../../../components/DialogoConfirmar';
 import {
-  Aviso, Boton, Buscar, Campo, Dialogo, Encabezado, enfocarPrimerError, Estado, Filtros, Formulario, Pantalla, Seccion, Tabla,
+  Aviso, Boton, Buscar, Campo, Dialogo, Encabezado, enfocarPrimerError, Estado, Filtros, Formulario, Pantalla, Seccion,
 } from '../../../components/pantalla/Pantalla';
+import { Lista } from '../../../components/pantalla/Estados';
 import { personalApi, sucursalesApi, usuariosApi } from '../../../services/api';
 import { normalizar } from '../../../utils/busquedaEjercicios';
 import { crearClaveTemporal } from '../../../utils/claveTemporal';
 import { prepararImagen } from '../../../utils/imagen';
 import { ETIQUETAS_ROL } from '../../../utils/textos';
+import { useCarga } from '../../../utils/useCarga';
 import './usuarios.css';
 
 const ROL_API_POR_UI = {
@@ -51,7 +53,6 @@ const revisar = (datos) => {
 const Usuarios = () => {
   const [personal, setPersonal] = useState([]);
   const [sucursales, setSucursales] = useState([]);
-  const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState(null);
   const [formulario, setFormulario] = useState(crearFormularioInicial);
   const [registrando, setRegistrando] = useState(false);
@@ -68,12 +69,7 @@ const Usuarios = () => {
     setFormulario((actual) => ({ ...actual, sucursalId: actual.sucursalId || sedes[0]?.id || '' }));
   }, []);
 
-  useEffect(() => {
-    Promise.resolve()
-      .then(cargarPersonal)
-      .catch(() => setMensaje({ tipo: 'error', texto: 'No se pudo cargar el personal. Revisa tu conexión y recarga la página.' }))
-      .finally(() => setCargando(false));
-  }, [cargarPersonal]);
+  const carga = useCarga(cargarPersonal);
 
   /** Hace la acción, avisa y vuelve a leer la lista si cambió. */
   const ejecutar = async (accion, exito, fallo, recargar = false) => {
@@ -86,7 +82,7 @@ const Usuarios = () => {
       setMensaje({ tipo: 'error', texto: error.message || fallo });
       return;
     }
-    if (recargar) await cargarPersonal().catch(() => setMensaje({ tipo: 'error', texto: `${exito} No se pudo actualizar la lista: recarga la página.` }));
+    if (recargar) await carga.recargar();
   };
 
   const cambiarRol = (persona, nuevo) => ejecutar(
@@ -106,7 +102,7 @@ const Usuarios = () => {
   const desactivar = async () => {
     await personalApi.eliminar(porDesactivar.id);
     setMensaje({ tipo: 'exito', texto: `${porDesactivar.nombre} fue desactivado correctamente.` });
-    await cargarPersonal().catch(() => setMensaje({ tipo: 'error', texto: 'La cuenta se desactivó, pero no se pudo actualizar la lista. Recarga la página.' }));
+    await carga.recargar();
     setPorDesactivar(null);
   };
 
@@ -122,21 +118,25 @@ const Usuarios = () => {
           const texto = `${formulario.nombre.trim()} ${formulario.apellido.trim()} ya puede iniciar sesión con ${formulario.correo.trim()}.`;
           setFormulario(crearFormularioInicial(formulario.sucursalId));
           setMensaje({ tipo: 'exito', texto });
-          await cargarPersonal().catch(() => setMensaje({ tipo: 'error', texto: `${texto} No se pudo actualizar la lista: recarga la página.` }));
+          await carga.recargar();
         }}
       />
     );
   }
 
+  const sinDatos = carga.estado === 'listo' && !personal.length;
+  const abrirRegistro = () => { setMensaje(null); setRegistrando(true); };
   const palabras = normalizar(consulta).split(' ').filter(Boolean);
   const filtrados = personal.filter((p) => (!rol || p.rol === rol)
     && palabras.every((palabra) => normalizar(`${p.nombre} ${p.correo} ${p.telefono}`).includes(palabra)));
 
   const columnas = [
-    { id: 'usuario', titulo: 'Usuario', principal: true, celda: (p) => <><strong>{p.nombre}</strong><small>{p.correo || p.telefono || 'Sin contacto'}</small></> },
+    { id: 'usuario', titulo: 'Usuario', principal: true, ancho: '26%', celda: (p) => <><strong>{p.nombre}</strong><small>{p.correo || p.telefono || 'Sin contacto'}</small></> },
     {
       id: 'rol',
       titulo: 'Rol',
+      ancho: '22%',
+      silueta: 'campo',
       celda: (p) => (
         <select value={p.rol} disabled={!p.activo} onChange={(e) => cambiarRol(p, e.target.value)} aria-label={`Cambiar rol de ${p.nombre}`}>
           {!ROLES.includes(p.rol) && <option value={p.rol}>{p.rol}</option>}
@@ -147,6 +147,8 @@ const Usuarios = () => {
     {
       id: 'sucursal',
       titulo: 'Sucursal asignada',
+      ancho: '22%',
+      silueta: 'campo',
       celda: (p) => (
         <select value={p.sucursalId} disabled={!p.activo} onChange={(e) => cambiarSucursal(p, e.target.value)} aria-label={`Cambiar sucursal de ${p.nombre}`}>
           <option value="">Sin sucursal</option>
@@ -154,10 +156,11 @@ const Usuarios = () => {
         </select>
       ),
     },
-    { id: 'estado', titulo: 'Estado', celda: (p) => <Estado>{p.activo ? 'Activo' : 'Inactivo'}</Estado> },
+    { id: 'estado', titulo: 'Estado', ancho: '12%', silueta: 'etiqueta', celda: (p) => <Estado>{p.activo ? 'Activo' : 'Inactivo'}</Estado> },
     {
       id: 'acciones',
       titulo: 'Acciones',
+      silueta: 'boton',
       celda: (p) => <Boton icono={Settings2} disabled={!p.activo} aria-label={`Gestionar la cuenta de ${p.nombre}`} aria-haspopup="dialog" onClick={() => setGestionando(p)}>Gestionar</Boton>,
     },
   ];
@@ -165,10 +168,10 @@ const Usuarios = () => {
   return (
     <Pantalla>
       <Encabezado titulo="Personal" detalle="Quién trabaja en el gimnasio, qué puede hacer y en qué sucursal.">
-        <Boton principal icono={UserPlus} disabled={cargando} onClick={() => { setMensaje(null); setRegistrando(true); }}>Registrar personal</Boton>
+        {!sinDatos && <Boton principal icono={UserPlus} disabled={carga.estado !== 'listo'} onClick={abrirRegistro}>Registrar personal</Boton>}
       </Encabezado>
       {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}
-      {personal.length > 0 && (
+      {(carga.estado === 'cargando' || personal.length > 0) && (
         <Filtros>
           <Buscar etiqueta="Buscar por nombre, correo o teléfono" valor={consulta} onCambio={setConsulta} />
           <select aria-label="Filtrar por rol" value={rol} onChange={(e) => setRol(e.target.value)}>
@@ -177,12 +180,21 @@ const Usuarios = () => {
           </select>
         </Filtros>
       )}
-      <section className="pantalla-panel" aria-label="Lista del personal">
-        {cargando ? <p role="status" className="pantalla-vacio">Cargando personal…</p>
-          : !personal.length ? <p className="pantalla-vacio">Todavía no hay personal registrado.</p>
-            : !filtrados.length ? <p className="pantalla-vacio">Nadie coincide con la búsqueda.</p>
-              : <Tabla etiqueta="Personal" columnas={columnas} filas={filtrados} />}
-      </section>
+      <Lista
+        carga={carga}
+        nombre="personal"
+        etiqueta="Personal"
+        columnas={columnas}
+        filas={filtrados}
+        total={personal.length}
+        vacio={{
+          icono: Users,
+          titulo: 'Todavía no hay personal registrado',
+          detalle: 'Aquí verás a administradores, entrenadores y recepcionistas, con su rol y su sucursal.',
+          accion: <Boton principal icono={UserPlus} onClick={abrirRegistro}>Registrar a la primera persona</Boton>,
+        }}
+        onQuitarFiltros={() => { setConsulta(''); setRol(''); }}
+      />
 
       {gestionando && (
         <Dialogo titulo={`Cuenta de ${gestionando.nombre}`} detalle={gestionando.correo} onCerrar={() => setGestionando(null)}>

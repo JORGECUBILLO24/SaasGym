@@ -71,13 +71,14 @@ export const Opciones = ({ etiqueta, opciones, valor, onCambio, visible = false 
  * Tabla que en celular pasa a filas apiladas, con el nombre de cada columna junto a su dato.
  * Los roles van escritos porque al cambiar `display` algunos navegadores dejan de tratarla como tabla.
  *
- * @param columnas [{ id, titulo, celda(fila), principal }]: la principal encabeza la fila apilada
+ * @param columnas [{ id, titulo, celda(fila), principal, ancho, silueta }]: la principal encabeza la fila
+ *                 apilada; `silueta` es la forma de la celda mientras carga (ver Estados.jsx)
  */
 export const Tabla = ({ etiqueta, columnas, filas, claveDe = (fila) => fila.id }) => (
   <table role="table" aria-label={etiqueta} className="pantalla-tabla">
     <thead role="rowgroup">
       <tr role="row">
-        {columnas.map(({ id, titulo }) => <th key={id} role="columnheader" scope="col">{titulo}</th>)}
+        {columnas.map(({ id, titulo, ancho }) => <th key={id} role="columnheader" scope="col" style={ancho ? { width: ancho } : undefined}>{titulo}</th>)}
       </tr>
     </thead>
     <tbody role="rowgroup">

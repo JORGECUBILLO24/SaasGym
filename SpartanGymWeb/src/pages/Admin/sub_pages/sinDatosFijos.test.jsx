@@ -31,7 +31,7 @@ beforeEach(() => {
 describe('mensajes globales', () => {
   it('al publicar no afirma que se envió por correo', async () => {
     render(<MensajesGlobales />);
-    fireEvent.click(screen.getByRole('button', { name: 'Nuevo mensaje' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Escribir el primer mensaje' }));
     fireEvent.change(screen.getByLabelText('Asunto'), { target: { value: 'Horario' } });
     fireEvent.change(screen.getByLabelText('Mensaje'), { target: { value: 'Texto inventado' } });
     fireEvent.click(screen.getByRole('button', { name: 'Enviar a todos' }));
@@ -42,7 +42,7 @@ describe('mensajes globales', () => {
 
   it('no muestra la audiencia ni el canal, que eran fijos', async () => {
     render(<MensajesGlobales />);
-    await screen.findByText('Aún no hay mensajes enviados.');
+    await screen.findByText('Aún no hay mensajes enviados');
     expect(screen.queryByText('Audiencia')).not.toBeInTheDocument();
     expect(screen.queryByText('Canal')).not.toBeInTheDocument();
   });

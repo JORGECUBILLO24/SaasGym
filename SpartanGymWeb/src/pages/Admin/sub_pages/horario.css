@@ -12,6 +12,8 @@
 .horario-dias small{ max-width:100%; color:var(--sp-texto-2); font-size:.75rem; font-weight:500; line-height:1.3; letter-spacing:-.03em; }
 .horario-dias .horario-horas{ display:none; }
 .horario-dias svg{ position:absolute; top:.375rem; right:.375rem; color:var(--sp-ambar); }
+.horario-dias[aria-busy="true"] button:disabled{ border-color:transparent; background:var(--sp-linea); color:transparent; animation:silueta 1.4s ease-in-out infinite alternate; }
+.horario-dias[aria-busy="true"] button:disabled > span{ box-shadow:none; }
 .horario-leyenda{ display:flex; flex-wrap:wrap; gap:.5rem 1.25rem; margin-top:1rem; color:var(--sp-suave); font-size:.8125rem; }
 .horario-leyenda span{ display:inline-flex; align-items:center; gap:.375rem; }
 .horario-leyenda svg{ color:var(--sp-ambar); }

@@ -34,9 +34,9 @@ vi.mock('../../../services/api', () => ({
 vi.mock('../../../utils/imagen', () => ({ prepararImagen: mocks.prepararImagen }));
 
 const abrirRegistro = async () => {
-  const boton = screen.getByRole('button', { name: 'Registrar personal' });
-  await waitFor(() => expect(boton).toBeEnabled());
-  fireEvent.click(boton);
+  // Con la lista vacía, el botón para empezar está en el centro y no arriba.
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Registrar (personal|a la primera persona)$/ })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: /^Registrar (personal|a la primera persona)$/ }));
 };
 const gestionar = async (accion) => {
   fireEvent.click(await screen.findByRole('button', { name: 'Gestionar la cuenta de Carla Ruiz' }));

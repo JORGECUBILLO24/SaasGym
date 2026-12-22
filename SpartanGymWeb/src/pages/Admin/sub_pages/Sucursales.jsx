@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
-import { Plus, Star, Trash2 } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { Building2, Plus, Star, Trash2 } from 'lucide-react';
 import DialogoConfirmar from '../../../components/DialogoConfirmar';
 import {
-  Aviso, Boton, Buscar, Campo, Encabezado, enfocarPrimerError, Estado, Filtros, Formulario, Pantalla, Seccion, Tabla,
+  Aviso, Boton, Buscar, Campo, Encabezado, enfocarPrimerError, Estado, Filtros, Formulario, Pantalla, Seccion,
 } from '../../../components/pantalla/Pantalla';
+import { Lista } from '../../../components/pantalla/Estados';
 import { CampoHora } from '../../../components/SelectorFechaHora';
 import { SelectorDias } from '../../../components/SelectorHorario';
 import { sucursalesApi } from '../../../services/api';
 import { normalizar } from '../../../utils/busquedaEjercicios';
 import { diasDesdeApi, textoDias, TODOS_LOS_DIAS } from '../../../utils/horario';
+import { useCarga } from '../../../utils/useCarga';
 
 const SUCURSAL_VACIA = {
   nombreSucursal: '',
@@ -33,24 +35,18 @@ const revisar = (datos) => {
 
 const Sucursales = () => {
   const [sucursales, setSucursales] = useState([]);
-  const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState(null);
   const [formulario, setFormulario] = useState(SUCURSAL_VACIA);
   const [creando, setCreando] = useState(false);
   const [porEliminar, setPorEliminar] = useState(null);
   const [consulta, setConsulta] = useState('');
 
-  const cargar = async () => setSucursales(await sucursalesApi.listar());
-  const recargar = (texto) => cargar()
-    .then(() => setMensaje({ tipo: 'exito', texto }))
-    .catch(() => setMensaje({ tipo: 'error', texto: `${texto} No se pudo actualizar la lista: recarga la página.` }));
-
-  useEffect(() => {
-    Promise.resolve()
-      .then(cargar)
-      .catch(() => setMensaje({ tipo: 'error', texto: 'No se pudieron cargar las sucursales. Revisa tu conexión y recarga la página.' }))
-      .finally(() => setCargando(false));
-  }, []);
+  const cargar = useCallback(async () => setSucursales(await sucursalesApi.listar()), []);
+  const carga = useCarga(cargar);
+  const recargar = (texto) => {
+    setMensaje({ tipo: 'exito', texto });
+    return carga.recargar();
+  };
 
   const marcarPrincipal = async (sucursal) => {
     setMensaje(null);
@@ -78,6 +74,8 @@ const Sucursales = () => {
     );
   }
 
+  const sinDatos = carga.estado === 'listo' && !sucursales.length;
+  const abrir = () => { setMensaje(null); setCreando(true); };
   const palabras = normalizar(consulta).split(' ').filter(Boolean);
   const filtradas = sucursales.filter((s) => palabras.every((p) => normalizar(`${s.nombre} ${s.ubicacion || ''}`).includes(p)));
 
@@ -86,19 +84,23 @@ const Sucursales = () => {
       id: 'sucursal',
       titulo: 'Sucursal',
       principal: true,
+      ancho: '30%',
       celda: (s) => <><strong>{s.nombre}</strong><small>{[s.principal && 'Principal', s.ubicacion].filter(Boolean).join(' · ')}</small></>,
     },
     {
       id: 'horario',
       titulo: 'Horario',
+      ancho: '16%',
+      silueta: 'doble',
       celda: (s) => <><span>{textoDias(diasDesdeApi(s.diasAtencion))}</span><small>{s.horarioApertura} a {s.horarioCierre}</small></>,
     },
-    { id: 'aforo', titulo: 'Aforo', celda: (s) => s.capacidad },
-    { id: 'telefono', titulo: 'Teléfono', celda: (s) => s.telefono || 'Sin teléfono' },
-    { id: 'estado', titulo: 'Estado', celda: (s) => <Estado>{s.estado}</Estado> },
+    { id: 'aforo', titulo: 'Aforo', ancho: '7%', celda: (s) => s.capacidad },
+    { id: 'telefono', titulo: 'Teléfono', ancho: '14%', celda: (s) => s.telefono || 'Sin teléfono' },
+    { id: 'estado', titulo: 'Estado', ancho: '11%', silueta: 'etiqueta', celda: (s) => <Estado>{s.estado}</Estado> },
     {
       id: 'acciones',
       titulo: 'Acciones',
+      silueta: 'boton',
       // La principal no se borra: primero hay que marcar otra (la API también lo impide).
       celda: (s) => (s.principal ? <span className="pantalla-nota">Es la principal</span> : (
         <div className="pantalla-acciones">
@@ -112,18 +114,27 @@ const Sucursales = () => {
   return (
     <Pantalla>
       <Encabezado titulo="Sucursales" detalle="Dónde está cada una, cuándo abre y cuántas personas caben.">
-        <Boton principal icono={Plus} disabled={cargando} onClick={() => { setMensaje(null); setCreando(true); }}>Nueva sucursal</Boton>
+        {!sinDatos && <Boton principal icono={Plus} disabled={carga.estado !== 'listo'} onClick={abrir}>Nueva sucursal</Boton>}
       </Encabezado>
       {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}
-      {sucursales.length > 1 && (
+      {(carga.estado === 'cargando' || sucursales.length > 0) && (
         <Filtros><Buscar etiqueta="Buscar por nombre o dirección" valor={consulta} onCambio={setConsulta} /></Filtros>
       )}
-      <section className="pantalla-panel" aria-label="Lista de sucursales">
-        {cargando ? <p role="status" className="pantalla-vacio">Cargando sucursales…</p>
-          : !sucursales.length ? <p className="pantalla-vacio">Todavía no hay sucursales.</p>
-            : !filtradas.length ? <p className="pantalla-vacio">Ninguna sucursal coincide con la búsqueda.</p>
-              : <Tabla etiqueta="Sucursales" columnas={columnas} filas={filtradas} />}
-      </section>
+      <Lista
+        carga={carga}
+        nombre="sucursales"
+        etiqueta="Sucursales"
+        columnas={columnas}
+        filas={filtradas}
+        total={sucursales.length}
+        vacio={{
+          icono: Building2,
+          titulo: 'Todavía no hay sucursales',
+          detalle: 'Aquí verás cada sede con su dirección, su horario y cuántas personas caben.',
+          accion: <Boton principal icono={Plus} onClick={abrir}>Crear la primera sucursal</Boton>,
+        }}
+        onQuitarFiltros={() => setConsulta('')}
+      />
 
       {porEliminar && (
         <DialogoConfirmar
