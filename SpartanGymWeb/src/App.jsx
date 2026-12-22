@@ -11,11 +11,10 @@ const Registro = lazy(() => import('./pages/Registro.jsx'));
 const RestablecerContrasena = lazy(() => import('./pages/RestablecerContrasena.jsx'));
 const CambiarContrasena = lazy(() => import('./pages/CambiarContrasena.jsx'));
 const PaginaGimnasio = lazy(() => import('./pages/Gimnasio/PaginaGimnasio.jsx'));
-const PortadaGimnasio = lazy(() => import('./pages/Home.jsx'));
+const PortadaGimnasio = lazy(() => import('./pages/Gimnasio/PortadaGimnasio.jsx'));
 const Privacidad = lazy(() => import('./pages/Producto/Legales.jsx').then((m) => ({ default: m.Privacidad })));
 const Terminos = lazy(() => import('./pages/Producto/Legales.jsx').then((m) => ({ default: m.Terminos })));
 const Cookies = lazy(() => import('./pages/Producto/Legales.jsx').then((m) => ({ default: m.Cookies })));
-const DetalleBeneficio = lazy(() => import('./pages/DetalleBeneficio.jsx'));
 
 const AdminLayout = lazy(() => import('./pages/Admin/AdminLayout.jsx'));
 const InicioAdmin = lazy(() => import('./pages/Admin/sub_pages/Inicio.jsx'));
@@ -141,10 +140,10 @@ function MarcaDeLaPagina() {
   return null;
 }
 
-/** Las direcciones de antes, cuando la portada era la de un solo gimnasio. */
+/** Las páginas de beneficios ya no existen: cada dirección lleva a la del gimnasio. */
 function BeneficioAnterior() {
-  const { beneficio } = useParams();
-  return <Navigate to={`/g/${authStorage.getGymSlug()}/beneficios/${beneficio}`} replace />;
+  const { slug = authStorage.getGymSlug() } = useParams();
+  return <Navigate to={`/g/${slug}`} replace />;
 }
 
 function App() {
@@ -161,8 +160,8 @@ function App() {
             <Route path="/cookies" element={<Cookies />} />
             <Route path="/g/:slug" element={<PaginaGimnasio />}>
               <Route index element={<PortadaGimnasio />} />
-              <Route path="beneficios/:beneficio" element={<DetalleBeneficio />} />
             </Route>
+            <Route path="/g/:slug/beneficios/:beneficio" element={<BeneficioAnterior />} />
             <Route path="/login" element={<Login />} />
             <Route path="/registro" element={<Registro />} />
             <Route path="/restablecer-contrasena" element={<RestablecerContrasena />} />

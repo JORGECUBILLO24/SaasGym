@@ -1,13 +1,6 @@
+@import "../../assets/fonts/archivo.css";
 /* Páginas del producto: portada y legales. Grises de hierro y un azul, los mismos de /plataforma.
    No usan el color de acento ni las letras de ningún gimnasio. */
-@font-face{
-	font-family:"Archivo";
-	src:url("../../assets/fonts/Archivo-latin.woff2") format("woff2");
-	font-weight:100 900;
-	font-stretch:62% 125%;
-	font-style:normal;
-	font-display:swap;
-}
 .pg{
 	--pg-fondo:#15181b;
 	--pg-panel:#1e2226;
