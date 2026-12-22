@@ -2,15 +2,10 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { AlertCircle, Building2, CheckCircle2, KeyRound, Mail, Phone, RefreshCw, Save, ShieldCheck, User } from 'lucide-react';
 import { guardarCuentaActual, leerCuentaActual } from '../../../utils/cuentaActual';
 import { prepararImagen } from '../../../utils/imagen';
+import { ETIQUETAS_ROL } from '../../../utils/textos';
 import Avatar from '../../../components/Avatar';
 import { authApi, authStorage, cerrarSesionServidor, operacionApi, personalApi, sucursalesApi } from '../../../services/api';
 import { useSucursalGlobal } from '../../../context/SucursalContext';
-
-const ETIQUETAS_ROL = {
-  ROLE_ADMIN: 'Administrador',
-  ROLE_RECEPCIONISTA: 'Recepcionista',
-  ROLE_ENTRENADOR: 'Entrenador',
-};
 
 // Datos personales que versiones anteriores dejaban en el navegador. Ya nadie los lee.
 const CLAVES_ANTIGUAS = ['saasGym.adminProfile', 'saasgym_personal'];
