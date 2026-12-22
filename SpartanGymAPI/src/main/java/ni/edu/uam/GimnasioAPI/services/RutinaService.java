@@ -30,6 +30,7 @@ public class RutinaService {
     private final PersonalRepository personalRepository;
     private final UsuarioRepository usuarioRepository;
     private final SocioRepository socioRepository;
+    private final ConversacionRepository conversacionRepository;
     private final EjercicioRepository ejercicioRepository;
     private final NotificacionService notificacionService;
     private final EjercicioCompletadoService ejercicioCompletadoService;
@@ -275,6 +276,10 @@ public class RutinaService {
     /** Una rutina también la crea administración: eso no la convierte en entrenadora del socio. */
     private void asignarEntrenadorSiNoTiene(Socio socio, Personal entrenador) {
         if (entrenador.esEntrenador() && socio.entrenadorVigente() == null) {
+            conversacionRepository.findBySocio_UsuarioIdAndActivaTrue(socio.getUsuarioId()).ifPresent(conversacion -> {
+                conversacion.setActiva(false);
+                conversacionRepository.save(conversacion);
+            });
             socio.setEntrenadorAsignado(entrenador);
             socioRepository.save(socio);
         }

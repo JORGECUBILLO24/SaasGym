@@ -2,6 +2,8 @@ package ni.edu.uam.GimnasioAPI.integracion;
 
 import ni.edu.uam.GimnasioAPI.dto.RutinaDetalleRequest;
 import ni.edu.uam.GimnasioAPI.dto.RutinaRequest;
+import ni.edu.uam.GimnasioAPI.repositories.ConversacionRepository;
+import ni.edu.uam.GimnasioAPI.repositories.MensajeConversacionRepository;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
 import ni.edu.uam.GimnasioAPI.services.NotificacionService;
 import ni.edu.uam.GimnasioAPI.services.RutinaService;
@@ -46,6 +48,8 @@ class MensajeriaIntegracionTest extends IntegracionPostgresBase {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private RutinaService rutinaService;
+    @Autowired private ConversacionRepository conversacionRepository;
+    @Autowired private MensajeConversacionRepository mensajeRepository;
     @Autowired private WebApplicationContext contexto;
     @MockitoBean private NotificacionService notificacionService;
 
@@ -90,6 +94,10 @@ class MensajeriaIntegracionTest extends IntegracionPostgresBase {
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM mensajes_conversacion WHERE conversacion_id = ?", Integer.class, chat)).isEqualTo(1);
         assertThat(leido(mensaje)).isFalse();
+        // El filtro por gimnasio también los separa por sí solo, no solo el no participar.
+        TenantContext.setTenant(otroGimnasio);
+        assertThat(conversacionRepository.findById(chat)).isEmpty();
+        assertThat(mensajeRepository.findById(mensaje)).isEmpty();
         // Y los dos que sí participan siguen pudiendo.
         leer(socio, chat, null).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         enviar(entrenador, chat, "hola").andExpect(status().isOk());
@@ -225,10 +233,20 @@ class MensajeriaIntegracionTest extends IntegracionPostgresBase {
         rutinaService.crearRutinaPersonalizada(rutina(socio, nuevo));
 
         assertThat(asignado(socio)).isEqualTo(nuevo.id());
-        // El chat con quien ya no es entrenador se cierra y empieza otro.
+        // El chat anterior se cierra ya: si esa persona vuelve a ser entrenadora, no escribe donde nadie lee.
+        assertThat(activa(chat)).isFalse();
         pedir(socio, post("/api/conversaciones")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.entrenadorId").value(nuevo.id().toString()));
-        assertThat(jdbc.queryForObject("SELECT activa FROM conversaciones WHERE id = ?", Boolean.class, chat)).isFalse();
+    }
+
+    @Test
+    void siElChatAbiertoEsConOtroEntrenadorSeCierraYEmpiezaUnoNuevo() throws Exception {
+        Cuenta nuevo = personal(gimnasio, "ROLE_ENTRENADOR");
+        jdbc.update("UPDATE socios SET entrenador_asignado_id = ? WHERE usuario_id = ?", nuevo.id(), socio.id());
+
+        pedir(socio, post("/api/conversaciones")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.entrenadorId").value(nuevo.id().toString()));
+        assertThat(activa(chat)).isFalse();
     }
 
     // --- Contador ---
@@ -358,6 +376,10 @@ class MensajeriaIntegracionTest extends IntegracionPostgresBase {
 
     private boolean leido(UUID mensaje) {
         return jdbc.queryForObject("SELECT leido_en IS NOT NULL FROM mensajes_conversacion WHERE id = ?", Boolean.class, mensaje);
+    }
+
+    private boolean activa(UUID conversacion) {
+        return jdbc.queryForObject("SELECT activa FROM conversaciones WHERE id = ?", Boolean.class, conversacion);
     }
 
     private UUID asignado(Cuenta deSocio) {

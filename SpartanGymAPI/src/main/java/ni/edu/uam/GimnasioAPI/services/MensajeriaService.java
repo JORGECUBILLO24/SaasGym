@@ -182,7 +182,7 @@ public class MensajeriaService {
 
     /** Las que ve el entrenador: activas y de socios de su sucursal. */
     private List<Conversacion> delEntrenador(UUID entrenadorId) {
-        return conversacionRepository.findByEntrenador_UsuarioIdAndActivaTrue(entrenadorId).stream()
+        return conversacionRepository.activasDelEntrenador(entrenadorId).stream()
                 .filter(c -> validarSucursalesIguales(c.getSocio(), c.getEntrenador()))
                 .toList();
     }

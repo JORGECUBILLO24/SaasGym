@@ -63,6 +63,10 @@ class MigracionMonedaIntegracionTest {
         UUID monedaNula = gimnasio("{\"currency\":null}");
         UUID jsonRoto = gimnasio("{esto no es json");
         UUID noEsObjeto = gimnasio("[]");
+        // JSON válido que jsonb no admite: la configuración se guarda como texto y lo deja pasar.
+        UUID caracterNulo = gimnasio("{\"currency\":\"USD\",\"address\":\"a\\u0000b\"}");
+        UUID monedaIlegible = gimnasio("{\"currency\":\"\\u0000\"}");
+        UUID numeroEnorme = gimnasio("{\"currency\":\"USD\",\"taxRate\":1e999999}");
         UUID enDolares = gimnasio("{\"currency\":\"USD\"}");
 
         migrarHasta("28");
@@ -71,6 +75,9 @@ class MigracionMonedaIntegracionTest {
         assertThat(moneda(monedaNula)).isEqualTo("NIO");
         assertThat(moneda(jsonRoto)).isEqualTo("NIO");
         assertThat(moneda(noEsObjeto)).isEqualTo("NIO");
+        assertThat(moneda(caracterNulo)).isEqualTo("USD");
+        assertThat(moneda(monedaIlegible)).isEqualTo("NIO");
+        assertThat(moneda(numeroEnorme)).isEqualTo("USD");
         assertThat(moneda(enDolares)).isEqualTo("USD");
     }
 
