@@ -8,7 +8,7 @@ export const SelectorDias = ({ etiqueta = 'Días que abre', value, onChange, err
   const alternar = (codigo) => onChange(ordenarDias(
     elegidos.includes(codigo) ? elegidos.filter((d) => d !== codigo) : [...elegidos, codigo],
   ));
-  const atajo = 'rounded-lg border border-white/10 px-2.5 py-1 text-[11px] font-bold text-gray-400 transition-colors hover:bg-white/10 hover:text-white';
+  const atajo = 'rounded-lg border border-white/10 px-2.5 py-1 text-xs font-bold text-gray-400 transition-colors hover:bg-white/10 hover:text-white';
   return (
     <fieldset>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -31,7 +31,7 @@ export const SelectorDias = ({ etiqueta = 'Días que abre', value, onChange, err
           );
         })}
       </div>
-      {error && <p role="alert" className="mt-2 text-xs font-bold text-red-400">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs font-bold text-error">{error}</p>}
     </fieldset>
   );
 };

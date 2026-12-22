@@ -78,7 +78,7 @@ const RecepcionistaLayout = () => {
 
       <aside id="menu-recepcion" className={`reception-sidebar fixed inset-y-0 left-0 z-50 flex w-[min(18rem,calc(100vw-1.25rem))] flex-col border-r border-white/5 bg-[#0a0a0a] shadow-2xl shadow-black/50 transition-transform duration-300 lg:static lg:w-72 lg:translate-x-0 ${menuAbierto ? 'visible translate-x-0' : 'invisible -translate-x-full lg:visible'}`}>
         <div className="flex shrink-0 items-center justify-between px-5 py-4 sm:py-5">
-          <NavLink to="/recepcion" aria-label="Ir al inicio de recepcion" className="inline-flex max-w-full">
+          <NavLink to="/recepcion" aria-label={`${nombreGimnasio}: ir al inicio`} className="inline-flex max-w-full">
             {mostrarLogoPrincipal ? (
               <img src={logos.principal} alt={nombreGimnasio} width="320" height="213" decoding="async" className="h-auto w-44 max-w-full object-contain drop-shadow-[0_0_14px_rgba(220,38,38,0.45)] transition duration-300 hover:scale-[1.02]" />
             ) : <span className="max-w-44 text-center text-base font-black uppercase tracking-wide text-white">{nombreGimnasio}</span>}
@@ -120,7 +120,7 @@ const RecepcionistaLayout = () => {
         </nav>
       </aside>
 
-      <main className="reception-main flex min-h-dvh min-w-0 flex-1 flex-col overflow-hidden bg-[#0a0a0a]">
+      <div className="reception-main flex min-h-dvh min-w-0 flex-1 flex-col overflow-hidden bg-[#0a0a0a]">
         <header className="reception-header flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-white/5 bg-[#0a0a0a]/90 px-3 py-3 backdrop-blur-md sm:px-5 lg:px-8">
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             <button
@@ -132,7 +132,7 @@ const RecepcionistaLayout = () => {
             >
               <Menu size={24} />
             </button>
-            <h2 className="min-w-0 truncate text-[15px] font-semibold text-gray-200 sm:text-base">{obtenerTituloPagina()}</h2>
+            <h1 className="min-w-0 truncate text-[15px] font-semibold text-gray-200 sm:text-base">{obtenerTituloPagina()}</h1>
           </div>
 
           <div className="flex shrink-0 items-center gap-3 sm:gap-5">
@@ -154,12 +154,12 @@ const RecepcionistaLayout = () => {
           </div>
         </header>
 
-        <div id="contenido-recepcion" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto">
+        <main id="contenido-recepcion" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto">
           <div key={ubicacionActual.pathname} className="page-transition-shell sp-workspace-content">
             <Outlet />
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
       <ControlSesion />
     </div>
   );
@@ -181,7 +181,7 @@ const ElementoNavegacion = ({ icono, etiqueta, to, exact, contadorNoLeidas = 0 }
     {contadorNoLeidas > 0 && (
       <span
         aria-label={`${contadorNoLeidas} notificaciones sin leer`}
-        className="ml-auto shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-center text-[10px] font-bold leading-none text-white"
+        className="ml-auto shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-center text-xs font-bold leading-none text-white"
       >
         {contadorNoLeidas > 99 ? '99+' : contadorNoLeidas}
       </span>
@@ -198,7 +198,7 @@ const BotonCerrarSesion = ({ onClick }) => (
     <span className="rounded-lg p-1.5 transition-colors group-hover:bg-red-500/10">
       <LogOut size={18} />
     </span>
-    <span>Cerrar sesion</span>
+    <span>Cerrar sesión</span>
   </button>
 );
 

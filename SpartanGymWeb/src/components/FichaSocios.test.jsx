@@ -78,7 +78,7 @@ describe('HU-07: ficha del socio', () => {
 
     const ficha = screen.getByRole('region', { name: 'Ficha de Ana López' });
     expect(within(ficha).getAllByText(/Rechazada/)).toHaveLength(1);
-    expect(within(ficha).getByText('Rechazada: Sin membresia')).toBeInTheDocument();
+    expect(within(ficha).getByText('Rechazada: Sin membresía')).toBeInTheDocument();
   });
 
   it('mientras gana la racha dice cuántos días le faltan', async () => {

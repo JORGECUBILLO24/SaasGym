@@ -18,6 +18,7 @@ import {
 import { membresiasApi, pagosApi, sociosApi, sucursalesApi, usuariosApi } from '../services/api';
 import Avatar from './Avatar';
 import EditarSocioModal from './EditarSocioModal';
+import { claseEstado, textoVisible } from '../utils/textos';
 
 const formularioInicial = {
   nombres: '',
@@ -73,7 +74,7 @@ const RegistroSocioCompartido = ({
         if (mensaje.includes('403') || mensaje.includes('401')) {
           setErrorRegistro('Tu sesión expiró. Cierra sesión e inicia de nuevo.');
         } else {
-          setErrorRegistro('No se pudieron cargar socios o membresias desde la API. Verifica que el servidor este activo.');
+          setErrorRegistro('No se pudieron cargar socios o membresías desde la API. Verifica que el servidor esté activo.');
         }
       });
   }, []);
@@ -106,9 +107,9 @@ const RegistroSocioCompartido = ({
         } catch (errorMembresia) {
           const msg = errorMembresia?.message || '';
           if (msg.includes('403') || msg.includes('401')) {
-            setErrorRegistro('Socio registrado, pero no se pudo asignar la membresía porque la sesión expiró. Inicia sesión de nuevo y asigna la membresia manualmente.');
+            setErrorRegistro('Socio registrado, pero no se pudo asignar la membresía porque la sesión expiró. Inicia sesión de nuevo y asigna la membresía manualmente.');
           } else {
-            setErrorRegistro('Socio registrado, pero fallo la asignacion de membresia. Asignala manualmente desde Pagos.');
+            setErrorRegistro('Socio registrado, pero falló la asignación de membresía. Asígnala manualmente desde Pagos.');
           }
           await cargarDatos();
           setFormulario((actual) => ({
@@ -131,7 +132,7 @@ const RegistroSocioCompartido = ({
       if (msg.includes('403') || msg.includes('401')) {
         setErrorRegistro('Tu sesión expiró. Cierra sesión e inicia de nuevo para registrar socios.');
       } else if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
-        setErrorRegistro('Error de conexion. Verifica que el servidor API este activo.');
+        setErrorRegistro('Error de conexión. Verifica que el servidor API esté activo.');
       } else {
         setErrorRegistro(msg || 'No se pudo registrar el socio. Verifica que el correo no esté en uso y que tu sesión siga activa.');
       }
@@ -202,7 +203,7 @@ const RegistroSocioCompartido = ({
       <section className="tarjeta-sistema relative overflow-hidden rounded-2xl border border-white/10 bg-[#111111] p-4 shadow-2xl sm:p-5 lg:p-6">
         <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-red-600 to-transparent opacity-60" />
         <div className="mb-8">
-          <p className="text-[10px] font-black uppercase tracking-[0.22em] text-red-400">{subtitulo}</p>
+          <p className="text-xs font-black uppercase tracking-[0.22em] text-red-400">{subtitulo}</p>
           <h2 className="mt-1 text-xl font-black text-white">{titulo}</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-400">{descripcion}</p>
         </div>
@@ -241,7 +242,7 @@ const RegistroSocioCompartido = ({
 
           <div className="grid grid-cols-1 gap-5 border-t border-white/5 pt-6 md:grid-cols-2">
             <label className="block">
-              <span className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">Plan de membresia</span>
+              <span className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">Plan de membresía</span>
               <span className="relative block">
                 <CreditCard className="absolute left-4 top-3.5 text-gray-500" size={18} />
                 <select
@@ -254,7 +255,7 @@ const RegistroSocioCompartido = ({
                   <option value="" disabled>Selecciona un plan...</option>
                   {planesMembresia.map((plan) => (
                     <option key={plan.id} value={plan.id}>
-                      {plan.nombre} - ${Number(plan.precio || 0).toFixed(2)} / {plan.duracionDias} dias
+                      {plan.nombre} - ${Number(plan.precio || 0).toFixed(2)} / {plan.duracionDias} días
                     </option>
                   ))}
                 </select>
@@ -262,7 +263,7 @@ const RegistroSocioCompartido = ({
             </label>
 
             <label className="block">
-              <span className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">Metodo de pago</span>
+              <span className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">Método de pago</span>
               <select
                 name="metodoPago"
                 value={formulario.metodoPago}
@@ -291,10 +292,10 @@ const RegistroSocioCompartido = ({
       <section className="tarjeta-sistema min-w-0 rounded-2xl border border-white/10 bg-[#111111] p-4 shadow-2xl sm:p-5">
         <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-gray-500">Base de datos</p>
+            <p className="text-xs font-black uppercase tracking-[0.22em] text-gray-500">Base de datos</p>
             <h3 className="text-lg font-black text-white">Socios registrados</h3>
           </div>
-          <span className="w-fit rounded-full bg-white/5 px-3 py-1 text-[10px] font-black text-gray-400">
+          <span className="w-fit rounded-full bg-white/5 px-3 py-1 text-xs font-black text-gray-400">
             {socios.length} socios
           </span>
         </div>
@@ -304,7 +305,7 @@ const RegistroSocioCompartido = ({
             <div className={`mb-4 flex items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
               mensajeGestion.tipo === 'exito'
                 ? 'border-green-500/20 bg-green-500/10 text-green-400'
-                : 'border-red-500/20 bg-red-500/10 text-red-400'
+                : 'border-error/30 bg-error/10 text-error'
             }`}>
               {mensajeGestion.tipo === 'exito' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
               {mensajeGestion.texto}
@@ -315,7 +316,7 @@ const RegistroSocioCompartido = ({
               las columnas (antes el estado y el correo se partían en tres líneas). */}
           <table className="w-full min-w-[920px] text-left text-sm">
             <thead>
-              <tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-gray-500">
+              <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-gray-500">
                 <th className="pb-3 pr-6 font-bold">Socio</th>
                 <th className="pb-3 pr-6 font-bold">Membresía</th>
                 <th className="pb-3 pr-6 font-bold">Sucursal</th>
@@ -342,15 +343,15 @@ const RegistroSocioCompartido = ({
                         <div className="min-w-0 max-w-[16rem]">
                           <p className="truncate font-black text-white" title={nombre}>{nombre}</p>
                           <p className="truncate text-xs text-gray-500" title={contacto}>{contacto}</p>
-                          {socio.cedula && <p className="truncate text-[11px] text-gray-600">Cédula {socio.cedula}</p>}
+                          {socio.cedula && <p className="truncate text-xs text-gray-600">Cédula {socio.cedula}</p>}
                         </div>
                       </div>
                     </td>
-                    <td className="whitespace-nowrap py-4 pr-6 text-gray-400">{socio.tipoMembresia}</td>
+                    <td className="whitespace-nowrap py-4 pr-6 text-gray-400">{textoVisible(socio.tipoMembresia)}</td>
                     <td className="whitespace-nowrap py-4 pr-6 text-gray-400">{socio.sucursal || 'Sin sucursal'}</td>
                     <td className="whitespace-nowrap py-4 pr-6 text-gray-400">{socio.fechaVencimiento || 'N/A'}</td>
                     <td className="py-4 pr-6">
-                      <span className={`inline-block whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-black uppercase leading-none ${claseEstadoAcceso(socio.estadoAcceso)}`}>
+                      <span className={`inline-block whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-black uppercase leading-none ${claseEstado(socio.estadoAcceso)}`}>
                         {socio.estadoAcceso}
                       </span>
                     </td>
@@ -419,7 +420,7 @@ const RegistroSocioCompartido = ({
           >
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-300">Cuenta de socio</p>
+                <p className="text-xs font-black uppercase tracking-[0.22em] text-amber-300">Cuenta de socio</p>
                 <h3 className="mt-1 text-lg font-black text-white">Cambiar contraseña</h3>
                 <p className="mt-1 text-xs text-gray-500">{nombreSocio(socioPassword)} - {socioPassword.email}</p>
               </div>
@@ -480,19 +481,12 @@ const Mensaje = ({ tipo, texto }) => (
   <div className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
     tipo === 'exito'
       ? 'border-green-500/20 bg-green-500/10 text-green-400'
-      : 'border-red-500/20 bg-red-500/10 text-red-400'
+      : 'border-error/30 bg-error/10 text-error'
   }`}>
     {tipo === 'exito' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
     {texto}
   </div>
 );
-
-// Verde solo si puede entrar; ámbar si nunca pagó; rojo si está inactivo o suspendido.
-const claseEstadoAcceso = (estado) => {
-  if (estado === 'Activo') return 'border-green-500/20 bg-green-500/10 text-green-500';
-  if (estado === 'Pendiente de primer pago') return 'border-amber-500/20 bg-amber-500/10 text-amber-400';
-  return 'border-red-500/20 bg-red-500/10 text-red-400';
-};
 
 const CampoRegistro = ({
   icono: Icono,

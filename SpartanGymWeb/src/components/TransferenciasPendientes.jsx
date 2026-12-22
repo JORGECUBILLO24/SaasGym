@@ -78,7 +78,7 @@ const TransferenciasPendientes = ({ onAprobada }) => {
         </button>
       </div>
 
-      {mensaje && <p role="status" className={`mb-3 text-xs font-semibold ${mensaje.tipo === 'exito' ? 'text-green-500' : 'text-red-500'}`}>{mensaje.texto}</p>}
+      {mensaje && <p role="status" className={`mb-3 text-xs font-semibold ${mensaje.tipo === 'exito' ? 'text-green-500' : 'text-error'}`}>{mensaje.texto}</p>}
 
       <ul className="divide-y divide-white/10">
         {solicitudes.map((solicitud) => (

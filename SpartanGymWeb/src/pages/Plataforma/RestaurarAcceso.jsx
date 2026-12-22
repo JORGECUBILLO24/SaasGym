@@ -70,7 +70,7 @@ const RestaurarAcceso = ({ gimnasio, onCerrar }) => {
       <p className="text-xs leading-5 text-gray-400">
         Al generarlo se cierran sus sesiones abiertas y deja de servir cualquier enlace anterior.
       </p>
-      {error && <p role="alert" className="text-sm font-medium text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-sm font-medium text-error">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={generar} disabled={!elegido || generando}
           className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-red-700 disabled:opacity-60">

@@ -98,7 +98,7 @@ const AdminLayout = () => {
 
       <aside id="menu-admin" className={`admin-sidebar fixed inset-y-0 left-0 z-50 flex w-[min(18rem,calc(100vw-1.25rem))] flex-col border-r border-white/5 bg-[#050505] shadow-2xl shadow-black/50 transition-[width,transform] duration-300 lg:static lg:flex-none lg:translate-x-0 ${menuCompacto ? 'lg:w-20' : 'lg:w-72'} ${menuAbierto ? 'visible translate-x-0' : 'invisible -translate-x-full lg:visible'}`}>
         <div className={`flex shrink-0 items-center px-5 py-4 sm:py-5 ${menuCompacto ? 'justify-center lg:px-2' : 'justify-between'}`}>
-          <Link to="/admin" aria-label="Ir al inicio de administrador" className="inline-flex max-w-full">
+          <Link to="/admin" aria-label={`${nombreGimnasio}: ir al inicio`} className="inline-flex max-w-full">
             {mostrarLogoPrincipal ? (
               <img src={logos.principal} alt={nombreGimnasio} width="320" height="213" decoding="async" className={`h-auto w-44 max-w-full object-contain drop-shadow-[0_0_14px_rgba(220,38,38,0.45)] transition duration-300 hover:scale-[1.02] ${menuCompacto ? 'lg:hidden' : ''}`} />
             ) : <span className={`max-w-44 text-center text-base font-black uppercase tracking-wide text-white ${menuCompacto ? 'lg:hidden' : ''}`}>{nombreGimnasio}</span>}
@@ -174,7 +174,7 @@ const AdminLayout = () => {
               <Menu size={22} />
             </button>
             <div className="hidden h-6 w-1 rounded-full bg-red-600 sm:block" />
-            <h2 className="min-w-0 truncate text-[15px] font-bold tracking-tight sm:text-lg">{obtenerTituloPagina()}</h2>
+            <h1 className="min-w-0 truncate text-[15px] font-bold tracking-tight sm:text-lg">{obtenerTituloPagina()}</h1>
           </div>
 
           <div className="flex shrink-0 items-center gap-3 sm:gap-4">
@@ -212,7 +212,7 @@ const ElementoNavegacion = ({ icono, etiqueta, to, exact, compacto }) => (
 // Título de sección del menú. Con el menú compacto queda una línea divisoria en su lugar.
 const GrupoNavegacion = ({ titulo, compacto }) => (
   <div className="px-3 pb-1 pt-5">
-    <p className={`text-[10px] font-bold uppercase tracking-widest text-gray-500 ${compacto ? 'lg:sr-only' : ''}`}>{titulo}</p>
+    <p className={`text-xs font-bold uppercase tracking-widest text-gray-500 ${compacto ? 'lg:sr-only' : ''}`}>{titulo}</p>
     {compacto && <div className="hidden border-t border-white/10 lg:block" aria-hidden="true" />}
   </div>
 );

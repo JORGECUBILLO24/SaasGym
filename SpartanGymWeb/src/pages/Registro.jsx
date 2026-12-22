@@ -105,7 +105,7 @@ const Registro = () => {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#070606] text-white flex flex-col lg:grid lg:grid-cols-2 overflow-x-hidden">
+    <main className="min-h-screen w-full bg-[#070606] text-white flex flex-col lg:grid lg:grid-cols-2 overflow-x-hidden">
       <div className="w-full flex flex-col justify-between p-6 sm:p-8 lg:p-10 xl:p-12 min-h-screen z-10">
         <header className="flex items-center justify-between gap-4">
           <Link
@@ -116,7 +116,7 @@ const Registro = () => {
             <span>← Volver al inicio</span>
           </Link>
 
-          <span className="text-[11px] font-bold uppercase tracking-widest text-neutral-500">
+          <span className="text-xs font-bold uppercase tracking-widest text-neutral-500">
             Registro de Socios
           </span>
         </header>
@@ -251,7 +251,7 @@ const Registro = () => {
                     ))}
                   </select>
                   <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-neutral-500">
-                    <span className="text-[10px]">▼</span>
+                    <span className="text-xs">▼</span>
                   </div>
                 </div>
                 {sucursalesError && (
@@ -275,7 +275,7 @@ const Registro = () => {
             )}
 
             {activando && (
-              <p role="status" className="text-center text-[11px] leading-4 text-gray-400">
+              <p role="status" className="text-center text-xs leading-4 text-gray-400">
                 {MENSAJE_ACTIVANDO}
               </p>
             )}
@@ -317,7 +317,7 @@ const Registro = () => {
           </div>
         </div>
 
-        <footer className="text-center text-[11px] text-neutral-600 mt-3">
+        <footer className="text-center text-xs text-neutral-600 mt-3">
           © {new Date().getFullYear()} {nombreGimnasio} • Todos los derechos reservados.
         </footer>
       </div>
@@ -340,7 +340,7 @@ const Registro = () => {
           </p>
         </div>
       </div>
-    </div>
+    </main>
   );
 };
 

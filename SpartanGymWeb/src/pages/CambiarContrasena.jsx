@@ -53,7 +53,7 @@ const CambiarContrasena = () => {
   };
 
   return (
-    <div className="auth-screen relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-black p-4">
+    <main className="auth-screen relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-black p-4">
       <div
         className="auth-photograph absolute inset-0 bg-cover bg-center opacity-20"
         style={enPlataforma ? undefined : { backgroundImage: `url(${logos.fondoLogin})` }}
@@ -68,7 +68,7 @@ const CambiarContrasena = () => {
 
       <section className="auth-panel relative z-10 w-full max-w-sm rounded-2xl border border-white/10 bg-[#0c0c0d] p-6 sm:p-8">
         <div className="mb-6 text-center">
-          <p className="text-[10px] font-black uppercase tracking-[0.25em] text-red-500">Primer inicio</p>
+          <p className="text-xs font-black uppercase tracking-[0.25em] text-red-500">Primer inicio</p>
           <h1 className="mt-2 text-2xl font-black text-white">Crea tu contraseña</h1>
           <p className="mt-2 text-xs text-gray-400">
             {enPlataforma
@@ -91,7 +91,7 @@ const CambiarContrasena = () => {
             label="Nueva contraseña"
             value={nueva}
             onChange={setNueva}
-            placeholder="Minimo 8 caracteres"
+            placeholder="Mínimo 8 caracteres"
           />
           <CampoPassword
             id="cambio-confirmacion"
@@ -102,7 +102,7 @@ const CambiarContrasena = () => {
           />
 
           {error && (
-            <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200">
+            <div role="alert" className="flex items-start gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs text-error">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -118,7 +118,7 @@ const CambiarContrasena = () => {
           </button>
         </form>
       </section>
-    </div>
+    </main>
   );
 };
 
