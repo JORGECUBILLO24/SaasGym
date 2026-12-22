@@ -94,6 +94,16 @@
   transition: transform 180ms var(--sp-curve);
 }
 
+.sp-brand-name {
+  max-width: 18rem;
+  color: #ffffff;
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 1.4;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+
 .sp-brand:hover img {
   transform: scale(1.03);
 }
@@ -443,7 +453,7 @@
 }
 
 .sp-bento-badge {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -662,7 +672,7 @@
 }
 
 .sp-ios-spec-desc {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -751,46 +761,97 @@
    Pie de página
    -------------------------------------------------------------------------- */
 .sp-footer-modern {
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  padding-block: 3rem 2rem;
+  position: relative;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding-block: 3.5rem 2rem;
+}
+
+/* El color del gimnasio abre el pie. */
+.sp-footer-modern::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  width: 4rem;
+  height: 3px;
+  background: var(--sp-accent);
 }
 
 .sp-footer-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 2.5rem 2rem;
+  padding-bottom: 2.5rem;
+}
+
+.sp-footer-tagline {
+  max-width: 26rem;
+  margin: 0.75rem 0 0;
+  color: var(--sp-muted);
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.sp-footer-title {
+  margin: 0 0 0.5rem;
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.sp-footer-column ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sp-footer-link,
+.sp-footer-back-top {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  color: var(--sp-muted);
+  font-size: 0.92rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: color 150ms ease;
+}
+
+.sp-footer-back-top {
+  gap: 0.45rem;
+  color: var(--sp-text);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.sp-footer-link:hover,
+.sp-footer-back-top:hover {
+  color: #ffffff;
+  text-decoration: underline;
+  text-decoration-color: var(--sp-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+}
+
+.sp-footer-bottom {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 1.5rem;
-  padding-bottom: 2rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  gap: 0.5rem 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--sp-muted);
+  font-size: 0.8rem;
 }
 
-.sp-footer-tagline {
-  color: var(--sp-muted);
-  font-size: 0.92rem;
+.sp-footer-bottom p {
   margin: 0;
 }
 
-.sp-footer-back-top {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  color: #f5f2ec;
-  font-size: 0.85rem;
-  font-weight: 700;
-  text-decoration: none;
-  transition: color 150ms ease;
-}
-
-.sp-footer-back-top:hover {
-  color: var(--sp-accent-muted);
-}
-
-.sp-footer-bottom {
-  padding-top: 1.5rem;
-  text-align: center;
-  font-size: 0.78rem;
-  color: #78716c;
+/* Los números de la galería estaban atenuados y no llegaban al contraste mínimo. */
+.portada-editorial .sp-ios-segment-num {
+  font-size: 0.75rem;
+  opacity: 1;
 }
 
 /* ==========================================================================
@@ -881,6 +942,14 @@
    Responsividad Móvil
    -------------------------------------------------------------------------- */
 @media (max-width: 64rem) {
+  .sp-footer-inner {
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  }
+
+  .sp-footer-about {
+    grid-column: 1 / -1;
+  }
+
   .sp-bento-grid {
     grid-template-columns: 1fr;
   }
@@ -957,8 +1026,16 @@
   }
 
   .sp-footer-inner {
-    flex-direction: column;
-    align-items: flex-start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sp-footer-contact {
+    grid-column: 1 / -1;
+  }
+
+  .sp-footer-link,
+  .sp-footer-back-top {
+    min-height: 2.75rem;
   }
 }
 
