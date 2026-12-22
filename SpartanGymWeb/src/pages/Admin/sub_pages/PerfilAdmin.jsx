@@ -97,7 +97,7 @@ const PerfilAdmin = () => {
       <div className="tarjeta-perfil rounded-2xl border border-white/10 bg-[#090909] p-6 text-white">
         {errorCarga ? (
           <div role="alert" className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="flex items-center gap-2 text-sm font-bold text-red-400">
+            <p className="flex items-center gap-2 text-sm font-bold text-(--sp-rojo)">
               <AlertCircle size={18} className="shrink-0" />
               No se pudieron cargar tus datos. Revisa la conexión y vuelve a intentarlo.
             </p>
@@ -151,7 +151,7 @@ const PerfilAdmin = () => {
             </button>
           )}
         </div>
-        {errorFoto && <p role="alert" className="col-span-full text-sm text-red-400">{errorFoto}</p>}
+        {errorFoto && <p role="alert" className="col-span-full text-sm text-(--sp-rojo)">{errorFoto}</p>}
       </section>
 
       <FormularioDatos perfil={perfil} onGuardado={setPerfil} />
@@ -326,7 +326,7 @@ const SucursalMostrada = () => {
         Sucursal que se muestra
       </label>
       <p id={`${id}-detalle`} className="mt-1 text-sm text-gray-400">
-        Filtra las cifras del inicio y de los reportes. Solo cambia lo que ves en este navegador.
+        Filtra los reportes y, en el inicio, las cifras de socios, ingresos y pendientes. Solo cambia lo que ves en este navegador.
       </p>
       <select
         id={id}
@@ -343,7 +343,7 @@ const SucursalMostrada = () => {
         )}
         {sucursales?.map((sucursal) => <option key={sucursal.id} value={sucursal.id}>{sucursal.nombre}</option>)}
       </select>
-      {error && <p role="alert" className="mt-3 text-sm text-red-400">No se pudieron cargar las sucursales.</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-(--sp-rojo)">No se pudieron cargar las sucursales.</p>}
     </section>
   );
 };
@@ -387,12 +387,12 @@ const Campo = ({ icono: Icono, etiqueta, ayuda, ...campo }) => {
 const PieFormulario = ({ error, exito, children }) => (
   <div className="mt-6 flex flex-col gap-3 border-t border-white/5 pt-5 sm:flex-row sm:items-center sm:justify-end">
     {error && (
-      <p role="alert" className="flex items-center gap-2 text-sm font-bold text-red-400 sm:mr-auto">
+      <p role="alert" className="flex items-center gap-2 text-sm font-bold text-(--sp-rojo) sm:mr-auto">
         <AlertCircle size={16} className="shrink-0" /> {error}
       </p>
     )}
     {exito && (
-      <p role="status" className="flex items-center gap-2 text-sm font-bold text-green-400 sm:mr-auto">
+      <p role="status" className="flex items-center gap-2 text-sm font-bold text-(--sp-verde) sm:mr-auto">
         <CheckCircle2 size={16} className="shrink-0" /> {exito}
       </p>
     )}
