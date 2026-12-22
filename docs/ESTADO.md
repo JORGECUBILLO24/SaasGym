@@ -4,26 +4,16 @@ Actualizado: 22-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Dónde estamos
 
-`main` está en `5ef0bac8`, con los PR hasta el #75. **Producción no se sincroniza hasta que entre `fix/entregas-correcciones`:** el #75 trae V26 (mensajería) y V27 (moneda), y V27 sola deja a todos los gimnasios en córdobas.
+`main` está en `f7d088d8`, con los PR hasta el #77: ya incluye la mensajería (V26), la moneda por gimnasio (V27) y su corrección (V28). **Con eso, producción ya se puede sincronizar**, siguiendo «Orden que hay que respetar».
 
 | Trabajo | Rama | Estado |
 |---|---|---|
-| A. Correcciones del #75, con la V28 | `fix/entregas-correcciones` | PR #77, revisado y listo para mergear |
-| B. Suscripciones de los gimnasios, API, con la V29 | `feat/suscripciones-api` (#76, borrador) | Revisado, sin nada grave; corrigiendo los detalles menores. Va **después** de A |
+| B. Suscripciones de los gimnasios, API, con la V29 | `feat/suscripciones-api` (#76, borrador) | Revisado y corregido. Es el siguiente en mergearse |
 | C. Panel de plataforma nuevo y aviso al dueño | `feat/suscripciones-web` (#78, borrador), sale de B | Revisado; corregidos 3 fallos graves y los menores. Va **después** de B |
+| D. Finanzas | `fix/finanzas`, desde `main` | En curso |
 | Entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | En `main` hasta el PR 4 (#70). Falta probarlo en un celular y el PR 6 |
 
 ## Ramas en curso
-
-### `fix/entregas-correcciones` (A)
-
-- **Moneda:** la V28 copia a `gimnasios.moneda` la que cada gimnasio tenía en su configuración. Sin moneda guardada, o con una que ya no se ofrece, queda NIO.
-- **Chat:** la app pide lo nuevo desde el último mensaje de la otra persona; la API devuelve siempre los que siguen sin leer, y `POST /api/conversaciones/{id}/leido` exige la lista de mensajes que se mostraron en pantalla.
-- **Entrenador:** solo se asigna a quien tiene el rol. Si alguien dejó de tenerlo, el socio ve que no tiene entrenador, y la próxima rutina de un entrenador real lo reemplaza.
-- **No leídos:** el socio cuenta solo la conversación activa; la app consulta solo con sesión de socio o entrenador y empieza de cero en cada cuenta.
-- **Web:** estado de cada pago en Recepción, y PDF de Reportes sin contacto de ejemplo.
-
-De paso se corrigió que, al cambiar de entrenador por esa vía, abrir el chat daba un error 409.
 
 ### `feat/suscripciones-api` (B)
 
@@ -33,9 +23,9 @@ Las reglas y el contrato quedan en `docs/plan-suscripciones.md` de esa rama. Los
 
 Rehace `/plataforma` con identidad propia (neutro, un acento que no es rojo), lista en tabla, detalle en su propia ruta y aviso al dueño 7 días antes de vencer.
 
-### `fix/finanzas` (después de C, desde `main`)
+### `fix/finanzas` (D, desde `main`)
 
-Encargo del 22-dic-2026. Lo hace un subagente (sonnet, esfuerzo high), con revisión independiente y PR. Sin empezar.
+Encargo del 22-dic-2026. Lo hace un subagente (sonnet, esfuerzo high), con revisión independiente y PR.
 
 1. `/admin/finanzas` vuelve a ser su propia pantalla: balance, movimientos y cuentas para transferencias. Membresías > Renovaciones queda solo para renovar planes y ver esos pagos. Se conservan las pestañas del #75, y ningún enlace lleva al lugar equivocado.
 2. «Balance por categoría» incluye todas las categorías que existan en los movimientos, también Venta de productos. Con una prueba: la suma de las categorías siempre es igual al balance neto.
@@ -44,13 +34,14 @@ Encargo del 22-dic-2026. Lo hace un subagente (sonnet, esfuerzo high), con revis
 
 ## Orden que hay que respetar
 
-1. A (V28) se mergea antes que B (V29), y C después de B. Si la V29 llegara a producción sin la V28, Flyway rechazaría la V28 después y la API no arrancaría.
-2. No sincronizar el fork con A sin mergear.
+1. La V28 llega a producción antes que la V29, o las dos juntas. Si la V29 llegara sola, Flyway rechazaría la V28 después y la API no arrancaría.
+2. C se mergea después de B, y llega a producción antes de 30 días desde el primer gimnasio que se registre con B: sin C no hay pantalla para cobrarle ni darle más días, y se suspendería al terminar su prueba.
 3. La API tiene que estar en producción antes de repartir la app nueva: el chat y la pantalla «Entrenar» (V25) la necesitan. Confirmar en el log de Render que la V25 ya está.
 
 ## Hecho
 
-- #75: mensajería socio–entrenador (V26), moneda por gimnasio (V27) y pestañas en Membresías y Tienda. Se corrige en A.
+- #77, correcciones del #75: la V28 devuelve a cada gimnasio su moneda; el chat no se salta mensajes ni los marca leídos sin mostrarlos; solo se asigna a entrenadores; estado de cada pago en Recepción.
+- #75: mensajería socio–entrenador (V26), moneda por gimnasio (V27) y pestañas en Membresías y Tienda.
 - Web, datos reales (#74): cifras, facturas y administración sin datos fijos; la pantalla de Configuración ya no trae ajustes que nadie usa.
 - Entrenamiento, PR 4 (#70): pantalla «Entrenar». El PR trae los pasos para probarla en un celular; no repartirla antes.
 - Web, pie de la portada (#73): descripción, secciones, acceso para gimnasios y contacto real.
