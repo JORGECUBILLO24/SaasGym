@@ -29,7 +29,7 @@ export const hoyLocal = (ahora: Date = new Date()): string =>
 export const diasDesde = (fecha: string, ahora: Date = new Date()): number =>
   Math.round((Date.parse(hoyLocal(ahora)) - Date.parse(hoyLocal(new Date(fecha)))) / 86_400_000);
 
-const relativo = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
+const relativo = new Intl.RelativeTimeFormat('es', { numeric: 'always' });
 
 /** «hace 3 horas», «ayer», «hace 2 meses» */
 export const haceCuanto = (fecha: string | null | undefined, ahora: Date = new Date()): string => {
@@ -37,7 +37,7 @@ export const haceCuanto = (fecha: string | null | undefined, ahora: Date = new D
   const dias = diasDesde(fecha, ahora);
   if (dias >= 365) return relativo.format(-Math.floor(dias / 365), 'year');
   if (dias >= 30) return relativo.format(-Math.floor(dias / 30), 'month');
-  if (dias >= 1) return relativo.format(-dias, 'day');
+  if (dias >= 1) return dias === 1 ? 'ayer' : relativo.format(-dias, 'day');
   const minutos = Math.floor((ahora.getTime() - Date.parse(fecha)) / 60_000);
   if (minutos < 1) return 'hace un momento';
   return minutos < 60 ? relativo.format(-minutos, 'minute') : relativo.format(-Math.floor(minutos / 60), 'hour');

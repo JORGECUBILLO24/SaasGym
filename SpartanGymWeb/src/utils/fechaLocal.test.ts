@@ -23,7 +23,9 @@ describe('hace cuánto', () => {
     ['2027-03-15T17:20:00Z', 'hace 40 minutos'],
     ['2027-03-15T15:00:00Z', 'hace 3 horas'],
     ['2027-03-15T05:30:00Z', 'ayer'], // 11:30 de la noche del 14
+    ['2027-03-13T18:00:00Z', 'hace 2 días'],
     ['2027-03-05T18:00:00Z', 'hace 10 días'],
+    ['2027-02-10T18:00:00Z', 'hace 1 mes'],
     ['2027-01-10T18:00:00Z', 'hace 2 meses'],
     ['2025-01-10T18:00:00Z', 'hace 2 años'],
   ])('%s → %s', (fecha, texto) => {

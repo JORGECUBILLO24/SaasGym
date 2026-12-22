@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { useParams } from 'react-router-dom';
 import { plataformaApi } from '../../services/api';
 import { formatearMoneda } from '../../utils/configuracionApp';
 import { fechaCorta, fechaDia, fechaYHora, haceCuanto } from '../../utils/fechaLocal';
@@ -10,6 +9,7 @@ import Estado from './Estado';
 import LineaVigencia from './LineaVigencia';
 import RestaurarAcceso from './RestaurarAcceso';
 import SociosPorMes from './SociosPorMes';
+import Volver from './Volver';
 import { AnularPago, CambiarPrecio, CambiarVigencia, DarDias, RegistrarPago } from './FormulariosSuscripcion';
 
 const DetalleGimnasio = () => {
@@ -79,13 +79,6 @@ const Detalle = ({ id }) => {
   );
 };
 
-/** Vuelve a la lista como estaba, con su búsqueda y su orden. */
-const Volver = () => (
-  <p>
-    <Link to="/plataforma" className="pf-enlace inline-flex items-center gap-1"><ArrowLeft size={16} aria-hidden="true" /> Gimnasios</Link>
-  </p>
-);
-
 const Dato = ({ nombre, children, title }) => <div title={title}><dt>{nombre}</dt><dd>{children}</dd></div>;
 
 const Encabezado = ({ gimnasio }) => (
@@ -146,7 +139,7 @@ const Pagos = ({ pagos, onAnular }) => (
             <p className="pf-nota">
               {pago.metodo}, {pago.meses} {pago.meses === 1 ? 'mes' : 'meses'}. Registrado por {pago.registradoPor}.{pago.nota && ` ${pago.nota}`}
             </p>
-            {pago.anulado && <p className="pf-nota pf-peligro">Anulado: {pago.anuladoMotivo}. Lo anuló {pago.anuladoPor}{pago.anuladoEn && `, ${fechaYHora(pago.anuladoEn)}`}.</p>}
+            {pago.anulado && <p className="pf-nota"><span className="pf-peligro">Anulado: {pago.anuladoMotivo}</span><br />{pago.anuladoPor}, {fechaYHora(pago.anuladoEn)}</p>}
           </div>
           {!pago.anulado && (
             <button type="button" onClick={() => onAnular(pago)} aria-label={`Anular el pago del ${fechaDia(pago.fecha)}`} className="pf-boton pf-boton-chico">Anular</button>
@@ -182,7 +175,7 @@ const Historial = ({ eventos }) => {
         {(todos ? eventos : eventos.slice(0, EVENTOS_VISIBLES)).map(({ tipo, autor, fecha, detalle }, indice) => (
           <li key={`${fecha}-${tipo}-${indice}`}>
             <p><strong>{EVENTOS[tipo] || tipo}</strong>{detalle && <span className="pf-suave">. {detalle}</span>}</p>
-            <p className="pf-nota">{fechaYHora(fecha)}. {autor || 'Automático'}</p>
+            <p className="pf-nota">{autor || 'Automático'}, {fechaYHora(fecha)}</p>
           </li>
         ))}
       </ol>
