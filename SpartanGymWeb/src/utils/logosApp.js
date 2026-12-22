@@ -1,4 +1,5 @@
 import { imagenApi } from '../services/api';
+import { NOMBRE_PRODUCTO } from './marcaProducto';
 import { obtenerNombreGimnasio, useConfiguracionApp } from './configuracionApp';
 
 const LogoAccesoDefecto = imagenApi('logo-saasgym.svg');
@@ -13,7 +14,7 @@ export const LOGOS_APP_DEFECTO = {
 
 const correspondeAlNombreActual = (logo, nombreGuardado, nombreActual) => {
   if (!logo) return false;
-  if (!nombreGuardado) return nombreActual.toLowerCase() === 'saasgym';
+  if (!nombreGuardado) return nombreActual.toLowerCase() === NOMBRE_PRODUCTO.toLowerCase();
   return String(nombreGuardado).trim().toLowerCase() === nombreActual.trim().toLowerCase();
 };
 
@@ -21,7 +22,7 @@ export const obtenerLogosApp = (configuracion = {}) => {
   const nombre = obtenerNombreGimnasio(configuracion);
   const logoPrincipalValido = correspondeAlNombreActual(configuracion.logoPrincipal, configuracion.logoPrincipalNombre, nombre);
   const logoAccesoValido = correspondeAlNombreActual(configuracion.logoAcceso, configuracion.logoAccesoNombre, nombre);
-  const esMarcaPredeterminada = nombre.toLowerCase() === 'saasgym';
+  const esMarcaPredeterminada = nombre.toLowerCase() === NOMBRE_PRODUCTO.toLowerCase();
   const principal = logoPrincipalValido
     ? configuracion.logoPrincipal
     : esMarcaPredeterminada ? LOGOS_APP_DEFECTO.principal : '';

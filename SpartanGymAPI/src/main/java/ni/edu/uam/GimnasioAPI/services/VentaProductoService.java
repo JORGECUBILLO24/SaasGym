@@ -256,7 +256,8 @@ public class VentaProductoService {
 
         VentaProducto ventaGuardada = ventaRepository.save(venta);
         if (!pedido) {
-            registrarMovimiento(ventaGuardada, auth);
+            // La venta de mostrador se cobra al crearla.
+            registrarMovimiento(ventaGuardada, auth, ventaGuardada.getFechaCreacion());
         }
         return ventaGuardada;
     }
@@ -369,7 +370,8 @@ public class VentaProductoService {
         venta.setFechaValidacion(LocalDateTime.now());
         venta.setValidadoPor(quien != null ? quien.getEmail() : auth.getName());
         VentaProducto guardada = ventaRepository.save(venta);
-        registrarMovimiento(guardada, auth);
+        // El ingreso entra a caja el día en que se paga, no el día en que se hizo el pedido.
+        registrarMovimiento(guardada, auth, guardada.getFechaValidacion());
         return toResponse(guardada);
     }
 
@@ -616,7 +618,8 @@ public class VentaProductoService {
         venta.setCambio(cambio);
     }
 
-    private void registrarMovimiento(VentaProducto venta, Authentication auth) {
+    // fechaPago va en la hora del servidor, como las demás; el corte por mes la pasa a la del gimnasio.
+    private void registrarMovimiento(VentaProducto venta, Authentication auth, LocalDateTime fechaPago) {
         MovimientoFinanciero movimiento = new MovimientoFinanciero();
         movimiento.setConcepto("Venta de productos " + venta.getNumeroFactura());
         movimiento.setMonto(venta.getTotal());
@@ -625,7 +628,7 @@ public class VentaProductoService {
         movimiento.setCategoria("Venta de productos");
         movimiento.setUsuario(auth != null && auth.getName() != null ? auth.getName() : "Sistema");
         movimiento.setSucursal(venta.getSucursal());
-        movimiento.setFechaTransaccion(venta.getFechaCreacion());
+        movimiento.setFechaTransaccion(fechaPago);
         movimientoRepository.save(movimiento);
     }
 

@@ -19,15 +19,27 @@ vi.mock('../../utils/configuracionApp', () => ({
 }));
 vi.mock('../../components/ControlSesion', () => ({ default: () => null }));
 
-const renderizar = () => render(
-  <MemoryRouter initialEntries={['/recepcion']}>
+const renderizar = (ruta = '/recepcion') => render(
+  <MemoryRouter initialEntries={[ruta]}>
     <Routes>
       <Route path="/recepcion" element={<RecepcionistaLayout />}>
         <Route index element={<p>Inicio</p>} />
+        <Route path="*" element={<p>Otra página</p>} />
       </Route>
     </Routes>
   </MemoryRouter>,
 );
+
+it.each([
+  ['/recepcion/membresias/renovaciones', 'Membresías'], ['/recepcion/tienda/pedidos', 'Tienda'],
+])('en %s queda marcado «%s»', async (ruta, nombre) => {
+  mocks.notificaciones.mockResolvedValue([]);
+  renderizar(ruta);
+  await act(async () => { await Promise.resolve(); });
+  const marcados = within(screen.getByRole('navigation')).getAllByRole('link', { current: 'page' })
+      .filter((enlace) => !/ir al inicio/.test(enlace.getAttribute('aria-label') || '')); // el logo
+  expect(marcados.map((enlace) => enlace.textContent.trim())).toEqual([nombre]);
+});
 
 describe('contador de notificaciones de recepción', () => {
   beforeEach(() => {

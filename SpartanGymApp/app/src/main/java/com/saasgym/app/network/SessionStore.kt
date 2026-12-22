@@ -19,6 +19,7 @@ object SessionStore {
     private const val KEY_ROLE = "role"
     private const val KEY_USER_ID = "user_id"
     private const val KEY_GIMNASIO_ID = "gimnasio_id"
+    private const val KEY_SIN_SERVICIO = "sin_servicio"
 
     // El código del gimnasio vive aparte: no se borra al cerrar sesión, porque el próximo
     // inicio de sesión casi siempre es en el mismo gimnasio y de él depende la marca que se ve.
@@ -34,6 +35,7 @@ object SessionStore {
             .putString(KEY_ROLE, sesion.role)
             .putString(KEY_USER_ID, sesion.userId)
             .putString(KEY_GIMNASIO_ID, gimnasioDe(context, sesion.token))
+            .remove(KEY_SIN_SERVICIO) // si pudo entrar, el gimnasio volvió a tener servicio
             .apply()
     }
 
@@ -66,14 +68,29 @@ object SessionStore {
     }
 
     /**
+     * Con qué cuenta se puede entrenar sin iniciar sesión. Null si el gimnasio se quedó sin servicio:
+     * ahí nadie usa la app. Lo que falta subir no se borra; [ultimaCuenta] sigue diciendo de quién es.
+     */
+    fun cuentaSinConexion(context: Context): Cuenta? = ultimaCuenta(context)?.takeUnless {
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getBoolean(KEY_SIN_SERVICIO, false)
+    }
+
+    /** Hasta el próximo inicio de sesión correcto. */
+    fun marcarSinServicio(context: Context) {
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(KEY_SIN_SERVICIO, true).apply()
+    }
+
+    /**
      * La sesión venció: se olvida el token, no de quién son los datos guardados en el celular.
-     * No hace nada si mientras tanto se guardó otra sesión.
+     * No hace nada si mientras tanto se guardó otra sesión. [sinServicio]: la API la rechazó porque el
+     * gimnasio se quedó sin servicio, no porque venciera.
      */
     @Synchronized
-    fun vencer(context: Context, token: String) {
+    fun vencer(context: Context, token: String, sinServicio: Boolean = false) {
         val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         if (prefs.getString(KEY_TOKEN, null)?.trim() != token) return
         prefs.edit().putString(KEY_GIMNASIO_ID, gimnasioDe(context, token)).remove(KEY_TOKEN).apply()
+        if (sinServicio) marcarSinServicio(context)
     }
 
     /** Cerró sesión: no queda rastro de la cuenta. */
