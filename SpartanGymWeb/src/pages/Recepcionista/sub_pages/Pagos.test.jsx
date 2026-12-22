@@ -18,6 +18,7 @@ vi.mock('../../../utils/configuracionApp', () => ({
 vi.mock('../../../components/TransferenciasPendientes', () => ({ default: () => null }));
 
 vi.mock('../../../services/api', () => ({
+  imagenApi: (nombre) => nombre,
   membresiasApi: { tipos: mocks.tipos },
   operacionApi: { pagos: mocks.pagos },
   pagosApi: { renovar: mocks.renovar },
