@@ -26,6 +26,7 @@ import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import ni.edu.uam.GimnasioAPI.util.ReglaSuscripcion;
 import ni.edu.uam.GimnasioAPI.util.ReglaSuscripcion.Estado;
 import ni.edu.uam.GimnasioAPI.util.ReglaSuscripcion.Modalidad;
+import ni.edu.uam.GimnasioAPI.util.ReglaSuscripcion.Movimiento;
 import ni.edu.uam.GimnasioAPI.util.ReglaSuscripcion.Vigencia;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -172,7 +173,10 @@ public class SuscripcionService {
             throw new ReglaNegocioException("Revisa la fecha: está demasiado lejos.");
         }
         Vigencia nueva = new Vigencia(request.modalidad(), request.venceEl());
-        if (nueva.equals(antes.vigencia())) {
+        // Aunque sea la fecha que ya tiene, se anota: fijada a mano, anular un pago de antes ya no la mueve.
+        List<Movimiento> movimientos = suscripcionRepository.movimientos(gimnasioId);
+        if (!movimientos.isEmpty()
+                && movimientos.get(movimientos.size() - 1).equals(Movimiento.vigencia(nueva.modalidad(), nueva.venceEl()))) {
             return detalle(gimnasioId);
         }
         suscripcionRepository.anotarVigencia(gimnasioId, nueva);
@@ -277,7 +281,7 @@ public class SuscripcionService {
         boolean estaba = ReglaSuscripcion.suspendido(antes.vigencia().venceEl(), hoy);
         boolean queda = ReglaSuscripcion.suspendido(nueva.venceEl(), hoy);
         if (queda && !estaba && !suspensionConfirmada) {
-            throw new ConfirmarSuspensionException();
+            throw new ConfirmarSuspensionException(tipo.equals("PAGO_ANULADO"));
         }
         if (!Objects.equals(nueva.venceEl(), antes.vigencia().venceEl()) || nueva.modalidad() != antes.vigencia().modalidad()) {
             // Si sigue suspendido, los días que ya llevaba siguen contando.
@@ -292,7 +296,10 @@ public class SuscripcionService {
                 detalle + (nueva.equals(antes.vigencia()) ? "El vencimiento no cambia: " + describir(nueva)
                         : describir(nueva) + " (antes: " + describir(antes.vigencia()) + ")") + ".");
         if (estaba && !queda) {
-            suscripcionRepository.anotarEvento(gimnasioId, "REACTIVADO_POR_PAGO", autor, ahora, null);
+            boolean sigueSuspendido = gimnasioRepository.findById(gimnasioId)
+                    .map(gimnasio -> !Boolean.TRUE.equals(gimnasio.getActivo())).orElse(false);
+            suscripcionRepository.anotarEvento(gimnasioId, "REACTIVADO_POR_PAGO", autor, ahora,
+                    sigueSuspendido ? "Sigue suspendido por la plataforma." : null);
             // Como al reactivar uno suspendido a mano: las sesiones de antes no reviven.
             plataformaRepository.cerrarSesiones(gimnasioId);
         }

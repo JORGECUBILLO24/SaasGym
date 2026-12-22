@@ -146,6 +146,39 @@ class SuscripcionesIntegracionTest extends SuscripcionesPostgresBase {
     }
 
     @Test
+    void fijarLaFechaQueYaTieneLaProtegeDeAnularUnPagoAnterior() throws Exception {
+        UUID gimnasio = crearGimnasio();
+        conCobroHasta(gimnasio, HOY);
+        String pago = pagar(gimnasio, 2).get("pago").get("id").asString();
+        LocalDate vence = HOY.plusMonths(2);
+
+        vigencia(gimnasio, "COBRO", vence, false).andExpect(status().isOk());
+        vigencia(gimnasio, "COBRO", vence, false).andExpect(status().isOk());
+        // Se anota una vez: repetirla no dice nada nuevo.
+        assertThat(eventos(gimnasio, "VIGENCIA_CAMBIADA")).hasSize(2);
+        assertThat(eventos(gimnasio, "VIGENCIA_CAMBIADA").get(0).get("detalle").asString()).contains("no cambia", "10/05/2027");
+
+        anular(gimnasio, pago, false).andExpect(status().isOk())
+                .andExpect(jsonPath("$.suscripcion.proximoCobro").value(vence.toString()));
+    }
+
+    /** Corregir la fecha de un suspendido no le regala otros 30 días antes de la baja. */
+    @Test
+    void corregirLaFechaDeUnSuspendidoNoReiniciaLaCuentaParaLaBaja() throws Exception {
+        UUID gimnasio = crearGimnasio();
+        conCobroHasta(gimnasio, HOY);
+
+        es(HOY.plusDays(20));
+        vigencia(gimnasio, "COBRO", HOY.minusDays(2), false).andExpect(status().isOk())
+                .andExpect(jsonPath("$.suspendidoDesde").value(HOY.plusDays(4).toString()));
+
+        es(HOY.plusDays(4 + 29));
+        assertThat(suscripcion(gimnasio).get("porDarDeBaja").asBoolean()).isFalse();
+        es(HOY.plusDays(4 + 30));
+        assertThat(suscripcion(gimnasio).get("porDarDeBaja").asBoolean()).isTrue();
+    }
+
+    @Test
     void unaVigenciaSinSentidoSeRechaza() throws Exception {
         UUID gimnasio = crearGimnasio();
 
@@ -302,6 +335,27 @@ class SuscripcionesIntegracionTest extends SuscripcionesPostgresBase {
         assertThat(tipos(gimnasio)).contains("SUSPENDIDO_MANUAL", "REACTIVADO_MANUAL");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"pago", "dias", "sin cobro"})
+    void siSigueSuspendidoAManoElHistorialLoDice(String como) throws Exception {
+        UUID conLasDos = gimnasioSuspendidoPorPago();
+        suspenderAMano(conLasDos, false);
+        es(HOY);
+        UUID soloPorPago = gimnasioSuspendidoPorPago();
+
+        for (UUID gimnasio : List.of(conLasDos, soloPorPago)) {
+            switch (como) {
+                case "pago" -> pagar(gimnasio, 1);
+                case "dias" -> dias(gimnasio, UUID.randomUUID(), 5).andExpect(status().isOk());
+                default -> vigencia(gimnasio, "SIN_COBRO", null, false).andExpect(status().isOk());
+            }
+        }
+
+        assertThat(eventos(conLasDos, "REACTIVADO_POR_PAGO").get(0).get("detalle").asString())
+                .contains("Sigue suspendido por la plataforma");
+        assertThat(eventos(soloPorPago, "REACTIVADO_POR_PAGO").get(0).get("detalle").isNull()).isTrue();
+    }
+
     @Test
     void reactivarAManoNoQuitaLaSuspensionPorPago() throws Exception {
         UUID gimnasio = gimnasioSuspendidoPorPago();
@@ -370,6 +424,43 @@ class SuscripcionesIntegracionTest extends SuscripcionesPostgresBase {
     }
 
     @Test
+    void anularYPagarALaVezNoSePisan() throws Exception {
+        UUID gimnasio = crearGimnasio();
+        conCobroHasta(gimnasio, HOY);
+        List<String> malos = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            malos.add(pagar(gimnasio, 1).get("pago").get("id").asString());
+        }
+
+        // Cada pago malo se anula dos veces a la vez, mientras entran dos buenos.
+        Map<Integer, Integer> respuestas = aLaVez(10, i -> (i < 8 ? anular(gimnasio, malos.get(i / 2), false)
+                : pagar(gimnasio, pagoJson(UUID.randomUUID(), HOY, "11.50", 1))).andReturn().getResponse().getStatus());
+
+        assertThat(respuestas).isEqualTo(Map.of(200, 8, 201, 2));
+        assertThat(vence(gimnasio)).isEqualTo(HOY.plusMonths(2));
+        assertThat(eventos(gimnasio, "PAGO_ANULADO")).hasSize(4);
+    }
+
+    /** PostgreSQL no guarda el carácter nulo: es un dato inválido, no un registro repetido. */
+    @Test
+    void elCaracterNuloEsUnDatoInvalido() throws Exception {
+        UUID gimnasio = crearGimnasio();
+        conCobroHasta(gimnasio, HOY);
+        String pago = pagar(gimnasio, 1).get("pago").get("id").asString();
+        String nulo = "a\\u0000b";
+
+        precio(gimnasio, "1", "USD", "[{\"nombre\":\"" + nulo + "\",\"monto\":1}]").andExpect(status().isBadRequest());
+        pagar(gimnasio, pagoJson(UUID.randomUUID(), HOY, "1", 1).replace("Prueba", nulo)).andExpect(status().isBadRequest());
+        pedir(post(ruta(gimnasio, "/suscripcion/dias")).content("{\"clave\":\"%s\",\"dias\":1,\"nota\":\"%s\"}"
+                .formatted(UUID.randomUUID(), nulo)), plataforma.token()).andExpect(status().isBadRequest());
+        pedir(post(ruta(gimnasio, "/suscripcion/pagos/" + pago + "/anular")).content("{\"motivo\":\"" + nulo + "\"}"),
+                plataforma.token()).andExpect(status().isBadRequest());
+
+        // Un salto de línea sí vale.
+        pagar(gimnasio, pagoJson(UUID.randomUUID(), HOY, "1", 1).replace("Prueba", "uno\\ndos")).andExpect(status().isCreated());
+    }
+
+    @Test
     void unPagoInvalidoSeRechaza() throws Exception {
         UUID gimnasio = crearGimnasio();
         UUID clave = UUID.randomUUID();
@@ -418,8 +509,12 @@ class SuscripcionesIntegracionTest extends SuscripcionesPostgresBase {
         String pago = pagar(gimnasio, 1).get("pago").get("id").asString();
         es(HOY.plusDays(20));
 
-        anular(gimnasio, pago, false).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.codigo").value("CONFIRMAR_SUSPENSION"));
+        String aviso = json(anular(gimnasio, pago, false).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("CONFIRMAR_SUSPENSION"))).get("detail").asString();
+        assertThat(aviso).contains("registra primero el correcto y después anula este");
+        // Al fijar una fecha no hay ningún pago que corregir.
+        assertThat(json(vigencia(gimnasio, "COBRO", HOY, false).andExpect(status().isConflict())).get("detail").asString())
+                .doesNotContain("anula");
         assertThat(estado(gimnasio)).isEqualTo("AL_DIA");
         assertThat(detalle(gimnasio).get("pagos").get(0).get("anulado").asBoolean()).isFalse();
 
@@ -530,14 +625,18 @@ class SuscripcionesIntegracionTest extends SuscripcionesPostgresBase {
         vigencia(enPrueba, "PRUEBA", HOY.plusDays(1), false).andExpect(status().isOk());
         UUID sinCobro = crearGimnasio();
         precio(sinCobro, "50", "NIO", "[]");
+        UUID paraBaja = conPrecio("8", "USD", HOY.minusDays(4));
+        jdbc.update("UPDATE suscripciones SET vence_el = ?, vigencia_cambiada_en = ? WHERE gimnasio_id = ?",
+                HOY.minusDays(34), java.sql.Timestamp.from(HOY.minusDays(60).atStartOfDay(MANAGUA).toInstant()), paraBaja);
 
         JsonNode despues = resumen();
 
-        // Al día, por vencer, vencido en margen, en prueba y sin cobro. Fuera los dos suspendidos.
+        // Al día, por vencer, vencido en margen, en prueba y sin cobro. Fuera los tres suspendidos.
         assertThat(sube(antes, despues, "gimnasiosActivos")).isEqualTo(5);
         assertThat(sube(antes, despues, "cobrosPorVencer")).isEqualTo(2);
         assertThat(sube(antes, despues, "cobrosVencidos")).isEqualTo(1);
-        assertThat(sube(antes, despues, "suspendidosPorPago")).isEqualTo(1);
+        assertThat(sube(antes, despues, "suspendidosPorPago")).isEqualTo(2);
+        assertThat(sube(antes, despues, "porDarDeBaja")).isEqualTo(1);
         assertThat(ingreso(despues, "USD").subtract(ingreso(antes, "USD"))).isEqualByComparingTo("15.50");
         assertThat(ingreso(despues, "NIO").subtract(ingreso(antes, "NIO"))).isEqualByComparingTo("100");
         assertThat(monto(deLaLista(alDia).get("suscripcion"), "total")).isEqualByComparingTo("10");
