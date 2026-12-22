@@ -145,7 +145,7 @@ public class RutinaService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("Entrenador no encontrado"));
 
         // Si quien asigna es un entrenador, la rutina global solo alcanza a los socios de su sucursal.
-        UUID sucursalEntrenador = esEntrenador(entrenador) && entrenador.getSucursal() != null
+        UUID sucursalEntrenador = entrenador.esEntrenador() && entrenador.getSucursal() != null
                 ? entrenador.getSucursal().getId()
                 : null;
 
@@ -262,7 +262,7 @@ public class RutinaService {
     // Un entrenador solo puede asignar rutinas a socios de su misma sucursal.
     // El admin no tiene esta restriccion.
     private void validarMismaSucursal(Personal entrenador, Socio socio) {
-        if (!esEntrenador(entrenador)) {
+        if (!entrenador.esEntrenador()) {
             return;
         }
         UUID sucursalEntrenador = entrenador.getSucursal() != null ? entrenador.getSucursal().getId() : null;
@@ -272,14 +272,9 @@ public class RutinaService {
         }
     }
 
-    private boolean esEntrenador(Personal entrenador) {
-        return entrenador.getUsuario() != null
-                && entrenador.getUsuario().getRol() != null
-                && "ROLE_ENTRENADOR".equals(entrenador.getUsuario().getRol().getNombre());
-    }
-
+    /** Una rutina también la crea administración: eso no la convierte en entrenadora del socio. */
     private void asignarEntrenadorSiNoTiene(Socio socio, Personal entrenador) {
-        if (socio.getEntrenadorAsignado() == null) {
+        if (entrenador.esEntrenador() && socio.entrenadorVigente() == null) {
             socio.setEntrenadorAsignado(entrenador);
             socioRepository.save(socio);
         }

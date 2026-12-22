@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.EstadoSocioResponse;
 import ni.edu.uam.GimnasioAPI.dto.SocioResponse;
 import ni.edu.uam.GimnasioAPI.models.MembresiaSocio;
+import ni.edu.uam.GimnasioAPI.models.Personal;
 import ni.edu.uam.GimnasioAPI.models.Socio;
 import ni.edu.uam.GimnasioAPI.repositories.MembresiaSocioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SocioRepository;
@@ -84,6 +85,7 @@ public class SocioService {
     private SocioResponse mapearSocio(Socio socio) {
         Optional<MembresiaSocio> membresiaActiva = membresiaRepository
                 .findBySocioUsuarioIdAndEstado(socio.getUsuarioId(), "Activa");
+        Personal entrenador = socio.entrenadorVigente();
 
         return SocioResponse.builder()
                 .id(socio.getUsuarioId())
@@ -105,11 +107,8 @@ public class SocioService {
                         ? socio.getTipoMembresiaSiguiente().getId() : null)
                 .tipoMembresiaSiguiente(socio.getTipoMembresiaSiguiente() != null
                         ? socio.getTipoMembresiaSiguiente().getNombre() : null)
-                .entrenadorAsignadoId(socio.getEntrenadorAsignado() != null
-                        ? socio.getEntrenadorAsignado().getUsuarioId() : null)
-                .entrenadorAsignado(socio.getEntrenadorAsignado() != null
-                        ? socio.getEntrenadorAsignado().getNombres() + " " + socio.getEntrenadorAsignado().getApellidos()
-                        : null)
+                .entrenadorAsignadoId(entrenador != null ? entrenador.getUsuarioId() : null)
+                .entrenadorAsignado(entrenador != null ? entrenador.getNombres() + " " + entrenador.getApellidos() : null)
                 .build();
     }
 }
