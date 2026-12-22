@@ -3,19 +3,17 @@ import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   CalendarClock,
-  CheckCircle2,
   ChevronRight,
   DollarSign,
   MonitorSmartphone,
   QrCode,
-  ShieldCheck,
-  Sparkles,
   User,
   UserPlus,
-  Zap,
 } from 'lucide-react';
 import { formatearMoneda, useConfiguracionApp } from '../../../utils/configuracionApp';
 import { operacionApi } from '../../../services/api';
+import { resumirPagos } from '../../../utils/pagos';
+import { claseEstado } from '../../../utils/textos';
 
 const estadoInicialRecepcion = {
   sociosActivos: 0,
@@ -63,10 +61,12 @@ const Inicio = () => {
 
   const pagosRecientes = datosInicio.pagosRecientes || [];
   const proximosVencimientos = datosInicio.proximosVencimientos || [];
-  const totalPagos = pagosRecientes.reduce((total, pago) => total + Number(pago.monto || 0), 0);
+  const { recaudado, confirmados, pendientes } = resumirPagos(pagosRecientes);
+  const detallePagos = `${confirmados} ${confirmados === 1 ? 'confirmado' : 'confirmados'}${
+    pendientes ? `, sin sumar ${pendientes} ${pendientes === 1 ? 'pendiente' : 'pendientes'}` : ''}`;
   const indicadoresRecepcion = [
-    { icono: QrCode, titulo: 'Check-ins', valor: String(pagosRecientes.length), detalle: 'Recientes', ruta: '/recepcion/check-in' },
-    { icono: DollarSign, titulo: 'Pagos', valorMonto: totalPagos, detalle: 'Registrados', ruta: '/recepcion/pagos' },
+    { icono: QrCode, titulo: 'Acceso', valor: 'Check-in', detalle: 'Registrar una entrada', ruta: '/recepcion/check-in' },
+    { icono: DollarSign, titulo: 'Últimos 8 pagos', valor: formatearMonto(recaudado), detalle: detallePagos, ruta: '/recepcion/pagos' },
     { icono: CalendarClock, titulo: 'Vencimientos', valor: String(proximosVencimientos.length), detalle: 'Próximos días', ruta: '/recepcion/membresias' },
     { icono: UserPlus, titulo: 'Socios activos', valor: String(datosInicio.sociosActivos || 0), detalle: 'Con membresía activa', ruta: '/recepcion/registrar-socio' },
   ];
@@ -82,25 +82,13 @@ const Inicio = () => {
 
       <section className="tarjeta-sistema relative overflow-hidden rounded-2xl border border-white/10 bg-[#111111] p-5 shadow-2xl sm:p-6 lg:p-7">
         <div className="brillo-panel" />
-        <div className="workspace-grid workspace-grid--split-wide relative z-10 items-center">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-xs font-black uppercase tracking-[0.22em] text-red-400">
-              <Sparkles size={13} />
-              Recepción en vivo
-            </div>
-            <h2 className="mt-4 text-2xl font-black leading-tight text-white sm:text-3xl">
-              Flujo rápido para acceso, caja y socios
-            </h2>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-gray-400">
-              Ten a mano check-in, pagos, vencimientos y registro sin perder tiempo entre pantallas.
-            </p>
-          </div>
-
-          <div className="workspace-grid--cards">
-            <MiniPulso icono={ShieldCheck} etiqueta="Accesos" valor="OK" />
-            <MiniPulso icono={Zap} etiqueta="Caja" valor="Activa" />
-            <MiniPulso icono={CheckCircle2} etiqueta="Turno" valor="100%" />
-          </div>
+        <div className="relative z-10">
+          <h2 className="text-2xl font-black leading-tight text-white sm:text-3xl">
+            Flujo rápido para acceso, caja y socios
+          </h2>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-gray-400">
+            Ten a mano check-in, pagos, vencimientos y registro sin perder tiempo entre pantallas.
+          </p>
         </div>
       </section>
 
@@ -109,7 +97,6 @@ const Inicio = () => {
           <TarjetaResumen
             key={indicador.titulo}
             {...indicador}
-            valor={indicador.valorMonto ? formatearMonto(indicador.valorMonto) : indicador.valor}
             onClick={() => navegar(indicador.ruta)}
           />
         ))}
@@ -159,8 +146,8 @@ const Inicio = () => {
               <td className="py-3 pr-4 font-bold text-white">{formatearMonto(pago.monto)}</td>
               <td className="py-3 pr-4 text-gray-400">{formatearFecha(pago.fechaTransaccion)}</td>
               <td className="py-3">
-                <span className="rounded-lg border border-green-500/20 bg-green-500/10 px-2 py-1 text-xs font-bold text-green-500">
-                  Pagado
+                <span className={`rounded-lg border px-2 py-1 text-xs font-bold ${claseEstado(pago.estado)}`}>
+                  {pago.estado || 'Sin estado'}
                 </span>
               </td>
             </tr>
@@ -206,14 +193,6 @@ const Inicio = () => {
     </div>
   );
 };
-
-const MiniPulso = ({ icono: Icono, etiqueta, valor }) => (
-  <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-center">
-    <Icono className="mx-auto text-red-500" size={18} />
-    <p className="mt-2 truncate text-sm font-black text-white">{valor}</p>
-    <p className="mt-1 truncate text-xs font-black uppercase tracking-widest text-gray-500">{etiqueta}</p>
-  </article>
-);
 
 const TarjetaResumen = ({ icono: Icono, titulo, valor, detalle, onClick }) => (
   <button
@@ -267,9 +246,6 @@ const VisualQr = () => (
     <p className="mb-4 text-xs font-bold text-gray-500">Mostrar QR web</p>
     <div className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-xl border-2 border-red-600/40 bg-red-500/5">
       <QrCode size={48} className="text-white/70" />
-    </div>
-    <div className="mt-4 flex items-center gap-2 rounded-full border border-green-500/20 bg-green-500/10 px-3 py-1 text-xs text-green-500">
-      <CheckCircle2 size={12} /> App móvil valida
     </div>
   </div>
 );

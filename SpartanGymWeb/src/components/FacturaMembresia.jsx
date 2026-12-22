@@ -1,6 +1,7 @@
 import { Download, Printer, Receipt, X } from 'lucide-react';
 import { obtenerLogosApp } from '../utils/logosApp';
 import { obtenerNombreGimnasio } from '../utils/configuracionApp';
+import { lineasContacto } from '../utils/contacto';
 
 const formatearFechaHora = (valor) => {
   if (!valor) return '—';
@@ -43,7 +44,7 @@ export const textoDescuentoRacha = (factura, formatearMonto) => {
   return `${porcentaje}-${formatearMonto(factura.descuento)} sobre ${formatearMonto(factura.precioLista)}`;
 };
 
-const crearHtmlFacturaMembresia = (factura, configuracion, formatearMonto) => {
+export const crearHtmlFacturaMembresia = (factura, configuracion, formatearMonto) => {
   const descuentoRacha = textoDescuentoRacha(factura, formatearMonto);
   const logos = obtenerLogosApp(configuracion);
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
@@ -95,8 +96,7 @@ const crearHtmlFacturaMembresia = (factura, configuracion, formatearMonto) => {
               ${logoFactura ? `<img class="logo" src="${escaparHtml(logoFactura)}" alt="${escaparHtml(nombreGimnasio)}" />` : ''}
               <div>
                 <h2>${escaparHtml(nombreGimnasio)}</h2>
-                <p class="muted">${escaparHtml(configuracion.email || 'admin@saasgym.com')}</p>
-                <p class="muted">${escaparHtml(configuracion.phone || '+505 0000 0000')}</p>
+                ${lineasContacto(configuracion).map((linea) => `<p class="muted">${escaparHtml(linea)}</p>`).join('')}
               </div>
             </div>
             <div class="right">
@@ -252,8 +252,7 @@ export const descargarFacturaMembresiaPdf = async (factura, configuracion, forma
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(9);
   pdf.setTextColor(75, 75, 75);
-  pdf.text(configuracion.email || 'admin@saasgym.com', margen, y + 16);
-  pdf.text(configuracion.phone || '+505 0000 0000', margen, y + 31);
+  lineasContacto(configuracion).forEach((linea, indice) => pdf.text(linea, margen, y + 16 + indice * 15));
   pdf.text(factura.socio || 'Socio', margen + 285, y + 16, { maxWidth: 220 });
   pdf.text(`Membresía: ${factura.tipoMembresia || '—'}`, margen + 285, y + 31, { maxWidth: 220 });
   pdf.text(`Vence: ${formatearFecha(factura.fechaVencimiento)}`, margen + 285, y + 46);
@@ -396,8 +395,9 @@ export const FacturaMembresiaModal = ({
                 </div>
                 <div>
                   <h2 className="text-xl font-black text-neutral-950">{nombreGimnasio}</h2>
-                  <p className="mt-1 text-sm text-neutral-600">{configuracion.email || 'admin@saasgym.com'}</p>
-                  <p className="text-sm text-neutral-600">{configuracion.phone || '+505 0000 0000'}</p>
+                  {lineasContacto(configuracion).map((linea) => (
+                    <p key={linea} className="text-sm text-neutral-600 first-of-type:mt-1">{linea}</p>
+                  ))}
                 </div>
               </div>
               <div className="text-left sm:text-right">

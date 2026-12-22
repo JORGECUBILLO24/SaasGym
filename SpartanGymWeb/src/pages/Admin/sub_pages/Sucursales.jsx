@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { 
   Building2, MapPin, Clock, Users2, Phone, 
-  Save, CheckCircle2, Activity, ShieldCheck, Dumbbell, AlertCircle, Trash2, Star
+  Save, CheckCircle2, Activity, Dumbbell, AlertCircle, Trash2, Star
 } from 'lucide-react';
 import { sucursalesApi, imagenApi } from '../../../services/api';
 import { SelectorDias } from '../../../components/SelectorHorario';
@@ -290,23 +290,12 @@ const Sucursales = () => {
               </div>
             </div>
 
-            {/* Medidor de Capacidad y aforo */}
             <div className="w-full bg-[#0a0a0a] rounded-xl p-3 border border-white/5 mt-4 relative z-10">
-              <div className="flex justify-between items-center text-xs uppercase font-bold tracking-wider text-gray-500 mb-1.5">
+              <div className="flex justify-between items-center text-xs uppercase font-bold tracking-wider text-gray-500">
                 <span>Capacidad Asignada</span>
                 <span className="text-white font-mono">{formData.capacidad || '0'} Socios</span>
               </div>
-              <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden border border-white/5">
-                <div className={`workspace-capacity-progress ${formData.capacidad ? 'is-active' : ''}`} />
-              </div>
             </div>
-
-            {/* Footer interno de validación */}
-            <div className="w-full mt-4 flex items-center gap-1.5 text-gray-600 text-xs relative z-10">
-              <ShieldCheck size={12} className="text-red-600" />
-              <span className="uppercase font-bold tracking-wider">Sincronización de Turnos Activa</span>
-            </div>
-
           </div>
         </div>
 
