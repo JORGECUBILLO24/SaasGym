@@ -92,8 +92,16 @@ describe('movimientos', () => {
     await screen.findByText('Concepto 1');
     guardarGasto();
     await waitFor(() => expect(mocks.crear).toHaveBeenCalledWith({
-      tipo: 'gasto', concepto: 'Luz', monto: 12.5, metodo: 'Efectivo', categoria: 'Membresía',
+      tipo: 'gasto', concepto: 'Luz', monto: 12.5, metodo: 'Efectivo', categoria: 'Suplemento',
     }));
+  });
+
+  it('no deja anotar membresías a mano: ya entran desde Renovaciones', async () => {
+    render(<Finanzas />);
+    await screen.findByText('Concepto 1');
+    const opciones = [...screen.getByLabelText('Categoría').options].map((opcion) => opcion.value);
+    expect(opciones).toEqual(['Suplemento', 'Servicios', 'Mantenimiento']);
+    expect(leerCategorias()['Membresía']).toHaveTextContent('US$ 200.00');
   });
 
   it('si se guarda pero la lista no se actualiza, no parece que falló', async () => {

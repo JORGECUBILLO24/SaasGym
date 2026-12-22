@@ -344,7 +344,7 @@ public class ReporteService {
      * limitados a dirección). Vacío = todas las sucursales; un valor que no es UUID se rechaza
      * en vez de devolver un reporte en ceros que parece real.
      */
-    static UUID sucursal(String header) {
+    public static UUID sucursal(String header) {
         if (header == null || header.isBlank()) {
             return null;
         }

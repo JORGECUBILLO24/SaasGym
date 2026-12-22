@@ -19,8 +19,10 @@ import { resumirFinanzas, tipoDeMovimiento } from '../../../utils/finanzas';
 import CuentasBancarias from '../../../components/CuentasBancarias';
 
 const categoriasFinancieras = ['Membresía', 'Suplemento', 'Servicios', 'Mantenimiento'];
+// Las membresías se cobran en Renovaciones y ya entran al balance: anotarlas aquí las contaría dos veces.
+const categoriasDelFormulario = categoriasFinancieras.filter((categoria) => categoria !== 'Membresía');
 const movimientoInicial = {
-  concepto: '', monto: '', tipo: 'ingreso', metodo: 'Efectivo', categoria: 'Membresía',
+  concepto: '', monto: '', tipo: 'ingreso', metodo: 'Efectivo', categoria: 'Suplemento',
 };
 
 const Finanzas = () => {
@@ -215,7 +217,7 @@ const Finanzas = () => {
               <label className="finance-field-wrap">
                 <span>Categoría</span>
                 <select name="categoria" value={nuevoMovimiento.categoria} onChange={handleMovimientoChange} className="finance-field">
-                  {categoriasFinancieras.map((categoria) => <option key={categoria} value={categoria}>{categoria}</option>)}
+                  {categoriasDelFormulario.map((categoria) => <option key={categoria} value={categoria}>{categoria}</option>)}
                 </select>
               </label>
             </div>
