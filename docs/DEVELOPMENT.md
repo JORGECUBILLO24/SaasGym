@@ -7,6 +7,9 @@ Requisitos sugeridos: Java 21, Maven Wrapper incluido, Node.js 22, PostgreSQL y 
 - Android: abrir `SpartanGymApp` con Android Studio o ejecutar `./gradlew testDebugUnitTest assembleDebug`.
 - Redis opcional: configurar `APP_QR_SESSION_STORE=redis` y `SPRING_DATA_REDIS_URL` para compartir sesiones QR. Por defecto queda `memory`.
 
+## Datos de demostración
+Para cargar un «Gimnasio Demo» con datos inventados hay un comando que se ejecuta a mano: ver docs/datos-demo.md.
+
 ## La cuenta de plataforma
 Los gimnasios se administran con una cuenta aparte, que no pertenece a ninguno y entra por `/plataforma/acceso`. La API la crea sola al arrancar, con el correo de `PLATAFORMA_ADMIN_EMAIL` y la contraseña del único superadmin activo que haya en un gimnasio, que pasa a administrador del suyo. El log dice si se creó o por qué no, sin mostrar el correo. En su primer inicio pide cambiar la contraseña.
 
