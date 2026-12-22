@@ -10,7 +10,6 @@ import {
   RotateCcw,
   Save,
   Settings,
-  ShieldAlert,
   Store,
   Sun,
   UploadCloud,
@@ -196,7 +195,7 @@ const Configuracion = () => {
         ...(clave === 'appLogo' ? { appLogoNombre: String(configActual.appName || configActual.gymName || '').trim() } : {}),
       }));
     } catch (error) {
-      setLogoError(error.message || 'No se pudo cargar el logo.');
+      setLogoError(error.message || 'No se pudo cargar la imagen.');
     }
   };
 
@@ -239,14 +238,13 @@ const Configuracion = () => {
     <div className="workspace-page pb-4 text-white">
       <div>
         <h1 className="mb-1 text-2xl font-bold text-white">Ajustes del Sistema</h1>
-        <p className="text-sm text-gray-400">Configura parametros globales, apariencia y seguridad.</p>
+        <p className="text-sm text-gray-400">Configura los datos, la marca y la apariencia de tu gimnasio.</p>
       </div>
 
       <div className="workspace-grid workspace-settings-layout">
         <div className="workspace-settings-tabs">
           <TabButton active={activeTab === 'general'} onClick={() => setActiveTab('general')} icon={Store} label="General" />
           <TabButton active={activeTab === 'apariencia'} onClick={() => setActiveTab('apariencia')} icon={Palette} label="Apariencia" />
-          <TabButton active={activeTab === 'seguridad'} onClick={() => setActiveTab('seguridad')} icon={ShieldAlert} label="Seguridad y Datos" />
         </div>
 
         <div className="relative min-w-0 overflow-hidden rounded-xl border border-white/[0.08] bg-[#090909] p-4 sm:p-6">
@@ -276,10 +274,11 @@ const Configuracion = () => {
 
                 <div className="workspace-grid--cards">
                   <div>
-                    <label className="mb-1.5 block text-[10px] font-bold uppercase text-gray-500">Moneda base</label>
+                    <label htmlFor="config-currency" className="mb-1.5 block text-[10px] font-bold uppercase text-gray-500">Moneda base</label>
                     <div className="relative">
                       <Globe className="absolute left-3 top-3 text-gray-600" size={16} />
                       <select
+                        id="config-currency"
                         name="currency"
                         value={config.currency}
                         onChange={handleChange}
@@ -293,18 +292,19 @@ const Configuracion = () => {
                       </select>
                     </div>
                     <p className="mt-1 text-[10px] font-bold text-gray-500">
-                      Los cobros usaran {monedaSeleccionada.simbolo} despues de guardar.
+                      Los cobros usarán {monedaSeleccionada.simbolo} después de guardar.
                     </p>
                   </div>
 
                   <CampoTexto etiqueta="Teléfono / WhatsApp" name="phone" value={config.phone} onChange={handleChange} />
 
                   <div>
-                    <label className="mb-1.5 block text-[10px] font-bold uppercase text-gray-500">Impuesto aplicable (%)</label>
+                    <label htmlFor="config-taxRate" className="mb-1.5 block text-[10px] font-bold uppercase text-gray-500">Impuesto aplicable (%)</label>
                     <div className="relative">
                       <CreditCard className="absolute left-3 top-3 text-gray-600" size={16} />
                       <input
                         type="number"
+                        id="config-taxRate"
                         name="taxRate"
                         value={config.taxRate}
                         onChange={handleChange}
@@ -378,6 +378,7 @@ const Configuracion = () => {
                     />
                     <SelectorLogo
                       titulo="Fondo de acceso"
+                      accion="Subir imagen"
                       descripcion="Se usa como fondo de login y bienvenida móvil."
                       valor={config.fondoLogin}
                       hayValor={Boolean(config.fondoLogin)}
@@ -405,7 +406,7 @@ const Configuracion = () => {
                   <OpcionTema
                     active={config.theme === 'system' && !usaAparienciaPredeterminada}
                     icon={MonitorSmartphone}
-                    title="Segun navegador"
+                    title="Según el navegador"
                     desc="La interfaz cambia con el tema real del navegador o sistema."
                     onClick={() => setConfig({ ...config, theme: 'system', themeSource: 'system' })}
                   />
@@ -441,37 +442,6 @@ const Configuracion = () => {
                       style={{ backgroundColor: `${config.accentColor}26`, borderColor: `${config.accentColor}80` }}
                     />
                     <div className="h-16 rounded-lg border border-white/10" style={{ backgroundColor: config.accentSoftColor }} />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'seguridad' && (
-              <div className="animate-in fade-in space-y-6 duration-300">
-                <TituloSeccion icon={ShieldAlert} titulo="Seguridad y Respaldo" />
-
-                <div className="space-y-6">
-                  <div>
-                    <label className="mb-1.5 block text-[10px] font-bold uppercase text-gray-500">Cierre automatico (Minutos)</label>
-                    <select
-                      name="sessionTimeout"
-                      value={config.sessionTimeout}
-                      onChange={handleChange}
-                      className="w-full max-w-xs cursor-pointer appearance-none rounded-xl border border-white/5 bg-[#111] px-4 py-2.5 text-sm outline-none focus:border-red-600"
-                    >
-                      <option value="15">15 Minutos de inactividad</option>
-                      <option value="30">30 Minutos de inactividad</option>
-                      <option value="60">1 Hora de inactividad</option>
-                      <option value="never">Nunca (No recomendado)</option>
-                    </select>
-                  </div>
-
-                  <div className="mt-8 rounded-xl border border-red-500/20 bg-red-500/10 p-4">
-                    <h4 className="mb-1 text-sm font-bold text-red-500">Zona de Peligro</h4>
-                    <p className="mb-3 text-xs text-gray-400">Las acciones aqui son irreversibles. Ten precaucion.</p>
-                    <button type="button" className="rounded-lg border border-red-500 px-4 py-2 text-xs font-bold text-red-500 transition-colors hover:bg-red-500 hover:text-white">
-                      Borrar Historial de Asistencias
-                    </button>
                   </div>
                 </div>
               </div>
@@ -569,7 +539,7 @@ const SelectorColor = ({ label, name, value, onChange }) => (
   </label>
 );
 
-const SelectorLogo = ({ titulo, descripcion, valor, hayValor = Boolean(valor), respaldo, marcaTexto, onChange, onReset }) => (
+const SelectorLogo = ({ titulo, descripcion, accion = 'Subir logo', valor, hayValor = Boolean(valor), respaldo, marcaTexto, onChange, onReset }) => (
   <article className="rounded-xl border border-white/10 bg-[#090909] p-4">
     <div className="flex h-36 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black/20 p-4">
       {valor || respaldo ? (
@@ -591,7 +561,7 @@ const SelectorLogo = ({ titulo, descripcion, valor, hayValor = Boolean(valor), r
     <div className="mt-4 flex flex-wrap gap-2">
       <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-red-600 px-3 py-2 text-[10px] font-black uppercase tracking-wide text-white transition-all hover:bg-red-700">
         <UploadCloud size={14} />
-        Subir logo
+        <span>{accion}</span><span className="sr-only">: {titulo}</span>
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -609,7 +579,7 @@ const SelectorLogo = ({ titulo, descripcion, valor, hayValor = Boolean(valor), r
         className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[10px] font-black uppercase tracking-wide text-gray-300 transition-all hover:border-red-500/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
       >
         <RotateCcw size={14} />
-        Original
+        Original<span className="sr-only">: {titulo}</span>
       </button>
     </div>
   </article>
