@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { guardarCuentaActual, mensajeDelUltimoCierre } from '../utils/cuentaActual';
 import { authApi, authStorage } from '../services/api';
 import { errorDeCorreo } from '../utils/claves';
+import { sincronizarConfiguracionRemota } from '../utils/configuracionApp';
 import { useMarcaAcceso } from '../utils/marcaAcceso';
 import { rutaInicio } from '../utils/rutasPorRol';
 import AccesoGoogle from '../components/AccesoGoogle';
@@ -81,6 +82,8 @@ const Login = () => {
 
     const destination = rutaInicio(apiRole);
     authStorage.setSession(session);
+    // El panel usa la marca y la moneda guardadas: se traen las del gimnasio al que se acaba de entrar.
+    void sincronizarConfiguracionRemota();
     guardarCuentaActual({
       username: session.email || email,
       role: roleLabels[apiRole],

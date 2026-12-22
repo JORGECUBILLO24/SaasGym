@@ -143,6 +143,21 @@ describe('Login: inicio de sesión correcto', () => {
     });
   });
 
+  it('al entrar trae la marca y la moneda del gimnasio que se escribió', async () => {
+    localStorage.setItem('saasGym.settings', JSON.stringify({ gymName: 'Otro', currency: 'NIO' }));
+    fetchMock.mockImplementation(async (url: string) => (String(url).includes('/configuracion')
+      ? json({ gymName: 'Iron Norte', currency: 'USD' })
+      : json({ id: '1', token: 'tok', email: 'admin@saasgym.com', rol: 'ROLE_ADMIN' })));
+
+    renderizar();
+    await completarYEnviar('ROLE_ADMIN');
+
+    await screen.findByText('Panel de administración');
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('saasGym.settings') ?? '{}')).toMatchObject({
+      gymName: 'Iron Norte', currency: 'USD',
+    }));
+  });
+
   it('un recepcionista entra a /recepcion', async () => {
     fetchMock.mockResolvedValue(json({ id: '2', token: 'tok', email: 'recepcion@saasgym.com', rol: 'ROLE_RECEPCIONISTA' }));
 
@@ -259,6 +274,7 @@ describe('Login: despertar la API', () => {
     let intentosLogin = 0;
     fetchMock.mockImplementation(async (url: string) => {
       if (String(url).startsWith('https://api.ejemplo.test/api/salud')) return salud(true);
+      if (String(url).includes('/configuracion')) return json({});
       intentosLogin += 1;
       if (intentosLogin === 1) return new Response('Bad gateway', { status: 502 });
       return json({ id: '1', email: 'admin@saasgym.com', rol: 'ROLE_ADMIN' });
