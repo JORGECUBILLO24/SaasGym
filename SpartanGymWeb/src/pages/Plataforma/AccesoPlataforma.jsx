@@ -44,11 +44,11 @@ const AccesoPlataforma = () => {
 
   return (
     <main style={COLORES_PLATAFORMA} className="admin-theme flex min-h-dvh flex-col items-center justify-center bg-[#050505] p-4 text-white">
-      <section className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#090909] p-6 sm:p-8">
+      <form onSubmit={entrar} aria-busy={entrando} className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#090909] p-6 sm:p-8">
         <h1 className="text-2xl font-black tracking-tight text-white">Plataforma SaasGym</h1>
         <p className="mt-2 text-sm text-gray-400">Entra para administrar los gimnasios.</p>
 
-        <form onSubmit={entrar} className="mt-6 space-y-4" aria-busy={entrando}>
+        <div className="mt-6 space-y-4">
           <div>
             <label htmlFor="plataforma-correo" className="text-sm font-medium text-gray-300">Correo electrónico</label>
             <input id="plataforma-correo" type="email" autoComplete="username" required value={email}
@@ -71,8 +71,8 @@ const AccesoPlataforma = () => {
             className="w-full rounded-xl bg-red-600 py-3 text-sm font-bold text-white transition-colors hover:bg-red-700 disabled:cursor-wait disabled:opacity-60">
             {entrando ? 'Entrando…' : 'Entrar'}
           </button>
-        </form>
-      </section>
+        </div>
+      </form>
       <Link to="/login" className="mt-6 text-sm text-gray-400 underline underline-offset-4 hover:text-white">
         ¿Trabajas en un gimnasio? Entra por aquí
       </Link>

@@ -8,7 +8,7 @@ Actualizado: 21-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 | Trabajo | Plan | Estado |
 |---|---|---|
-| Separar el superadmin de plataforma del administrador | `docs/plan-superadmin-plataforma.md` | PR 1 y 2 mergeados. PR 3 en borrador. PR 4 en curso |
+| Separar el superadmin de plataforma del administrador | `docs/plan-superadmin-plataforma.md` | PR 1 y 2 mergeados. PR 3 y 4 en borrador, pendientes de revisión |
 | Registro de entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | PR 1 a 3 mergeados. PR 4 en curso. Falta el PR 6 |
 
 ## Ramas en curso
@@ -23,7 +23,10 @@ Tareas 6 y 7 programadas: 735 pruebas, 0 fallos y 18 omitidas. PR en borrador ha
 
 ### `feat/plataforma-web` (roles, PR 4)
 
-En curso. Sale de la rama del PR 3.
+Tareas 8 y 9 programadas: 203 pruebas de la web, lint, tipos y compilación sin fallos. Sale de la rama del PR 3 y va **después** de él. PR en borrador hasta tener su revisión independiente.
+
+- Revisado en pantalla con datos simulados: tema claro y oscuro, 1280 y 360 px. No se probó contra la API real con una cuenta de plataforma.
+- `/admin/gimnasios` ya no existe. El panel está en `/plataforma` y su entrada en `/plataforma/acceso`.
 
 ### `feat/app-entrenar` (entrenamiento, PR 4)
 
@@ -61,7 +64,7 @@ Puntos débiles conocidos:
 
 ## Pendiente
 
-- Roles: revisión del PR 3 y terminar el PR 4 `feat/plataforma-web`.
+- Roles: revisión de los PR 3 y 4.
 - Entrenamiento, PR 4 `feat/app-entrenar` y PR 6 `feat/app-record-historial`. El PR 5 (descanso en segundo plano) quedó fuera de alcance.
 - Antes de desplegar los PR 3 y 4 de roles: variable `PLATAFORMA_ADMIN_EMAIL` en Render y los pasos de la sección 7 de su plan.
 - El soporte abierto de Spring Boot 4.0.x termina el 31-dic-2026: planear el paso a 4.1.x.
@@ -91,9 +94,9 @@ Los avisos para los PR 3 y 4 de roles están dentro de su plan, en las tareas 6,
 
 ## Siguiente paso
 
-1. Revisión independiente del PR 3 de roles.
+1. Revisión independiente de los PR 3 y 4 de roles.
 2. Terminar `feat/app-entrenar`, con su lista, revisarla y abrir su PR.
-3. Terminar el PR 4 de roles.
+3. Producción: sección 7 de `docs/plan-superadmin-plataforma.md`, con los PR 3 y 4 ya mergeados.
 
 ## Cómo se trabaja
 

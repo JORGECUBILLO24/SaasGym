@@ -18,8 +18,7 @@ const RestaurarAcceso = ({ gimnasio, onCerrar }) => {
     return () => { vigente = false; };
   }, [gimnasio.id]);
 
-  const generar = async (evento) => {
-    evento.preventDefault();
+  const generar = async () => {
     setGenerando(true);
     setError('');
     try {
@@ -50,7 +49,7 @@ const RestaurarAcceso = ({ gimnasio, onCerrar }) => {
   }
 
   return (
-    <form onSubmit={generar} className="mt-4 space-y-4 border-t border-white/10 pt-4">
+    <div className="mt-4 space-y-4 border-t border-white/10 pt-4">
       <fieldset>
         <legend className="text-sm font-bold text-white">¿A quién le devuelves el acceso?</legend>
         {!administradores && !error && <p role="status" className="mt-2 text-sm text-gray-400">Cargando administradores…</p>}
@@ -59,7 +58,7 @@ const RestaurarAcceso = ({ gimnasio, onCerrar }) => {
           {administradores?.map(({ id, nombre, correo }) => (
             <label key={id} className="flex cursor-pointer items-start gap-3 rounded-xl p-2.5 transition-colors hover:bg-white/5">
               <input type="radio" name={`admin-${gimnasio.id}`} value={id} checked={elegido === id}
-                onChange={() => setElegido(id)} disabled={generando} className="mt-1 shrink-0 accent-red-600" />
+                onChange={() => setElegido(id)} disabled={generando} className="mt-0.5 h-4 min-h-0! w-4 shrink-0 accent-red-600" />
               <span className="min-w-0">
                 <span className="block text-sm font-medium text-white">{nombre}</span>
                 <span className="block break-all text-xs text-gray-400">{correo}</span>
@@ -73,13 +72,13 @@ const RestaurarAcceso = ({ gimnasio, onCerrar }) => {
       </p>
       {error && <p role="alert" className="text-sm font-medium text-red-400">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={!elegido || generando}
+        <button type="button" onClick={generar} disabled={!elegido || generando}
           className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-red-700 disabled:opacity-60">
           {generando ? 'Generando…' : 'Generar enlace'}
         </button>
         {cerrar}
       </div>
-    </form>
+    </div>
   );
 };
 
