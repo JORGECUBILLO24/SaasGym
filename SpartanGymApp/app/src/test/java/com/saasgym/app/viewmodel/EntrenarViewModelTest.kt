@@ -98,6 +98,16 @@ class EntrenarViewModelTest {
     }
 
     @Test
+    fun siElPrimerToqueTodaviaSeEstaGuardandoElSegundoNoCreaOtraSerie() {
+        vm.guardar(25, 1, Marca(4000, 10))
+        reloj += 2_000 // el celular va lento: ya pasó la pausa y la pantalla sigue en la fila 1
+        vm.guardar(25, 1, Marca(4000, 10))
+        esperar { series().size == 1 }
+        shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(200); shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, runBlocking { base.series().de("gym-1", "ana").size })
+    }
+
+    @Test
     fun deshacerDevuelveLosValoresALaFilaYSePuedeVolverAGuardar() {
         vm.guardar(25, 1, Marca(4100, 7))
         esperar { series().size == 1 && vm.deshacer != null }
@@ -119,6 +129,47 @@ class EntrenarViewModelTest {
         esperar { series().isEmpty() && vm.deshacer?.texto == "Serie 1 borrada" }
         vm.deshacer()
         esperar { series().size == 1 }
+    }
+
+    private fun guardarTres() {
+        repeat(3) { i ->
+            reloj += 2_000
+            vm.guardar(25, fila(), Marca(4000 + i * 100, 10))
+            esperar { series().size == i + 1 && vm.deshacer?.texto == "Serie ${i + 1} guardada" }
+        }
+        vm.olvidarDeshacer(vm.deshacer!!)
+    }
+
+    /** Quedan dos de tres y la fila 3 vuelve a estar libre: lo que se guarde ahí es una serie nueva. */
+    private fun guardarOtraEnLaFilaTres() {
+        val quedaban = series().map { it.id }
+        reloj += 2_000
+        var descansos = 0
+        assertEquals(3, fila())
+        vm.guardar(25, fila(), Marca(9000, 5)) { descansos++ }
+        esperar { descansos == 1 }
+        esperar { series().size == 3 }
+        assertEquals(quedaban, series().dropLast(1).map { it.id })
+        assertEquals(Marca(9000, 5), series().last().marca)
+        vm.deshacer()
+        esperar { series().size == 2 }
+        assertEquals(quedaban, series().map { it.id })
+    }
+
+    @Test
+    fun despuesDeBorrarUnaLaSiguienteSeGuardaComoNuevaYDeshacerSoloQuitaEsa() {
+        guardarTres()
+        vm.borrar(series().first(), numero = 1)
+        esperar { series().size == 2 }
+        guardarOtraEnLaFilaTres()
+    }
+
+    @Test
+    fun siLaApiDiceQueUnaSeBorroEnOtroCelularLaSiguienteTambienEsNueva() {
+        guardarTres()
+        runBlocking { base.series().guardar(series().first().copy(eliminada = true, motivo = "Se borró en otro celular")) }
+        esperar { series().size == 2 }
+        guardarOtraEnLaFilaTres()
     }
 
     @Test

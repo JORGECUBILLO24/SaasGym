@@ -58,9 +58,11 @@ class EntrenarViewModel @JvmOverloads constructor(
     private val borradores = mutableStateMapOf<Pair<Long, Int>, Propuesta>()
     private val objetivos = mutableStateMapOf<Long, Int>()
 
-    /** El id de cada fila se crea una vez: tocar dos veces la misma no crea dos series. */
+    /**
+     * El id de lo que se está guardando o no se pudo guardar en cada fila: reintentar no crea dos series.
+     * Una vez guardada se olvida, porque al borrar otra las filas se renumeran y esa fila será de una serie nueva.
+     */
     private val ids = mutableMapOf<Pair<Long, Int>, String>()
-    private val guardadas = mutableSetOf<String>()
     private var ultimoGuardado = -PAUSA_ENTRE_SERIES
 
     val plan: RutinaResumenResponse? get() = datos?.let { if (it.sesionId != null) it.plan else planAbierto ?: it.plan }
@@ -114,11 +116,9 @@ class EntrenarViewModel @JvmOverloads constructor(
         if (ahora - ultimoGuardado < PAUSA_ENTRE_SERIES) return
         ultimoGuardado = ahora
         val clave = ejercicioId to fila
-        // Si la que se guardó en esta fila ya no está, la fila es otra y estrena id.
-        val usado = ids[clave]?.takeUnless { id -> id in guardadas && datos?.series.orEmpty().none { it.id == id } }
-        val id = usado ?: UUID.randomUUID().toString().also { ids[clave] = it }
+        val id = ids.getOrPut(clave) { UUID.randomUUID().toString() }
         escribir({ guardar(it, id, plan, ejercicioId, marca) }) {
-            guardadas += id
+            if (ids[clave] == id) ids.remove(clave)
             borradores.remove(clave)
             deshacer = Deshacer("Serie $fila guardada", id, ejercicioId, fila, marca, eraBorrado = false)
             alGuardar()
@@ -161,7 +161,7 @@ class EntrenarViewModel @JvmOverloads constructor(
     fun reintentarSubida() = escribir({ datosLocales.repositorio.reintentarDetenidos(it); true })
 
     private fun olvidarLoAMedias() {
-        borradores.clear(); objetivos.clear(); ids.clear(); guardadas.clear()
+        borradores.clear(); objetivos.clear(); ids.clear()
         planAbierto = null
         deshacer = null
     }
