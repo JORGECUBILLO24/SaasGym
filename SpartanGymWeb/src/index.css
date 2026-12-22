@@ -399,15 +399,6 @@ input,select,textarea{
 	}
 }
 
-@keyframes llenarBarra{
-	from{
-		transform:scaleX(0);
-	}
-	to{
-		transform:scaleX(1);
-	}
-}
-
 @keyframes entradaSuave{
 	from{
 		opacity:0;
@@ -458,25 +449,8 @@ input,select,textarea{
 .tarjeta-indicador,
 .tarjeta-modulo-admin,
 .tarjeta-perfil,
-.tarjeta-resumen-perfil,
 .pulso-operativo{
 
-}
-
-@keyframes perfilResumenEntrada{
-	from{
-		opacity:0;
-		transform:translateY(4px);
-	}
-	to{
-		opacity:1;
-		transform:translateY(0);
-	}
-}
-
-.perfil-resumen-animado{
-	animation:perfilResumenEntrada 180ms var(--motion-ease) both;
-	animation-delay:var(--perfil-resumen-delay,0ms);
 }
 
 .brillo-acento-operativo{
@@ -539,12 +513,6 @@ input,select,textarea{
 }
 
 @media (hover:hover) and (pointer:fine){
-}
-
-.barra-sucursal{
-	width:var(--ancho-barra,0);
-	transform-origin:left;
-	animation:llenarBarra 400ms var(--motion-ease) both;
 }
 
 .animate-fade-in,
@@ -1058,7 +1026,6 @@ input,select,textarea{
 :root[data-theme="light"] .panel-operativo,
 :root[data-theme="light"] .tarjeta-indicador,
 :root[data-theme="light"] .tarjeta-perfil,
-:root[data-theme="light"] .tarjeta-resumen-perfil,
 :root[data-theme="light"] .pulso-operativo{
 	background:linear-gradient(135deg,#ffffff 0%,#f8fafc 100%) !important;
 	box-shadow:0 18px 42px rgba(15,23,42,.08) !important;
@@ -1087,12 +1054,6 @@ input,select,textarea{
 	box-shadow:0 24px 48px rgba(15,23,42,.12) !important;
 }
 
-:root[data-theme="light"] .panel-gimnasio-global{
-	background:linear-gradient(135deg,#ffffff 0%,#f8fafc 100%) !important;
-	border-color:rgba(15,23,42,.1) !important;
-	box-shadow:inset 0 1px 0 rgba(255,255,255,.8);
-}
-
 :root[data-theme="light"] .panel-validacion-manual{
 	background:#ffffff !important;
 	border-color:rgba(15,23,42,.1) !important;
@@ -1117,12 +1078,6 @@ input,select,textarea{
 
 :root[data-theme="light"] .dato-qr-validacion [class~="bg-[#2a0808]"]{
 	background:rgba(var(--accent-rgb),.1) !important;
-}
-
-:root[data-theme="light"] .dato-gimnasio-global{
-	background:#ffffff !important;
-	border-color:rgba(15,23,42,.1) !important;
-	box-shadow:0 12px 24px rgba(15,23,42,.07) !important;
 }
 
 :root[data-theme="light"] .campo-sistema{
@@ -1260,9 +1215,7 @@ input,select,textarea{
 	.tarjeta-indicador,
 	.tarjeta-modulo-admin,
 	.tarjeta-perfil,
-	.tarjeta-resumen-perfil,
 	.pulso-operativo,
-	.barra-sucursal,
 	.tarjeta-sistema,
 	.animate-fade-in,
 	.animate-in.fade-in,
