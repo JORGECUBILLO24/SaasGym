@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
-import { AlertCircle, Building2, CheckCircle2, KeyRound, Mail, RefreshCw, Save, ShieldCheck } from 'lucide-react';
-import { gimnasiosApi } from '../../../services/api';
-import { SelectorDias } from '../../../components/SelectorHorario';
-import { CampoHora } from '../../../components/SelectorFechaHora';
-import { TODOS_LOS_DIAS } from '../../../utils/horario';
+import { useState } from 'react';
+import { AlertCircle, Building2, CheckCircle2, Save, ShieldCheck } from 'lucide-react';
+import { plataformaApi } from '../../services/api';
+import { SelectorDias } from '../../components/SelectorHorario';
+import { CampoHora } from '../../components/SelectorFechaHora';
+import { TODOS_LOS_DIAS } from '../../utils/horario';
+import EnlaceAcceso from './EnlaceAcceso';
 
-// HU-01: el superadministrador da de alta un gimnasio con su administrador y su sucursal
-// principal en un solo paso. La cuenta del administrador nace con clave temporal: la recibe
-// por correo (HU-03) y debe cambiarla al entrar por primera vez.
+// HU-01: la plataforma da de alta un gimnasio con su administrador y su sucursal principal en un
+// solo paso. No se elige ninguna contraseña: el administrador pone la suya con un enlace.
 
 const FORMULARIO_VACIO = {
   nombreComercial: '',
@@ -18,7 +18,6 @@ const FORMULARIO_VACIO = {
   adminApellidos: '',
   adminCorreo: '',
   adminTelefono: '',
-  adminPassword: '',
   sucursalNombre: 'Sucursal Central',
   sucursalUbicacion: '',
   sucursalTelefono: '',
@@ -38,29 +37,12 @@ export const slugDesdeNombre = (nombre) => String(nombre ?? '')
   .slice(0, 80)
   .replace(/-+$/, '');
 
-const generarClaveTemporal = () => {
-  const bytes = new Uint8Array(12);
-  crypto.getRandomValues(bytes);
-  return `${Array.from(bytes, (byte) => (byte % 36).toString(36)).join('')}Gym!`;
-};
-
-const Gimnasios = () => {
+const RegistrarGimnasio = () => {
   const [formulario, setFormulario] = useState(FORMULARIO_VACIO);
   const [slugEditado, setSlugEditado] = useState(false);
-  const [gimnasios, setGimnasios] = useState([]);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const [registrado, setRegistrado] = useState(null);
-
-  const cargarGimnasios = async () => {
-    setGimnasios(await gimnasiosApi.listar());
-  };
-
-  useEffect(() => {
-    Promise.resolve()
-      .then(cargarGimnasios)
-      .catch(() => setError('No se pudo cargar la lista de gimnasios.'));
-  }, []);
 
   const cambiar = (evento) => {
     const { name, value } = evento.target;
@@ -82,14 +64,10 @@ const Gimnasios = () => {
       setError('Elige al menos un día en que abre la sucursal.');
       return;
     }
-    if (formulario.adminPassword.length < 8) {
-      setError('La clave temporal debe tener al menos 8 caracteres.');
-      return;
-    }
     setGuardando(true);
     setError('');
     try {
-      const respuesta = await gimnasiosApi.registrar({
+      const respuesta = await plataformaApi.registrar({
         nombreComercial: formulario.nombreComercial.trim(),
         correo: formulario.correo.trim(),
         telefono: formulario.telefono.trim(),
@@ -98,7 +76,6 @@ const Gimnasios = () => {
           nombres: formulario.adminNombres.trim(),
           apellidos: formulario.adminApellidos.trim(),
           correo: formulario.adminCorreo.trim(),
-          password: formulario.adminPassword,
           telefono: formulario.adminTelefono.trim() || undefined,
         },
         sucursalPrincipal: {
@@ -111,10 +88,9 @@ const Gimnasios = () => {
           diasAtencion: formulario.diasAtencion,
         },
       });
-      setRegistrado({ ...respuesta, passwordTemporal: formulario.adminPassword });
+      setRegistrado(respuesta);
       setFormulario(FORMULARIO_VACIO);
       setSlugEditado(false);
-      await cargarGimnasios().catch(() => {});
     } catch (errorApi) {
       setError(errorApi.message || 'No se pudo registrar el gimnasio.');
     } finally {
@@ -122,32 +98,42 @@ const Gimnasios = () => {
     }
   };
 
+  // El enlace no se puede volver a ver: ocupa la página hasta que se pida registrar otro.
+  if (registrado) {
+    return (
+      <div className="workspace-page text-white">
+        <section className="space-y-5 rounded-2xl border border-white/10 bg-[#090909] p-4 shadow-2xl sm:p-6">
+          <div role="status">
+            <p className="flex items-center gap-2 text-lg font-black text-white">
+              <CheckCircle2 size={20} className="shrink-0 text-green-500" /> {registrado.nombreComercial} ya está registrado
+            </p>
+            <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+              <Dato etiqueta="Identificador para iniciar sesión" valor={registrado.slug} />
+              <Dato etiqueta="Correo del administrador" valor={registrado.correoAdministrador} />
+            </dl>
+          </div>
+          <p className="text-sm text-gray-300">
+            Envíale este enlace al administrador para que elija su contraseña y entre.
+          </p>
+          <EnlaceAcceso enlace={registrado.enlaceAcceso} vence={registrado.enlaceVence} />
+          <button
+            type="button"
+            onClick={() => setRegistrado(null)}
+            className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-bold text-gray-300 transition-colors hover:bg-white/10"
+          >
+            Registrar otro gimnasio
+          </button>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="workspace-page text-white">
       {error && (
         <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs font-bold text-red-400">
           <AlertCircle size={15} />
           {error}
-        </div>
-      )}
-
-      {registrado && (
-        <div role="status" className="rounded-2xl border border-green-500/30 bg-green-500/10 p-5 text-sm">
-          <p className="flex items-center gap-2 font-black text-green-400">
-            <CheckCircle2 size={18} /> Gimnasio «{registrado.nombreComercial}» registrado
-          </p>
-          <dl className="mt-3 grid gap-2 text-gray-300 sm:grid-cols-3">
-            <Dato etiqueta="Slug para iniciar sesión" valor={registrado.slug} />
-            <Dato etiqueta="Usuario administrador" valor={registrado.correoAdministrador} />
-            <Dato etiqueta="Clave temporal" valor={registrado.passwordTemporal} />
-          </dl>
-          <p className="mt-3 text-xs text-gray-400">
-            Se envía un correo con estos datos al administrador. Si no le llega, compártelos por un canal seguro:
-            al entrar por primera vez se le pedirá cambiar la clave.
-          </p>
-          <button type="button" onClick={() => setRegistrado(null)} className="mt-3 text-xs font-bold text-gray-400 underline hover:text-white">
-            Ocultar
-          </button>
         </div>
       )}
 
@@ -173,33 +159,6 @@ const Gimnasios = () => {
           <Campo etiqueta="Apellidos" name="adminApellidos" value={formulario.adminApellidos} onChange={cambiar} required maxLength={100} />
           <Campo etiqueta="Correo (usuario)" name="adminCorreo" type="email" value={formulario.adminCorreo} onChange={cambiar} required maxLength={100} />
           <Campo etiqueta="Teléfono (opcional)" name="adminTelefono" type="tel" value={formulario.adminTelefono} onChange={cambiar} maxLength={20} />
-          <div className="md:col-span-2">
-            <label htmlFor="adminPassword" className="mb-2 block text-xs font-bold uppercase text-gray-500">Clave temporal</label>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <KeyRound className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                <input
-                  id="adminPassword"
-                  name="adminPassword"
-                  value={formulario.adminPassword}
-                  onChange={cambiar}
-                  required
-                  minLength={8}
-                  maxLength={72}
-                  autoComplete="new-password"
-                  className="w-full rounded-xl border border-white/5 bg-[#111] py-3 pl-12 pr-4 font-mono text-white outline-none transition-all focus:border-red-600"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => setFormulario((actual) => ({ ...actual, adminPassword: generarClaveTemporal() }))}
-                className="flex items-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-bold text-gray-300 transition-colors hover:bg-white/10"
-              >
-                <RefreshCw size={14} /> Generar
-              </button>
-            </div>
-            <p className="mt-2 text-xs text-gray-500">Llega por correo al administrador y la cambia en su primer inicio de sesión.</p>
-          </div>
         </Seccion>
 
         <Seccion icono={<Building2 size={16} />} titulo="Sucursal principal">
@@ -227,32 +186,6 @@ const Gimnasios = () => {
           </button>
         </div>
       </form>
-
-      <section className="rounded-2xl border border-white/10 bg-[#090909] p-5 shadow-2xl sm:p-6">
-        <div className="mb-5 flex items-center justify-between gap-2">
-          <h3 className="text-lg font-black text-white">Gimnasios en la plataforma</h3>
-          <span className="rounded-full bg-white/5 px-3 py-1 text-[10px] font-black text-gray-400">{gimnasios.length} gimnasios</span>
-        </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {gimnasios.map((gimnasio) => (
-            <article key={gimnasio.id} className="rounded-2xl border border-white/10 bg-[#111]/60 p-4">
-              <div className="flex items-start justify-between gap-2">
-                <h4 className="break-words text-sm font-black text-white">{gimnasio.nombreComercial}</h4>
-                <span className={`shrink-0 rounded px-2 py-0.5 text-[9px] font-black uppercase ${gimnasio.activo === false ? 'bg-gray-500/10 text-gray-400' : 'bg-green-500/10 text-green-500'}`}>
-                  {gimnasio.activo === false ? 'Inactivo' : 'Activo'}
-                </span>
-              </div>
-              <p className="mt-1 font-mono text-xs text-amber-300">{gimnasio.slug}</p>
-              <p className="mt-2 flex items-center gap-1 text-xs text-gray-400"><Mail size={12} /> {gimnasio.correo}</p>
-            </article>
-          ))}
-          {!gimnasios.length && (
-            <p className="rounded-2xl border border-white/5 bg-[#111]/60 p-8 text-center text-sm text-gray-500 md:col-span-2 xl:col-span-3">
-              No hay gimnasios para mostrar.
-            </p>
-          )}
-        </div>
-      </section>
     </div>
   );
 };
@@ -284,4 +217,4 @@ const Dato = ({ etiqueta, valor }) => (
   </div>
 );
 
-export default Gimnasios;
+export default RegistrarGimnasio;

@@ -153,7 +153,7 @@ const Rutinas = () => {
     const personalActivo = personalApiData.filter((persona) => persona.activo !== false);
     const entrenadorDefault =
       personalActivo.find((persona) => persona.rol === 'ROLE_ENTRENADOR') ||
-      personalActivo.find((persona) => ['ROLE_ADMIN', 'ROLE_SUPERADMIN'].includes(persona.rol)) ||
+      personalActivo.find((persona) => persona.rol === 'ROLE_ADMIN') ||
       personalActivo[0];
 
     setSocios(sociosApiData);
@@ -179,7 +179,7 @@ const Rutinas = () => {
   }, [cargarDatos]);
 
   const entrenadores = useMemo(
-    () => personal.filter((persona) => ['ROLE_ENTRENADOR', 'ROLE_ADMIN', 'ROLE_SUPERADMIN'].includes(persona.rol)),
+    () => personal.filter((persona) => ['ROLE_ENTRENADOR', 'ROLE_ADMIN'].includes(persona.rol)),
     [personal],
   );
 

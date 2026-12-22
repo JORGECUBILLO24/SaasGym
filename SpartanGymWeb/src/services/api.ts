@@ -1,4 +1,5 @@
 import { cerrarSesionActual } from '../utils/cuentaActual';
+import { rutaAcceso } from '../utils/rutasPorRol';
 import type { Sucursal, SucursalDisponible, SesionUsuario, TipoMembresia, UsuarioGuardado } from '../types/domain';
 
 // La API se llama por el MISMO dominio del web (/api): en Vercel, vercel.json reenvía /api a
@@ -135,8 +136,9 @@ export async function apiRequest<T = unknown>(path: string, options: ApiRequestO
   if (!response.ok) {
     if (response.status === 401 && !skipAuth) {
       // La sesión vive en dos lugares (token/usuario y la cuenta actual): se limpian ambos.
+      const acceso = rutaAcceso(authStorage.getUser()?.rol);
       cerrarSesionActual('sesion-expirada');
-      window.location.href = '/login';
+      window.location.href = acceso;
       throw new ApiError('Sesion expirada. Por favor, inicia sesion de nuevo.', 401, 'NO_AUTENTICADO');
     }
     const tipoError = response.headers.get('content-type') || '';
@@ -287,6 +289,12 @@ export const authApi = {
       body: JSON.stringify({ email, password, gimnasioSlug }),
     });
   },
+  /** La cuenta que administra la plataforma: no pertenece a ningún gimnasio, así que no lleva slug. */
+  loginPlataforma: (email: string, password: string) => apiRequest<SesionUsuario>('/auth/plataforma/login', {
+    method: 'POST',
+    skipAuth: true,
+    body: JSON.stringify({ email, password }),
+  }),
   solicitarRestablecimiento: (email: string, gimnasioSlug = authStorage.getGymSlug()) => {
     authStorage.setGymSlug(gimnasioSlug);
     return apiRequest('/auth/forgot-password', {
@@ -587,14 +595,24 @@ export const sucursalesApi = {
   marcarPrincipal: (id: string) => apiRequest<Sucursal>(`/sucursales/${id}/principal`, { method: 'PATCH' }),
 };
 
-export interface GimnasioResumen {
+/** Un gimnasio visto desde la plataforma: solo cifras. Las fechas llegan en UTC. */
+export interface GimnasioPlataforma {
   id: string;
-  nombreComercial: string;
-  correo: string;
-  telefono?: string | null;
+  nombre: string;
   slug: string;
-  fechaAlta?: string | null;
-  activo?: boolean | null;
+  activo: boolean;
+  fechaAlta: string | null;
+  sucursales: number;
+  sociosRegistrados: number;
+  sociosConAccesoHoy: number;
+  /** Último pago confirmado o asistencia; null si todavía no hay. */
+  ultimaActividad: string | null;
+}
+
+export interface AdministradorGimnasio {
+  id: string;
+  nombre: string;
+  correo: string;
 }
 
 export interface RegistroGimnasioRequest {
@@ -606,7 +624,6 @@ export interface RegistroGimnasioRequest {
     nombres: string;
     apellidos: string;
     correo: string;
-    password: string;
     telefono?: string;
   };
   sucursalPrincipal: {
@@ -628,15 +645,35 @@ export interface RegistroGimnasioResponse {
   correoAdministrador: string;
   administradorId: string;
   sucursalPrincipalId: string;
+  /** De un solo uso: con él, el administrador elige su contraseña. */
+  enlaceAcceso: string;
+  enlaceVence: string;
 }
 
-/** HU-01: solo el superadministrador da de alta gimnasios nuevos. */
-export const gimnasiosApi = {
-  listar: () => apiRequest<GimnasioResumen[]>('/gimnasios'),
-  registrar: (datos: RegistroGimnasioRequest) => apiRequest<RegistroGimnasioResponse>('/gimnasios/registro', {
+const GIMNASIOS_PLATAFORMA = '/plataforma/gimnasios';
+
+/** Solo para la cuenta de plataforma. */
+export const plataformaApi = {
+  listar: () => apiRequest<GimnasioPlataforma[]>(GIMNASIOS_PLATAFORMA, { ignoreSucursal: true }),
+  /** HU-01: da de alta un gimnasio con su administrador y su sucursal principal. */
+  registrar: (datos: RegistroGimnasioRequest) => apiRequest<RegistroGimnasioResponse>(GIMNASIOS_PLATAFORMA, {
     method: 'POST',
+    ignoreSucursal: true,
     body: JSON.stringify(datos),
   }),
+  cambiarEstado: (id: string, activo: boolean) => apiRequest<{ id: string; activo: boolean }>(
+    `${GIMNASIOS_PLATAFORMA}/${id}/estado`,
+    { method: 'PATCH', ignoreSucursal: true, body: JSON.stringify({ activo }) },
+  ),
+  administradores: (id: string) => apiRequest<AdministradorGimnasio[]>(
+    `${GIMNASIOS_PLATAFORMA}/${id}/administradores`,
+    { ignoreSucursal: true },
+  ),
+  /** Enlace de un solo uso para un administrador. Cierra sus sesiones y anula el enlace anterior. */
+  enlaceAcceso: (id: string, usuarioId: string) => apiRequest<{ enlace: string; vence: string }>(
+    `${GIMNASIOS_PLATAFORMA}/${id}/administradores/${usuarioId}/enlace-acceso`,
+    { method: 'POST', ignoreSucursal: true },
+  ),
 };
 
 export const finanzasApi = {

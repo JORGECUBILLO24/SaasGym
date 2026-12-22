@@ -1,0 +1,55 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import PlataformaLayout from './PlataformaLayout';
+
+const mocks = vi.hoisted(() => ({ cerrarSesionServidor: vi.fn(), controlSesion: vi.fn() }));
+
+vi.mock('../../services/api', () => ({
+  authStorage: { getUser: () => ({ email: 'plataforma@ejemplo.com', rol: 'ROLE_SUPERADMIN' }) },
+  cerrarSesionServidor: mocks.cerrarSesionServidor,
+}));
+vi.mock('../../components/ControlSesion', () => ({
+  default: (props) => { mocks.controlSesion(props); return null; },
+}));
+
+const renderizar = () => render(
+  <MemoryRouter initialEntries={['/plataforma']}>
+    <Routes>
+      <Route path="/plataforma" element={<PlataformaLayout />}>
+        <Route index element={<p>Lista de gimnasios</p>} />
+      </Route>
+      <Route path="/plataforma/acceso" element={<p>Acceso de plataforma</p>} />
+    </Routes>
+  </MemoryRouter>,
+);
+
+describe('layout de la plataforma', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  it('lleva solo a lo suyo', () => {
+    renderizar();
+    const enlaces = screen.getAllByRole('link').map((enlace) => enlace.getAttribute('href'));
+    expect(enlaces).toEqual(expect.arrayContaining(['/plataforma', '/plataforma/registrar']));
+    expect(enlaces.filter((href) => /^\/(admin|recepcion)/.test(href))).toEqual([]);
+    expect(screen.getByText('Lista de gimnasios')).toBeInTheDocument();
+  });
+
+  it('no usa el color ni el nombre que otro gimnasio dejó en este navegador', () => {
+    localStorage.setItem('saasGym.settings', JSON.stringify({ gymName: 'Iron Norte', accentColor: '#00ff00' }));
+    const { container } = renderizar();
+    expect(screen.queryByText(/Iron Norte/)).not.toBeInTheDocument();
+    expect(container.firstChild.style.getPropertyValue('--accent-color')).toBe('#e50914');
+  });
+
+  it('cerrar sesión, o cerrarla por inactividad, vuelve a la puerta de la plataforma', async () => {
+    renderizar();
+    expect(mocks.controlSesion).toHaveBeenCalledWith(expect.objectContaining({ rutaLogin: '/plataforma/acceso' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    expect(await screen.findByText('Acceso de plataforma')).toBeInTheDocument();
+    expect(mocks.cerrarSesionServidor).toHaveBeenCalledOnce();
+  });
+});
