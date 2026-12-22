@@ -292,6 +292,14 @@ input,select,textarea{
 	color:#ffffff !important;
 }
 
+/* La opción activa del menú: blanco sobre un acento claro no se lee, así que el texto pasa a negro. */
+@supports (color:oklch(from red l c h)){
+	:root[data-theme] .admin-theme nav a.bg-red-600[aria-current="page"],
+	:root[data-theme] .admin-theme nav a.bg-red-600[aria-current="page"] *{
+		color:oklch(from var(--accent-color) clamp(0,(.585 - l) * 1000,1) 0 0) !important;
+	}
+}
+
 /* Solo la clase suelta: con [class*="border-red-"] también caían focus:border-red-600 y
    hover:border-red-600, y el borde salía con el acento sin foco ni mouse encima. */
 :is(.app-theme,.admin-theme,.reception-theme) :is([class^="border-red-"],[class*=" border-red-"]){
