@@ -8,7 +8,7 @@ Actualizado: 22-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 | Trabajo | Rama | Estado |
 |---|---|---|
-| A. Correcciones del #75, con la V28 | `fix/entregas-correcciones` | Programado y probado; ver abajo |
+| A. Correcciones del #75, con la V28 | `fix/entregas-correcciones` | PR #77, revisado y listo para mergear |
 | B. Suscripciones de los gimnasios, API, con la V29 | `feat/suscripciones-api` (#76, borrador) | En curso. Va **después** de A |
 | C. Panel de plataforma nuevo y aviso al dueño | `feat/suscripciones-web`, sale de B | Sin empezar: espera a B |
 | Entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | En `main` hasta el PR 4 (#70). Falta probarlo en un celular y el PR 6 |
@@ -68,6 +68,12 @@ Rehace `/plataforma` con identidad propia (neutro, un acento que no es rojo), li
 - En el inicio de recepción, la columna «Membresía» de los pagos siempre dice «Pago registrado» y «Vencimientos» no pasa de 8: es lo que manda la API.
 - Un teléfono real que termine en siete ceros se toma por uno de ejemplo y no se muestra.
 - En el inicio del administrador, a 820 px se corta un monto de cuatro cifras en «Ingresos mes».
+
+### Detalles menores que quedaron del chat (#75 y #77)
+
+- Si se abre el primer chat de un socio dos veces a la vez, una de las dos puede dar un error 409; al reintentar funciona.
+- Al crear una rutina, un entrenador desactivado que conserva el rol todavía puede quedar asignado.
+- En un celular, mirar que la barra de estado y el teclado no tapen el encabezado ni el campo de texto del chat.
 
 ### Detalles menores que quedaron del PR 1 de roles
 
