@@ -19,6 +19,7 @@ import { membresiasApi, pagosApi, sociosApi, sucursalesApi, usuariosApi } from '
 import Avatar from './Avatar';
 import EditarSocioModal from './EditarSocioModal';
 import { claseEstado, textoVisible } from '../utils/textos';
+import { formatearMoneda, useConfiguracionApp } from '../utils/configuracionApp';
 
 const formularioInicial = {
   nombres: '',
@@ -39,6 +40,7 @@ const RegistroSocioCompartido = ({
   // HU-74 CA3: solo administración levanta la espera por intentos fallidos.
   puedeDesbloquear = false,
 }) => {
+  const configuracion = useConfiguracionApp();
   const [formulario, setFormulario] = useState(formularioInicial);
   const [planesMembresia, setPlanesMembresia] = useState([]);
   const [socios, setSocios] = useState([]);
@@ -255,7 +257,7 @@ const RegistroSocioCompartido = ({
                   <option value="" disabled>Selecciona un plan...</option>
                   {planesMembresia.map((plan) => (
                     <option key={plan.id} value={plan.id}>
-                      {plan.nombre} - ${Number(plan.precio || 0).toFixed(2)} / {plan.duracionDias} días
+                      {plan.nombre} - {formatearMoneda(plan.precio, configuracion.currency)} / {plan.duracionDias} días
                     </option>
                   ))}
                 </select>

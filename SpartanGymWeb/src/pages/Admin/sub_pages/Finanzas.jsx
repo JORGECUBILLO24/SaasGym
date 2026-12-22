@@ -33,7 +33,7 @@ const movimientoInicial = {
   concepto: '', monto: '', tipo: 'ingreso', metodo: 'Efectivo', categoria: 'Membresía',
 };
 
-const Finanzas = () => {
+const Finanzas = ({ mostrarTransferencias = true }) => {
   const configuracion = useConfiguracionApp();
   const monedaActual = MONEDAS_DISPONIBLES.find((moneda) => moneda.codigo === configuracion.currency) || MONEDAS_DISPONIBLES[1];
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
@@ -180,7 +180,7 @@ const Finanzas = () => {
         </button>
       </header>
 
-      <TransferenciasPendientes onAprobada={actualizarDatos} />
+      {mostrarTransferencias && <TransferenciasPendientes onAprobada={actualizarDatos} />}
 
       <section className="finance-summary" aria-label="Resumen financiero">
         <div className="finance-summary-item finance-summary-balance">
@@ -325,6 +325,13 @@ const Finanzas = () => {
                   ))}
                 </div>
               </fieldset>
+
+              <label className="finance-field-wrap">
+                <span>Promoción</span>
+                <select disabled value="" className="finance-field text-gray-500">
+                  <option value="">Sin promociones disponibles</option>
+                </select>
+              </label>
 
               <button type="submit" disabled={isSubmitting} className="finance-submit-button">
                 {isSaved ? <CheckCircle2 size={16} /> : isSubmitting ? <RefreshCw size={15} className="animate-spin" /> : <Save size={16} />}

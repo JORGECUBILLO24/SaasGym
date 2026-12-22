@@ -13,6 +13,7 @@ import com.saasgym.app.ui.screen.PantallaEntrenador
 import com.saasgym.app.ui.screen.PantallaInicio
 import com.saasgym.app.ui.screen.PantallaUsuario
 import com.saasgym.app.ui.screen.PantallaEntrenar
+import com.saasgym.app.ui.screen.MensajeriaScreen
 import com.saasgym.app.ui.screen.RutinasSinConexion
 import com.saasgym.app.ui.screen.alSalirDeEntrenar
 import com.saasgym.app.ui.screen.quedoSinSesion
@@ -82,6 +83,21 @@ class MainActivity : FragmentActivity() {
                 mutableStateOf(colorOpcional(configuracionLocal.getString("accent_soft_color", null)))
             }
             var appConfig by remember { mutableStateOf(appConfigInicial) }
+            var mensajesNoLeidos by remember { mutableIntStateOf(0) }
+
+            LaunchedEffect(lifecycle) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    while (true) {
+                        try {
+                            val response = RetrofitClient.apiService.contarMensajesNoLeidos()
+                            if (response.isSuccessful) mensajesNoLeidos = response.body()?.total?.toInt() ?: 0
+                        } catch (_: Exception) {
+                            // Mantiene el último contador mientras la API despierta.
+                        }
+                        delay(30_000L)
+                    }
+                }
+            }
 
             LaunchedEffect(lifecycle) {
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -126,7 +142,12 @@ class MainActivity : FragmentActivity() {
             }
 
             SaasGymAppTheme(accentColor = accentColor, accentSoftColor = accentSoftColor) {
-                SaasGymNavigation(appConfig = appConfig, sesionGuardada = sesionGuardada)
+                SaasGymNavigation(
+                    appConfig = appConfig,
+                    sesionGuardada = sesionGuardada,
+                    mensajesNoLeidos = mensajesNoLeidos,
+                    onMensajesLeidos = { mensajesNoLeidos = it }
+                )
             }
         }
     }
@@ -144,7 +165,9 @@ private fun colorFromHex(hex: String?): Color = colorOpcional(hex) ?: Color(0xFF
 @Composable
 fun SaasGymNavigation(
     appConfig: AppConfigResponse = AppConfigResponse(),
-    sesionGuardada: SesionGuardada? = null
+    sesionGuardada: SesionGuardada? = null,
+    mensajesNoLeidos: Int = 0,
+    onMensajesLeidos: (Int) -> Unit = {}
 ) {
     var pantallaActual by rememberSaveable {
         mutableStateOf(
@@ -242,13 +265,24 @@ fun SaasGymNavigation(
             socioId = usuarioIdActual,
             appConfig = appConfig,
             onCerrarSesion = ::cerrarSesion,
-            onEntrenar = { rutinaEntrenar = it; entrenaSinConexion = false; pantallaActual = "entrenar" }
+            onEntrenar = { rutinaEntrenar = it; entrenaSinConexion = false; pantallaActual = "entrenar" },
+            onAbrirMensajes = { pantallaActual = "mensajeria" },
+            mensajesNoLeidos = mensajesNoLeidos
         )
 
         "entrenador" -> PantallaEntrenador(
             usuario = usuarioActual.ifBlank { "Entrenador" },
             appConfig = appConfig,
-            onCerrarSesion = ::cerrarSesion
+            onCerrarSesion = ::cerrarSesion,
+            onAbrirMensajes = { pantallaActual = "mensajeria" },
+            mensajesNoLeidos = mensajesNoLeidos
+        )
+        "mensajeria" -> MensajeriaScreen(
+            esEntrenador = rolActual.contains("ENTRENADOR", ignoreCase = true),
+            onLeidos = onMensajesLeidos,
+            onVolver = {
+                pantallaActual = if (rolActual.contains("ENTRENADOR", ignoreCase = true)) "entrenador" else "usuario"
+            }
         )
     }
     }

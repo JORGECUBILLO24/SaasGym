@@ -190,6 +190,7 @@ export interface ActualizarSocioRequest {
   email: string;
   telefono?: string | null;
   direccion?: string | null;
+  sucursalId?: string | null;
   cedula?: string | null;
 }
 
@@ -212,6 +213,8 @@ export interface FichaSocio {
     sucursal?: string | null;
     estadoAcceso?: string | null;
     fotoUrl?: string | null;
+    entrenadorAsignadoId?: string | null;
+    entrenadorAsignado?: string | null;
   };
   membresia: {
     tipo: string | null;
@@ -387,6 +390,11 @@ export const sociosApi = {
   cambios: (socioId: string) => apiRequest<CambioSocio[]>(`/socios/${socioId}/cambios`),
   /** HU-07: datos, membresía vigente y últimas asistencias (recepción: solo su sucursal). */
   ficha: (socioId: string) => apiRequest<FichaSocio>(`/socios/${socioId}/ficha`),
+  asignarEntrenador: (socioId: string, entrenadorId: string | null) =>
+    apiRequest(`/socios/${socioId}/entrenador`, {
+      method: 'PUT',
+      body: JSON.stringify({ entrenadorId }),
+    }),
   registrar: ({ nombres, apellidos, email, password, telefono, sucursalId, cedula }: RegistroSocioRequest) => authApi.registerSocio({
     nombres,
     apellidos,
@@ -600,6 +608,7 @@ export interface GimnasioPlataforma {
   id: string;
   nombre: string;
   slug: string;
+  moneda: 'NIO' | 'USD';
   activo: boolean;
   fechaAlta: string | null;
   sucursales: number;
@@ -664,6 +673,10 @@ export const plataformaApi = {
   cambiarEstado: (id: string, activo: boolean) => apiRequest<{ id: string; activo: boolean }>(
     `${GIMNASIOS_PLATAFORMA}/${id}/estado`,
     { method: 'PATCH', ignoreSucursal: true, body: JSON.stringify({ activo }) },
+  ),
+  cambiarMoneda: (id: string, moneda: 'NIO' | 'USD') => apiRequest<{ id: string; moneda: 'NIO' | 'USD' }>(
+    `${GIMNASIOS_PLATAFORMA}/${id}/moneda`,
+    { method: 'PUT', ignoreSucursal: true, body: JSON.stringify({ moneda }) },
   ),
   administradores: (id: string) => apiRequest<AdministradorGimnasio[]>(
     `${GIMNASIOS_PLATAFORMA}/${id}/administradores`,

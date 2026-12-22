@@ -8,6 +8,10 @@ import ni.edu.uam.GimnasioAPI.models.Gimnasio;
 import ni.edu.uam.GimnasioAPI.repositories.ConfiguracionAppRepository;
 import ni.edu.uam.GimnasioAPI.repositories.GimnasioRepository;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
+import ni.edu.uam.GimnasioAPI.repositories.PagoRepository;
+import ni.edu.uam.GimnasioAPI.repositories.VentaProductoRepository;
+import ni.edu.uam.GimnasioAPI.exceptions.AccesoDenegadoException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
@@ -28,21 +32,55 @@ public class ConfiguracionAppService {
     private final ConfiguracionAppRepository repository;
     private final GimnasioRepository gimnasioRepository;
     private final ObjectMapper objectMapper;
+    private final PagoRepository pagoRepository;
+    private final VentaProductoRepository ventaProductoRepository;
 
     @Transactional(readOnly = true)
     public Map<String, Object> obtener() {
-        return delGimnasioActual()
+        Map<String, Object> config = delGimnasioActual()
                 .map(ConfiguracionApp::getConfiguracionJson)
                 .map(this::leerJson)
                 .orElseGet(LinkedHashMap::new);
+        gimnasioRepository.findById(TenantContext.gimnasioActual())
+                .ifPresent(gimnasio -> config.put("currency",
+                        gimnasio.getMoneda() == null ? "NIO" : gimnasio.getMoneda()));
+        boolean hayPagosOVentas = pagoRepository.count() > 0 || ventaProductoRepository.count() > 0;
+        config.put("currencyLocked", hayPagosOVentas);
+        return config;
+    }
+
+    @Transactional(readOnly = true)
+    public String monedaActual() {
+        Object moneda = obtener().get("currency");
+        return "USD".equals(String.valueOf(moneda).toUpperCase()) ? "USD" : "NIO";
     }
 
     @Transactional
     public Map<String, Object> guardar(Map<String, Object> configuracion) {
+        return guardar(configuracion, null);
+    }
+
+    @Transactional
+    public Map<String, Object> guardar(Map<String, Object> configuracion, Authentication auth) {
         Map<String, Object> normalizada = configuracion == null
                 ? new LinkedHashMap<>()
                 : new LinkedHashMap<>(configuracion);
         UUID gimnasioId = TenantContext.gimnasioActual();
+        Map<String, Object> actual = obtener();
+        Object monedaNueva = normalizada.get("currency");
+        Object monedaActual = actual.get("currency");
+        if (monedaNueva instanceof String nueva && !Objects.equals(nueva, monedaActual)) {
+            boolean superadmin = auth != null && auth.getAuthorities().stream()
+                    .anyMatch(a -> "ROLE_SUPERADMIN".equals(a.getAuthority()));
+            if (!superadmin && (pagoRepository.count() > 0 || ventaProductoRepository.count() > 0)) {
+                throw new AccesoDenegadoException(
+                        "La moneda ya no puede cambiarse porque existen pagos o ventas registradas.");
+            }
+            Gimnasio gimnasio = gimnasioRepository.findById(gimnasioId)
+                    .orElseThrow(() -> new IllegalStateException("El gimnasio de la sesión no existe."));
+            gimnasio.setMoneda(nueva);
+            gimnasioRepository.save(gimnasio);
+        }
         if (normalizada.get("gymName") instanceof String nombre) {
             normalizada.put("gymName", nombre.trim());
             if (!Objects.equals(nombre.trim(), obtener().get("gymName"))) {

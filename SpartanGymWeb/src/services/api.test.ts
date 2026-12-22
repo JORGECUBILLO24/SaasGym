@@ -243,6 +243,7 @@ describe('plataforma', () => {
     const casos: [() => Promise<unknown>, unknown[]][] = [
       [() => plataformaApi.listar(), ['GET', '/api/plataforma/gimnasios', undefined]],
       [() => plataformaApi.cambiarEstado('g1', false), ['PATCH', '/api/plataforma/gimnasios/g1/estado', { activo: false }]],
+      [() => plataformaApi.cambiarMoneda('g1', 'USD'), ['PUT', '/api/plataforma/gimnasios/g1/moneda', { moneda: 'USD' }]],
       [() => plataformaApi.administradores('g1'), ['GET', '/api/plataforma/gimnasios/g1/administradores', undefined]],
       [() => plataformaApi.enlaceAcceso('g1', 'u1'), ['POST', '/api/plataforma/gimnasios/g1/administradores/u1/enlace-acceso', undefined]],
     ];

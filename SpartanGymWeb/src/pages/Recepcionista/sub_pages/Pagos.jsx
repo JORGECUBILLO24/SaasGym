@@ -35,7 +35,7 @@ const precioConDescuento = (precio, porcentaje) => {
   return Math.round((lista - (lista * porcentaje) / 100) * 100) / 100;
 };
 
-const Pagos = () => {
+const Pagos = ({ mostrarTransferencias = true }) => {
   const [historialPagos, setHistorialPagos] = useState([]);
   const [socios, setSocios] = useState([]);
   const [tiposMembresia, setTiposMembresia] = useState([]);
@@ -129,7 +129,7 @@ const Pagos = () => {
         </button>
       </div>
 
-      <TransferenciasPendientes onAprobada={cargarDatos} />
+      {mostrarTransferencias && <TransferenciasPendientes onAprobada={cargarDatos} />}
 
       <div className="workspace-grid--cards">
         <Resumen
@@ -291,6 +291,13 @@ const Pagos = () => {
                 className="w-full rounded-xl border border-white/10 bg-[#050505] px-4 py-3 text-sm text-white outline-none focus:border-red-600"
               >
                 {metodosPago.map((metodo) => <option key={metodo} value={metodo}>{metodo}</option>)}
+              </select>
+            </label>
+
+            <label className="block">
+              <span className="mb-2 block text-xs font-bold uppercase text-gray-500">Promoción</span>
+              <select disabled value="" className="w-full rounded-xl border border-white/10 bg-[#050505] px-4 py-3 text-sm text-gray-500">
+                <option value="">Sin promociones disponibles</option>
               </select>
             </label>
           </div>

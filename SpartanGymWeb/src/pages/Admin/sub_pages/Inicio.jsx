@@ -250,14 +250,14 @@ const Inicio = () => {
             etiqueta: 'Transferencias por validar',
             cantidad: resumenAdmin.transferenciasPorValidar,
             icono: Landmark,
-            onAbrir: () => navegar('/admin/finanzas'),
+            onAbrir: () => navegar('/admin/membresias/transferencias'),
           },
           {
             id: 'pedidos',
             etiqueta: 'Pedidos de la app por retirar',
             cantidad: resumenAdmin.pedidosPorRetirar,
             icono: ShoppingBag,
-            onAbrir: () => navegar('/admin/ventas'),
+            onAbrir: () => navegar('/admin/tienda/pedidos'),
           },
         ]}
       />
@@ -271,7 +271,7 @@ const Inicio = () => {
           cargando={cargando}
           onReintentar={reintentar}
           accion="Ir a membresías"
-          onAccion={() => navegar('/admin/membresias')}
+          onAccion={() => navegar('/admin/membresias/planes')}
           elementos={resumenAdmin.vencimientos.map((vencimiento) => ({
             id: vencimiento.id,
             principal: vencimiento.socio,
@@ -287,7 +287,7 @@ const Inicio = () => {
           cargando={cargando}
           onReintentar={reintentar}
           accion="Ir a inventario"
-          onAccion={() => navegar('/admin/inventario')}
+          onAccion={() => navegar('/admin/tienda/inventario')}
           elementos={resumenAdmin.stockBajo.slice(0, MAXIMO_STOCK_BAJO).map((producto) => ({
             id: producto.id,
             principal: producto.nombre,

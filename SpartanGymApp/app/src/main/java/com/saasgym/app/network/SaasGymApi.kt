@@ -12,6 +12,29 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 
 interface SaasGymApi {
+    @GET("api/conversaciones")
+    suspend fun listarConversaciones(): Response<List<ConversacionResponse>>
+
+    @POST("api/conversaciones")
+    suspend fun abrirConversacion(): Response<ConversacionResponse>
+
+    @GET("api/conversaciones/{id}/mensajes")
+    suspend fun listarMensajes(
+        @Path("id") id: String,
+        @retrofit2.http.Query("despues") despues: String? = null
+    ): Response<List<MensajeConversacionResponse>>
+
+    @POST("api/conversaciones/{id}/mensajes")
+    suspend fun enviarMensaje(
+        @Path("id") id: String,
+        @Body request: EnviarMensajeRequest
+    ): Response<MensajeConversacionResponse>
+
+    @POST("api/conversaciones/{id}/leido")
+    suspend fun marcarMensajesLeidos(@Path("id") id: String): Response<Unit>
+
+    @GET("api/mensajes/no-leidos")
+    suspend fun contarMensajesNoLeidos(): Response<NoLeidosResponse>
 
     /** Entrar con Google: el gimnasio va en la cabecera X-Gimnasio-Slug. */
     @POST("api/auth/google")

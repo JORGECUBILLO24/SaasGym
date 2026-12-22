@@ -67,7 +67,7 @@ data class AppConfigResponse(
     val appLogoNombre: String? = null,
     val email: String? = null,
     val phone: String? = null,
-    val currency: String? = null,
+    val currency: String? = "NIO",
     val taxRate: String? = null,
     val theme: String? = null,
     val themeSource: String? = null,
@@ -301,6 +301,31 @@ data class NotificacionResponse(
     val leida: Boolean? = null,
     val fechaCreacion: String? = null
 )
+
+data class ConversacionResponse(
+    val id: String,
+    val socioId: String? = null,
+    val socioNombre: String? = null,
+    val entrenadorId: String? = null,
+    val entrenadorNombre: String? = null,
+    val activa: Boolean = true,
+    val creadaEn: String? = null,
+    val ultimoMensajeEn: String? = null,
+    val ultimoMensaje: String? = null,
+    val noLeidos: Long = 0
+)
+
+data class MensajeConversacionResponse(
+    val id: String,
+    val autorId: String? = null,
+    val autorRol: String? = null,
+    val texto: String,
+    val enviadoEn: String? = null,
+    val leidoEn: String? = null
+)
+
+data class EnviarMensajeRequest(val texto: String)
+data class NoLeidosResponse(val total: Long = 0)
 
 data class EjercicioRutinaResponse(
     val ejercicioId: Long? = null,

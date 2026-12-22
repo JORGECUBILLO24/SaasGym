@@ -120,7 +120,9 @@ private val SECCIONES_ENTRENADOR = mapOf(0 to "Inicio", 1 to "Socios", 3 to "Rut
 fun PantallaEntrenador(
     usuario: String = "Entrenador",
     appConfig: AppConfigResponse,
-    onCerrarSesion: () -> Unit = {}
+    onCerrarSesion: () -> Unit = {},
+    onAbrirMensajes: () -> Unit = {},
+    mensajesNoLeidos: Int = 0
 ) {
     var seccion     by rememberSaveable { mutableIntStateOf(0) }
     var subPantalla by rememberSaveable { mutableStateOf("") }
@@ -246,10 +248,13 @@ fun PantallaEntrenador(
                     ItemNavegacion("Inicio", Icons.Rounded.Home, 0),
                     ItemNavegacion("Socios", Icons.Rounded.People, 1),
                     ItemNavegacion("Rutinas", Icons.Rounded.FitnessCenter, 3),
+                    ItemNavegacion("Mensajes", Icons.Rounded.Notifications, 6, aviso = mensajesNoLeidos),
                     ItemNavegacion("Perfil", Icons.Rounded.Person, 4)
                 ),
                 seleccionado = seccion,
-                onSeleccionar = { seccion = it; subPantalla = "" },
+                onSeleccionar = { destino ->
+                    if (destino == 6) onAbrirMensajes() else { seccion = destino; subPantalla = "" }
+                },
                 central = AccionCentral("Crear rutina", Icons.Rounded.Add, activa = subPantalla == "crear_rutina") {
                     socioParaRutina = null; objetivoParaRutina = null; generoParaRutina = null
                     subPantalla = "crear_rutina"
