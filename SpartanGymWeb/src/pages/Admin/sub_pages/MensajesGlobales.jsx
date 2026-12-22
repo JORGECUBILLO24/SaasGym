@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { MessageSquarePlus, Send } from 'lucide-react';
 import {
-  Aviso, Boton, Buscar, Campo, Encabezado, enfocarPrimerError, Filtros, Formulario, Pantalla, Seccion, Tabla,
+  Aviso, Boton, Buscar, Campo, Encabezado, enfocarPrimerError, Filtros, Formulario, Pantalla, Seccion,
 } from '../../../components/pantalla/Pantalla';
+import { Lista } from '../../../components/pantalla/Estados';
 import { notificacionesApi } from '../../../services/api';
 import { normalizar } from '../../../utils/busquedaEjercicios';
 import { textoVisible } from '../../../utils/textos';
+import { useCarga } from '../../../utils/useCarga';
 
 const CATEGORIAS = ['General', 'Promocion', 'Pagos', 'Membresias', 'Emergencia'];
 const MENSAJE_VACIO = { titulo: '', mensaje: '', tipo: 'General' };
@@ -24,28 +26,21 @@ const revisar = (datos) => {
 };
 
 const COLUMNAS = [
-  { id: 'mensaje', titulo: 'Mensaje', principal: true, celda: (m) => <><strong>{m.titulo}</strong><span className="whitespace-pre-line">{m.mensaje}</span></> },
-  { id: 'categoria', titulo: 'Categoría', celda: (m) => textoVisible(m.tipo) },
+  { id: 'mensaje', titulo: 'Mensaje', principal: true, ancho: '56%', celda: (m) => <><strong>{m.titulo}</strong><span className="whitespace-pre-line">{m.mensaje}</span></> },
+  { id: 'categoria', titulo: 'Categoría', ancho: '16%', celda: (m) => textoVisible(m.tipo) },
   { id: 'fecha', titulo: 'Enviado', celda: (m) => formatearFecha(m.fechaCreacion) },
 ];
 
 const MensajesGlobales = () => {
   const [historial, setHistorial] = useState([]);
-  const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState(null);
   const [formulario, setFormulario] = useState(MENSAJE_VACIO);
   const [escribiendo, setEscribiendo] = useState(false);
   const [consulta, setConsulta] = useState('');
   const [categoria, setCategoria] = useState('');
 
-  const cargar = async () => setHistorial(await notificacionesApi.listarGlobales());
-
-  useEffect(() => {
-    Promise.resolve()
-      .then(cargar)
-      .catch(() => setMensaje({ tipo: 'error', texto: 'No se pudieron cargar los mensajes. Revisa tu conexión y recarga la página.' }))
-      .finally(() => setCargando(false));
-  }, []);
+  const cargar = useCallback(async () => setHistorial(await notificacionesApi.listarGlobales()), []);
+  const carga = useCarga(cargar);
 
   if (escribiendo) {
     return (
@@ -57,12 +52,14 @@ const MensajesGlobales = () => {
           setEscribiendo(false);
           setFormulario(MENSAJE_VACIO);
           setMensaje({ tipo: 'exito', texto: 'Mensaje publicado.' });
-          await cargar().catch(() => setMensaje({ tipo: 'error', texto: 'Mensaje publicado, pero no se pudo actualizar la lista. Recarga la página.' }));
+          await carga.recargar();
         }}
       />
     );
   }
 
+  const sinDatos = carga.estado === 'listo' && !historial.length;
+  const abrir = () => { setMensaje(null); setEscribiendo(true); };
   const palabras = normalizar(consulta).split(' ').filter(Boolean);
   const filtrados = historial.filter((m) => (!categoria || m.tipo === categoria)
     && palabras.every((p) => normalizar(`${m.titulo} ${m.mensaje}`).includes(p)));
@@ -70,10 +67,10 @@ const MensajesGlobales = () => {
   return (
     <Pantalla>
       <Encabezado titulo="Mensajes enviados" detalle="Avisos para todos los usuarios activos.">
-        <Boton principal icono={MessageSquarePlus} onClick={() => { setMensaje(null); setEscribiendo(true); }}>Nuevo mensaje</Boton>
+        {!sinDatos && <Boton principal icono={MessageSquarePlus} disabled={carga.estado !== 'listo'} onClick={abrir}>Nuevo mensaje</Boton>}
       </Encabezado>
       {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}
-      {historial.length > 0 && (
+      {(carga.estado === 'cargando' || historial.length > 0) && (
         <Filtros>
           <Buscar etiqueta="Buscar en los mensajes" valor={consulta} onCambio={setConsulta} />
           <select aria-label="Filtrar por categoría" value={categoria} onChange={(e) => setCategoria(e.target.value)}>
@@ -82,12 +79,21 @@ const MensajesGlobales = () => {
           </select>
         </Filtros>
       )}
-      <section className="pantalla-panel" aria-label="Lista de mensajes">
-        {cargando ? <p role="status" className="pantalla-vacio">Cargando mensajes…</p>
-          : !historial.length ? <p className="pantalla-vacio">Aún no hay mensajes enviados.</p>
-            : !filtrados.length ? <p className="pantalla-vacio">Ningún mensaje coincide con la búsqueda.</p>
-              : <Tabla etiqueta="Mensajes enviados" columnas={COLUMNAS} filas={filtrados} />}
-      </section>
+      <Lista
+        carga={carga}
+        nombre="mensajes"
+        etiqueta="Mensajes enviados"
+        columnas={COLUMNAS}
+        filas={filtrados}
+        total={historial.length}
+        vacio={{
+          icono: MessageSquarePlus,
+          titulo: 'Aún no hay mensajes enviados',
+          detalle: 'Aquí quedan los avisos que mandes a todos: cambios de horario, promociones o pagos.',
+          accion: <Boton principal icono={MessageSquarePlus} onClick={abrir}>Escribir el primer mensaje</Boton>,
+        }}
+        onQuitarFiltros={() => { setConsulta(''); setCategoria(''); }}
+      />
     </Pantalla>
   );
 };

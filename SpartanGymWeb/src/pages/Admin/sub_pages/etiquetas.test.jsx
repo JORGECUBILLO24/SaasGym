@@ -42,8 +42,8 @@ describe('cada campo se encuentra por su etiqueta', () => {
 
   it('personal', async () => {
     render(<Usuarios />);
-    await screen.findByText('Todavía no hay personal registrado.');
-    await abrir('Registrar personal');
+    await screen.findByText('Todavía no hay personal registrado');
+    await abrir('Registrar a la primera persona');
     ['Nombres del empleado', 'Apellidos', 'Correo electrónico (usuario)', /^Teléfono/, 'Rol en el sistema', 'Contraseña de acceso', 'Sucursal asignada']
       .forEach((etiqueta) => expect(screen.getByLabelText(etiqueta)).toHaveAttribute('name'));
   });

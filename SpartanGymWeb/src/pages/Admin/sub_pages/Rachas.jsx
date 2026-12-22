@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Flame, Gift, MessageSquare, Pencil, Percent, Plus, Trash2 } from 'lucide-react';
 import DialogoConfirmar from '../../../components/DialogoConfirmar';
 import {
-  Aviso, Boton, Campo, Encabezado, enfocarPrimerError, Estado, Filtros, Formulario, Opciones, Pantalla, Seccion, Tabla,
+  Aviso, Boton, Campo, Encabezado, enfocarPrimerError, Estado, Filtros, Formulario, Opciones, Pantalla, Seccion,
 } from '../../../components/pantalla/Pantalla';
+import { Lista } from '../../../components/pantalla/Estados';
 import { rachasApi } from '../../../services/api';
+import { useCarga } from '../../../utils/useCarga';
 import './rachas.css';
 
 const TIPOS = [
@@ -36,7 +38,6 @@ const revisar = (datos) => {
  */
 const Rachas = () => {
   const [lista, setLista] = useState([]);
-  const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState(null);
   const [formulario, setFormulario] = useState(FORMULARIO_INICIAL);
   const [editandoId, setEditandoId] = useState(null);
@@ -44,14 +45,8 @@ const Rachas = () => {
   const [porEliminar, setPorEliminar] = useState(null);
   const [ver, setVer] = useState('todas');
 
-  const cargar = async () => setLista(await rachasApi.recompensas());
-
-  useEffect(() => {
-    Promise.resolve()
-      .then(cargar)
-      .catch(() => setMensaje({ tipo: 'error', texto: 'No se pudieron cargar las recompensas. Revisa tu conexión y recarga la página.' }))
-      .finally(() => setCargando(false));
-  }, []);
+  const cargar = useCallback(async () => setLista(await rachasApi.recompensas()), []);
+  const carga = useCarga(cargar);
 
   const abrir = (r) => {
     // Al pasar de editar a crear, el formulario empieza limpio.
@@ -73,32 +68,36 @@ const Rachas = () => {
           setAbierto(false);
           setEditandoId(null);
           setFormulario(FORMULARIO_INICIAL);
-          const texto = 'Recompensa guardada. Los socios la verán en Progreso de la app.';
-          setMensaje({ tipo: 'exito', texto });
-          await cargar().catch(() => setMensaje({ tipo: 'error', texto: 'Recompensa guardada, pero no se pudo actualizar la lista. Recarga la página.' }));
+          setMensaje({ tipo: 'exito', texto: 'Recompensa guardada. Los socios la verán en Progreso de la app.' });
+          await carga.recargar();
         }}
       />
     );
   }
 
+  const sinDatos = carga.estado === 'listo' && !lista.length;
   const visibles = lista.filter((r) => ver === 'todas' || r.activa === (ver === 'activas'));
   const columnas = [
     {
       id: 'recompensa',
       titulo: 'Recompensa',
       principal: true,
+      ancho: '32%',
       celda: (r) => <><strong>{r.titulo}</strong>{r.descripcion && <small>{r.descripcion}</small>}</>,
     },
     {
       id: 'racha',
       titulo: 'Racha',
+      ancho: '16%',
+      silueta: 'doble',
       celda: (r) => <><span className="racha-dias"><Flame size={18} aria-hidden="true" /> {r.dias} días</span><small>Llama {nivelDe(r.dias)}</small></>,
     },
-    { id: 'tipo', titulo: 'Tipo', celda: (r) => `${tipoDe(r.tipo).etiqueta}${r.tipo === 'DESCUENTO' ? ` del ${r.porcentaje} %` : ''}` },
-    { id: 'estado', titulo: 'Estado', celda: (r) => <Estado>{r.activa ? 'Activa' : 'Inactiva'}</Estado> },
+    { id: 'tipo', titulo: 'Tipo', ancho: '18%', celda: (r) => `${tipoDe(r.tipo).etiqueta}${r.tipo === 'DESCUENTO' ? ` del ${r.porcentaje} %` : ''}` },
+    { id: 'estado', titulo: 'Estado', ancho: '12%', silueta: 'etiqueta', celda: (r) => <Estado>{r.activa ? 'Activa' : 'Inactiva'}</Estado> },
     {
       id: 'acciones',
       titulo: 'Acciones',
+      silueta: 'boton',
       celda: (r) => (
         <div className="pantalla-acciones">
           <Boton icono={Pencil} aria-label={`Editar recompensa de ${r.dias} días`} onClick={() => abrir(r)}>Editar</Boton>
@@ -111,21 +110,30 @@ const Rachas = () => {
   return (
     <Pantalla>
       <Encabezado titulo="Recompensas por racha" detalle="Premia a quien viene seguido. Es opcional: sin recompensas, la app solo muestra la llama.">
-        <Boton principal icono={Plus} disabled={cargando} onClick={() => abrir()}>Nueva recompensa</Boton>
+        {!sinDatos && <Boton principal icono={Plus} disabled={carga.estado !== 'listo'} onClick={() => abrir()}>Nueva recompensa</Boton>}
       </Encabezado>
       {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}
-      {lista.length > 0 && (
+      {(carga.estado === 'cargando' || lista.length > 0) && (
         <Filtros>
           <Opciones etiqueta="Estado" valor={ver} onCambio={setVer}
             opciones={[{ valor: 'todas', etiqueta: 'Todas' }, { valor: 'activas', etiqueta: 'Activas' }, { valor: 'inactivas', etiqueta: 'Inactivas' }]} />
         </Filtros>
       )}
-      <section className="pantalla-panel" aria-label="Lista de recompensas">
-        {cargando ? <p role="status" className="pantalla-vacio">Cargando recompensas…</p>
-          : !lista.length ? <p className="pantalla-vacio">Todavía no hay recompensas.</p>
-            : !visibles.length ? <p className="pantalla-vacio">No hay recompensas {ver}.</p>
-              : <Tabla etiqueta="Recompensas" columnas={columnas} filas={visibles} />}
-      </section>
+      <Lista
+        carga={carga}
+        nombre="recompensas"
+        etiqueta="Recompensas"
+        columnas={columnas}
+        filas={visibles}
+        total={lista.length}
+        vacio={{
+          icono: Gift,
+          titulo: 'Todavía no hay recompensas',
+          detalle: 'Aquí van los descuentos, premios o felicitaciones que se ganan por venir seguido.',
+          accion: <Boton principal icono={Plus} onClick={() => abrir()}>Crear la primera recompensa</Boton>,
+        }}
+        onQuitarFiltros={() => setVer('todas')}
+      />
       <section className="pantalla-panel" aria-labelledby="racha-reglas">
         <h3 id="racha-reglas">Cómo se cuenta la racha</h3>
         <ul className="racha-reglas">
@@ -143,7 +151,7 @@ const Rachas = () => {
           onConfirmar={async () => {
             await rachasApi.eliminar(porEliminar.id);
             setMensaje({ tipo: 'exito', texto: `Recompensa de ${porEliminar.dias} días eliminada.` });
-            await cargar().catch(() => setMensaje({ tipo: 'error', texto: 'La recompensa se eliminó, pero no se pudo actualizar la lista. Recarga la página.' }));
+            await carga.recargar();
             setPorEliminar(null);
           }}
           onCancelar={() => setPorEliminar(null)}

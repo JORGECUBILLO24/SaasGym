@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { CalendarCog, CalendarDays, ChevronLeft, ChevronRight, StickyNote } from 'lucide-react';
 import { horarioApi } from '../../../services/api';
 import {
   Aviso, Boton, Campo, Dialogo, Encabezado, enfocarPrimerError, ErrorCampo, Formulario, Opciones, Pantalla, Seccion,
 } from '../../../components/pantalla/Pantalla';
+import { AvisoCarga, ErrorCarga, Vacio } from '../../../components/pantalla/Estados';
 import { SelectorDias } from '../../../components/SelectorHorario';
 import { CampoHora, DialogoFechaHora } from '../../../components/SelectorFechaHora';
 import {
   MESES_CORTOS, MESES_LARGOS, SEMANA_CALENDARIO, a12, abreSegunGeneral, fechaLarga, isoDesdeFecha, semanasDelMes, textoDias,
 } from '../../../utils/horario';
+import { useCarga } from '../../../utils/useCarga';
 import './horario.css';
 
 // Horario del gimnasio: el calendario del mes ya armado, donde se toca un día para ponerle una nota,
@@ -26,11 +28,11 @@ const Horario = () => {
   const [dias, setDias] = useState({});
   const [diaEditando, setDiaEditando] = useState(null);
   const [mensaje, setMensaje] = useState(null);
-  const [cargando, setCargando] = useState(true);
   const [editando, setEditando] = useState(false);
   const [elegirFecha, setElegirFecha] = useState(false);
   // Día elegido en el selector de fecha: se abre en cuanto llega el horario de su mes.
   const diaPendiente = useRef(null);
+  const seccion = useRef(null);
 
   const celdas = useMemo(() => semanasDelMes(mes.anio, mes.mes), [mes]);
 
@@ -38,7 +40,8 @@ const Horario = () => {
     const respuesta = await horarioApi.consultar(isoDesdeFecha(celdas[0]), isoDesdeFecha(celdas[celdas.length - 1]));
     setGeneral(respuesta.general);
     const porFecha = Object.fromEntries(respuesta.dias.map((d) => [d.fecha, d]));
-    setDias(porFecha);
+    // Se suman a los ya leídos: si se cambia de mes rápido, una respuesta atrasada no borra el mes actual.
+    setDias((actual) => ({ ...actual, ...porFecha }));
     const pendiente = diaPendiente.current;
     if (pendiente && porFecha[pendiente]) {
       diaPendiente.current = null;
@@ -46,14 +49,8 @@ const Horario = () => {
     }
   }, [celdas]);
 
-  useEffect(() => {
-    let vigente = true;
-    Promise.resolve()
-      .then(cargar)
-      .catch(() => vigente && setMensaje({ tipo: 'error', texto: 'No se pudo cargar el horario. Revisa tu conexión y recarga la página.' }))
-      .finally(() => vigente && setCargando(false));
-    return () => { vigente = false; };
-  }, [cargar]);
+  const carga = useCarga(cargar);
+  const cargando = carga.estado === 'cargando';
 
   /** Desde el selector de fecha: salta a ese mes y abre el día para editarlo. */
   const irAFecha = (iso) => {
@@ -74,7 +71,7 @@ const Horario = () => {
 
   const guardado = async (texto) => {
     setMensaje({ tipo: 'exito', texto });
-    await cargar().catch(() => setMensaje({ tipo: 'error', texto: `${texto} No se pudo actualizar el calendario: recarga la página.` }));
+    await carga.recargar();
   };
 
   if (editando) {
@@ -90,63 +87,58 @@ const Horario = () => {
     );
   }
 
+  const abrirGeneral = () => { setMensaje(null); setEditando(true); };
+  const reintentar = () => {
+    seccion.current?.focus({ preventScroll: true });
+    carga.reintentar();
+  };
+  // Un día suelto se puede marcar aunque no haya horario general: entonces el calendario sí se muestra.
+  const sinHorario = carga.estado === 'listo' && !general && !celdas.some((fecha) => dias[isoDesdeFecha(fecha)]?.especial);
+
   return (
     <Pantalla>
       <Encabezado
         titulo="Horario del gimnasio"
         detalle={general
           ? <><strong>{textoDias(general.diasSemana)}, {a12(general.apertura)} a {a12(general.cierre)}</strong>, en {textoMeses(general.meses.length)}.</>
-          : 'Elige los días y las horas en que abre, y en qué meses se aplica.'}
+          : cargando ? 'Días y horas en que abre.' : 'Elige los días y las horas en que abre, y en qué meses se aplica.'}
       >
-        <Boton principal icono={CalendarCog} disabled={cargando} onClick={() => { setMensaje(null); setEditando(true); }}>Cambiar horario general</Boton>
+        {!sinHorario && <Boton principal icono={CalendarCog} disabled={carga.estado !== 'listo'} onClick={abrirGeneral}>Cambiar horario general</Boton>}
       </Encabezado>
       {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}
 
-      <section className="pantalla-panel" aria-labelledby="horario-calendario">
-        <div className="horario-barra">
-          <div>
-            <h3 id="horario-calendario">Calendario</h3>
-            <p className="pantalla-nota">Toca un día para cerrarlo, darle otro horario o dejar una nota.</p>
+      {sinHorario ? (
+        <section className="pantalla-panel" aria-label="Horario">
+          <Vacio
+            icono={CalendarDays}
+            titulo="Todavía no hay horario"
+            detalle="Aquí verás el calendario con los días que abre el gimnasio. Los socios lo ven en la app."
+            accion={<Boton principal icono={CalendarCog} onClick={abrirGeneral}>Definir el horario</Boton>}
+          />
+        </section>
+      ) : (
+        <section ref={seccion} tabIndex={-1} className="pantalla-panel estado-seccion" aria-labelledby="horario-calendario" aria-busy={cargando}>
+          <div className="horario-barra">
+            <div>
+              <h3 id="horario-calendario">Calendario</h3>
+              <p className="pantalla-nota">Toca un día para cerrarlo, darle otro horario o dejar una nota.</p>
+            </div>
+            <div className="horario-mes">
+              <Boton className="pantalla-boton--icono" icono={ChevronLeft} aria-label="Mes anterior" onClick={() => moverMes(-1)} />
+              <Boton icono={CalendarDays} aria-haspopup="dialog" aria-live="polite" onClick={() => setElegirFecha(true)}
+                aria-label={`${MESES_LARGOS[mes.mes]} de ${mes.anio}: elegir fecha en el calendario`}>
+                {MESES_LARGOS[mes.mes].replace(/^./, (l) => l.toUpperCase())} de {mes.anio}
+              </Boton>
+              <Boton className="pantalla-boton--icono" icono={ChevronRight} aria-label="Mes siguiente" onClick={() => moverMes(1)} />
+            </div>
           </div>
-          <div className="horario-mes">
-            <Boton className="pantalla-boton--icono" icono={ChevronLeft} aria-label="Mes anterior" onClick={() => moverMes(-1)} />
-            <Boton icono={CalendarDays} aria-haspopup="dialog" aria-live="polite" onClick={() => setElegirFecha(true)}
-              aria-label={`${MESES_LARGOS[mes.mes]} de ${mes.anio}: elegir fecha en el calendario`}>
-              {MESES_LARGOS[mes.mes].replace(/^./, (l) => l.toUpperCase())} de {mes.anio}
-            </Boton>
-            <Boton className="pantalla-boton--icono" icono={ChevronRight} aria-label="Mes siguiente" onClick={() => moverMes(1)} />
-          </div>
-        </div>
 
-        <div className="horario-semana" aria-hidden="true">
-          {SEMANA_CALENDARIO.map((d) => <span key={d.largo} title={d.largo}>{d.largo.slice(0, 2)}</span>)}
-        </div>
-        <div className="horario-dias" aria-busy={cargando}>
-          {celdas.map((fecha) => {
-            const iso = isoDesdeFecha(fecha);
-            const dia = dias[iso];
-            if (fecha.getMonth() !== mes.mes) return <span key={iso} aria-hidden="true" />;
-            return (
-              <button key={iso} type="button" disabled={!dia} onClick={() => { setMensaje(null); setDiaEditando(dia); }}
-                aria-label={`${fechaLarga(iso)}: ${descripcionDia(dia)}`}
-                aria-current={iso === isoDesdeFecha(hoy) ? 'date' : undefined}
-                data-estado={dia?.estado || 'SIN_HORARIO'}
-                data-especial={dia?.especial ? '' : undefined}>
-                <span>{fecha.getDate()}</span>
-                {dia?.estado === 'ABIERTO' && <small className="horario-horas">{a12(dia.apertura)}<br />{a12(dia.cierre)}</small>}
-                {dia?.estado === 'CERRADO' && <small>Cerrado</small>}
-                {dia?.nota && <StickyNote size={14} aria-hidden="true" />}
-              </button>
-            );
-          })}
-        </div>
-        <p className="horario-leyenda">
-          <span data-especial="">Día con cambio propio</span>
-          <span><StickyNote size={14} aria-hidden="true" /> Con nota</span>
-          <span data-hoy="">Hoy</span>
-        </p>
-        {cargando && <p role="status" className="pantalla-nota">Cargando horario…</p>}
-      </section>
+          {cargando && <AvisoCarga>Cargando horario…</AvisoCarga>}
+          {carga.estado === 'error'
+            ? <ErrorCarga titulo="No se pudo cargar el horario" detalle={carga.detalle} onReintentar={reintentar} />
+            : <Calendario celdas={celdas} mes={mes.mes} dias={dias} cargando={cargando} onElegir={(dia) => { setMensaje(null); setDiaEditando(dia); }} />}
+        </section>
+      )}
 
       {elegirFecha && (
         <DialogoFechaHora modo="fecha" titulo="Ir a una fecha del calendario"
@@ -171,6 +163,39 @@ const descripcionDia = (dia) => {
     : dia.estado === 'CERRADO' ? 'cerrado' : 'sin horario';
   return dia.nota ? `${base}. Nota: ${dia.nota}` : base;
 };
+
+/** El mes con cada día según su horario. Mientras carga, los días sin datos quedan como silueta. */
+const Calendario = ({ celdas, mes, dias, cargando, onElegir }) => (
+  <>
+    <div className="horario-semana" aria-hidden="true">
+      {SEMANA_CALENDARIO.map((d) => <span key={d.largo} title={d.largo}>{d.largo.slice(0, 2)}</span>)}
+    </div>
+    <div className="horario-dias" aria-busy={cargando}>
+      {celdas.map((fecha) => {
+        const iso = isoDesdeFecha(fecha);
+        const dia = dias[iso];
+        if (fecha.getMonth() !== mes) return <span key={iso} aria-hidden="true" />;
+        return (
+          <button key={iso} type="button" disabled={!dia} onClick={() => onElegir(dia)}
+            aria-label={`${fechaLarga(iso)}: ${descripcionDia(dia)}`}
+            aria-current={iso === isoDesdeFecha(hoy) ? 'date' : undefined}
+            data-estado={dia?.estado || 'SIN_HORARIO'}
+            data-especial={dia?.especial ? '' : undefined}>
+            <span>{fecha.getDate()}</span>
+            {dia?.estado === 'ABIERTO' && <small className="horario-horas">{a12(dia.apertura)}<br />{a12(dia.cierre)}</small>}
+            {dia?.estado === 'CERRADO' && <small>Cerrado</small>}
+            {dia?.nota && <StickyNote size={14} aria-hidden="true" />}
+          </button>
+        );
+      })}
+    </div>
+    <p className="horario-leyenda">
+      <span data-especial="">Día con cambio propio</span>
+      <span><StickyNote size={14} aria-hidden="true" /> Con nota</span>
+      <span data-hoy="">Hoy</span>
+    </p>
+  </>
+);
 
 /** El horario general, que es uno solo: qué días abre, a qué horas y en qué meses rige. */
 const HorarioGeneral = ({ general, onVolver, onGuardado }) => {

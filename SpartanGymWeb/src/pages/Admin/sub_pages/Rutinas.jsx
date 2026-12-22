@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Copy, ImagePlus, Plus } from 'lucide-react';
-import { Aviso, Boton, Buscar, Encabezado, Filtros, Opciones, Pantalla, Tabla } from '../../../components/pantalla/Pantalla';
+import { useCallback, useMemo, useState } from 'react';
+import { Copy, Dumbbell, ImagePlus, Plus } from 'lucide-react';
+import { Aviso, Boton, Buscar, Encabezado, Filtros, Opciones, Pantalla } from '../../../components/pantalla/Pantalla';
+import { Lista } from '../../../components/pantalla/Estados';
 import { catalogoApi, personalApi, rutinasApi, sociosApi } from '../../../services/api';
 import { normalizar } from '../../../utils/busquedaEjercicios';
 import { prepararImagen } from '../../../utils/imagen';
 import { textoVisible } from '../../../utils/textos';
+import { useCarga } from '../../../utils/useCarga';
 import EditorRutina from './EditorRutina';
 import { construirPayload, crearDesdeRutina, crearFormulario } from './rutinasFormulario';
 import './rutinas.css';
@@ -32,7 +34,6 @@ const Rutinas = () => {
   const [formulario, setFormulario] = useState(null);
   const [editando, setEditando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
-  const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [consulta, setConsulta] = useState('');
   const [alcance, setAlcance] = useState('todas');
@@ -45,12 +46,7 @@ const Rutinas = () => {
     setDatos({ socios, personal: personal.filter((p) => p.activo !== false), ejercicios, rutinas });
   }, []);
 
-  useEffect(() => {
-    Promise.resolve()
-      .then(cargarDatos)
-      .catch(() => setMensaje({ tipo: 'error', texto: 'No se pudieron cargar las rutinas. Revisa tu conexión y recarga la página.' }))
-      .finally(() => setCargando(false));
-  }, [cargarDatos]);
+  const carga = useCarga(cargarDatos);
 
   const entrenadores = useMemo(
     () => datos.personal.filter((p) => ['ROLE_ENTRENADOR', 'ROLE_ADMIN'].includes(p.rol))
@@ -97,7 +93,7 @@ const Rutinas = () => {
       setFormulario(null);
       setEditando(false);
       setMensaje({ tipo: 'exito', texto });
-      await cargarDatos().catch(() => setMensaje({ tipo: 'error', texto: `${texto} No se pudo actualizar la lista: recarga la página.` }));
+      await carga.recargar();
     } catch (error) {
       setMensaje({ tipo: 'error', texto: error.message || 'No se pudo asignar la rutina.' });
     } finally {
@@ -131,11 +127,14 @@ const Rutinas = () => {
     );
   }
 
+  const sinDatos = carga.estado === 'listo' && !datos.rutinas.length;
   const columnas = [
     {
       id: 'rutina',
       titulo: 'Rutina',
       principal: true,
+      ancho: '32%',
+      silueta: 'foto',
       celda: (r) => (
         <div className="rutina-celda">
           <label className="rutina-miniatura rutina-archivo">
@@ -149,13 +148,14 @@ const Rutinas = () => {
         </div>
       ),
     },
-    { id: 'socio', titulo: 'Socio', celda: (r) => r.socio },
-    { id: 'entrenador', titulo: 'Entrenador', celda: (r) => r.entrenador },
-    { id: 'fechas', titulo: 'Vigencia', celda: (r) => `${fechaCorta(r.fechaInicio)} al ${fechaCorta(r.fechaFin)}` },
-    { id: 'avance', titulo: 'Avance semanal', celda: (r) => <Avance valor={r.progresoSemana} /> },
+    { id: 'socio', titulo: 'Socio', ancho: '13%', celda: (r) => r.socio },
+    { id: 'entrenador', titulo: 'Entrenador', ancho: '13%', celda: (r) => r.entrenador },
+    { id: 'fechas', titulo: 'Vigencia', ancho: '18%', celda: (r) => `${fechaCorta(r.fechaInicio)} al ${fechaCorta(r.fechaFin)}` },
+    { id: 'avance', titulo: 'Avance semanal', ancho: '12%', celda: (r) => <Avance valor={r.progresoSemana} /> },
     {
       id: 'acciones',
       titulo: 'Acciones',
+      silueta: 'boton-ancho',
       celda: (r) => <Boton icono={Copy} aria-label={`Usar ${r.nombre || 'esta rutina'} de base`} onClick={() => abrir(crearDesdeRutina(r, entrenador))}>Usar de base</Boton>,
     },
   ];
@@ -163,10 +163,10 @@ const Rutinas = () => {
   return (
     <Pantalla>
       <Encabezado titulo="Rutinas asignadas" detalle="Arma una nueva o usa de base una que ya tengas.">
-        <Boton principal icono={Plus} disabled={cargando} onClick={() => abrir()}>Nueva rutina</Boton>
+        {!sinDatos && <Boton principal icono={Plus} disabled={carga.estado !== 'listo'} onClick={() => abrir()}>Nueva rutina</Boton>}
       </Encabezado>
       {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}
-      {datos.rutinas.length > 0 && (
+      {(carga.estado === 'cargando' || datos.rutinas.length > 0) && (
         <Filtros>
           <Buscar etiqueta="Buscar por rutina, socio o entrenador" valor={consulta} onCambio={(v) => { setConsulta(v); setVisibles(POR_PAGINA); }} />
           <Opciones
@@ -177,17 +177,27 @@ const Rutinas = () => {
           />
         </Filtros>
       )}
-      <section className="pantalla-panel" aria-label="Lista de rutinas">
-        {cargando ? <p role="status" className="pantalla-vacio">Cargando rutinas…</p>
-          : !datos.rutinas.length ? <p className="pantalla-vacio">No hay rutinas asignadas todavía.</p>
-            : !filtradas.length ? <p className="pantalla-vacio">Ninguna rutina coincide con la búsqueda.</p>
-              : <Tabla etiqueta="Rutinas asignadas" columnas={columnas} filas={filtradas.slice(0, visibles)} />}
+      <Lista
+        carga={carga}
+        nombre="rutinas"
+        etiqueta="Rutinas asignadas"
+        columnas={columnas}
+        filas={filtradas.slice(0, visibles)}
+        total={datos.rutinas.length}
+        vacio={{
+          icono: Dumbbell,
+          titulo: 'Todavía no hay rutinas',
+          detalle: 'Aquí verás las que asignes, con el avance de cada socio en la semana.',
+          accion: <Boton principal icono={Plus} onClick={() => abrir()}>Armar la primera rutina</Boton>,
+        }}
+        onQuitarFiltros={() => { setConsulta(''); setAlcance('todas'); }}
+      >
         {filtradas.length > visibles && (
           <div className="mt-4 text-center">
             <Boton onClick={() => setVisibles((v) => v + POR_PAGINA)}>Ver más ({filtradas.length - visibles})</Boton>
           </div>
         )}
-      </section>
+      </Lista>
     </Pantalla>
   );
 };
