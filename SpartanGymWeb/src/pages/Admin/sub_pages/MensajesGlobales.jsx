@@ -78,9 +78,7 @@ const MensajesGlobales = () => {
 
   return (
     <div className="workspace-page pb-4 text-white">
-      <div className="workspace-grid--cards">
-        <ResumenCard icon={Bell} title="Historial" value={historial.length} detail="Mensajes globales" />
-      </div>
+      <ResumenCard icon={Bell} title="Historial" value={historial.length} detail="Mensajes globales" />
 
       {mensajeEstado && (
         <div className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
