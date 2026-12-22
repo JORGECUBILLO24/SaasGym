@@ -4,32 +4,26 @@ Actualizado: 21-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Dónde estamos
 
-`main` está en `0289681a`. Los PR #61 a #67 están mergeados. Hay dos ramas en curso, sin PR abierto todavía.
+`main` está en `0289681a`. Los PR #61 a #67 están mergeados. Las ramas en curso están abajo.
 
 | Trabajo | Plan | Estado |
 |---|---|---|
-| Separar el superadmin de plataforma del administrador | `docs/plan-superadmin-plataforma.md` | PR 1 y 2 mergeados. PR 3 a medias. Falta el PR 4 |
+| Separar el superadmin de plataforma del administrador | `docs/plan-superadmin-plataforma.md` | PR 1 y 2 mergeados. PR 3 en borrador. PR 4 en curso |
 | Registro de entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | PR 1 a 3 mergeados. PR 4 en curso. Falta el PR 6 |
 
 ## Ramas en curso
 
 ### `feat/superadmin-fuera-del-gimnasio` (roles, PR 3)
 
-**No está lista para mergear.** La tarea 6 está programada y subida; la 7 solo tiene las pruebas.
+Tareas 6 y 7 programadas: 735 pruebas, 0 fallos y 18 omitidas. PR en borrador hasta tener su revisión independiente. **Al mergearlo no se sincroniza el fork:** se espera al PR 4.
 
-- **Hecho, tarea 6:** `CuentaPlataformaInicial`, `Usuario.nombreRol()`, protección de la cuenta superadmin, variable en `render.yaml` y pasos manuales en `docs/DEVELOPMENT.md` (ese SQL no se ha ejecutado). Se agregó el resultado `INACTIVA`, que el plan describe pero no nombra.
-- **Escrito y en rojo, tarea 7:** `SuperadminFueraDelGimnasioTest` (3 de 4) y `FronteraPlataformaIntegracionTest` (4 de 8).
-- **Rotas por la tarea 6, hay que adaptarlas en la 7:** el registro en `AislamientoGimnasiosIntegracionTest` (usa `/api/gimnasios`) y `PlataformaGimnasiosIntegracionTest.nadieSuspendeLaPlataformaNiElGimnasioDeSuPropiaSesion`.
-- La suite completa no se ha corrido con estos cambios. Antes de empezar daba 707 pruebas, 0 fallos y 18 omitidas.
+- Se comprobó además con la API arrancada de verdad: sin superadmin, creando la cuenta y en un segundo arranque. El SQL de `docs/DEVELOPMENT.md` se ejecutó en una base de prueba.
+- Se agregó el resultado `INACTIVA`, que el plan describe pero no nombra.
+- `/api/gimnasios` ya no existe: hasta el PR 4 la web no puede registrar gimnasios.
 
-Falta de la tarea 7:
+### `feat/plataforma-web` (roles, PR 4)
 
-1. `SecurityConfig`: `anyRequest()` con sesión y sin rol SUPERADMIN. Quitar SUPERADMIN de los `@PreAuthorize` y de `CuentaBancariaController` e `InventarioController`.
-2. Una cuenta de la plataforma que no sea SUPERADMIN no entra ni conserva sesión. Hacerlo en `UserDetailsImpl.isEnabled()` cubre el login y el filtro a la vez.
-3. Quitar el acceso raíz de `JwtAuthenticationFilter`, `TenantContext` y `TenantIdentifierResolver`, adaptar `TenantContextTest` y corregir los comentarios que lo mencionan.
-4. Borrar `GimnasioController`, `RegistroGimnasioService.registrar`, el `password` de `RegistroGimnasioRequest`, `findByEsPlataformaFalse` y la regla de no suspender el gimnasio propio.
-5. Pasar `CriteriosSprint2Test` de 200 a 403, quitar `LoginPlataformaIntegracionTest.noSaleEnElListadoDeGimnasiosDeHoy`, y actualizar `criterios-aceptacion.yml` y `docs/REVISION_DISCREPANCIAS.md`.
-6. Suite completa, revisión independiente y PR. Su descripción empieza con «No sincronices el fork hasta mergear también el PR 4».
+En curso. Sale de la rama del PR 3.
 
 ### `feat/app-entrenar` (entrenamiento, PR 4)
 
@@ -67,7 +61,7 @@ Puntos débiles conocidos:
 
 ## Pendiente
 
-- Roles: terminar el PR 3 y hacer el PR 4 `feat/plataforma-web`, desde la rama del PR 3.
+- Roles: revisión del PR 3 y terminar el PR 4 `feat/plataforma-web`.
 - Entrenamiento, PR 4 `feat/app-entrenar` y PR 6 `feat/app-record-historial`. El PR 5 (descanso en segundo plano) quedó fuera de alcance.
 - Antes de desplegar los PR 3 y 4 de roles: variable `PLATAFORMA_ADMIN_EMAIL` en Render y los pasos de la sección 7 de su plan.
 - El soporte abierto de Spring Boot 4.0.x termina el 31-dic-2026: planear el paso a 4.1.x.
@@ -97,9 +91,9 @@ Los avisos para los PR 3 y 4 de roles están dentro de su plan, en las tareas 6,
 
 ## Siguiente paso
 
-1. Terminar la tarea 7 en `feat/superadmin-fuera-del-gimnasio`, con la lista de arriba.
+1. Revisión independiente del PR 3 de roles.
 2. Terminar `feat/app-entrenar`, con su lista, revisarla y abrir su PR.
-3. Roles, PR 4.
+3. Terminar el PR 4 de roles.
 
 ## Cómo se trabaja
 
