@@ -608,6 +608,7 @@ export interface GimnasioPlataforma {
   id: string;
   nombre: string;
   slug: string;
+  moneda: 'NIO' | 'USD';
   activo: boolean;
   fechaAlta: string | null;
   sucursales: number;
@@ -672,6 +673,10 @@ export const plataformaApi = {
   cambiarEstado: (id: string, activo: boolean) => apiRequest<{ id: string; activo: boolean }>(
     `${GIMNASIOS_PLATAFORMA}/${id}/estado`,
     { method: 'PATCH', ignoreSucursal: true, body: JSON.stringify({ activo }) },
+  ),
+  cambiarMoneda: (id: string, moneda: 'NIO' | 'USD') => apiRequest<{ id: string; moneda: 'NIO' | 'USD' }>(
+    `${GIMNASIOS_PLATAFORMA}/${id}/moneda`,
+    { method: 'PUT', ignoreSucursal: true, body: JSON.stringify({ moneda }) },
   ),
   administradores: (id: string) => apiRequest<AdministradorGimnasio[]>(
     `${GIMNASIOS_PLATAFORMA}/${id}/administradores`,

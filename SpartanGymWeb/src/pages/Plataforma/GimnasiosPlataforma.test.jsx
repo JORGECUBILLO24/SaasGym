@@ -4,17 +4,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import GimnasiosPlataforma from './GimnasiosPlataforma';
 
 const mocks = vi.hoisted(() => ({
-  listar: vi.fn(), cambiarEstado: vi.fn(), administradores: vi.fn(), enlaceAcceso: vi.fn(),
+  listar: vi.fn(), cambiarEstado: vi.fn(), cambiarMoneda: vi.fn(), administradores: vi.fn(), enlaceAcceso: vi.fn(),
 }));
 
 vi.mock('../../services/api', () => ({ plataformaApi: mocks }));
 
 const NORTE = {
   id: 'g1', nombre: 'Iron Norte', slug: 'iron-norte', activo: true, fechaAlta: '2026-07-10T15:00:00Z',
+  moneda: 'NIO',
   sucursales: 3, sociosRegistrados: 128, sociosConAccesoHoy: 97, ultimaActividad: '2026-12-21T02:15:00Z',
 };
 const SUR = {
   id: 'g2', nombre: 'Titan Sur', slug: 'titan-sur', activo: false, fechaAlta: '2026-12-01T15:00:00Z',
+  moneda: 'NIO',
   sucursales: 1, sociosRegistrados: 0, sociosConAccesoHoy: 0, ultimaActividad: null,
 };
 const ADMINS = [
@@ -69,6 +71,17 @@ describe('gimnasios de la plataforma', () => {
     expect(await within(norte).findByText('Suspendido')).toBeInTheDocument();
     expect(mocks.cambiarEstado).toHaveBeenCalledExactlyOnceWith('g1', false);
     expect(boton(norte, 'Reactivar')).toBeInTheDocument();
+  });
+
+  it('la plataforma puede cambiar la moneda y avisa que no convierte los montos', async () => {
+    mocks.cambiarMoneda.mockResolvedValue({ id: 'g1', moneda: 'USD' });
+    renderizar();
+    const norte = await tarjeta('Iron Norte');
+    fireEvent.change(within(norte).getByLabelText('Moneda del gimnasio'), { target: { value: 'USD' } });
+    fireEvent.click(boton(norte, 'Guardar moneda'));
+
+    expect(mocks.cambiarMoneda).toHaveBeenCalledExactlyOnceWith('g1', 'USD');
+    expect(await within(norte).findByRole('status')).toHaveTextContent(/montos guardados no se convierten/i);
   });
 
   it('reactivar avisa que cada quien vuelve a iniciar sesión', async () => {

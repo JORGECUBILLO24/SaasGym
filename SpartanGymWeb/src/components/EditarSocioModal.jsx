@@ -135,7 +135,7 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado }) => {
                 </option>
               ))}
             </select>
-            <p className="mt-1 text-[11px] text-gray-500">Solo entrenadores activos de la sucursal del socio.</p>
+            <p className="mt-1 text-xs text-gray-500">Solo entrenadores activos de la sucursal del socio.</p>
           </div>
         </div>
 

@@ -293,7 +293,7 @@ const Configuracion = () => {
                         ))}
                       </select>
                     </div>
-                    <p className="mt-1 text-[10px] font-bold text-gray-500">
+                    <p className="mt-1 text-xs font-bold text-gray-500">
                       {monedaBloqueada
                         ? 'Solo el superadmin puede cambiarla cuando ya existen pagos o ventas; no se convertirán los montos guardados.'
                         : `Los cobros usarán ${monedaSeleccionada.simbolo} después de guardar.`}

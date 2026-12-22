@@ -38,6 +38,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
@@ -130,7 +131,7 @@ class PlataformaGimnasiosIntegracionTest extends IntegracionPostgresBase {
 
         String cuerpo = lista();
 
-        assertThat(deLaLista(gimnasio).propertyNames()).containsExactlyInAnyOrder("id", "nombre", "slug", "activo",
+        assertThat(deLaLista(gimnasio).propertyNames()).containsExactlyInAnyOrder("id", "nombre", "slug", "moneda", "activo",
                 "fechaAlta", "sucursales", "sociosRegistrados", "sociosConAccesoHoy", "ultimaActividad");
         assertThat(cuerpo).doesNotContain(marca, "88887777", admin.correo(), Gimnasio.PLATAFORMA_ID.toString());
     }
@@ -225,6 +226,24 @@ class PlataformaGimnasiosIntegracionTest extends IntegracionPostgresBase {
     }
 
     @Test
+    void superadminPuedeCambiarLaMonedaDelGimnasioSinConvertirPagosExistentes() throws Exception {
+        UUID gimnasio = crearGimnasio();
+        UUID socio = socio(gimnasio, "Activo", true);
+        pago(gimnasio, socio, LocalDateTime.now(), "Confirmado");
+
+        mvc.perform(put("/api/plataforma/gimnasios/{id}/moneda", gimnasio)
+                        .header("Authorization", plataforma)
+                        .header("Accept", PROBLEMA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"moneda\":\"USD\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.moneda").value("USD"));
+
+        assertThat(jdbc.queryForObject("SELECT moneda FROM gimnasios WHERE id = ?", String.class, gimnasio)).isEqualTo("USD");
+        assertThat(deLaLista(gimnasio).get("moneda").asString()).isEqualTo("USD");
+    }
+
+    @Test
     void sinDecirElEstadoSeRechaza() throws Exception {
         cambiarEstado(plataforma, crearGimnasio(), "null").andExpect(status().isBadRequest());
     }
@@ -236,6 +255,7 @@ class PlataformaGimnasiosIntegracionTest extends IntegracionPostgresBase {
             String token = crearCuenta(gimnasio, rol).token();
             mvc.perform(get("/api/plataforma/gimnasios").header("Authorization", token)).andExpect(status().isForbidden());
             cambiarEstado(token, gimnasio, "false").andExpect(status().isForbidden());
+            cambiarMoneda(token, gimnasio, "USD").andExpect(status().isForbidden());
             // También lo que todavía no existe: la regla cubre toda la ruta, no cada método.
             mvc.perform(get("/api/plataforma/lo-que-venga").header("Authorization", token)).andExpect(status().isForbidden());
         }
@@ -268,6 +288,12 @@ class PlataformaGimnasiosIntegracionTest extends IntegracionPostgresBase {
     private ResultActions cambiarEstado(String token, UUID gimnasio, String activo) throws Exception {
         return mvc.perform(patch("/api/plataforma/gimnasios/{id}/estado", gimnasio).header("Authorization", token)
                 .header("Accept", PROBLEMA).contentType(MediaType.APPLICATION_JSON).content("{\"activo\":" + activo + "}"));
+    }
+
+    private ResultActions cambiarMoneda(String token, UUID gimnasio, String moneda) throws Exception {
+        return mvc.perform(put("/api/plataforma/gimnasios/{id}/moneda", gimnasio).header("Authorization", token)
+                .header("Accept", PROBLEMA).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"moneda\":\"" + moneda + "\"}"));
     }
 
     private ResultActions personal(Cuenta cuenta) throws Exception {
