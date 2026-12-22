@@ -1,0 +1,4 @@
+.personal-acciones{ display:grid; gap:.5rem; }
+.personal-acciones .pantalla-boton{ width:100%; justify-content:flex-start; text-align:left; }
+.personal-foto{ display:flex; align-items:center; gap:1rem; }
+.personal-foto > :is(img,span){ display:grid; flex:none; width:5rem; height:5rem; place-items:center; border-radius:50%; background:var(--sp-campo); color:var(--sp-suave); object-fit:cover; }
