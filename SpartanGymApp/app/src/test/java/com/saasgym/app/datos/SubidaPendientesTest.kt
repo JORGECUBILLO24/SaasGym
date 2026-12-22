@@ -57,6 +57,15 @@ class SubidaPendientesTest {
     }
 
     @Test
+    fun elEstadoDelTrabajoDiceSiCorreOSiYaFallo() {
+        assertEquals(TrabajoSubida(), resumir(emptyList()))
+        assertEquals(TrabajoSubida(), resumir(listOf(WorkInfo.State.ENQUEUED to 0))) // espera red o unos segundos
+        assertEquals(TrabajoSubida(corriendo = true), resumir(listOf(WorkInfo.State.RUNNING to 1, WorkInfo.State.BLOCKED to 0)))
+        assertEquals(TrabajoSubida(fallo = true), resumir(listOf(WorkInfo.State.ENQUEUED to 2)))
+        assertEquals(TrabajoSubida(), resumir(listOf(WorkInfo.State.SUCCEEDED to 3)))
+    }
+
+    @Test
     fun sinSesionLaSubidaTerminaYLoPendienteSigueGuardado() = runBlocking {
         base.checks().guardar(CheckLocal("gym-1", "ana", "r1", 1, "2026-12-23", true))
         val resultado = TestListenableWorkerBuilder<SubidaPendientes>(app).build().doWork()

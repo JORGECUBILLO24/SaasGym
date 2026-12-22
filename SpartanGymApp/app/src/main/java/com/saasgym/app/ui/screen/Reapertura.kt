@@ -10,5 +10,19 @@ internal fun indiceDeRutina(ids: List<String>, elegida: String?): Int =
 /**
  * Android puede restaurar la pantalla en la que se quedó aunque la sesión haya vencido mientras
  * tanto. Ahí nada cargaría ni subiría, y no habría aviso: hay que volver al inicio de sesión.
+ *
+ * Entrenar es la excepción: usa solo lo guardado en el celular, así que basta con que esos datos sigan
+ * teniendo dueño ([hayCuenta]: la sesión venció, pero nadie la cerró).
  */
-internal fun quedoSinSesion(haySesion: Boolean, pantalla: String): Boolean = !haySesion && pantalla != "inicio"
+internal fun quedoSinSesion(haySesion: Boolean, hayCuenta: Boolean, pantalla: String): Boolean = when (pantalla) {
+    "inicio" -> false
+    "entrenar", "sin_conexion" -> !haySesion && !hayCuenta
+    else -> !haySesion
+}
+
+/** [sinConexion]: entró a entrenar desde el inicio de sesión, no desde su cuenta. */
+internal fun alSalirDeEntrenar(haySesion: Boolean, sinConexion: Boolean): String = when {
+    sinConexion -> "sin_conexion"
+    haySesion -> "usuario"
+    else -> "inicio"
+}

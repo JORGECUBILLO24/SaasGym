@@ -397,7 +397,7 @@ fun PantallaUsuario(
                 Text(
                     listOfNotNull(
                         "Tendrás que volver a ingresar tu correo y contraseña (o tu huella) para entrar.",
-                        textoCierreConPendientes(subida.porSubir + subida.detenidos)
+                        textoCierreConPendientes(subida.series.total, subida.checks.total)
                     ).joinToString("\n\n"),
                     color = GrisTexto
                 )
@@ -1157,7 +1157,7 @@ private fun AvisoSubida(subida: DatosSocio, onReintentar: () -> Unit, onDescarta
             containerColor = Superficie
         )
     }
-    textoDetenidos(subida.detenidos, subida.motivo)?.let {
+    textoDetenidos(subida.series, subida.checks, subida.motivo)?.let {
         Spacer(Modifier.height(16.dp))
         Text(it, color = PaletaMovil.Error, fontSize = 13.sp, lineHeight = 18.sp)
         Row {
