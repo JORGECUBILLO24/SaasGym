@@ -40,7 +40,12 @@ class RegistroSeriesTest {
     private var plan = rutinaConSeries("r1", 25L to 3, 30L to null)
 
     private val rutinas = RepositorioRutinas(base, { activa }, { Response.success(listOf(plan)) }, hoy = { diaDe(ahora) })
-    private val registro = RegistroSeries(base, { activa }, { sesion }, { resumen }, { programadas++ }, { ahora })
+    private val anterioresPedidas = mutableListOf<Pair<Long, String>>()
+    private var anterior: () -> Response<List<SesionDeEjercicio>> = { Response.success(emptyList()) }
+    private val registro = RegistroSeries(base, { activa }, { sesion }, { resumen }, { _, ejercicio, antesDe ->
+        anterioresPedidas += ejercicio to antesDe
+        anterior()
+    }, { programadas++ }, { ahora })
 
     @After fun cerrar() = base.close()
 
@@ -93,7 +98,7 @@ class RegistroSeriesTest {
 
     @Test
     fun unFalloAlProgramarLaSubidaNoDiceQueNoSeGuardo() = prueba {
-        val fragil = RegistroSeries(base, { activa }, { sesion }, { resumen }, { error("WorkManager") }, { ahora })
+        val fragil = RegistroSeries(base, { activa }, { sesion }, { resumen }, { _, _, _ -> anterior() }, { error("WorkManager") }, { ahora })
         assertTrue(fragil.guardar(ANA, "s1", plan, 25, Marca(4000, 10)))
         assertEquals(1, ver().series.size)
     }
@@ -190,6 +195,36 @@ class RegistroSeriesTest {
         resumen = deLaApi(ver().sesionId!!, "2026-12-21", Marca(5000, 5))
         registro.actualizarResumen(ANA)
         assertEquals(listOf(Marca(4000, 10)), ver().vezPasada[25])
+    }
+
+    /** El celular no tenía nada guardado y el resumen llegó cuando la serie de hoy ya había subido. */
+    @Test
+    fun siElResumenLlegaTardeSePideLaSesionAnterior() = prueba {
+        anotar("s1", Marca(5000, 5))
+        resumen = deLaApi(ver().sesionId!!, "2026-12-21", Marca(5000, 5))
+        anterior = { Response.success(listOf(SesionDeEjercicio("api-1", "2026-12-18", listOf(SerieDeLaApi("v1", 1, BigDecimal("40.00"), 10, 1))))) }
+        registro.actualizarResumen(ANA)
+        assertEquals(listOf(25L to "2026-12-21"), anterioresPedidas)
+        assertEquals(listOf(Marca(4000, 10)), ver().vezPasada[25])
+        registro.actualizarResumen(ANA) // ya la tiene: no se vuelve a pedir
+        assertEquals(1, anterioresPedidas.size)
+        assertEquals(listOf(Marca(4000, 10)), ver().vezPasada[25])
+    }
+
+    @Test
+    fun siFallaElPedidoDeLaAnteriorElResumenIgualSeGuarda() = prueba {
+        anotar("s1")
+        resumen = deLaApi(ver().sesionId!!, "2026-12-21", Marca(4000, 10))
+        anterior = { throw java.io.IOException("sin red") }
+        registro.actualizarResumen(ANA)
+        assertEquals(1, base.resumen().de("gym-1", "ana").size)
+    }
+
+    @Test
+    fun siLaUltimaVezNoEsLaDeHoyNoSePideNadaMas() = prueba {
+        resumen = deLaApi("api-1", "2026-12-18", Marca(4000, 10))
+        registro.actualizarResumen(ANA)
+        assertTrue(anterioresPedidas.isEmpty())
     }
 
     @Test

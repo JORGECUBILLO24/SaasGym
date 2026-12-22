@@ -36,6 +36,7 @@ class DatosLocales internal constructor(
         cuentaActiva = { SessionStore.ultimaCuenta(context) },
         sesionActual = { SessionStore.cargar(context) },
         pedirResumen = { token -> api().resumenEntrenamientos("Bearer $token") },
+        pedirAnterior = { token, ejercicioId, antesDe -> api().sesionesDeEjercicio(ejercicioId, antesDe, 1, "Bearer $token") },
         programarSubida = { SubidaPendientes.programar(context) }
     )
 

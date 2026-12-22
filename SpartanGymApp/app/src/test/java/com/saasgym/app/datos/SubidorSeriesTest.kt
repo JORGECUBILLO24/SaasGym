@@ -42,14 +42,14 @@ class SubidorSeriesTest {
     private var apiChecks: suspend (CheckLocal) -> Response<*> = { Response.success(Unit) }
 
     private fun cuentaActiva() = sesion?.let { Cuenta("gym-1", it.userId) }
-    private val registro = RegistroSeries(base, ::cuentaActiva, { sesion }, { Response.success(ResumenEntrenamientosResponse()) }, {}, { ahora })
+    private val registro = RegistroSeries(base, ::cuentaActiva, { sesion }, { Response.success(ResumenEntrenamientosResponse()) }, { _, _, _ -> Response.success(emptyList()) }, {}, { ahora })
     private val rutinas = RepositorioRutinas(base, ::cuentaActiva, { Response.success(listOf(plan)) }, hoy = { diaDe(ahora) })
     private val series = SubidorSeries(base, { sesion }, ::cuentaActiva, { ahora }) { token, envio ->
         envios += token to envio
         orden += "series"
         api(envio)
     }
-    private val checks = SubidorChecks(base, { sesion }, ::cuentaActiva) { _, check ->
+    private val checks = SubidorChecks(base, { sesion }, ::cuentaActiva, { diaDe(ahora) }) { _, check ->
         orden += "check ${check.ejercicioId}"
         apiChecks(check)
     }
@@ -263,6 +263,28 @@ class SubidorSeriesTest {
         assertEquals(ResultadoSubida.REINTENTAR, subidor.subir())
         assertEquals(listOf("series", "check 77"), orden)
         assertEquals(1, base.checks().de("gym-1", "ana").count { it.estado == CheckLocal.PENDIENTE })
+    }
+
+    @Test
+    fun marcarNoEsperaALasSeries() = runBlocking {
+        anotar("s1")
+        rutinas.marcar(ANA, "r1", 25, true) // con las series, la API no cambia un ejercicio ya marcado
+        api = { error(404) }
+        subidor.subir()
+        assertEquals(listOf("series", "check 25"), orden)
+    }
+
+    @Test
+    fun desmarcarEsperaALasSeriesSoloHastaQueCambieElDia() = runBlocking {
+        anotar("s1", "s2", "s3")
+        rutinas.marcar(ANA, "r1", 25, false)
+        api = { error(404) }
+        subidor.subir()
+        assertEquals(listOf("series"), orden)
+        ahora += 24 * 3_600_000L
+        subidor.subir()
+        assertEquals(listOf("series", "series", "check 25"), orden)
+        assertTrue(estados().all { it == SerieLocal.PENDIENTE }) // las series siguen ahí
     }
 
     @Test
