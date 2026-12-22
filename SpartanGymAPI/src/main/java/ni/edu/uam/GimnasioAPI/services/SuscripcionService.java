@@ -294,7 +294,7 @@ public class SuscripcionService {
         }
         suscripcionRepository.anotarEvento(gimnasioId, tipo, autor, ahora,
                 detalle + (nueva.equals(antes.vigencia()) ? "El vencimiento no cambia: " + describir(nueva)
-                        : describir(nueva) + " (antes: " + describir(antes.vigencia()) + ")") + ".");
+                        : conMayuscula(describir(nueva)) + " (antes: " + describir(antes.vigencia()) + ")") + ".");
         if (estaba && !queda) {
             boolean sigueSuspendido = gimnasioRepository.findById(gimnasioId)
                     .map(gimnasio -> !Boolean.TRUE.equals(gimnasio.getActivo())).orElse(false);
@@ -337,6 +337,11 @@ public class SuscripcionService {
     private static String describir(PagoSuscripcion pago) {
         return "%s %s, %s, %s, del %s".formatted(dosDecimales(pago.monto()), pago.moneda(), pago.metodo(),
                 pago.meses() == 1 ? "1 mes" : pago.meses() + " meses", FECHA.format(pago.fecha()));
+    }
+
+    /** Para abrir una frase del historial. */
+    private static String conMayuscula(String frase) {
+        return Character.toUpperCase(frase.charAt(0)) + frase.substring(1);
     }
 
     private static String describir(Vigencia vigencia) {
