@@ -8,13 +8,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import com.saasgym.app.ui.screen.PantallaEntrenador
 import com.saasgym.app.ui.screen.PantallaInicio
 import com.saasgym.app.ui.screen.PantallaUsuario
+import com.saasgym.app.ui.screen.PantallaEntrenar
+import com.saasgym.app.ui.screen.RutinasSinConexion
+import com.saasgym.app.ui.screen.alSalirDeEntrenar
 import com.saasgym.app.ui.screen.quedoSinSesion
 import com.saasgym.app.ui.theme.SaasGymAppTheme
 import com.saasgym.app.datos.DatosLocales
 import com.saasgym.app.network.RetrofitClient
+import com.saasgym.app.network.RutinaResumenResponse
 import com.saasgym.app.network.SessionStore
 import com.saasgym.app.network.SesionGuardada
 import com.saasgym.app.network.AppConfigResponse
@@ -24,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import android.widget.Toast
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 
 class MainActivity : FragmentActivity() {
     override fun onStart() {
@@ -152,10 +158,16 @@ fun SaasGymNavigation(
     var usuarioActual by rememberSaveable { mutableStateOf(sesionGuardada?.email.orEmpty()) }
     var rolActual by rememberSaveable { mutableStateOf(sesionGuardada?.role.orEmpty()) }
     var usuarioIdActual by rememberSaveable { mutableStateOf(sesionGuardada?.userId.orEmpty()) }
+    var rutinaEntrenar by rememberSaveable { mutableStateOf("") }
+    var entrenaSinConexion by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    // Ir a entrenar y volver deja cada pantalla como estaba.
+    val estados = rememberSaveableStateHolder()
 
     fun volverAlInicio() {
+        listOf("usuario", "entrenador", "entrenar", "sin_conexion").forEach(estados::removeState)
         pantallaActual = "inicio"
+        entrenaSinConexion = false
         usuarioActual = ""
         rolActual = ""
         usuarioIdActual = ""
@@ -169,9 +181,9 @@ fun SaasGymNavigation(
         volverAlInicio()
     }
 
-    LaunchedEffect(sinSesion) {
-        if (sinSesion) Toast.makeText(context, "Tu sesión expiró. Vuelve a iniciar sesión.", Toast.LENGTH_LONG).show()
-    }
+    fun avisarSesionExpirada() = Toast.makeText(context, "Tu sesión expiró. Vuelve a iniciar sesión.", Toast.LENGTH_LONG).show()
+
+    LaunchedEffect(sinSesion) { if (sinSesion) avisarSesionExpirada() }
 
     // La API rechazó el token (venció o se cerraron las sesiones desde otro lado): de vuelta al
     // inicio de sesión con un aviso, en vez de dejar la pantalla llena de errores.
@@ -180,15 +192,19 @@ fun SaasGymNavigation(
     LaunchedEffect(sesionExpirada) {
         if (sesionExpirada != sesionExpiradaAtendida) {
             sesionExpiradaAtendida = sesionExpirada
-            if (pantallaActual != "inicio") {
+            if (DatosLocales.de(context).cerrando) {
+                // Venció a mitad de «Subir y cerrar»: ya no se puede subir más, pero el socio pidió cerrar.
+                cerrarSesion()
+            } else if (quedoSinSesion(haySesion = false, SessionStore.ultimaCuenta(context) != null, pantallaActual)) {
                 // Vencer no es cerrar sesión: lo guardado en el celular se queda.
                 volverAlInicio()
-                Toast.makeText(context, "Tu sesión expiró. Vuelve a iniciar sesión.", Toast.LENGTH_LONG).show()
+                avisarSesionExpirada()
             }
         }
     }
 
     Crossfade(targetState = pantallaActual, animationSpec = tween(150), label = "Cambio de sesión") { pantalla ->
+    estados.SaveableStateProvider(pantalla) {
     when (pantalla) {
         // El login va sobre la foto del gimnasio con un velo oscuro: se ve igual en modo claro.
         "inicio" -> com.saasgym.app.ui.theme.SiempreOscuro { PantallaInicio(
@@ -204,14 +220,29 @@ fun SaasGymNavigation(
                     rol.contains("PERSONAL", ignoreCase = true) -> "entrenador"
                     else -> "usuario"
                 }
-            }
+            },
+            onEntrenarSinConexion = if (rutinasGuardadas().isEmpty()) null else { { pantallaActual = "sin_conexion" } }
         ) }
+
+        "sin_conexion" -> RutinasSinConexion(
+            rutinas = rutinasGuardadas(),
+            onEntrenar = { rutinaEntrenar = it; entrenaSinConexion = true; pantallaActual = "entrenar" },
+            onVolver = ::volverAlInicio
+        )
+
+        "entrenar" -> SessionStore.ultimaCuenta(context)?.let { cuenta ->
+            PantallaEntrenar(cuenta, rutinaEntrenar, onSalir = {
+                val destino = alSalirDeEntrenar(SessionStore.cargar(context) != null, entrenaSinConexion)
+                if (destino == "inicio") { volverAlInicio(); avisarSesionExpirada() } else pantallaActual = destino
+            })
+        }
 
         "usuario" -> PantallaUsuario(
             usuario = usuarioActual.ifBlank { "Socio" },
             socioId = usuarioIdActual,
             appConfig = appConfig,
-            onCerrarSesion = ::cerrarSesion
+            onCerrarSesion = ::cerrarSesion,
+            onEntrenar = { rutinaEntrenar = it; entrenaSinConexion = false; pantallaActual = "entrenar" }
         )
 
         "entrenador" -> PantallaEntrenador(
@@ -220,5 +251,19 @@ fun SaasGymNavigation(
             onCerrarSesion = ::cerrarSesion
         )
     }
+    }
+    }
 }
+
+/** Las rutinas de la última cuenta que siguen en el celular; vacía mientras se leen o si no hay. */
+@Composable
+private fun rutinasGuardadas(): List<RutinaResumenResponse> {
+    val context = LocalContext.current
+    val rutinas by produceState(emptyList<RutinaResumenResponse>()) {
+        val cuenta = SessionStore.ultimaCuenta(context) ?: return@produceState
+        DatosLocales.de(context).repositorio.observar(cuenta).catch { }.collect { datos ->
+            value = datos.rutinas.filter { !it.id.isNullOrBlank() && !it.ejercicios.isNullOrEmpty() }
+        }
+    }
+    return rutinas
 }

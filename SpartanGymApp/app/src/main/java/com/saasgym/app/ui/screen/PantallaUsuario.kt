@@ -33,7 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -247,7 +246,8 @@ fun PantallaUsuario(
     usuario: String = "Socio",
     onCerrarSesion: () -> Unit = {},
     socioId: String,
-    appConfig: AppConfigResponse
+    appConfig: AppConfigResponse,
+    onEntrenar: (rutinaId: String) -> Unit = {}
 ) {
     var seccionActual by rememberSaveable { mutableStateOf(0) }
     var subPantalla by rememberSaveable { mutableStateOf("") }
@@ -371,6 +371,15 @@ fun PantallaUsuario(
                 // Se guarda en el celular y la pantalla la recibe de ahí.
                 if (cuenta != null) cargar("Rutinas", { repositorio.actualizar(cuenta) }) {}
             }
+            launch {
+                // Para tener «la vez pasada» al entrenar sin red. Si falla no se avisa: se vuelve a pedir al entrenar.
+                if (cuenta != null) try {
+                    withTimeoutOrNull(30_000) { datosLocales.registro.actualizarResumen(cuenta) }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+            }
             launch { cargar("Pagos", { RetrofitClient.apiService.obtenerPagosSocio(socioId) }) { pagos = it } }
             launch { cargar("Avisos", { RetrofitClient.apiService.obtenerNotificaciones() }) { notificaciones = it } }
             launch { cargar("Tienda", { RetrofitClient.apiService.listarProductosCatalogo() }) { productos = it } }
@@ -388,32 +397,11 @@ fun PantallaUsuario(
         if (subPantalla.isNotEmpty()) subPantalla = "" else seccionActual = 0
     }
 
-    if (confirmarSalida) {
-        AlertDialog(
-            onDismissRequest = { confirmarSalida = false },
-            icon = { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-            title = { Text("¿Cerrar sesión?", color = PaletaMovil.Texto, fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    listOfNotNull(
-                        "Tendrás que volver a ingresar tu correo y contraseña (o tu huella) para entrar.",
-                        textoCierreConPendientes(subida.series.total, subida.checks.total)
-                    ).joinToString("\n\n"),
-                    color = GrisTexto
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = { confirmarSalida = false; onCerrarSesion() },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    shape = RoundedCornerShape(12.dp)
-                ) { Text("Cerrar sesión", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = { TextButton(onClick = { confirmarSalida = false }) { Text("Cancelar", color = GrisTexto) } },
-            containerColor = Superficie,
-            shape = RoundedCornerShape(16.dp)
-        )
-    }
+    if (confirmarSalida) DialogoCerrarSesion(
+        series = subida.series.total, checks = subida.checks.total,
+        subirTodo = datosLocales::subirTodo, haySesion = { SessionStore.cargar(context) != null },
+        onCerrar = { confirmarSalida = false; onCerrarSesion() }, onCancelar = { confirmarSalida = false }
+    )
 
     val indiceElegida = indiceDeRutina(rutinas.map { it.id }, rutinaElegida)
     LaunchedEffect(indiceElegida, rutinas.isEmpty()) {
@@ -549,6 +537,7 @@ fun PantallaUsuario(
                             subida = subida,
                             onReintentarSubida = reintentarSubida,
                             onDescartarSubida = descartarSubida,
+                            onEntrenar = { onEntrenar(rutinas[indiceElegida].id) },
                             onVolver = { subPantalla = "" }
                         )
                     subPantalla == "progreso" -> ProgresoSocio(
@@ -617,7 +606,8 @@ fun PantallaUsuario(
                             rutinas = rutinas,
                             rutinaSeleccionada = indiceRutina,
                             onSeleccionar = { rutinaElegida = rutinas.getOrNull(it)?.id },
-                            onAbrirDetalle = ::abrirRutina
+                            onAbrirDetalle = ::abrirRutina,
+                            onEntrenar = onEntrenar
                         )
                         }
                         2 -> TabPagos(
@@ -820,7 +810,8 @@ private fun TabRutinas(
     rutinas: List<RutinaSocio>,
     rutinaSeleccionada: Int,
     onSeleccionar: (Int) -> Unit,
-    onAbrirDetalle: () -> Unit
+    onAbrirDetalle: () -> Unit,
+    onEntrenar: (rutinaId: String) -> Unit
 ) {
     var ejercicioActivo by remember { mutableStateOf<EjercicioSocio?>(null) }
     Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
@@ -868,13 +859,14 @@ private fun TabRutinas(
                 Spacer(Modifier.height(16.dp))
                 BarraProgreso(rutina.progreso)
                 Spacer(Modifier.height(16.dp))
-                Button(
+                if (rutina.ejercicios.isNotEmpty()) BotonEntrenar { onEntrenar(rutina.id) }
+                OutlinedButton(
                     onClick = onAbrirDetalle,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    border = BorderStroke(1.dp, PaletaMovil.Borde),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Ver plan completo", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                    Text("Ver plan completo", color = PaletaMovil.Texto, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1172,12 +1164,22 @@ private fun AvisoSubida(subida: DatosSocio, onReintentar: () -> Unit, onDescarta
 }
 
 @Composable
+private fun BotonEntrenar(onClick: () -> Unit) {
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(12.dp)) {
+        Icon(Icons.Rounded.FitnessCenter, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Entrenar", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
 private fun DetalleRutinaUsuario(
     rutina: RutinaSocio,
     onToggleEjercicio: (rutinaId: String, EjercicioSocio) -> Unit,
     subida: DatosSocio,
     onReintentarSubida: () -> Unit,
     onDescartarSubida: () -> Unit,
+    onEntrenar: () -> Unit,
     onVolver: () -> Unit
 ) {
     // El id y no una copia del ejercicio: así el check de la hoja refleja el estado actualizado, y
@@ -1204,6 +1206,10 @@ private fun DetalleRutinaUsuario(
             }
         }
 
+        if (rutina.ejercicios.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            BotonEntrenar(onEntrenar)
+        }
         AvisoSubida(subida, onReintentarSubida, onDescartarSubida)
 
         Spacer(Modifier.height(24.dp))
