@@ -29,12 +29,14 @@ const RestablecerContrasena = () => {
   const [confirmacion, setConfirmacion] = useState('');
   const [mensaje, setMensaje] = useState('');
   const [error, setError] = useState('');
+  const [campoMalo, setCampoMalo] = useState('');
   const [loading, setLoading] = useState(false);
 
   const guardar = async (evento) => {
     evento.preventDefault();
     setMensaje('');
     setError('');
+    setCampoMalo('');
 
     if (!token) {
       setError('Este enlace está incompleto. Ábrelo de nuevo desde el correo o solicita uno nuevo.');
@@ -42,14 +44,17 @@ const RestablecerContrasena = () => {
     }
     if (password.length < 8) {
       setError('La contraseña debe tener al menos 8 caracteres.');
+      setCampoMalo('nueva');
       return;
     }
     if (new TextEncoder().encode(password).length > 72) {
       setError('La contraseña es demasiado larga: usa hasta 72 caracteres.');
+      setCampoMalo('nueva');
       return;
     }
     if (password !== confirmacion) {
       setError('Las contraseñas no coinciden.');
+      setCampoMalo('confirmacion');
       return;
     }
 
@@ -66,7 +71,7 @@ const RestablecerContrasena = () => {
   };
 
   return (
-    <div className="auth-screen relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-black p-4">
+    <main className="auth-screen relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-black p-4">
       <div
         className="auth-photograph absolute inset-0 bg-cover bg-center opacity-20"
         style={{ backgroundImage: `url(${logos.fondoLogin})` }}
@@ -81,7 +86,7 @@ const RestablecerContrasena = () => {
 
       <section className="auth-panel relative z-10 w-full max-w-sm rounded-2xl border border-white/10 bg-[#0c0c0d] p-6 sm:p-8">
         <div className="mb-6 text-center">
-          <p className="text-[10px] font-black uppercase tracking-[0.25em] text-red-500">Acceso seguro</p>
+          <p className="text-xs font-black uppercase tracking-[0.25em] text-red-500">Acceso seguro</p>
           <h1 className="mt-2 text-2xl font-black text-white">Restablecer contraseña</h1>
         </div>
 
@@ -89,13 +94,15 @@ const RestablecerContrasena = () => {
           <CampoPassword
             label="Nueva contraseña"
             value={password}
-            onChange={setPassword}
+            onChange={(valor) => { setPassword(valor); setCampoMalo(''); }}
+            conError={campoMalo === 'nueva'}
             placeholder="Mínimo 8 caracteres"
           />
           <CampoPassword
             label="Confirmar contraseña"
             value={confirmacion}
-            onChange={setConfirmacion}
+            onChange={(valor) => { setConfirmacion(valor); setCampoMalo(''); }}
+            conError={campoMalo === 'confirmacion'}
             placeholder="Repite la nueva contraseña"
           />
 
@@ -107,7 +114,7 @@ const RestablecerContrasena = () => {
           )}
 
           {error && (
-            <div className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200">
+            <div className="flex items-start gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs text-error">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 {error}{' '}
@@ -128,11 +135,11 @@ const RestablecerContrasena = () => {
           </button>
         </form>
       </section>
-    </div>
+    </main>
   );
 };
 
-export const CampoPassword = ({ id, label, value, onChange, placeholder, minLength = 8 }) => {
+export const CampoPassword = ({ id, label, value, onChange, placeholder, minLength = 8, conError = false }) => {
   const [mostrar, setMostrar] = useState(false);
 
   return (
@@ -148,6 +155,7 @@ export const CampoPassword = ({ id, label, value, onChange, placeholder, minLeng
           required
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          aria-invalid={conError}
           className="w-full rounded-xl border border-white/5 bg-[#171717] py-3 pl-10 pr-11 text-white outline-none transition-colors focus:border-red-600 focus:bg-[#1a1a1a]"
           placeholder={placeholder}
         />

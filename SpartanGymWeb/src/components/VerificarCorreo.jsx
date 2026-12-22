@@ -11,6 +11,8 @@ const SEGUNDOS_PARA_REENVIAR = 60;
 const VerificarCorreo = ({ email, gimnasioSlug, onVerificado, onCancelar }) => {
   const [codigo, setCodigo] = useState('');
   const [error, setError] = useState('');
+  // Solo cuando lo que falló es el código: sin conexión o al reenviar, el campo no tiene la culpa.
+  const [codigoMalo, setCodigoMalo] = useState(false);
   const [aviso, setAviso] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [espera, setEspera] = useState(SEGUNDOS_PARA_REENVIAR);
@@ -30,9 +32,11 @@ const VerificarCorreo = ({ email, gimnasioSlug, onVerificado, onCancelar }) => {
     e.preventDefault();
     if (codigo.length !== 6) {
       setError('Escribe los 6 dígitos del código.');
+      setCodigoMalo(true);
       return;
     }
     setError('');
+    setCodigoMalo(false);
     setAviso('');
     setEnviando(true);
     try {
@@ -40,6 +44,7 @@ const VerificarCorreo = ({ email, gimnasioSlug, onVerificado, onCancelar }) => {
       onVerificado(sesion);
     } catch (err) {
       setError(err.status ? err.message : 'No se pudo conectar con la API. Verifica tu conexión a internet.');
+      setCodigoMalo(err.status === 400);
       setCodigo('');
       campo.current?.focus();
     } finally {
@@ -49,6 +54,7 @@ const VerificarCorreo = ({ email, gimnasioSlug, onVerificado, onCancelar }) => {
 
   const reenviar = async () => {
     setError('');
+    setCodigoMalo(false);
     setAviso('');
     setEspera(SEGUNDOS_PARA_REENVIAR);
     try {
@@ -84,6 +90,7 @@ const VerificarCorreo = ({ email, gimnasioSlug, onVerificado, onCancelar }) => {
           onChange={(e) => {
             setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6));
             setError('');
+            setCodigoMalo(false);
           }}
           inputMode="numeric"
           autoComplete="one-time-code"
@@ -91,7 +98,7 @@ const VerificarCorreo = ({ email, gimnasioSlug, onVerificado, onCancelar }) => {
           maxLength={6}
           required
           placeholder="••••••"
-          aria-invalid={Boolean(error)}
+          aria-invalid={codigoMalo}
           aria-describedby={error ? 'codigo-error' : undefined}
           className="w-full rounded-2xl border border-white/10 bg-[#121111] py-3 text-center font-mono text-2xl tracking-[0.6em] text-white placeholder-neutral-700 outline-none transition-all focus:border-white/30 focus:bg-[#181616] focus:ring-1 focus:ring-white/20"
         />

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { AlertCircle, History, IdCard, Mail, MapPin, Phone, Save, User, X } from 'lucide-react';
 import { sociosApi } from '../services/api';
+import { useFocoDialogo } from '../utils/useFocoDialogo';
 
 const datosDe = (socio) => ({
   nombres: socio.nombres || '',
@@ -37,11 +38,7 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado }) => {
     return () => { vigente = false; };
   }, [socio.id]);
 
-  useEffect(() => {
-    const alPresionar = (evento) => { if (evento.key === 'Escape' && !guardando) onCerrar(); };
-    window.addEventListener('keydown', alPresionar);
-    return () => window.removeEventListener('keydown', alPresionar);
-  }, [guardando, onCerrar]);
+  const dialogoRef = useFocoDialogo(() => { if (!guardando) onCerrar(); });
 
   const cambiaCorreo = datos.email.trim().toLowerCase() !== (socio.email || '').toLowerCase();
 
@@ -73,6 +70,7 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado }) => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 px-4 py-6 backdrop-blur-sm">
       <form
+        ref={dialogoRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={tituloId}
@@ -81,7 +79,7 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado }) => {
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-red-400">Ficha del socio</p>
+            <p className="text-xs font-black uppercase tracking-[0.22em] text-red-400">Ficha del socio</p>
             <h3 id={tituloId} className="mt-1 text-lg font-black text-white">Editar datos</h3>
             <p className="mt-1 text-xs text-gray-500">{[socio.nombres, socio.apellidos].filter(Boolean).join(' ')}</p>
           </div>
@@ -112,14 +110,14 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado }) => {
         )}
 
         {error && (
-          <div role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200">
+          <div role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs text-error">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         <section className="mt-5 border-t border-white/5 pt-4" aria-label="Últimos cambios">
-          <p className="mb-2 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-gray-500">
+          <p className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-widest text-gray-500">
             <History size={13} /> Últimos cambios
           </p>
           {historial === null && <p className="text-xs text-gray-500">Cargando historial…</p>}

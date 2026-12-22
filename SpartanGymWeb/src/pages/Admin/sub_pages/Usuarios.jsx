@@ -4,8 +4,10 @@ import {
   Camera, ShieldAlert, Key, Briefcase, 
   Dumbbell, Headset, Lock, Building2, AlertCircle, Trash2, Send, KeyRound, Unlock, X
 } from 'lucide-react';
+import DialogoConfirmar from '../../../components/DialogoConfirmar';
 import { personalApi, sucursalesApi, usuariosApi } from '../../../services/api';
 import { prepararImagen } from '../../../utils/imagen';
+import { claseEstado } from '../../../utils/textos';
 
 const crearFormularioInicial = (sucursalId = '') => ({
   nombre: '',
@@ -59,6 +61,7 @@ const Usuarios = () => {
   const [errorRegistro, setErrorRegistro] = useState('');
   const [mensajeGestion, setMensajeGestion] = useState(null);
   const [passwordGestion, setPasswordGestion] = useState(null);
+  const [porDesactivar, setPorDesactivar] = useState(null);
   const [passwordTemporal, setPasswordTemporal] = useState('');
   const [personalRegistrado, setPersonalRegistrado] = useState([]);
   const [sucursales, setSucursales] = useState([]);
@@ -153,26 +156,17 @@ const Usuarios = () => {
     }
   };
 
-  const eliminarUsuario = async (persona) => {
-    const debeEliminar = typeof window === 'undefined'
-      ? true
-      : window.confirm(`Desactivar a ${obtenerNombrePersonal(persona)} del sistema?`);
-
-    if (!debeEliminar) return;
-
-    try {
-      await personalApi.eliminar(persona.id);
-      await cargarPersonal();
-      setMensajeGestion({
-        tipo: 'exito',
-        texto: `${obtenerNombrePersonal(persona)} fue desactivado correctamente.`,
-      });
-    } catch (error) {
-      setMensajeGestion({
-        tipo: 'error',
-        texto: error.message || 'No se pudo desactivar el usuario.',
-      });
-    }
+  const desactivarUsuario = async () => {
+    await personalApi.eliminar(porDesactivar.id);
+    setMensajeGestion({
+      tipo: 'exito',
+      texto: `${obtenerNombrePersonal(porDesactivar)} fue desactivado correctamente.`,
+    });
+    await cargarPersonal().catch(() => setMensajeGestion({
+      tipo: 'error',
+      texto: 'La cuenta se desactivó, pero no se pudo actualizar la lista. Recarga la página.',
+    }));
+    setPorDesactivar(null);
   };
 
   const actualizarRolUsuario = async (persona, rolVisual) => {
@@ -289,7 +283,7 @@ const Usuarios = () => {
 
           <form onSubmit={handleSubmit} className="space-y-6 relative z-10">
           {errorRegistro && (
-              <div className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs font-bold text-red-400">
+              <div className="flex items-center gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs font-bold text-error">
                 <AlertCircle size={15} />
                 {errorRegistro}
               </div>
@@ -297,10 +291,10 @@ const Usuarios = () => {
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">Nombres del empleado</label>
+                <label htmlFor="personal-nombre" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Nombres del empleado</label>
                 <div className="relative">
                   <User className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input 
+                  <input id="personal-nombre" 
                     type="text" name="nombre" required value={formData.nombre} onChange={handleChange}
                     placeholder="Ej. Carlos Roberto" 
                     className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
@@ -309,10 +303,10 @@ const Usuarios = () => {
               </div>
               
               <div>
-                <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">Apellidos</label>
+                <label htmlFor="personal-apellido" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Apellidos</label>
                 <div className="relative">
                   <User className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input 
+                  <input id="personal-apellido" 
                     type="text" name="apellido" required value={formData.apellido} onChange={handleChange}
                     placeholder="Ej. Méndez" 
                     className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
@@ -323,10 +317,10 @@ const Usuarios = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">Correo Electrónico (Usuario)</label>
+                <label htmlFor="personal-correo" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Correo electrónico (usuario)</label>
                 <div className="relative">
                   <Mail className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input 
+                  <input id="personal-correo" 
                     type="email" name="correo" required value={formData.correo} onChange={handleChange}
                     placeholder="admin@saasgym.com" 
                     className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
@@ -335,10 +329,10 @@ const Usuarios = () => {
               </div>
               
               <div>
-                <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">Teléfono</label>
+                <label htmlFor="personal-telefono" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Teléfono</label>
                 <div className="relative">
                   <Phone className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input 
+                  <input id="personal-telefono" 
                     type="tel" name="telefono" value={formData.telefono} onChange={handleChange}
                     placeholder="+505 0000 0000" 
                     className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
@@ -351,10 +345,10 @@ const Usuarios = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">Rol en el Sistema</label>
+                <label htmlFor="personal-rol" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Rol en el sistema</label>
                 <div className="relative">
                   <Briefcase className="absolute left-4 top-3.5 text-gray-500 z-10" size={18} />
-                  <select 
+                  <select id="personal-rol" 
                     name="rol" required value={formData.rol} onChange={handleChange}
                     className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 transition-all appearance-none cursor-pointer relative z-0"
                   >
@@ -367,13 +361,13 @@ const Usuarios = () => {
               </div>
 
               <div>
-                <label className="text-xs text-gray-500 uppercase font-bold mb-2 flex justify-between">
-                  <span>Contraseña de Acceso</span>
+                <div className="mb-2 flex justify-between text-xs font-bold uppercase text-gray-500">
+                  <label htmlFor="personal-password">Contraseña de acceso</label>
                   <button type="button" onClick={generarPassword} className="text-red-500 hover:text-red-400">Generar</button>
-                </label>
+                </div>
                 <div className="relative">
                   <Key className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input 
+                  <input id="personal-password" 
                     type="text" name="password" required value={formData.password} onChange={handleChange}
                     placeholder="Asigna una contraseña" 
                     className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
@@ -383,10 +377,10 @@ const Usuarios = () => {
             </div>
 
             <div>
-              <label className="text-xs text-gray-500 uppercase font-bold mb-2 block">Sucursal asignada</label>
+              <label htmlFor="personal-sucursal" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Sucursal asignada</label>
               <div className="relative">
                 <Building2 className="absolute left-4 top-3.5 text-gray-500 z-10" size={18} />
-                <select
+                <select id="personal-sucursal"
                   name="sucursalId"
                   required
                   value={formData.sucursalId}
@@ -419,7 +413,7 @@ const Usuarios = () => {
         <div className="group relative flex min-w-0 flex-col items-center justify-start overflow-hidden rounded-2xl border border-white/10 bg-[#090909] p-5 shadow-2xl sm:p-6 lg:justify-center">
           
           <h3 className="mb-6 w-full text-center text-xs font-bold uppercase tracking-widest text-gray-500">
-            Credencial de Sistema
+            Credencial del sistema
           </h3>
           
           {/* Tarjeta tipo gafete premium: h-auto permite que crezca si el texto es largo */}
@@ -451,7 +445,7 @@ const Usuarios = () => {
                   {formData.fotoUrl
                     ? <img src={formData.fotoUrl} alt="" className="h-full w-full object-cover" />
                     : <Camera size={32} className="text-gray-700" />}
-                  <span className="absolute inset-0 flex items-center justify-center bg-black/60 text-[10px] font-bold text-white opacity-0 transition-opacity group-hover:opacity-100">
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/60 text-xs font-bold text-white opacity-0 transition-opacity group-hover:opacity-100">
                     {preparandoFoto ? 'PREPARANDO...' : formData.fotoUrl ? 'CAMBIAR FOTO' : 'SUBIR FOTO'}
                   </span>
                 </button>
@@ -459,7 +453,7 @@ const Usuarios = () => {
 
               {/* Nombre con break-words para que baje a la siguiente línea si es muy largo */}
               <h4 className="text-xl font-black text-white text-center tracking-tight leading-tight w-full break-words px-2">
-                {formData.nombre || formData.apellido ? `${formData.nombre} ${formData.apellido}` : 'Nombre del Staff'}
+                {formData.nombre || formData.apellido ? `${formData.nombre} ${formData.apellido}` : 'Nombre del empleado'}
               </h4>
               
               {/* Correo con break-all para cortar strings sin espacios */}
@@ -475,7 +469,7 @@ const Usuarios = () => {
                   <RoleIcon size={20} />
                 </div>
                 <div>
-                  <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">Cargo asignado</p>
+                  <p className="text-xs text-gray-400 uppercase font-bold tracking-wider">Cargo asignado</p>
                   <p className={`text-sm font-bold ${getRoleDetails(formData.rol).color}`}>
                     {formData.rol || 'Sin asignar'}
                   </p>
@@ -484,7 +478,7 @@ const Usuarios = () => {
             </div>
 
             <div className="mt-4 w-full rounded-xl border border-white/5 bg-black/20 p-4">
-              <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">Sucursal asignada</p>
+              <p className="text-xs text-gray-400 uppercase font-bold tracking-wider">Sucursal asignada</p>
               <div className="mt-2 flex items-center gap-2 text-sm font-bold text-white">
                 <Building2 size={16} className="text-red-500" />
                 <span className="min-w-0 break-words">{sucursalSeleccionada?.nombre || 'Sin sucursal'}</span>
@@ -495,7 +489,7 @@ const Usuarios = () => {
             <div className="w-full mt-4 flex items-center justify-between px-2">
               <div className="flex items-center gap-1.5 text-gray-500">
                 <Lock size={12} />
-                <span className="text-[10px] uppercase font-bold w-full break-words">{getRoleDetails(formData.rol).label}</span>
+                <span className="text-xs uppercase font-bold w-full break-words">{getRoleDetails(formData.rol).label}</span>
               </div>
               <div className="flex gap-1 shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-gray-700"></span>
@@ -512,11 +506,11 @@ const Usuarios = () => {
       <section className="rounded-2xl border border-white/10 bg-[#090909] p-5 shadow-2xl sm:p-6">
         <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-gray-500">Personal global</p>
+            <p className="text-xs font-black uppercase tracking-[0.22em] text-gray-500">Personal global</p>
             <h3 className="text-lg font-black text-white">Usuarios registrados por sucursal</h3>
             <p className="mt-1 text-xs text-gray-500">Administradores, recepcionistas y entrenadores quedan ligados a la sucursal seleccionada.</p>
           </div>
-          <span className="w-fit rounded-full bg-white/5 px-3 py-1 text-[10px] font-black text-gray-400">
+          <span className="w-fit rounded-full bg-white/5 px-3 py-1 text-xs font-black text-gray-400">
             {personalRegistrado.length} usuarios
           </span>
         </div>
@@ -525,7 +519,7 @@ const Usuarios = () => {
           <div className={`mb-4 flex items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
             mensajeGestion.tipo === 'exito'
               ? 'border-green-500/20 bg-green-500/10 text-green-500'
-              : 'border-red-500/20 bg-red-500/10 text-red-400'
+              : 'border-error/30 bg-error/10 text-error'
           }`}>
             {mensajeGestion.tipo === 'exito' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
             {mensajeGestion.texto}
@@ -535,7 +529,7 @@ const Usuarios = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-gray-500">
+              <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-gray-500">
                 <th className="pb-3 pr-4 font-bold">Usuario</th>
                 <th className="pb-3 pr-4 font-bold">Rol</th>
                 <th className="pb-3 pr-4 font-bold">Sucursal asignada</th>
@@ -552,7 +546,7 @@ const Usuarios = () => {
                   <tr key={persona.id} className="hover:bg-white/[0.03]">
                     <td className="py-3 pr-4">
                       <p className="font-black text-white">{obtenerNombrePersonal(persona)}</p>
-                      <p className="text-[10px] text-gray-500">{persona.correo || persona.telefono || 'Sin contacto'}</p>
+                      <p className="text-xs text-gray-500">{persona.correo || persona.telefono || 'Sin contacto'}</p>
                     </td>
                     <td className="py-3 pr-4 text-gray-400">{persona.rol}</td>
                     <td className="py-3 pr-4">
@@ -560,7 +554,7 @@ const Usuarios = () => {
                         value={persona.sucursalId}
                         disabled={!persona.activo}
                         onChange={(e) => actualizarSucursalUsuario(persona, e.target.value)}
-                        className="select-legible min-w-[140px] rounded-lg border border-white/10 bg-[#111] px-3 py-2 text-[10px] font-black uppercase text-white outline-none transition-all focus:border-red-600 disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-500"
+                        className="select-legible min-w-[140px] rounded-lg border border-white/10 bg-[#111] px-3 py-2 text-xs font-black uppercase text-white outline-none transition-all focus:border-red-600 disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-500"
                         aria-label={`Cambiar sucursal de ${obtenerNombrePersonal(persona)}`}
                       >
                         <option value="">Sin sucursal</option>
@@ -571,11 +565,7 @@ const Usuarios = () => {
                     </td>
                     <td className="py-3 pr-4 text-gray-400">{persona.creadoPor}</td>
                     <td className="py-3 pr-4">
-                      <span className={`rounded-full border px-2 py-1 text-[10px] font-black uppercase ${
-                        persona.activo
-                          ? 'border-green-500/20 bg-green-500/10 text-green-500'
-                          : 'border-red-500/20 bg-red-500/10 text-red-400'
-                      }`}>
+                      <span className={`rounded-full border px-2 py-1 text-xs font-black uppercase ${claseEstado(persona.estado)}`}>
                         {persona.estado}
                       </span>
                     </td>
@@ -585,7 +575,7 @@ const Usuarios = () => {
                         value={persona.rol}
                         disabled={!persona.activo}
                         onChange={(e) => actualizarRolUsuario(persona, e.target.value)}
-                        className="select-legible min-w-[132px] rounded-lg border border-white/10 bg-[#111] px-3 py-2 text-[10px] font-black uppercase text-white outline-none transition-all focus:border-red-600 disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-500"
+                        className="select-legible min-w-[132px] rounded-lg border border-white/10 bg-[#111] px-3 py-2 text-xs font-black uppercase text-white outline-none transition-all focus:border-red-600 disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-500"
                         aria-label={`Cambiar rol de ${obtenerNombrePersonal(persona)}`}
                       >
                         <option value="Administrador">Administrador</option>
@@ -595,8 +585,8 @@ const Usuarios = () => {
                       <button
                         type="button"
                         disabled={!puedeEliminar}
-                        onClick={() => eliminarUsuario(persona)}
-                        className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-[10px] font-black uppercase transition-all ${
+                        onClick={() => { setMensajeGestion(null); setPorDesactivar(persona); }}
+                        className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-black uppercase transition-all ${
                           puedeEliminar
                             ? 'border-red-500/20 bg-red-500/10 text-red-500 hover:bg-red-600 hover:text-white'
                             : 'cursor-not-allowed border-white/5 bg-white/5 text-gray-600'
@@ -611,7 +601,7 @@ const Usuarios = () => {
                         type="button"
                         disabled={!persona.activo}
                         onClick={() => enviarEnlacePassword(persona)}
-                        className="inline-flex items-center gap-2 rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-[10px] font-black uppercase text-blue-300 transition-all hover:bg-blue-600 hover:text-white disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-600"
+                        className="inline-flex items-center gap-2 rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-xs font-black uppercase text-blue-300 transition-all hover:bg-blue-600 hover:text-white disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-600"
                         aria-label={`Enviar enlace de restablecimiento a ${obtenerNombrePersonal(persona)}`}
                       >
                         <Send size={13} />
@@ -621,7 +611,7 @@ const Usuarios = () => {
                         type="button"
                         disabled={!persona.activo}
                         onClick={() => abrirCambioPassword(persona)}
-                        className="inline-flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-[10px] font-black uppercase text-amber-300 transition-all hover:bg-amber-500 hover:text-black disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-600"
+                        className="inline-flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs font-black uppercase text-amber-300 transition-all hover:bg-amber-500 hover:text-black disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-600"
                         aria-label={`Cambiar contraseña de ${obtenerNombrePersonal(persona)}`}
                       >
                         <KeyRound size={13} />
@@ -631,7 +621,7 @@ const Usuarios = () => {
                         type="button"
                         disabled={!persona.activo}
                         onClick={() => desbloquearCuenta(persona)}
-                        className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-[10px] font-black uppercase text-emerald-300 transition-all hover:bg-emerald-600 hover:text-white disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-600"
+                        className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs font-black uppercase text-emerald-300 transition-all hover:bg-emerald-600 hover:text-white disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-600"
                         title="Quitar la espera por intentos fallidos de inicio de sesión"
                         aria-label={`Desbloquear la cuenta de ${obtenerNombrePersonal(persona)}`}
                       >
@@ -648,6 +638,16 @@ const Usuarios = () => {
         </div>
       </section>
 
+      {porDesactivar && (
+        <DialogoConfirmar
+          titulo={`¿Desactivar a ${obtenerNombrePersonal(porDesactivar)}?`}
+          mensaje="Ya no podrá iniciar sesión. Su historial no se borra."
+          textoConfirmar="Sí, desactivar"
+          onConfirmar={desactivarUsuario}
+          onCancelar={() => setPorDesactivar(null)}
+        />
+      )}
+
       {passwordGestion && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm">
           <form
@@ -656,7 +656,7 @@ const Usuarios = () => {
           >
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-300">Gestion de acceso</p>
+                <p className="text-xs font-black uppercase tracking-[0.22em] text-amber-300">Gestión de acceso</p>
                 <h3 className="mt-1 text-lg font-black text-white">Cambiar contraseña</h3>
                 <p className="mt-1 text-xs text-gray-500">{obtenerNombrePersonal(passwordGestion)} - {passwordGestion.correo}</p>
               </div>
@@ -681,7 +681,7 @@ const Usuarios = () => {
                   value={passwordTemporal}
                   onChange={(e) => setPasswordTemporal(e.target.value)}
                   className="w-full rounded-xl border border-white/10 bg-[#050505] py-3 pl-12 pr-4 text-sm text-white outline-none transition-all focus:border-amber-400"
-                  placeholder="Minimo 8 caracteres"
+                  placeholder="Mínimo 8 caracteres"
                 />
               </span>
             </label>

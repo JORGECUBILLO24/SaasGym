@@ -135,7 +135,7 @@ const agregarPiePdf = (pdf, nombreGimnasio) => {
     pdf.setFontSize(8);
     pdf.setTextColor(107, 114, 128);
     pdf.text(nombreGimnasio, 42, altoPagina - 26, { maxWidth: anchoPagina / 2 });
-    pdf.text(`Pagina ${pagina} de ${totalPaginas}`, anchoPagina - 42, altoPagina - 26, {
+    pdf.text(`Página ${pagina} de ${totalPaginas}`, anchoPagina - 42, altoPagina - 26, {
       align: 'right',
     });
   }
@@ -398,7 +398,7 @@ export const exportarReporteExcel = (reporte) => {
   const creadoPor = reporteMoneda.createdBy || obtenerEtiquetaCuentaActual();
 
   const tablaMetadatos = crearTablaHtml({
-    titulo: 'Informacion del reporte',
+    titulo: 'Información del reporte',
     headers: ['Campo', 'Valor'],
     rows: [
       ['Gimnasio', configuracion.gymName],

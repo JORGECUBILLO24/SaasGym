@@ -46,7 +46,7 @@ const ControlSesion = ({ rutaLogin = '/login' }) => {
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm">
       <div className="modal-sesion w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-[#0d0d0e] p-6 text-center shadow-2xl shadow-black/70">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-500">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-aviso/30 bg-aviso/10 text-aviso">
           <AlertTriangle size={26} />
         </div>
         <h2 className="mt-5 text-xl font-black text-white">Sesión cerrada</h2>
@@ -57,7 +57,7 @@ const ControlSesion = ({ rutaLogin = '/login' }) => {
           className="boton-primario mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-red-900/20 hover:bg-red-700"
         >
           <LogIn size={18} />
-          Logearse
+          Iniciar sesión
         </button>
       </div>
     </div>

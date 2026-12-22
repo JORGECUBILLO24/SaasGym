@@ -55,6 +55,7 @@ const Inventario = () => {
   const [ajuste, setAjuste] = useState({ cantidad: '', motivo: '' });
   const [ajustando, setAjustando] = useState(false);
   const [mensajeAjuste, setMensajeAjuste] = useState('');
+  const [ajusteMalo, setAjusteMalo] = useState('');
 
   // Editar un producto ya no cambia su stock (la API lo ignora): el stock se mueve con ventas o
   // con un ajuste explícito, que queda registrado con su motivo y no pisa ventas simultáneas.
@@ -62,12 +63,15 @@ const Inventario = () => {
     const cantidad = Math.abs(Math.trunc(Number(ajuste.cantidad)));
     if (!cantidad) {
       setMensajeAjuste('Indica cuántas unidades sumar o restar.');
+      setAjusteMalo('cantidad');
       return;
     }
     if (!ajuste.motivo.trim()) {
       setMensajeAjuste('Escribe el motivo (compra, merma, conteo...).');
+      setAjusteMalo('motivo');
       return;
     }
+    setAjusteMalo('');
     setAjustando(true);
     setMensajeAjuste('');
     try {
@@ -275,14 +279,14 @@ const Inventario = () => {
               <ArrowLeft size={19} />
             </button>
             <div>
-              <h1 className="text-xl font-bold sm:text-2xl">{productoEditandoId ? 'Editar producto' : 'Añadir producto'}</h1>
+              <h2 className="text-xl font-bold sm:text-2xl">{productoEditandoId ? 'Editar producto' : 'Añadir producto'}</h2>
               <p className="mt-1 text-sm text-gray-400">{productoEditandoId ? `ID ${obtenerIdCorto(productoEditandoId)}` : 'Completa los datos para incorporarlo al catálogo.'}</p>
             </div>
           </div>
           <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-xs text-gray-400">Inventario · {sucursales.find((sucursal) => sucursal.id === nuevoProducto.sucursalId)?.nombre || 'Sucursal'}</span>
         </div>
 
-        {errorApi && <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">{errorApi}</p>}
+        {errorApi && <p role="alert" className="rounded-lg bg-error/10 px-3 py-2 text-sm text-error">{errorApi}</p>}
 
         <form onSubmit={handleSubmit} className="inventory-editor">
           <div className="inventory-editor-image">
@@ -349,12 +353,12 @@ const Inventario = () => {
                 <span className="mb-1.5 block text-xs font-semibold text-gray-400">Stock actual ({abreviarUnidad(nuevoProducto.unidad)})</span>
                 <p className="flex min-h-11 items-center rounded-[.65rem] border border-white/10 px-3 text-sm font-semibold text-gray-200">{nuevoProducto.stock}</p>
                 <div className="mt-2 grid gap-2 sm:grid-cols-[110px_1fr_auto_auto]">
-                  <input type="number" min="1" step="1" aria-label="Unidades a ajustar" value={ajuste.cantidad} onChange={(e) => setAjuste((a) => ({ ...a, cantidad: e.target.value }))} placeholder="Cantidad" className="inventory-editor-input" />
-                  <input type="text" maxLength={200} aria-label="Motivo del ajuste" value={ajuste.motivo} onChange={(e) => setAjuste((a) => ({ ...a, motivo: e.target.value }))} placeholder="Motivo: compra, merma, conteo..." className="inventory-editor-input" />
+                  <input type="number" min="1" step="1" aria-label="Unidades a ajustar" value={ajuste.cantidad} aria-invalid={ajusteMalo === 'cantidad'} onChange={(e) => { setAjuste((a) => ({ ...a, cantidad: e.target.value })); setAjusteMalo(''); setMensajeAjuste(''); }} placeholder="Cantidad" className="inventory-editor-input" />
+                  <input type="text" maxLength={200} aria-label="Motivo del ajuste" value={ajuste.motivo} aria-invalid={ajusteMalo === 'motivo'} onChange={(e) => { setAjuste((a) => ({ ...a, motivo: e.target.value })); setAjusteMalo(''); setMensajeAjuste(''); }} placeholder="Motivo: compra, merma, conteo..." className="inventory-editor-input" />
                   <button type="button" disabled={ajustando} onClick={() => aplicarAjuste(1)} className="rounded-[.65rem] bg-green-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">+ Sumar</button>
                   <button type="button" disabled={ajustando} onClick={() => aplicarAjuste(-1)} className="rounded-[.65rem] bg-red-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">− Restar</button>
                 </div>
-                {mensajeAjuste && <p className="mt-1.5 text-xs text-gray-400" role="status">{mensajeAjuste}</p>}
+                {mensajeAjuste && <p className={`mt-1.5 text-xs ${ajusteMalo ? 'text-error' : 'text-gray-400'}`} role="status">{mensajeAjuste}</p>}
               </div>
             ) : (
               <label className="block">
@@ -450,7 +454,7 @@ const Inventario = () => {
     <div className="workspace-page pb-4 text-white">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold sm:text-2xl">Inventario</h1>
+          <h2 className="text-xl font-bold sm:text-2xl">Inventario</h2>
           <p className="mt-1 text-sm text-gray-400">Productos, existencias y precios por sucursal.</p>
         </div>
         <button type="button" onClick={abrirNuevoProducto} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-bold text-white transition-colors hover:bg-red-500">
@@ -458,7 +462,7 @@ const Inventario = () => {
         </button>
       </div>
 
-      {errorApi && <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">{errorApi}</p>}
+      {errorApi && <p role="alert" className="rounded-lg bg-error/10 px-3 py-2 text-sm text-error">{errorApi}</p>}
 
       <div className="workspace-grid--metrics">
         <TarjetaMetrica titulo="Total de Productos" valor={totalProductos} icono={Package} color="text-blue-500" detalle="Artículos en catálogo" />
@@ -491,7 +495,7 @@ const Inventario = () => {
 
         <div className="overflow-x-auto rounded-lg border border-white/[0.07]">
           <table className="w-full min-w-[700px] border-collapse text-left">
-            <thead className="bg-white/[0.025] text-[10px] font-bold uppercase tracking-wider text-gray-500">
+            <thead className="bg-white/[0.025] text-xs font-bold uppercase tracking-wider text-gray-500">
               <tr>
                 <th className="px-3 py-3">Producto</th><th className="px-3 py-3">Categoría</th><th className="px-3 py-3">Sucursal</th><th className="px-3 py-3 text-center">Stock</th><th className="px-3 py-3 text-right">Precio</th><th className="px-3 py-3 text-center">Acciones</th>
               </tr>
@@ -507,11 +511,11 @@ const Inventario = () => {
                       <span className="min-w-0">
                         <span className="flex items-center gap-2">
                           <span className="block truncate font-semibold text-white">{producto.nombre}</span>
-                          {producto.vendible === false && <span className="shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold text-gray-400">Insumo</span>}
+                          {producto.vendible === false && <span className="shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 text-xs font-semibold text-gray-400">Insumo</span>}
                         </span>
                         {producto.componentes?.length
-                          ? <span className="mt-0.5 block truncate text-[11px] text-gray-500" title={resumenReceta(producto)}>Lleva {resumenReceta(producto)}</span>
-                          : <span className="mt-0.5 block font-mono text-[10px] text-gray-500" title={producto.id}>ID {obtenerIdCorto(producto.id)}</span>}
+                          ? <span className="mt-0.5 block truncate text-xs text-gray-500" title={resumenReceta(producto)}>Lleva {resumenReceta(producto)}</span>
+                          : <span className="mt-0.5 block font-mono text-xs text-gray-500" title={producto.id}>ID {obtenerIdCorto(producto.id)}</span>}
                       </span>
                     </div>
                   </td>

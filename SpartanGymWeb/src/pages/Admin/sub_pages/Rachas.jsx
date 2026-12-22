@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, AlertTriangle, CalendarClock, Flame, Gift, MessageSquare, Pencil, Percent, Save, Trash2 } from 'lucide-react';
+import { AlertCircle, CalendarClock, Flame, Gift, MessageSquare, Pencil, Percent, Save, Trash2 } from 'lucide-react';
+import DialogoConfirmar from '../../../components/DialogoConfirmar';
 import { rachasApi } from '../../../services/api';
 
 const TIPOS = [
@@ -75,14 +76,10 @@ const Rachas = () => {
 
   const eliminar = async () => {
     const r = porEliminar;
+    await rachasApi.eliminar(r.id);
+    setMensaje({ tipo: 'exito', texto: `Recompensa de ${r.dias} días eliminada.` });
+    await cargar().catch(() => setMensaje({ tipo: 'error', texto: 'La recompensa se eliminó, pero no se pudo actualizar la lista. Recarga la página.' }));
     setPorEliminar(null);
-    try {
-      await rachasApi.eliminar(r.id);
-      await cargar();
-      setMensaje({ tipo: 'exito', texto: `Recompensa de ${r.dias} días eliminada.` });
-    } catch (error) {
-      setMensaje({ tipo: 'error', texto: error.message || 'No se pudo eliminar la recompensa.' });
-    }
   };
 
   const tipoActual = TIPOS.find((t) => t.valor === form.tipo) || TIPOS[0];
@@ -91,7 +88,7 @@ const Rachas = () => {
     <div className="workspace-page w-full text-white">
       {mensaje && (
         <div role="status" className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
-          mensaje.tipo === 'exito' ? 'border-green-500/20 bg-green-500/10 text-green-400' : 'border-red-500/20 bg-red-500/10 text-red-400'
+          mensaje.tipo === 'exito' ? 'border-green-500/20 bg-green-500/10 text-green-400' : 'border-error/30 bg-error/10 text-error'
         }`}>
           <AlertCircle size={15} /> {mensaje.texto}
         </div>
@@ -100,7 +97,7 @@ const Rachas = () => {
       <div className="workspace-grid workspace-grid--split-wide">
         <form ref={formularioRef} onSubmit={guardar} className="tarjeta-sistema rounded-2xl border border-white/10 bg-[#0a0a0a] p-5 shadow-2xl sm:p-6 lg:p-8">
           <div className="mb-6">
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-red-400">Rachas · opcional</p>
+            <p className="text-xs font-black uppercase tracking-[0.22em] text-red-400">Rachas · opcional</p>
             <h2 className="mt-1 text-xl font-black text-white">{editandoId ? 'Editar recompensa' : 'Nueva recompensa'}</h2>
             <p className="mt-2 text-sm leading-6 text-gray-400">
               Premia la constancia: la racha cuenta los días que el socio entra, se gana con una semana (7 días) de ir y se pierde con 3 faltas en un mismo mes. Los días que el gimnasio no abre (según su horario) no cuentan como falta. Si no defines ninguna recompensa, la app solo muestra la llama de la racha.
@@ -113,7 +110,7 @@ const Rachas = () => {
                 <input required type="number" min="1" max="365" inputMode="numeric" value={form.dias}
                   className="campo-sistema mt-2 w-full rounded-xl border border-white/10 bg-[#151515] p-3 text-white outline-none"
                   onChange={(e) => setForm({ ...form, dias: e.target.value })} />
-                <span className={`mt-1 block text-[11px] ${nivelDe(Number(form.dias) || 0).clase}`}>Llama {nivelDe(Number(form.dias) || 0).nombre} en la app</span>
+                <span className={`mt-1 block text-xs ${nivelDe(Number(form.dias) || 0).clase}`}>Llama {nivelDe(Number(form.dias) || 0).nombre} en la app</span>
               </label>
               {form.tipo === 'DESCUENTO' && (
                 <label className="block text-xs font-semibold text-gray-300">Descuento (%)
@@ -166,10 +163,10 @@ const Rachas = () => {
         <section className="tarjeta-sistema rounded-2xl border border-white/10 bg-[#0a0a0a] p-5 shadow-2xl sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-gray-500">Escalera de rachas</p>
+              <p className="text-xs font-black uppercase tracking-[0.22em] text-gray-500">Escalera de rachas</p>
               <h3 className="text-lg font-black text-white">Recompensas definidas</h3>
             </div>
-            <span className="rounded-full bg-white/5 px-3 py-1 text-[10px] font-black text-gray-400">{lista.filter((r) => r.activa).length} activas</span>
+            <span className="rounded-full bg-white/5 px-3 py-1 text-xs font-black text-gray-400">{lista.filter((r) => r.activa).length} activas</span>
           </div>
 
           <ol className="space-y-3">
@@ -177,7 +174,7 @@ const Rachas = () => {
               const nivel = nivelDe(r.dias);
               const Icono = (TIPOS.find((t) => t.valor === r.tipo) || TIPOS[0]).icono;
               return (
-                <li key={r.id} className={`flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3 ${r.activa ? '' : 'opacity-50'}`}>
+                <li key={r.id} className={`flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3 ${r.activa ? '' : 'opacity-75'}`}>
                   <div className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl border border-white/10 bg-[#151515]">
                     <Flame size={16} className={nivel.clase} />
                     <span className="text-lg font-black leading-none">{r.dias}</span>
@@ -219,18 +216,13 @@ const Rachas = () => {
       </section>
 
       {porEliminar && (
-        <div role="dialog" aria-modal="true" aria-labelledby="titulo-eliminar-racha" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-red-500/30 bg-[#0a0a0a] p-6 shadow-2xl">
-            <div className="flex items-center gap-2 text-red-400"><AlertTriangle size={20} /><h3 id="titulo-eliminar-racha" className="text-lg font-black">Eliminar recompensa</h3></div>
-            <p className="mt-3 text-sm text-gray-300">
-              «{porEliminar.titulo}» ({porEliminar.dias} días) dejará de verse en la app. Si solo quieres pausarla, mejor desactívala.
-            </p>
-            <div className="mt-6 flex gap-3">
-              <button type="button" onClick={() => setPorEliminar(null)} className="min-h-11 flex-1 rounded-xl border border-white/15 text-sm text-gray-300">Cancelar</button>
-              <button type="button" onClick={eliminar} className="min-h-11 flex-1 rounded-xl bg-red-600 text-sm font-bold text-white hover:bg-red-700">Eliminar</button>
-            </div>
-          </div>
-        </div>
+        <DialogoConfirmar
+          titulo="¿Eliminar la recompensa?"
+          mensaje={`«${porEliminar.titulo}» (${porEliminar.dias} días) dejará de verse en la app. Si solo quieres pausarla, mejor desactívala.`}
+          textoConfirmar="Eliminar"
+          onConfirmar={eliminar}
+          onCancelar={() => setPorEliminar(null)}
+        />
       )}
     </div>
   );

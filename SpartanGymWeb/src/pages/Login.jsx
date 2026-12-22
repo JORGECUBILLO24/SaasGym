@@ -73,11 +73,14 @@ const Login = () => {
   const logoMarca = logos.acceso || logos.principal;
   const mostrarLogoMarca = Boolean(logoMarca);
 
+  const [rolMalo, setRolMalo] = useState(false);
+
   const completarSesion = (session) => {
     const apiRole = session.rol?.toUpperCase();
     const selectedRole = role?.toUpperCase();
     if (selectedRole && apiRole !== selectedRole) {
       setError('El rol seleccionado no coincide con el usuario autenticado.');
+      setRolMalo(true);
       authStorage.clear();
       return;
     }
@@ -106,6 +109,7 @@ const Login = () => {
   const handleLogin = async (e) => {
     e?.preventDefault();
     setError('');
+    setRolMalo(false);
     setLoading(true);
 
     try {
@@ -146,6 +150,7 @@ const Login = () => {
 
   const handleGoogle = async (credential) => {
     setError('');
+    setRolMalo(false);
     setLoading(true);
     try {
       const session = await authApi.loginGoogle(credential, gimnasioSlug);
@@ -182,7 +187,7 @@ const Login = () => {
   const usaCorreoIngresado = email.trim().length > 0;
 
   return (
-    <div className="min-h-screen w-full bg-[#070606] text-white flex flex-col lg:grid lg:grid-cols-2 overflow-x-hidden">
+    <main className="min-h-screen w-full bg-[#070606] text-white flex flex-col lg:grid lg:grid-cols-2 overflow-x-hidden">
       <div className="w-full flex flex-col justify-between p-6 sm:p-8 lg:p-10 xl:p-12 min-h-screen z-10">
         <header className="flex items-center justify-between gap-4">
           <Link
@@ -305,7 +310,7 @@ const Login = () => {
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3.5 top-3.5 text-neutral-500 transition-colors hover:text-white"
+                  className="absolute right-2 top-2 rounded p-1.5 text-neutral-400 transition-colors hover:text-white"
                   aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -321,7 +326,8 @@ const Login = () => {
                 <select
                   id="login-role"
                   value={role}
-                  onChange={(e) => setRole(e.target.value)}
+                  onChange={(e) => { setRole(e.target.value); setRolMalo(false); }}
+                  aria-invalid={rolMalo}
                   className="w-full appearance-none rounded-2xl border border-white/10 bg-[#121111] px-4 py-2.5 text-sm text-white outline-none transition-all focus:border-white/30 focus:bg-[#181616] focus:ring-1 focus:ring-white/20"
                 >
                   <option value="">Detectar automáticamente</option>
@@ -342,7 +348,7 @@ const Login = () => {
             )}
 
             {activando && (
-              <p role="status" className="text-center text-[11px] leading-4 text-gray-400">
+              <p role="status" className="text-center text-xs leading-4 text-gray-400">
                 {MENSAJE_ACTIVANDO}
               </p>
             )}
@@ -365,7 +371,7 @@ const Login = () => {
               )}
             </button>
             {loading && servidorLento && (
-              <p role="status" className="text-center text-[11px] leading-4 text-gray-400">
+              <p role="status" className="text-center text-xs leading-4 text-gray-400">
                 El servidor se está activando. La primera vez puede tardar hasta 4 minutos; no cierres la página.
               </p>
             )}
@@ -385,7 +391,7 @@ const Login = () => {
               className="mt-4 space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-center animate-in fade-in duration-300"
             >
               <h2 className="text-xs font-black uppercase tracking-wide text-white">¿Olvidaste tu contraseña?</h2>
-              <p className="text-[11px] leading-4 text-neutral-400">
+              <p className="text-xs leading-4 text-neutral-400">
                 {usaCorreoIngresado
                   ? 'Enviaremos un enlace seguro al correo indicado arriba.'
                   : 'Ingresa tu correo para recibir un enlace de recuperación.'}
@@ -395,7 +401,7 @@ const Login = () => {
                 <div className="group relative">
                   <Mail className="absolute left-3.5 top-3 h-4 w-4 text-neutral-500" />
                   <input
-                    type="email"
+                    aria-label="Correo electrónico" type="email"
                     value={recoveryEmail}
                     onChange={(e) => setRecoveryEmail(e.target.value)}
                     required
@@ -435,7 +441,7 @@ const Login = () => {
           </div>
         </div>
 
-        <footer className="text-center text-[11px] text-neutral-600 mt-4">
+        <footer className="text-center text-xs text-neutral-400 mt-4">
           © {new Date().getFullYear()} {nombreGimnasio} • Todos los derechos reservados.
         </footer>
       </div>
@@ -458,7 +464,7 @@ const Login = () => {
           </p>
         </div>
       </div>
-    </div>
+    </main>
   );
 };
 

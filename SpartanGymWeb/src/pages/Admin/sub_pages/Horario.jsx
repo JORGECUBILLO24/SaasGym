@@ -69,7 +69,10 @@ const Horario = () => {
     return () => { vigente = false; };
   }, [cargar]);
 
+  // La hora se marca al intentar guardar, no mientras se elige.
+  const [intento, setIntento] = useState(false);
   const pedirMeses = () => {
+    setIntento(true);
     setMensaje(null);
     if (!form.dias.length) return setMensaje({ tipo: 'error', texto: 'Elige al menos un día de la semana.' });
     if (form.cierre <= form.apertura) return setMensaje({ tipo: 'error', texto: 'La hora de cierre tiene que ser después de la de apertura.' });
@@ -108,13 +111,13 @@ const Horario = () => {
     <div className="workspace-page w-full text-white">
       {mensaje && (
         <div role="status" className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
-          mensaje.tipo === 'exito' ? 'border-green-500/20 bg-green-500/10 text-green-400' : 'border-red-500/20 bg-red-500/10 text-red-400'}`}>
+          mensaje.tipo === 'exito' ? 'border-green-500/20 bg-green-500/10 text-green-400' : 'border-error/30 bg-error/10 text-error'}`}>
           <AlertCircle size={15} /> {mensaje.texto}
         </div>
       )}
 
       <section className="tarjeta-sistema rounded-2xl border border-white/10 bg-[#0a0a0a] p-5 shadow-2xl sm:p-6">
-        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-red-400">Paso 1</p>
+        <p className="text-xs font-black uppercase tracking-[0.22em] text-red-400">Paso 1</p>
         <h2 className="mt-1 text-xl font-black text-white">Horario general</h2>
         <p className="mt-2 text-sm text-gray-400">
           Un solo horario para el gimnasio. Elige los días que abre y las horas; luego eliges los meses en que se aplica.
@@ -125,7 +128,7 @@ const Horario = () => {
             error={form.dias.length ? '' : 'Elige al menos un día.'} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <CampoHora id="horario-apertura" etiqueta="Hora de apertura" value={form.apertura} onChange={(h) => setForm({ ...form, apertura: h })} />
-            <CampoHora id="horario-cierre" etiqueta="Hora de cierre" value={form.cierre} onChange={(h) => setForm({ ...form, cierre: h })} />
+            <CampoHora id="horario-cierre" etiqueta="Hora de cierre" value={form.cierre} onChange={(h) => setForm({ ...form, cierre: h })} conError={intento && form.cierre <= form.apertura} />
           </div>
           <div className="flex justify-end">
             <button type="button" onClick={pedirMeses}
@@ -139,7 +142,7 @@ const Horario = () => {
       <section className="tarjeta-sistema rounded-2xl border border-white/10 bg-[#0a0a0a] p-5 shadow-2xl sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-red-400">Paso 3</p>
+            <p className="text-xs font-black uppercase tracking-[0.22em] text-red-400">Paso 3</p>
             <h2 className="mt-1 text-xl font-black text-white">Calendario</h2>
             <p className="mt-1 text-sm text-gray-400">Toca un día para ponerle una nota, otro horario o marcarlo cerrado.</p>
           </div>
@@ -155,7 +158,7 @@ const Horario = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-gray-500" aria-hidden="true">
+        <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-gray-500" aria-hidden="true">
           {SEMANA_CALENDARIO.map((d) => <span key={d.largo} title={d.largo} className="py-1">{d.corto}</span>)}
         </div>
         <div className="mt-1 grid grid-cols-7 gap-1">
@@ -170,15 +173,15 @@ const Horario = () => {
                 className={`relative flex min-h-16 flex-col items-start rounded-xl border p-1.5 text-left transition-colors sm:min-h-20 sm:p-2 ${claseDia(dia)} ${dia?.especial ? 'ring-1 ring-amber-400/70' : ''} ${iso === isoDesdeFecha(hoy) ? 'outline outline-1 outline-red-500' : ''}`}>
                 <span className="text-xs font-black">{fecha.getDate()}</span>
                 {dia?.estado === 'ABIERTO' && (
-                  <span className="mt-auto hidden text-[10px] leading-tight text-gray-400 sm:block">{a12(dia.apertura)}<br />{a12(dia.cierre)}</span>
+                  <span className="mt-auto hidden text-xs leading-tight text-gray-400 sm:block">{a12(dia.apertura)}<br />{a12(dia.cierre)}</span>
                 )}
-                {dia?.estado === 'CERRADO' && <span className="mt-auto text-[10px] font-bold text-red-300">Cerrado</span>}
+                {dia?.estado === 'CERRADO' && <span className="-mx-1 mt-auto text-xs font-bold tracking-tighter text-gray-300 sm:mx-0 sm:tracking-normal">Cerrado</span>}
                 {dia?.nota && <StickyNote size={12} className="absolute right-1.5 top-1.5 text-amber-300" aria-hidden="true" />}
               </button>
             );
           })}
         </div>
-        <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-500">
+        <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
           <span>Borde dorado: día especial</span>
           <span className="inline-flex items-center gap-1"><StickyNote size={11} className="text-amber-300" /> con nota</span>
           <span>Gris: mes sin horario</span>
@@ -211,7 +214,7 @@ const descripcionDia = (dia) => {
 
 const claseDia = (dia) => {
   if (!dia || dia.estado === 'SIN_HORARIO') return 'border-white/5 bg-white/[0.02] text-gray-500 hover:bg-white/[0.06]';
-  if (dia.estado === 'CERRADO') return 'border-red-500/20 bg-red-500/10 text-red-200 hover:bg-red-500/20';
+  if (dia.estado === 'CERRADO') return 'border-white/20 bg-white/[0.08] text-gray-300 hover:bg-white/[0.12]';
   return 'border-white/10 bg-white/[0.04] text-white hover:bg-white/10';
 };
 
@@ -235,7 +238,7 @@ const DialogoMeses = ({ inicial, onCancelar, onAplicar }) => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onMouseDown={(e) => e.target === e.currentTarget && onCancelar()}>
       <div role="dialog" aria-modal="true" aria-labelledby="titulo-meses" className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0a0a0a] p-6 shadow-2xl">
-        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-red-400">Paso 2</p>
+        <p className="text-xs font-black uppercase tracking-[0.22em] text-red-400">Paso 2</p>
         <h3 id="titulo-meses" className="mt-1 flex items-center gap-2 text-lg font-black text-white"><CalendarDays size={18} /> ¿En qué meses se aplica?</h3>
         <div className="mt-4 flex items-center justify-between">
           <button type="button" onClick={() => setAnio(anio - 1)} aria-label="Año anterior" className="flex size-10 items-center justify-center rounded-full hover:bg-white/10"><ChevronLeft size={20} /></button>
@@ -324,7 +327,7 @@ const DialogoDia = ({ dia, general, onCancelar, onGuardar }) => {
             {horarioEspecial && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <CampoHora id="dia-apertura" etiqueta="Abre" value={apertura} onChange={setApertura} />
-                <CampoHora id="dia-cierre" etiqueta="Cierra" value={cierre} onChange={setCierre} />
+                <CampoHora id="dia-cierre" etiqueta="Cierra" value={cierre} onChange={setCierre} conError={Boolean(error) && cierre <= apertura} />
               </div>
             )}
           </div>
@@ -336,7 +339,7 @@ const DialogoDia = ({ dia, general, onCancelar, onGuardar }) => {
             className="campo-sistema mt-2 w-full resize-none rounded-xl border border-white/10 bg-[#151515] p-3 text-sm normal-case text-white outline-none" />
         </label>
 
-        {error && <p role="alert" className="mt-3 text-xs font-bold text-red-400">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-xs font-bold text-error">{error}</p>}
 
         <div className="mt-5 flex flex-wrap gap-2">
           {dia.especial && (

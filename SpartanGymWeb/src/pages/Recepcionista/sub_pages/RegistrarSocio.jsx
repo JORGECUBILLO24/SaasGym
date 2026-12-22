@@ -2,9 +2,9 @@ import RegistroSocioCompartido from '../../../components/RegistroSocioCompartido
 
 const RegistrarSocio = () => (
   <RegistroSocioCompartido
-    subtitulo="Recepcion"
+    subtitulo="Recepción"
     titulo="Registrar nuevo socio"
-    descripcion="Captura la informacion del socio desde recepcion y deja la membresia lista para caja y check-in."
+    descripcion="Captura la información del socio desde recepción y deja la membresía lista para caja y check-in."
   />
 );
 

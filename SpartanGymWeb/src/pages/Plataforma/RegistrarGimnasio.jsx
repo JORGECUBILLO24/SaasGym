@@ -130,8 +130,9 @@ const RegistrarGimnasio = () => {
 
   return (
     <div className="workspace-page text-white">
+      <h1 className="text-xl font-black tracking-tight text-white">Registrar gimnasio</h1>
       {error && (
-        <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs font-bold text-red-400">
+        <div role="alert" className="flex items-center gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs font-bold text-error">
           <AlertCircle size={15} />
           {error}
         </div>
@@ -212,7 +213,7 @@ const Campo = ({ etiqueta, name, ...props }) => (
 
 const Dato = ({ etiqueta, valor }) => (
   <div className="rounded-xl border border-white/5 bg-black/20 p-3">
-    <dt className="text-[9px] font-black uppercase tracking-widest text-gray-500">{etiqueta}</dt>
+    <dt className="text-xs font-black uppercase tracking-widest text-gray-500">{etiqueta}</dt>
     <dd className="mt-1 break-all font-mono font-bold text-white">{valor}</dd>
   </div>
 );
