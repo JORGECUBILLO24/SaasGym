@@ -36,6 +36,8 @@ public interface MovimientoFinancieroRepository extends JpaRepository<Movimiento
     BigDecimal sumMontoPorTipoEntre(@Param("tipo") String tipo, @Param("desde") LocalDateTime desde,
                                     @Param("hasta") LocalDateTime hasta, @Param("sucursalId") UUID sucursalId);
 
+    List<MovimientoFinanciero> findBySucursal_Id(UUID sucursalId);
+
     List<MovimientoFinanciero> findTop12ByOrderByFechaTransaccionDesc();
 
     List<MovimientoFinanciero> findTop12BySucursal_IdOrderByFechaTransaccionDesc(UUID sucursalId);

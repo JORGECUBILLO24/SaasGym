@@ -22,6 +22,13 @@ public interface PagoRepository extends JpaRepository<Pago, UUID> {
 
     List<Pago> findAllByOrderByFechaTransaccionDesc();
 
+    /** Los mismos pagos que suman los reportes, con su socio, para la lista de Finanzas. */
+    @Query("select p from Pago p join fetch p.socio where p.estado = 'Confirmado'")
+    List<Pago> findConfirmados();
+
+    @Query("select p from Pago p join fetch p.socio s where p.estado = 'Confirmado' and s.sucursal.id = :sucursalId")
+    List<Pago> findConfirmados(@Param("sucursalId") UUID sucursalId);
+
     List<Pago> findBySocioUsuarioIdOrderByFechaTransaccionDesc(UUID socioId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
