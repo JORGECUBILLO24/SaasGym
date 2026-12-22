@@ -302,6 +302,31 @@ data class NotificacionResponse(
     val fechaCreacion: String? = null
 )
 
+data class ConversacionResponse(
+    val id: String,
+    val socioId: String? = null,
+    val socioNombre: String? = null,
+    val entrenadorId: String? = null,
+    val entrenadorNombre: String? = null,
+    val activa: Boolean = true,
+    val creadaEn: String? = null,
+    val ultimoMensajeEn: String? = null,
+    val ultimoMensaje: String? = null,
+    val noLeidos: Long = 0
+)
+
+data class MensajeConversacionResponse(
+    val id: String,
+    val autorId: String? = null,
+    val autorRol: String? = null,
+    val texto: String,
+    val enviadoEn: String? = null,
+    val leidoEn: String? = null
+)
+
+data class EnviarMensajeRequest(val texto: String)
+data class NoLeidosResponse(val total: Long = 0)
+
 data class EjercicioRutinaResponse(
     val ejercicioId: Long? = null,
     val ejercicio: String? = null,

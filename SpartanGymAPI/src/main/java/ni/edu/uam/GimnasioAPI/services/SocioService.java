@@ -105,6 +105,11 @@ public class SocioService {
                         ? socio.getTipoMembresiaSiguiente().getId() : null)
                 .tipoMembresiaSiguiente(socio.getTipoMembresiaSiguiente() != null
                         ? socio.getTipoMembresiaSiguiente().getNombre() : null)
+                .entrenadorAsignadoId(socio.getEntrenadorAsignado() != null
+                        ? socio.getEntrenadorAsignado().getUsuarioId() : null)
+                .entrenadorAsignado(socio.getEntrenadorAsignado() != null
+                        ? socio.getEntrenadorAsignado().getNombres() + " " + socio.getEntrenadorAsignado().getApellidos()
+                        : null)
                 .build();
     }
 }

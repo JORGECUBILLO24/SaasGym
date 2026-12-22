@@ -29,4 +29,6 @@ public class SocioResponse {
     private LocalDate fechaVencimiento;
     private Integer tipoMembresiaSiguienteId;
     private String tipoMembresiaSiguiente;
+    private UUID entrenadorAsignadoId;
+    private String entrenadorAsignado;
 }
