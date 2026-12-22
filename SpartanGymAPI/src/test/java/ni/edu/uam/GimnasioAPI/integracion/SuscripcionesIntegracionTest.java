@@ -109,7 +109,8 @@ class SuscripcionesIntegracionTest extends SuscripcionesPostgresBase {
         vigencia(gimnasio, "PRUEBA", HOY.plusDays(45), false).andExpect(status().isOk())
                 .andExpect(jsonPath("$.proximoCobro").value(HOY.plusDays(45).toString()))
                 .andExpect(jsonPath("$.modalidad").value("PRUEBA"));
-        assertThat(eventos(gimnasio, "VIGENCIA_CAMBIADA").get(0).get("detalle").asString()).contains("24/04/2027", "09/04/2027");
+        assertThat(eventos(gimnasio, "VIGENCIA_CAMBIADA").get(0).get("detalle").asString())
+                .matches("(Pagado|En prueba) hasta el 24/04/2027 \\(antes: (pagado|en prueba) hasta el 09/04/2027\\)\\.");
     }
 
     @Test
@@ -500,7 +501,8 @@ class SuscripcionesIntegracionTest extends SuscripcionesPostgresBase {
         assertThat(vence(gimnasio)).isEqualTo(HOY.plusMonths(1).plusDays(3));
         assertThat(detalle(gimnasio).get("pagos")).hasSize(2);
         assertThat(eventos(gimnasio, "PAGO_ANULADO")).singleElement()
-                .satisfies(evento -> assertThat(evento.get("detalle").asString()).contains("Se anotó mal"));
+                .satisfies(evento -> assertThat(evento.get("detalle").asString()).contains("Motivo: Se anotó mal. ")
+                        .containsPattern("mal\\. (Pagado|En prueba|Sin cobro)"));
     }
 
     @Test
