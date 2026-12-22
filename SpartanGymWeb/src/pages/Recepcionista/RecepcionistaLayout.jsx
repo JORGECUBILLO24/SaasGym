@@ -107,8 +107,8 @@ const RecepcionistaLayout = () => {
           <ElementoNavegacion to="/recepcion/check-in" icono={<QrCode size={18} />} etiqueta="Check-in" />
           <ElementoNavegacion to="/recepcion/registrar-socio" icono={<UserPlus size={18} />} etiqueta="Registrar socio" />
           <ElementoNavegacion to="/recepcion/socios" icono={<IdCard size={18} />} etiqueta="Fichas de socios" />
-          <ElementoNavegacion to="/recepcion/membresias/planes" icono={<CreditCard size={18} />} etiqueta="Membresías" />
-          <ElementoNavegacion to="/recepcion/tienda/ventas" icono={<ShoppingCart size={18} />} etiqueta="Tienda" />
+          <ElementoNavegacion to="/recepcion/membresias" icono={<CreditCard size={18} />} etiqueta="Membresías" />
+          <ElementoNavegacion to="/recepcion/tienda" icono={<ShoppingCart size={18} />} etiqueta="Tienda" />
           <ElementoNavegacion to="/recepcion/asistencias" icono={<ClipboardList size={18} />} etiqueta="Asistencias" />
           <ElementoNavegacion
             to="/recepcion/notificaciones"

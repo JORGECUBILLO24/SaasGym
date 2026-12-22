@@ -9,7 +9,7 @@ import {
   Mail,
   User,
 } from 'lucide-react';
-import { guardarCuentaActual } from '../utils/cuentaActual';
+import { guardarCuentaActual, mensajeDelUltimoCierre } from '../utils/cuentaActual';
 import { useLogosApp } from '../utils/logosApp';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuracionApp';
 import { authApi, authStorage, imagenApi } from '../services/api';
@@ -43,7 +43,7 @@ const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(mensajeDelUltimoCierre);
   const [showRecovery, setShowRecovery] = useState(false);
   const [recoveryEmail, setRecoveryEmail] = useState('');
   const [recoveryMessage, setRecoveryMessage] = useState('');

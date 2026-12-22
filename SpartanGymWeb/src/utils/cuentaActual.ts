@@ -63,8 +63,11 @@ export const guardarCuentaActual = (cuenta: CuentaActual): CuentaActual => {
   return cuentaGuardada;
 };
 
-/** Cierra la sesión en los DOS lugares donde vive (cuenta actual y token/usuario de la API). */
-export const cerrarSesionActual = (motivo = 'manual'): void => {
+/**
+ * Cierra la sesión en los DOS lugares donde vive (cuenta actual y token/usuario de la API).
+ * `mensaje` es para el inicio de sesión, cuando a la persona la sacó la API y no ella misma.
+ */
+export const cerrarSesionActual = (motivo = 'manual', mensaje?: string): void => {
   if (typeof window === 'undefined') return;
 
   window.localStorage.removeItem(CLAVE_CUENTA_ACTUAL);
@@ -72,9 +75,16 @@ export const cerrarSesionActual = (motivo = 'manual'): void => {
   window.localStorage.removeItem('saasgym_user');
   window.localStorage.setItem(
     CLAVE_ULTIMO_CIERRE,
-    JSON.stringify({ motivo, fecha: new Date().toISOString() })
+    JSON.stringify({ motivo, mensaje, fecha: new Date().toISOString() })
   );
   window.dispatchEvent(new Event(EVENTO_CUENTA_ACTUAL));
+};
+
+/** Por qué se acaba de cerrar la sesión. Pasado un minuto ya no se muestra: puede que no sea cierto. */
+export const mensajeDelUltimoCierre = (): string => {
+  const cierre = leerDatoLocal<{ mensaje?: string; fecha?: string } | null>(CLAVE_ULTIMO_CIERRE, null);
+  const reciente = Date.now() - Date.parse(cierre?.fecha ?? '') < 60_000;
+  return (reciente && cierre?.mensaje) || '';
 };
 
 export const obtenerEtiquetaCuentaActual = (): string => {
