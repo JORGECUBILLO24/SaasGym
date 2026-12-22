@@ -438,7 +438,7 @@ GROUP BY g.slug;
 **Día del cambio**
 
 4. Mergear el PR 3 y el PR 4. **No sincronizar el fork hasta tener los dos.**
-5. Sincronizar el fork y esperar a Render y a Vercel. En el log de Render debe decir que la cuenta de plataforma se creó. Las sesiones de la cuenta actual se cierran.
+5. **Cerrar sesión** en la web en todos los navegadores donde esté abierta la cuenta superadmin. Después, sincronizar el fork y esperar a Render y a Vercel. En el log de Render debe decir que la cuenta de plataforma se creó. Las sesiones de la cuenta actual se cierran.
 6. Entrar en `/login` como siempre: slug `spartan-gym`, mismo correo, misma contraseña. Ahora es **Administrador**. No necesita contraseña nueva ni enlace.
 7. Entrar en `/plataforma/acceso` con el correo de la variable y esa misma contraseña. Pide cambiarla: elegir una distinta.
 8. Comprobar: Spartan Gym aparece con sus cifras; en Personal y en Rutinas no hay ningún superadmin; las rutinas anteriores conservan su entrenador.
@@ -447,7 +447,7 @@ GROUP BY g.slug;
 
 - Falla solo la plataforma: el gimnasio sigue operando. Se corrige con calma.
 - Hay que volver atrás el PR 3: se revierte el código. La cuenta sigue siendo ADMIN y Spartan Gym funciona. Las migraciones no se deshacen ni estorban. Pero el código anterior devuelve el acceso raíz a cualquier SUPERADMIN: antes de revertir hay que desactivar la cuenta de plataforma en Neon.
-- El log dice que la cuenta de plataforma no se creó: el aviso explica el motivo. Se corrige la variable y se reinicia el servicio. Mientras tanto, la cuenta actual sigue administrando Spartan Gym.
+- El log dice que la cuenta de plataforma no se creó: el aviso explica el motivo. Se corrige la variable y se reinicia el servicio. Mientras tanto, la cuenta actual sigue administrando Spartan Gym. Si un navegador se queda en `/plataforma` con «No se pudo cargar la lista de gimnasios», tiene la sesión de antes: cerrar sesión y entrar por `/login`.
 
 **Para un gimnasio que ya existe y cuyo dueño perdió la contraseña:** `/plataforma` → el gimnasio → Restaurar acceso → elegir al administrador → copiar el enlace → enviarlo por WhatsApp. La vista previa de WhatsApp no gasta el enlace: solo se consume al guardar la contraseña nueva.
 

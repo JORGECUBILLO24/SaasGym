@@ -7,7 +7,7 @@ import { cerrarSesionServidor } from '../services/api';
 const TIEMPO_INACTIVIDAD_MS = 60 * 60 * 1000;
 const eventosActividad = ['click', 'mousemove', 'keydown', 'scroll', 'touchstart'];
 
-const ControlSesion = () => {
+const ControlSesion = ({ rutaLogin = '/login' }) => {
   const navigate = useNavigate();
   const temporizadorRef = useRef(null);
   const [motivoCierre, setMotivoCierre] = useState('');
@@ -38,7 +38,7 @@ const ControlSesion = () => {
   }, [reiniciarTemporizador]);
 
   const irALogin = () => {
-    navigate('/login', { replace: true });
+    navigate(rutaLogin, { replace: true });
   };
 
   if (!motivoCierre) return null;

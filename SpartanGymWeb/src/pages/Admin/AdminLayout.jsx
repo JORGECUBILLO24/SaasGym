@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, CreditCard, DollarSign, Box,
   BarChart3, Settings, Bell, UserPlus, ShoppingCart,
   Menu, X, Building2, UserCircle, LogOut, Dumbbell,
-  PanelLeftClose, PanelLeftOpen, Landmark, IdCard, QrCode, Flame, CalendarClock,
+  PanelLeftClose, PanelLeftOpen, IdCard, QrCode, Flame, CalendarClock,
 } from 'lucide-react';
 
 import ControlSesion from '../../components/ControlSesion';
@@ -17,7 +17,7 @@ import {
 } from '../../utils/cuentaActual';
 import { useLogosApp } from '../../utils/logosApp';
 import { SucursalProvider } from '../../context/SucursalContext';
-import { authStorage, cerrarSesionServidor, operacionApi } from '../../services/api';
+import { cerrarSesionServidor, operacionApi } from '../../services/api';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../../utils/configuracionApp';
 
 const AdminLayout = () => {
@@ -30,7 +30,6 @@ const AdminLayout = () => {
   const configuracion = useConfiguracionApp();
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
   const mostrarLogoPrincipal = Boolean(logos.principal);
-  const esSuperAdmin = String(authStorage.getUser()?.rol || '').toUpperCase() === 'ROLE_SUPERADMIN';
 
   useEffect(() => {
     const actualizarCuenta = () => setCuentaActual(leerCuentaActual());
@@ -82,7 +81,6 @@ const AdminLayout = () => {
       case '/admin/perfil': return 'Perfil del Administrador';
       case '/admin/rutinas': return 'Gestión de Rutinas';
       case '/admin/ventas': return 'Venta de Productos';
-      case '/admin/gimnasios': return 'Gimnasios de la plataforma';
       default: return 'Administración';
     }
   };
@@ -156,13 +154,6 @@ const AdminLayout = () => {
 
           <GrupoNavegacion compacto={menuCompacto} titulo="Comunicación" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/mensajes" icono={<Bell size={18} />} etiqueta="Mensajes" />
-
-          {esSuperAdmin && (
-            <>
-              <GrupoNavegacion compacto={menuCompacto} titulo="Plataforma" />
-              <ElementoNavegacion compacto={menuCompacto} to="/admin/gimnasios" icono={<Landmark size={18} />} etiqueta="Gimnasios" />
-            </>
-          )}
 
           <div className="mt-4 border-t border-white/5 pt-4">
             <BotonCerrarSesion compacto={menuCompacto} onClick={cerrarSesion} />

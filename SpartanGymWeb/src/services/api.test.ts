@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiRequest, authApi, authStorage, configuracionApi, personalApi } from './api';
+import { ApiError, apiRequest, authApi, authStorage, configuracionApi, personalApi, plataformaApi } from './api';
 import { CLAVE_CUENTA_ACTUAL, CLAVE_ULTIMO_CIERRE } from '../utils/cuentaActual';
 
 const fetchMock = vi.fn();
@@ -188,6 +188,16 @@ describe('apiRequest: 401 y sesión vencida', () => {
     expect(window.location.href).toBe('/login');
   });
 
+  it('con sesión de plataforma manda a la puerta de la plataforma', async () => {
+    localStorage.setItem('saasgym_user', JSON.stringify({ email: 'p@ejemplo.com', rol: 'ROLE_SUPERADMIN' }));
+    fetchMock.mockResolvedValue(problema('Tu sesión expiró', 401, 'NO_AUTENTICADO'));
+
+    await expect(plataformaApi.listar()).rejects.toMatchObject({ status: 401 });
+
+    expect(localStorage.getItem('saasgym_user')).toBeNull();
+    expect(window.location.href).toBe('/plataforma/acceso');
+  });
+
   it('con skipAuth un 401 NO cierra la sesión ni redirige (p. ej. login con clave mala)', async () => {
     fetchMock.mockResolvedValue(problema('Correo o contraseña incorrectos.', 401, 'CREDENCIALES_INVALIDAS'));
 
@@ -210,6 +220,39 @@ describe('apiRequest: fallos de conexión', () => {
     expect(error).toBeInstanceOf(TypeError);
     expect(error).not.toBeInstanceOf(ApiError);
     expect((error as { status?: number }).status).toBeUndefined();
+  });
+});
+
+describe('plataforma', () => {
+  const llamada = () => {
+    const [url, opciones] = fetchMock.mock.calls[0] as [string, { method?: string; body?: string }];
+    return [opciones.method ?? 'GET', url, opciones.body ? JSON.parse(opciones.body) : undefined];
+  };
+
+  beforeEach(() => fetchMock.mockResolvedValue(respuesta('{}', 200, 'application/json')));
+
+  it('el login no lleva gimnasio ni cambia el que recuerda el navegador', async () => {
+    localStorage.setItem('saasgym_gym_slug', 'iron-norte');
+    await authApi.loginPlataforma('p@ejemplo.com', 'clave');
+    expect(llamada()).toEqual(['POST', '/api/auth/plataforma/login', { email: 'p@ejemplo.com', password: 'clave' }]);
+    expect(authStorage.getGymSlug()).toBe('iron-norte');
+  });
+
+  it('cada operación usa su ruta, sin la sucursal de ningún gimnasio', async () => {
+    localStorage.setItem('global_sucursal_id', 'suc-9');
+    const casos: [() => Promise<unknown>, unknown[]][] = [
+      [() => plataformaApi.listar(), ['GET', '/api/plataforma/gimnasios', undefined]],
+      [() => plataformaApi.cambiarEstado('g1', false), ['PATCH', '/api/plataforma/gimnasios/g1/estado', { activo: false }]],
+      [() => plataformaApi.administradores('g1'), ['GET', '/api/plataforma/gimnasios/g1/administradores', undefined]],
+      [() => plataformaApi.enlaceAcceso('g1', 'u1'), ['POST', '/api/plataforma/gimnasios/g1/administradores/u1/enlace-acceso', undefined]],
+    ];
+    for (const [pedir, esperado] of casos) {
+      fetchMock.mockClear();
+      fetchMock.mockResolvedValue(respuesta('{}', 200, 'application/json'));
+      await pedir();
+      expect(llamada()).toEqual(esperado);
+      expect(cabecerasEnviadas()).not.toHaveProperty('X-Sucursal-Id');
+    }
   });
 });
 
