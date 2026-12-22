@@ -31,7 +31,7 @@ interface SaasGymApi {
     ): Response<MensajeConversacionResponse>
 
     @POST("api/conversaciones/{id}/leido")
-    suspend fun marcarMensajesLeidos(@Path("id") id: String): Response<Unit>
+    suspend fun marcarMensajesLeidos(@Path("id") id: String, @Body request: MarcarLeidosRequest): Response<Unit>
 
     @GET("api/mensajes/no-leidos")
     suspend fun contarMensajesNoLeidos(): Response<NoLeidosResponse>

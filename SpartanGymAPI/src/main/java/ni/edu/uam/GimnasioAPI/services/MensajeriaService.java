@@ -30,10 +30,10 @@ public class MensajeriaService {
     @Transactional
     public ConversacionResponse abrir(Authentication auth) {
         Socio socio = socioDeSesion.obtener(auth);
-        if (socio.getEntrenadorAsignado() == null) {
+        Personal entrenador = socio.entrenadorVigente();
+        if (entrenador == null) {
             throw new ReglaNegocioException("Tu gimnasio aún no te asigna entrenador");
         }
-        Personal entrenador = socio.getEntrenadorAsignado();
         if (!Boolean.TRUE.equals(entrenador.getUsuario().getActivo())) {
             throw new ReglaNegocioException("El entrenador asignado está desactivado");
         }
@@ -42,7 +42,8 @@ public class MensajeriaService {
         Conversacion conversacion = existente.orElseGet(() -> nueva(socio, entrenador));
         if (!Objects.equals(conversacion.getEntrenador().getUsuarioId(), entrenador.getUsuarioId())) {
             conversacion.setActiva(false);
-            conversacionRepository.save(conversacion);
+            // Se escribe ya: si no, la nueva se inserta antes y la base ve dos activas.
+            conversacionRepository.saveAndFlush(conversacion);
             conversacion = nueva(socio, entrenador);
         }
         return mapear(conversacion, usuarioActual(auth).getId());
@@ -57,15 +58,7 @@ public class MensajeriaService {
             Socio socio = socioDeSesion.obtener(auth);
             conversaciones = conversacionRepository.findBySocio_UsuarioId(socio.getUsuarioId());
         } else if ("ROLE_ENTRENADOR".equals(rol)) {
-            conversaciones = conversacionRepository.findByEntrenador_UsuarioIdAndActivaTrue(usuario.getId());
-            Personal entrenador = personalRepository.findById(usuario.getId()).orElse(null);
-            if (entrenador != null) {
-                conversaciones = conversaciones.stream()
-                        .filter(c -> entrenador.getSucursal() == null
-                                || c.getSocio().getSucursal() == null
-                                || Objects.equals(entrenador.getSucursal().getId(), c.getSocio().getSucursal().getId()))
-                        .toList();
-            }
+            conversaciones = delEntrenador(usuario.getId());
         } else {
             throw new AccesoDenegadoException("Solo socios y entrenadores pueden ver conversaciones");
         }
@@ -76,18 +69,27 @@ public class MensajeriaService {
                 .toList();
     }
 
+    /**
+     * Los últimos 50, o los posteriores a la hora indicada. Los que siguen sin leer vienen siempre:
+     * uno puede guardarse después que otro de hora posterior, y así ninguno se salta.
+     */
     @Transactional(readOnly = true)
     public List<MensajeResponse> mensajes(UUID conversacionId, Instant despues, Authentication auth) {
-        Conversacion c = conversacionParticipada(conversacionId, auth);
+        conversacionParticipada(conversacionId, auth);
         List<MensajeConversacion> mensajes;
         if (despues != null) {
             mensajes = mensajeRepository.findByConversacion_IdAndEnviadoEnAfterOrderByEnviadoEnAsc(conversacionId, despues);
         } else {
             mensajes = mensajeRepository.findByConversacion_IdOrderByEnviadoEnDesc(conversacionId, PageRequest.of(0, 50));
-            mensajes = new ArrayList<>(mensajes);
-            Collections.reverse(mensajes);
         }
-        return mensajes.stream().map(this::mapearMensaje).toList();
+        Map<UUID, MensajeConversacion> sinRepetir = new LinkedHashMap<>();
+        mensajes.forEach(m -> sinRepetir.put(m.getId(), m));
+        mensajeRepository.findByConversacion_IdAndAutor_IdNotAndLeidoEnIsNull(conversacionId, usuarioActual(auth).getId())
+                .forEach(m -> sinRepetir.put(m.getId(), m));
+        return sinRepetir.values().stream()
+                .sorted(Comparator.comparing(MensajeConversacion::getEnviadoEn).thenComparing(MensajeConversacion::getId))
+                .map(this::mapearMensaje)
+                .toList();
     }
 
     @Transactional
@@ -97,8 +99,7 @@ public class MensajeriaService {
             throw new AccesoDenegadoException("La conversación está en solo lectura");
         }
         Usuario usuario = usuarioActual(auth);
-        Personal entrenador = c.getEntrenador();
-        if (entrenador.getUsuario() != null && !Boolean.TRUE.equals(entrenador.getUsuario().getActivo())) {
+        if (!atiende(c.getEntrenador())) {
             throw new AccesoDenegadoException("La conversación está en solo lectura");
         }
         String texto = request.texto() == null ? "" : request.texto().trim();
@@ -118,23 +119,27 @@ public class MensajeriaService {
         return mapearMensaje(mensaje);
     }
 
+    /** Solo los indicados: los que quien lee tuvo en pantalla. */
     @Transactional
-    public void marcarLeidos(UUID conversacionId, Authentication auth) {
-        Conversacion c = conversacionParticipada(conversacionId, auth);
+    public void marcarLeidos(UUID conversacionId, List<UUID> mensajeIds, Authentication auth) {
+        conversacionParticipada(conversacionId, auth);
         Usuario usuario = usuarioActual(auth);
         Instant ahora = Instant.now();
         List<MensajeConversacion> pendientes = mensajeRepository
-                .findByConversacion_IdAndAutor_IdNotAndLeidoEnIsNull(conversacionId, usuario.getId());
+                .findByConversacion_IdAndIdInAndAutor_IdNotAndLeidoEnIsNull(conversacionId, mensajeIds, usuario.getId());
         pendientes.forEach(m -> m.setLeidoEn(ahora));
         mensajeRepository.saveAll(pendientes);
     }
 
+    /** Solo cuenta chats que se pueden abrir: un contador que no se puede bajar sobra. */
     @Transactional(readOnly = true)
     public NoLeidosResponse noLeidos(Authentication auth) {
         Usuario usuario = usuarioActual(auth);
         List<Conversacion> conversaciones = "ROLE_SOCIO".equals(usuario.nombreRol())
-                ? conversacionRepository.findBySocio_UsuarioId(usuario.getId())
-                : conversacionRepository.findByEntrenador_UsuarioIdAndActivaTrue(usuario.getId());
+                ? conversacionRepository.findBySocio_UsuarioIdAndActivaTrue(usuario.getId())
+                        .filter(c -> atiende(c.getEntrenador()) && validarSucursalesIguales(c.getSocio(), c.getEntrenador()))
+                        .stream().toList()
+                : delEntrenador(usuario.getId());
         List<UUID> ids = conversaciones.stream().map(Conversacion::getId).toList();
         long total = ids.isEmpty() ? 0 : mensajeRepository
                 .countByConversacion_IdInAndAutor_IdNotAndLeidoEnIsNull(ids, usuario.getId());
@@ -153,6 +158,9 @@ public class MensajeriaService {
         if (request.entrenadorId() != null) {
             entrenador = personalRepository.findById(request.entrenadorId())
                     .orElseThrow(() -> new RecursoNoEncontradoException("Entrenador no encontrado"));
+            if (!entrenador.esEntrenador()) {
+                throw new ReglaNegocioException("Esa persona no es entrenadora del gimnasio");
+            }
             if (!Boolean.TRUE.equals(entrenador.getUsuario().getActivo())) {
                 throw new ReglaNegocioException("El entrenador está desactivado");
             }
@@ -170,6 +178,17 @@ public class MensajeriaService {
         });
         socio.setEntrenadorAsignado(entrenador);
         socioRepository.save(socio);
+    }
+
+    /** Las que ve el entrenador: activas y de socios de su sucursal. */
+    private List<Conversacion> delEntrenador(UUID entrenadorId) {
+        return conversacionRepository.activasDelEntrenador(entrenadorId).stream()
+                .filter(c -> validarSucursalesIguales(c.getSocio(), c.getEntrenador()))
+                .toList();
+    }
+
+    private static boolean atiende(Personal entrenador) {
+        return entrenador.esEntrenador() && Boolean.TRUE.equals(entrenador.getUsuario().getActivo());
     }
 
     private Conversacion nueva(Socio socio, Personal entrenador) {

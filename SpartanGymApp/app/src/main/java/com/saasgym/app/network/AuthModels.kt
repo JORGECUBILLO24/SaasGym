@@ -325,6 +325,8 @@ data class MensajeConversacionResponse(
 )
 
 data class EnviarMensajeRequest(val texto: String)
+/** Los mensajes que se vieron en pantalla: la API no marca ningún otro. */
+data class MarcarLeidosRequest(val mensajeIds: List<String>)
 data class NoLeidosResponse(val total: Long = 0)
 
 data class EjercicioRutinaResponse(

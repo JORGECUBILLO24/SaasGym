@@ -1,4 +1,5 @@
 import { convertirTextoMoneda, crearPaletaApariencia, leerConfiguracionApp, obtenerNombreGimnasio } from './configuracionApp';
+import { obtenerContacto } from './contacto';
 import { obtenerEtiquetaCuentaActual } from './cuentaActual';
 
 export { leerCuentaActual, obtenerEtiquetaCuentaActual } from './cuentaActual';
@@ -316,7 +317,8 @@ export const exportarReportePdf = async (reporte, logoUrl) => {
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(9);
   pdf.setTextColor(209, 213, 219);
-  pdf.text(configuracion.email, anchoPagina - margen, 56, { align: 'right' });
+  const { correo } = obtenerContacto(configuracion);
+  if (correo) pdf.text(correo, anchoPagina - margen, 56, { align: 'right' });
 
   pdf.setTextColor(17, 24, 39);
   pdf.setFont('helvetica', 'bold');

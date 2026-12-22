@@ -16,6 +16,7 @@ import com.saasgym.app.ui.screen.PantallaEntrenar
 import com.saasgym.app.ui.screen.MensajeriaScreen
 import com.saasgym.app.ui.screen.RutinasSinConexion
 import com.saasgym.app.ui.screen.alSalirDeEntrenar
+import com.saasgym.app.ui.screen.contadorDeMensajes
 import com.saasgym.app.ui.screen.quedoSinSesion
 import com.saasgym.app.ui.theme.SaasGymAppTheme
 import com.saasgym.app.datos.DatosLocales
@@ -83,21 +84,6 @@ class MainActivity : FragmentActivity() {
                 mutableStateOf(colorOpcional(configuracionLocal.getString("accent_soft_color", null)))
             }
             var appConfig by remember { mutableStateOf(appConfigInicial) }
-            var mensajesNoLeidos by remember { mutableIntStateOf(0) }
-
-            LaunchedEffect(lifecycle) {
-                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    while (true) {
-                        try {
-                            val response = RetrofitClient.apiService.contarMensajesNoLeidos()
-                            if (response.isSuccessful) mensajesNoLeidos = response.body()?.total?.toInt() ?: 0
-                        } catch (_: Exception) {
-                            // Mantiene el último contador mientras la API despierta.
-                        }
-                        delay(30_000L)
-                    }
-                }
-            }
 
             LaunchedEffect(lifecycle) {
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -142,12 +128,7 @@ class MainActivity : FragmentActivity() {
             }
 
             SaasGymAppTheme(accentColor = accentColor, accentSoftColor = accentSoftColor) {
-                SaasGymNavigation(
-                    appConfig = appConfig,
-                    sesionGuardada = sesionGuardada,
-                    mensajesNoLeidos = mensajesNoLeidos,
-                    onMensajesLeidos = { mensajesNoLeidos = it }
-                )
+                SaasGymNavigation(appConfig = appConfig, sesionGuardada = sesionGuardada)
             }
         }
     }
@@ -165,9 +146,7 @@ private fun colorFromHex(hex: String?): Color = colorOpcional(hex) ?: Color(0xFF
 @Composable
 fun SaasGymNavigation(
     appConfig: AppConfigResponse = AppConfigResponse(),
-    sesionGuardada: SesionGuardada? = null,
-    mensajesNoLeidos: Int = 0,
-    onMensajesLeidos: (Int) -> Unit = {}
+    sesionGuardada: SesionGuardada? = null
 ) {
     var pantallaActual by rememberSaveable {
         mutableStateOf(
@@ -181,6 +160,7 @@ fun SaasGymNavigation(
     var usuarioActual by rememberSaveable { mutableStateOf(sesionGuardada?.email.orEmpty()) }
     var rolActual by rememberSaveable { mutableStateOf(sesionGuardada?.role.orEmpty()) }
     var usuarioIdActual by rememberSaveable { mutableStateOf(sesionGuardada?.userId.orEmpty()) }
+    var mensajesNoLeidos by contadorDeMensajes(usuarioIdActual, rolActual)
     var rutinaEntrenar by rememberSaveable { mutableStateOf("") }
     var entrenaSinConexion by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -188,7 +168,7 @@ fun SaasGymNavigation(
     val estados = rememberSaveableStateHolder()
 
     fun volverAlInicio() {
-        listOf("usuario", "entrenador", "entrenar", "sin_conexion").forEach(estados::removeState)
+        listOf("usuario", "entrenador", "entrenar", "sin_conexion", "mensajeria").forEach(estados::removeState)
         pantallaActual = "inicio"
         entrenaSinConexion = false
         usuarioActual = ""
@@ -279,7 +259,7 @@ fun SaasGymNavigation(
         )
         "mensajeria" -> MensajeriaScreen(
             esEntrenador = rolActual.contains("ENTRENADOR", ignoreCase = true),
-            onLeidos = onMensajesLeidos,
+            onLeidos = { mensajesNoLeidos = it },
             onVolver = {
                 pantallaActual = if (rolActual.contains("ENTRENADOR", ignoreCase = true)) "entrenador" else "usuario"
             }

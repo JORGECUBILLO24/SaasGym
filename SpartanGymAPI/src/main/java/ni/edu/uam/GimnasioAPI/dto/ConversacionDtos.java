@@ -1,6 +1,10 @@
 package ni.edu.uam.GimnasioAPI.dto;
 
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public final class ConversacionDtos {
@@ -29,6 +33,14 @@ public final class ConversacionDtos {
     ) {}
 
     public record EnviarMensajeRequest(String texto) {}
+
+    /** Los mensajes que de verdad se vieron en pantalla: ningún otro queda como leído. */
+    public record MarcarLeidosRequest(
+            @NotNull(message = "Indica qué mensajes se mostraron.")
+            @Size(max = 500, message = "Marca hasta 500 mensajes a la vez.")
+            List<UUID> mensajeIds
+    ) {}
+
     public record AsignarEntrenadorRequest(UUID entrenadorId) {}
     public record NoLeidosResponse(long total) {}
 }
