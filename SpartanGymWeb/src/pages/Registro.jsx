@@ -1,95 +1,174 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import {
-  AlertCircle,
-  BadgeCheck,
-  Building2,
-  Eye,
-  EyeOff,
-  Lock,
-  Mail,
-  Phone,
-  User,
-  UserPlus,
-} from 'lucide-react';
-import { useLogosApp } from '../utils/logosApp';
-import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuracionApp';
-import { authApi, authStorage, sucursalesApi, imagenApi } from '../services/api';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { authApi, authStorage, sucursalesApi } from '../services/api';
 import VerificarCorreo from '../components/VerificarCorreo';
-import { MENSAJE_ACTIVANDO, useDespertarApi } from '../utils/despertarApi';
+import { AvisoError, AvisoServidor, BotonAcceso, CampoClave, CampoTexto, MarcoAcceso } from '../components/acceso/Acceso';
+import { errorDeClave, errorDeCorreo } from '../utils/claves';
+import { ESPERA_MAXIMA_MS, INTERVALO_REINTENTO_MS, esErrorDeArranque, useDespertarApi } from '../utils/despertarApi';
+import { useMarcaAcceso } from '../utils/marcaAcceso';
 
-const showcaseImage = imagenApi('gym-youngla-athlete.webp');
-const Registro = () => {
-  const navigate = useNavigate();
-  // Despierta la API al abrir la página; mientras no responda, el botón queda en espera.
-  const { activando } = useDespertarApi();
-  const logos = useLogosApp();
-  const configuracionApp = useConfiguracionApp();
-  const nombreGimnasio = obtenerNombreGimnasio(configuracionApp);
-  const logoMarca = logos.acceso || logos.principal;
-  const mostrarLogoMarca = Boolean(logoMarca);
-  const [formData, setFormData] = useState({
-    nombres: '',
-    apellidos: '',
-    email: '',
-    telefono: '',
-    password: '',
-    sucursalId: '',
-  });
-  const [sucursales, setSucursales] = useState([]);
-  const [sucursalesError, setSucursalesError] = useState('');
-  const [cargandoSucursales, setCargandoSucursales] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  // 'formulario' → 'codigo' (confirmar el correo) → 'activada'.
-  const [paso, setPaso] = useState('formulario');
+/** Las sucursales donde se puede registrar alguien. Si el servidor está arrancando, sigue intentando. */
+const useSucursales = (slug) => {
+  const [resultado, setResultado] = useState({ slug: '', estado: 'cargando', lista: [] });
+  const [intento, setIntento] = useState(0);
 
   useEffect(() => {
-    sucursalesApi
-      .listarDisponibles()
-      .then((resultado) => {
-        const datos = Array.isArray(resultado) ? resultado : [];
-        setSucursales(datos);
-        setSucursalesError(
-          datos.length === 0
-            ? 'La administración debe configurar una sucursal antes de habilitar el registro.'
-            : ''
-        );
-        setFormData((actual) => ({
-          ...actual,
-          sucursalId: actual.sucursalId || datos[0]?.id || '',
-        }));
-      })
-      .catch(() => setSucursalesError('No se pudieron cargar las sucursales desde la API.'))
-      .finally(() => setCargandoSucursales(false));
-  }, []);
+    if (!slug) return undefined;
+    let vigente = true;
+    let espera;
+    const limite = Date.now() + ESPERA_MAXIMA_MS;
+    const pedir = async () => {
+      try {
+        const lista = await sucursalesApi.listarDisponibles(slug);
+        if (vigente) setResultado({ slug, estado: 'lista', lista: Array.isArray(lista) ? lista : [] });
+      } catch (error) {
+        if (!vigente) return;
+        const arrancando = esErrorDeArranque(error) && Date.now() < limite;
+        setResultado({ slug, estado: error?.status === 404 ? 'no-existe' : arrancando ? 'activando' : 'error', lista: [] });
+        if (arrancando) espera = window.setTimeout(pedir, INTERVALO_REINTENTO_MS);
+      }
+    };
+    void pedir();
+    return () => {
+      vigente = false;
+      window.clearTimeout(espera);
+    };
+  }, [slug, intento]);
 
-  const handleChange = (event) => {
-    setFormData({ ...formData, [event.target.name]: event.target.value });
+  const actual = resultado.slug === slug ? resultado : { estado: 'cargando', lista: [] };
+  return { ...actual, reintentar: () => { setResultado({ slug: '', estado: 'cargando', lista: [] }); setIntento(intento + 1); } };
+};
+
+const errorDeTelefono = (telefono) => (
+  !telefono.trim() || (/^[0-9+()\- ]{7,20}$/.test(telefono.trim()) && telefono.replace(/\D/g, '').length >= 7)
+    ? ''
+    : 'Revisa el teléfono: necesita al menos 7 números.'
+);
+
+const REVISIONES = {
+  datos: ({ nombres, apellidos, telefono }) => ({
+    nombres: nombres.trim() ? '' : 'Escribe tus nombres.',
+    apellidos: apellidos.trim() ? '' : 'Escribe tus apellidos.',
+    telefono: errorDeTelefono(telefono),
+  }),
+  sucursal: ({ sucursalId }) => ({ sucursalId: sucursalId ? '' : 'Elige la sucursal donde vas a entrenar.' }),
+  cuenta: ({ email, password }) => ({ email: errorDeCorreo(email), password: errorDeClave(password) }),
+};
+
+/** La API explica qué dato rechazó: el mensaje va junto a ese campo, aunque esté en un paso anterior. */
+const campoDelError = (mensaje) => {
+  if (/correo electrónico válido/i.test(mensaje)) return ['cuenta', 'email'];
+  if (/^(la|esa) contraseña/i.test(mensaje)) return ['cuenta', 'password'];
+  if (/teléfono/i.test(mensaje)) return ['datos', 'telefono'];
+  if (/sucursal/i.test(mensaje)) return ['sucursal', 'sucursalId'];
+  return [];
+};
+
+const TITULOS = { gimnasio: '¿En qué gimnasio?', datos: 'Crea tu cuenta', sucursal: 'Elige tu sucursal', cuenta: 'Tu correo y contraseña' };
+
+const Registro = () => {
+  const navigate = useNavigate();
+  const [parametros] = useSearchParams();
+  const { activando, reintentar: despertar } = useDespertarApi();
+
+  // El enlace de un gimnasio (/registro?gimnasio=…) dice dónde se crea la cuenta; si no, el que ya
+  // recuerda este navegador; y si no hay ninguno, se pregunta.
+  const [slugDelEnlace] = useState(() => (parametros.get('gimnasio') || '').trim().toLowerCase());
+  const [slug, setSlug] = useState(() => slugDelEnlace || authStorage.getGymSlugConocido());
+  const [codigo, setCodigo] = useState(slug);
+  const marca = useMarcaAcceso(slug);
+  const sucursales = useSucursales(slug);
+
+  const [paso, setPaso] = useState(slug ? 'datos' : 'gimnasio');
+  const [datos, setDatos] = useState({ nombres: '', apellidos: '', email: '', telefono: '', password: '', sucursalId: '' });
+  const [errores, setErrores] = useState({});
+  const [error, setError] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  // Con una sola sucursal no hay nada que elegir: el paso no aparece.
+  const pasos = sucursales.lista.length > 1 ? ['datos', 'sucursal', 'cuenta'] : ['datos', 'cuenta'];
+  const pasoVisible = sucursales.estado === 'no-existe' && paso !== 'gimnasio' ? 'gimnasio' : paso;
+  const sucursalId = datos.sucursalId || (sucursales.lista.length === 1 ? sucursales.lista[0].id : '');
+  const numero = pasos.indexOf(pasoVisible);
+  const consulta = slug && sucursales.estado !== 'no-existe' ? `?gimnasio=${encodeURIComponent(slug)}` : '';
+  const servidorArrancando = activando || sucursales.estado === 'activando';
+
+  const campo = (nombre) => ({
+    id: `registro-${nombre}`,
+    name: nombre,
+    value: datos[nombre],
+    error: errores[nombre],
+    onChange: (valor) => {
+      setDatos((previos) => ({ ...previos, [nombre]: valor }));
+      setErrores((previos) => ({ ...previos, [nombre]: '' }));
+      setError('');
+    },
+  });
+
+  const enfocar = (nombre) => window.setTimeout(() => document.getElementById(`registro-${nombre}`)?.focus());
+
+  const ir = (nuevo) => {
+    setPaso(nuevo);
+    setErrores({});
     setError('');
   };
 
-  const handleRegister = async (e) => {
-    e.preventDefault();
-    setError('');
-    if (sucursales.length === 0) return;
-    setIsSubmitting(true);
-
+  const registrar = async () => {
+    setEnviando(true);
     try {
-      const respuesta = await authApi.registerSocio(formData);
+      authStorage.setGymSlug(slug);
+      const respuesta = await authApi.registerSocio({ ...datos, sucursalId });
       authStorage.clear();
       if (respuesta?.verificacionPendiente) {
-        setPaso('codigo');
+        ir('codigo');
         return;
       }
-      navigate('/login');
+      navigate(`/login${consulta}`);
     } catch (err) {
-      setError(err?.status && err.message
-        ? err.message
-        : 'No se pudo completar el registro. Verifica los datos y que la API esté activa.');
+      if (esErrorDeArranque(err)) {
+        despertar();
+        setError('El servidor no respondió y no pudimos confirmar tu registro. Espera un momento y vuelve a intentarlo.');
+        return;
+      }
+      const [pasoMalo, campoMalo] = campoDelError(err.message || '');
+      if (campoMalo && (pasoMalo === 'cuenta' || pasos.includes(pasoMalo))) {
+        setPaso(pasoMalo);
+        setErrores({ [campoMalo]: err.message });
+        enfocar(campoMalo);
+      } else {
+        setError(err.message || 'No se pudo completar el registro.');
+      }
     } finally {
-      setIsSubmitting(false);
+      setEnviando(false);
     }
+  };
+
+  const continuar = (evento) => {
+    evento.preventDefault();
+    setError('');
+
+    if (pasoVisible === 'gimnasio') {
+      const nuevo = codigo.trim().toLowerCase();
+      if (!nuevo) {
+        setErrores({ gimnasio: 'Escribe el código de tu gimnasio.' });
+        enfocar('gimnasio');
+        return;
+      }
+      if (nuevo === slug) sucursales.reintentar();
+      setSlug(nuevo);
+      ir('datos');
+      return;
+    }
+
+    const nuevos = REVISIONES[pasoVisible]({ ...datos, sucursalId });
+    setErrores(nuevos);
+    const malo = Object.keys(nuevos).find((nombre) => nuevos[nombre]);
+    if (malo) {
+      enfocar(malo);
+      return;
+    }
+    if (pasoVisible === 'cuenta') void registrar();
+    else ir(pasos[numero + 1]);
   };
 
   // El panel web es para el personal: la persona socia usa la app. Tras confirmar el correo se
@@ -101,308 +180,122 @@ const Registro = () => {
       // Sin conexión la cookie vence sola; la cuenta ya quedó activa.
     }
     authStorage.clear();
-    setPaso('activada');
+    ir('activada');
   };
 
-  return (
-    <main className="min-h-screen w-full bg-[#070606] text-white flex flex-col lg:grid lg:grid-cols-2 overflow-x-hidden">
-      <div className="w-full flex flex-col justify-between p-6 sm:p-8 lg:p-10 xl:p-12 min-h-screen z-10">
-        <header className="flex items-center justify-between gap-4">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-400 hover:text-white transition-colors px-3 py-1.5 rounded-full border border-white/10 hover:border-white/25 bg-white/[0.03]"
-            aria-label="Volver al inicio"
-          >
-            <span>← Volver al inicio</span>
-          </Link>
+  const comun = {
+    marca,
+    paso: pasoVisible,
+    volver: slugDelEnlace ? `/g/${encodeURIComponent(slugDelEnlace)}` : '/',
+    frase: 'Crea tu cuenta aquí y activa tu plan en recepción.',
+  };
 
-          <span className="text-xs font-bold uppercase tracking-widest text-neutral-500">
-            Registro de Socios
-          </span>
-        </header>
+  if (pasoVisible === 'codigo') {
+    return (
+      <MarcoAcceso {...comun} titulo="Confirma tu correo">
+        <VerificarCorreo email={datos.email.trim()} gimnasioSlug={slug} onVerificado={cuentaVerificada} onCancelar={() => ir('cuenta')} />
+      </MarcoAcceso>
+    );
+  }
 
-        <div className="w-full max-w-lg mx-auto my-auto py-3">
-          <div className="flex flex-col items-center text-center mb-4">
-            <Link to="/" className="group inline-block" aria-label={nombreGimnasio}>
-              <div className="relative inline-flex items-center justify-center">
-                {mostrarLogoMarca ? (
-                  <img src={logoMarca} alt={nombreGimnasio} width="180" height="90" className="relative h-20 sm:h-24 w-auto object-contain" />
-                ) : <span className="relative max-w-[18rem] text-center text-2xl font-black uppercase tracking-wide text-white sm:text-3xl">{nombreGimnasio}</span>}
-              </div>
-            </Link>
+  if (pasoVisible === 'activada') {
+    return (
+      <MarcoAcceso {...comun} titulo="Tu cuenta está lista">
+        <p role="status" className="acceso-descripcion">
+          Confirmamos tu correo. Entra a la app de {marca.nombre} con tu correo y tu contraseña, y activa tu plan en recepción.
+        </p>
+      </MarcoAcceso>
+    );
+  }
 
-            <h1 className="mt-3 text-2xl sm:text-3xl font-black uppercase tracking-tight text-white">
-              Crea tu cuenta<span>.</span>
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-neutral-400">
-              Crea tu cuenta de socio en {nombreGimnasio}
-            </p>
-          </div>
-
-          <div className="flex p-1 rounded-full bg-white/[0.06] border border-white/10 mb-4">
-            <Link
-              to="/login"
-              className="flex-1 text-center py-2 text-xs font-semibold rounded-full text-neutral-400 hover:text-white transition-colors"
-            >
-              Iniciar sesión
-            </Link>
-            <span className="flex-1 text-center py-2 text-xs font-bold rounded-full bg-white text-black shadow-lg">
-              Crear cuenta
-            </span>
-          </div>
-
-          {paso === 'codigo' && (
-            <VerificarCorreo
-              email={formData.email.trim()}
-              gimnasioSlug={authStorage.getGymSlug()}
-              onVerificado={cuentaVerificada}
-              onCancelar={() => setPaso('formulario')}
-            />
-          )}
-
-          {paso === 'activada' && (
-            <div role="status" className="flex flex-col items-center gap-3 rounded-3xl border border-white/10 bg-white/[0.04] p-6 text-center">
-              <BadgeCheck className="h-10 w-10 text-white" />
-              <h2 className="text-lg font-black uppercase tracking-tight text-white">¡Cuenta activada!</h2>
-              <p className="text-sm text-neutral-400">
-                Tu correo quedó confirmado. Ya puedes iniciar sesión con tu correo y contraseña en la app de {nombreGimnasio}.
-              </p>
-              <Link to="/login" className="mt-1 text-xs font-bold text-white hover:underline">Ir a iniciar sesión</Link>
-            </div>
-          )}
-
-          {paso === 'formulario' && (
-          <form onSubmit={handleRegister} className="space-y-3">
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <CampoRegistro
-                icon={User}
-                label="Nombres"
-                name="nombres"
-                value={formData.nombres}
-                onChange={handleChange}
-                placeholder="Tus nombres"
-                required
-              />
-              <CampoRegistro
-                icon={User}
-                label="Apellidos"
-                name="apellidos"
-                value={formData.apellidos}
-                onChange={handleChange}
-                placeholder="Tus apellidos"
-                required
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <CampoRegistro
-                icon={Mail}
-                label="Correo electrónico"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                placeholder="tu.correo@ejemplo.com"
-                type="email"
-                required
-              />
-              <CampoRegistro
-                icon={Phone}
-                label="Teléfono"
-                name="telefono"
-                value={formData.telefono}
-                onChange={handleChange}
-                placeholder="+505 8888 8888"
-                type="tel"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <CampoRegistro
-                icon={Lock}
-                label="Contraseña"
-                name="password"
-                value={formData.password}
-                onChange={handleChange}
-                placeholder="Mínimo 8 caracteres"
-                type="password"
-                minLength={8}
-                required
-              />
-
-              <div>
-                <label htmlFor="registro-sucursal" className="block text-xs font-bold uppercase tracking-wider text-neutral-400 mb-1">
-                  Sucursal
-                </label>
-                <div className="group relative">
-                  <Building2 className="absolute left-3.5 top-3 h-4 w-4 text-neutral-500 transition-colors group-focus-within:text-white" />
-                  <select
-                    id="registro-sucursal"
-                    name="sucursalId"
-                    value={formData.sucursalId}
-                    onChange={handleChange}
-                    required
-                    className="w-full appearance-none rounded-2xl border border-white/10 bg-[#121111] py-2.5 pl-11 pr-8 text-xs sm:text-sm text-white outline-none transition-all focus:border-white/30 focus:bg-[#181616] focus:ring-1 focus:ring-white/20"
-                  >
-                    <option value="">Selecciona tu sucursal</option>
-                    {sucursales.map((sucursal) => (
-                      <option key={sucursal.id} value={sucursal.id}>
-                        {sucursal.nombre}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-neutral-500">
-                    <span className="text-xs">▼</span>
-                  </div>
-                </div>
-                {sucursalesError && (
-                  <p id="sucursal-status" role="status" className="mt-2 text-xs leading-relaxed text-neutral-400">
-                    {sucursalesError}
-                  </p>
-                )}
-                {cargandoSucursales && (
-                  <p id="sucursal-status" role="status" className="mt-2 text-xs text-neutral-400">
-                    Cargando sucursales…
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {error && (
-              <div role="alert" className="flex items-start gap-2.5 rounded-2xl border border-white/15 bg-white/[0.05] p-3 text-xs text-neutral-200">
-                <AlertCircle className="h-4 w-4 shrink-0 text-white mt-0.5" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {activando && (
-              <p role="status" className="text-center text-xs leading-4 text-gray-400">
-                {MENSAJE_ACTIVANDO}
-              </p>
-            )}
-
-            <button
-              disabled={isSubmitting || activando || cargandoSucursales || sucursales.length === 0}
-              type="submit"
-              aria-describedby={sucursalesError || cargandoSucursales ? 'sucursal-status' : undefined}
-              className="w-full h-11 mt-1 rounded-2xl bg-black border border-white/25 text-white font-bold text-xs sm:text-sm tracking-wide uppercase transition-all duration-200 hover:bg-neutral-900 hover:border-white/40 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed shadow-xl shadow-black/80 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {isSubmitting ? (
-                <>
-                  <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  <span>Registrando…</span>
-                </>
-              ) : (
-                <>
-                  <UserPlus className="h-4 w-4" />
-                  <span>
-                    {activando
-                      ? 'Esperando al servidor…'
-                      : cargandoSucursales
-                      ? 'Cargando sucursales…'
-                      : sucursales.length === 0
-                        ? 'Registro no disponible'
-                        : 'Crear mi cuenta'}
-                  </span>
-                </>
-              )}
-            </button>
-          </form>
-          )}
-
-          <div className="mt-4 text-center text-xs text-neutral-500">
-            ¿Ya tienes una cuenta registrada?{' '}
-            <Link to="/login" className="font-bold text-white hover:underline ml-1">
-              Inicia sesión aquí
-            </Link>
-          </div>
-        </div>
-
-        <footer className="text-center text-xs text-neutral-400 mt-3">
-          © {new Date().getFullYear()} {nombreGimnasio} • Todos los derechos reservados.
-        </footer>
-      </div>
-
-      <div className="hidden lg:flex lg:flex-col lg:justify-end superficie-oscura relative min-h-screen overflow-hidden bg-black p-10 xl:p-14">
-        <img
-          src={showcaseImage}
-          alt="Socios entrenando en el gimnasio"
-          className="absolute inset-0 h-full w-full object-cover object-center brightness-90"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#070606] via-[#070606]/50 to-transparent" />
-
-        <div className="relative z-10 max-w-lg border-l-2 border-[var(--accent-color,#e50914)] pl-6">
-          <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-neutral-400">{nombreGimnasio}</p>
-          <h2 className="auth-display text-5xl xl:text-6xl uppercase text-white">
-            Crea tu cuenta<br />y empieza<span className="text-[var(--accent-color,#e50914)]">.</span>
-          </h2>
-          <p className="mt-4 text-sm leading-relaxed text-neutral-300">
-            Regístrate, elige tu sucursal y activa tu plan en recepción. Tu entrenador te asigna la primera rutina.
-          </p>
-        </div>
-      </div>
-    </main>
-  );
-};
-
-const AUTOCOMPLETADO_REGISTRO = {
-  nombres: 'given-name',
-  apellidos: 'family-name',
-  email: 'email',
-  telefono: 'tel',
-  password: 'new-password',
-};
-
-const CampoRegistro = ({
-  icon: Icon,
-  label,
-  name,
-  value,
-  onChange,
-  placeholder,
-  type = 'text',
-  required = false,
-  minLength,
-  autoComplete,
-}) => {
-  const [mostrar, setMostrar] = useState(false);
-  const esPassword = type === 'password';
-  // Ayuda a los gestores de contraseñas y al autocompletado del navegador: una cuenta nueva.
-  const autocompletar = autoComplete ?? AUTOCOMPLETADO_REGISTRO[name] ?? (esPassword ? 'new-password' : undefined);
-  const tipoInput = esPassword ? (mostrar ? 'text' : 'password') : type;
+  const esUltimo = pasoVisible === 'cuenta';
+  // Sin sucursales no se puede terminar: se avisa desde el primer paso, no al final.
+  const sinSucursales = sucursales.estado === 'lista' && sucursales.lista.length === 0;
+  const listo = sucursales.estado === 'lista' && !sinSucursales && !activando;
 
   return (
-    <div>
-      <label htmlFor={name} className="block text-xs font-bold uppercase tracking-wider text-neutral-400 mb-1.5">
-        {label}
-      </label>
-      <div className="group relative">
-        <Icon className="absolute left-3.5 top-3.5 h-4 w-4 text-neutral-500 transition-colors group-focus-within:text-white" />
-        <input
-          id={name}
-          name={name}
-          value={value}
-          onChange={onChange}
-          required={required}
-          minLength={minLength}
-          autoComplete={autocompletar}
-          type={tipoInput}
-          className={`w-full rounded-2xl border border-white/10 bg-[#121111] py-3 pl-11 ${
-            esPassword ? 'pr-11' : 'pr-4'
-          } text-sm text-white placeholder-neutral-600 outline-none transition-all focus:border-white/30 focus:bg-[#181616] focus:ring-1 focus:ring-white/20`}
-          placeholder={placeholder}
-        />
-        {esPassword && (
-          <button
-            type="button"
-            onClick={() => setMostrar((v) => !v)}
-            className="absolute right-2 top-2 rounded p-1.5 text-neutral-400 transition-colors hover:text-white"
-            aria-label={mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-          >
-            {mostrar ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-          </button>
+    <MarcoAcceso
+      {...comun}
+      titulo={TITULOS[pasoVisible]}
+      descripcion={pasoVisible === 'datos' ? `Para entrenar en ${marca.esProducto ? slug : marca.nombre}.` : undefined}
+    >
+      <form onSubmit={continuar} noValidate aria-busy={enviando}>
+        {numero >= 0 && <p className="acceso-paso">Paso {numero + 1} de {pasos.length}</p>}
+
+        {pasoVisible === 'gimnasio' && (
+          <CampoTexto
+            id="registro-gimnasio"
+            etiqueta="Código del gimnasio"
+            autoComplete="organization"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={codigo}
+            onChange={(valor) => { setCodigo(valor); setErrores({}); }}
+            required
+            error={errores.gimnasio || (sucursales.estado === 'no-existe' && codigo.trim().toLowerCase() === slug ? 'No encontramos un gimnasio con ese código.' : '')}
+            ayuda="Es el nombre corto de tu gimnasio, con guiones en vez de espacios. Pídelo en recepción."
+          />
         )}
-      </div>
-    </div>
+
+        {pasoVisible === 'datos' && (
+          <>
+            <CampoTexto {...campo('nombres')} etiqueta="Nombres" autoComplete="given-name" maxLength={100} required />
+            <CampoTexto {...campo('apellidos')} etiqueta="Apellidos" autoComplete="family-name" maxLength={100} required />
+            <CampoTexto {...campo('telefono')} etiqueta="Teléfono" opcional type="tel" autoComplete="tel" />
+          </>
+        )}
+
+        {pasoVisible === 'sucursal' && (
+          <fieldset className="acceso-opciones" aria-describedby={errores.sucursalId ? 'registro-sucursalId-error' : undefined}>
+            <legend className="sr-only">Sucursal</legend>
+            {sucursales.lista.map((sucursal, indice) => (
+              <label key={sucursal.id}>
+                <input
+                  id={indice === 0 ? 'registro-sucursalId' : undefined}
+                  type="radio"
+                  name="sucursalId"
+                  value={sucursal.id}
+                  checked={String(datos.sucursalId) === String(sucursal.id)}
+                  onChange={() => campo('sucursalId').onChange(sucursal.id)}
+                />
+                {sucursal.nombre}
+              </label>
+            ))}
+            {errores.sucursalId && <p id="registro-sucursalId-error" className="acceso-campo-error">{errores.sucursalId}</p>}
+          </fieldset>
+        )}
+
+        {esUltimo && (
+          <>
+            <CampoTexto {...campo('email')} etiqueta="Correo electrónico" type="email" autoComplete="email" required />
+            <CampoClave {...campo('password')} etiqueta="Contraseña" conRequisitos required />
+          </>
+        )}
+
+        {servidorArrancando && pasoVisible !== 'gimnasio' && <AvisoServidor />}
+        {error && <AvisoError>{error}</AvisoError>}
+        {sinSucursales && pasoVisible !== 'gimnasio' && (
+          <AvisoError>Este gimnasio todavía no recibe registros por la web. Pide tu cuenta en recepción.</AvisoError>
+        )}
+        {sucursales.estado === 'error' && pasoVisible !== 'gimnasio' && (
+          <AvisoError>
+            <p>No pudimos cargar las sucursales.</p>
+            <button type="button" className="acceso-enlace" onClick={sucursales.reintentar}>Reintentar</button>
+          </AvisoError>
+        )}
+
+        <div className={numero > 0 ? 'acceso-acciones' : undefined}>
+          {numero > 0 && <button type="button" className="acceso-enlace" onClick={() => ir(pasos[numero - 1])}>Atrás</button>}
+          <BotonAcceso ocupado={enviando} disabled={pasoVisible !== 'gimnasio' && !listo}>
+            {enviando ? 'Creando tu cuenta…' : esUltimo ? 'Crear mi cuenta' : 'Continuar'}
+          </BotonAcceso>
+        </div>
+      </form>
+
+      <p className="acceso-pie">
+        ¿Ya tienes cuenta? Entra desde la app. Si trabajas en el gimnasio, <Link className="acceso-enlace" to={`/login${consulta}`}>inicia sesión aquí</Link>
+      </p>
+    </MarcoAcceso>
   );
 };
 

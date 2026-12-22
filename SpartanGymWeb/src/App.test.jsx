@@ -83,9 +83,17 @@ describe('la plataforma no lleva la marca de ningún gimnasio', () => {
     expect(document.title).toBe('Plataforma SaasGym');
   });
 
-  it('fuera de ella sigue cargando la marca', async () => {
+  it('fuera de ella carga la marca del gimnasio que recuerda el navegador', async () => {
+    localStorage.setItem('saasgym_gym_slug', 'iron-norte');
     abrir('/login');
     await waitFor(() => expect(document.title).toBe('Iron Norte'));
     expect(configuracionPedida()).toBe(true);
+  });
+
+  it('sin gimnasio conocido no carga la de ninguno: queda la del producto', async () => {
+    abrir('/login');
+    await screen.findByText('Login de gimnasios');
+    await waitFor(() => expect(document.title).toBe('SaasGym'));
+    expect(configuracionPedida()).toBe(false);
   });
 });
