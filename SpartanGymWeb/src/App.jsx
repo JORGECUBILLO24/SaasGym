@@ -31,6 +31,7 @@ const PerfilAdmin = lazy(() => import('./pages/Admin/sub_pages/PerfilAdmin.jsx')
 const PlataformaLayout = lazy(() => import('./pages/Plataforma/PlataformaLayout.jsx'));
 const AccesoPlataforma = lazy(() => import('./pages/Plataforma/AccesoPlataforma.jsx'));
 const GimnasiosPlataforma = lazy(() => import('./pages/Plataforma/GimnasiosPlataforma.jsx'));
+const DetalleGimnasio = lazy(() => import('./pages/Plataforma/DetalleGimnasio.jsx'));
 const RegistrarGimnasio = lazy(() => import('./pages/Plataforma/RegistrarGimnasio.jsx'));
 
 const RecepcionistaLayout = lazy(() => import('./pages/Recepcionista/RecepcionistaLayout.jsx'));
@@ -212,6 +213,7 @@ function App() {
               )}
             >
               <Route index element={<GimnasiosPlataforma />} />
+              <Route path="gimnasios/:id" element={<DetalleGimnasio />} />
               <Route path="registrar" element={<RegistrarGimnasio />} />
             </Route>
 
