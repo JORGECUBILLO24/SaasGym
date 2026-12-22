@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { guardarDatoLocal, leerDatoLocal } from './almacenamientoLocal';
 import { aplicarPreferenciaTema, CLAVE_CONFIGURACION } from './tema';
-import { configuracionApi } from '../services/api';
+import { authStorage, configuracionApi } from '../services/api';
 
 export const EVENTO_CONFIGURACION = 'saasGym.settingsChanged';
 
@@ -205,6 +205,8 @@ export const aplicarApariencia = (configuracion = leerConfiguracionApp()) => {
 };
 
 export const sincronizarConfiguracionRemota = async () => {
+  // Sin gimnasio conocido no hay marca que pedir: se queda la del producto.
+  if (!authStorage.getGymSlugConocido() && !authStorage.haySesion()) return leerConfiguracionApp();
   try {
     const configuracionRemota = await configuracionApi.obtener();
 
