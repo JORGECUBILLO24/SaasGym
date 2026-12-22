@@ -4,13 +4,8 @@ import { AlertCircle, KeyRound } from 'lucide-react';
 import { authApi, authStorage } from '../services/api';
 import { useLogosApp } from '../utils/logosApp';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuracionApp';
+import { esPlataforma, rutaInicio } from '../utils/rutasPorRol';
 import { CampoPassword } from './RestablecerContrasena.jsx';
-
-const destinoPorRol = {
-  ROLE_SUPERADMIN: '/admin',
-  ROLE_ADMIN: '/admin',
-  ROLE_RECEPCIONISTA: '/recepcion',
-};
 
 /**
  * Primer inicio con la contraseña temporal que puso administración (HU-05). La API bloquea
@@ -21,8 +16,10 @@ const CambiarContrasena = () => {
   const { state } = useLocation();
   const logos = useLogosApp();
   const configuracion = useConfiguracionApp();
-  const nombreGimnasio = obtenerNombreGimnasio(configuracion);
-  const logoAcceso = logos.acceso || logos.principal;
+  // La cuenta de plataforma no es de ningún gimnasio: no lleva la marca que recuerde el navegador.
+  const [enPlataforma] = useState(() => esPlataforma(authStorage.getUser()?.rol));
+  const nombreGimnasio = enPlataforma ? 'Plataforma SaasGym' : obtenerNombreGimnasio(configuracion);
+  const logoAcceso = enPlataforma ? '' : logos.acceso || logos.principal;
 
   const [actual, setActual] = useState('');
   const [nueva, setNueva] = useState('');
@@ -38,7 +35,7 @@ const CambiarContrasena = () => {
       return;
     }
     if (nueva === actual) {
-      setError('La nueva contraseña debe ser distinta de la temporal.');
+      setError('La nueva contraseña debe ser distinta de la que usaste para entrar.');
       return;
     }
 
@@ -46,7 +43,7 @@ const CambiarContrasena = () => {
     try {
       const sesion = await authApi.cambiarPassword({ passwordActual: actual, passwordNueva: nueva });
       authStorage.setSession(sesion);
-      const destino = state?.destino || destinoPorRol[sesion?.rol?.toUpperCase()] || '/login';
+      const destino = state?.destino || rutaInicio(sesion?.rol);
       navigate(destino, { replace: true });
     } catch (errorApi) {
       setError(errorApi.message || 'No se pudo cambiar la contraseña.');
@@ -59,7 +56,7 @@ const CambiarContrasena = () => {
     <div className="auth-screen relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-black p-4">
       <div
         className="auth-photograph absolute inset-0 bg-cover bg-center opacity-20"
-        style={{ backgroundImage: `url(${logos.fondoLogin})` }}
+        style={enPlataforma ? undefined : { backgroundImage: `url(${logos.fondoLogin})` }}
       />
       <div className="auth-scrim absolute inset-0 bg-gradient-to-b from-black/55 via-black/80 to-black" />
 
@@ -74,17 +71,19 @@ const CambiarContrasena = () => {
           <p className="text-[10px] font-black uppercase tracking-[0.25em] text-red-500">Primer inicio</p>
           <h1 className="mt-2 text-2xl font-black text-white">Crea tu contraseña</h1>
           <p className="mt-2 text-xs text-gray-400">
-            Entraste con una contraseña temporal. Elige una nueva para continuar.
+            {enPlataforma
+              ? 'Elige una distinta de la que usaste para entrar.'
+              : 'Entraste con una contraseña temporal. Elige una nueva para continuar.'}
           </p>
         </div>
 
         <form onSubmit={guardar} className="space-y-5">
           <CampoPassword
             id="cambio-actual"
-            label="Contraseña temporal"
+            label={enPlataforma ? 'Contraseña actual' : 'Contraseña temporal'}
             value={actual}
             onChange={setActual}
-            placeholder="La que te dio administración"
+            placeholder={enPlataforma ? 'La que usaste para entrar' : 'La que te dio administración'}
             minLength={1}
           />
           <CampoPassword

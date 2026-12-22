@@ -75,12 +75,10 @@ describe('navegación del panel de administración', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  it('solo el superadministrador ve «Gimnasios»', () => {
+  it.each(['ROLE_ADMIN', 'ROLE_SUPERADMIN'])('no tiene nada de la plataforma (%s)', (rol) => {
+    mocks.rol = rol;
     renderizar();
+    expect(screen.queryByText('Plataforma')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Gimnasios' })).not.toBeInTheDocument();
-
-    mocks.rol = 'ROLE_SUPERADMIN';
-    renderizar();
-    expect(screen.getByRole('link', { name: 'Gimnasios' })).toHaveAttribute('href', '/admin/gimnasios');
   });
 });
