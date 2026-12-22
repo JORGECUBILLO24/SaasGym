@@ -190,7 +190,7 @@ const MensajesGlobales = () => {
 
             <div className="custom-scrollbar max-h-[470px] space-y-3 overflow-y-auto pr-1">
               {historial.length ? historial.map((mensaje) => (
-                <div key={mensaje.id} className="rounded-xl border border-white/5 bg-[#111]/60 p-4 transition-all hover:border-white/10">
+                <div key={mensaje.id} className="rounded-xl border border-white/5 bg-[#111]/60 p-4">
                   <div className="mb-2 flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-black text-white" title={mensaje.titulo}>{mensaje.titulo}</p>
@@ -217,7 +217,7 @@ const MensajesGlobales = () => {
 };
 
 const ResumenCard = ({ icon: Icon, title, value, detail }) => (
-  <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#090909] p-5 shadow-xl transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20">
+  <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#090909] p-5 shadow-xl">
     <div>
       <p className="text-xs font-black uppercase tracking-widest text-gray-500">{title}</p>
       <h3 className="mt-1 text-2xl font-black text-white">{value}</h3>

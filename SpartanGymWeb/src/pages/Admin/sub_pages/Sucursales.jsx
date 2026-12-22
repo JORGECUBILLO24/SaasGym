@@ -326,7 +326,7 @@ const Sucursales = () => {
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {sucursales.map((sucursal) => (
-            <article key={sucursal.id} className="rounded-2xl border border-white/10 bg-[#111]/60 p-4 transition-all hover:border-white/20">
+            <article key={sucursal.id} className="rounded-2xl border border-white/10 bg-[#111]/60 p-4">
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">

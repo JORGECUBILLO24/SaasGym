@@ -144,7 +144,7 @@ const RecepcionistaLayout = () => {
             </NavLink>
 
             <NavLink to="/recepcion/perfil" aria-label="Recepcionista: mi perfil" className="flex cursor-pointer items-center gap-3 transition-opacity hover:opacity-90 lg:border-l lg:border-white/10 lg:pl-5">
-              <div className="rounded-full bg-[#2a0808] p-2 text-red-500 transition duration-300 hover:scale-105">
+              <div className="rounded-full bg-[#2a0808] p-2 text-red-500">
                 <User size={18} />
               </div>
               <div className="hidden md:block">

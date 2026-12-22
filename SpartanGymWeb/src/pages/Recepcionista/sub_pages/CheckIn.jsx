@@ -552,7 +552,7 @@ const CheckIn = () => {
 
               {/* Info Cards */}
               <div className="w-full space-y-3">
-                <div className="flex items-center gap-4 rounded-xl border border-white/5 bg-[#1a1a1a] p-4 transition-colors hover:border-white/10">
+                <div className="flex items-center gap-4 rounded-xl border border-white/5 bg-[#1a1a1a] p-4">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-800 text-gray-400">
                     <CreditCard size={20} />
                   </div>
@@ -562,7 +562,7 @@ const CheckIn = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-4 rounded-xl border border-white/5 bg-[#1a1a1a] p-4 transition-colors hover:border-white/10">
+                <div className="flex items-center gap-4 rounded-xl border border-white/5 bg-[#1a1a1a] p-4">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-800 text-gray-400">
                     <Calendar size={20} />
                   </div>
@@ -572,7 +572,7 @@ const CheckIn = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-4 rounded-xl border border-white/5 bg-[#1a1a1a] p-4 transition-colors hover:border-white/10">
+                <div className="flex items-center gap-4 rounded-xl border border-white/5 bg-[#1a1a1a] p-4">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-800 text-gray-400">
                     <Clock size={20} />
                   </div>
