@@ -48,6 +48,9 @@ export const imagenApi = (nombre: string): string => urlArchivoApi(`imagenes/${n
  */
 export const authStorage = {
   getGymSlug: (): string => localStorage.getItem('saasgym_gym_slug') || DEFAULT_GYM_SLUG,
+  /** El gimnasio que de verdad se conoce: el que recuerda el navegador o el que fija el despliegue. Vacío si ninguno. */
+  getGymSlugConocido: (): string =>
+    localStorage.getItem('saasgym_gym_slug') || String(import.meta.env.VITE_DEFAULT_GYM_SLUG ?? '').trim(),
   setGymSlug: (slug: string): void => {
     const normalized = String(slug ?? '').trim().toLowerCase();
     if (normalized) localStorage.setItem('saasgym_gym_slug', normalized);
@@ -107,6 +110,8 @@ interface ProblemaRespuesta {
   codigo?: string | null;
 }
 
+const CODIGOS_SIN_SERVICIO = ['SUSCRIPCION_VENCIDA', 'GIMNASIO_NO_DISPONIBLE'];
+
 export async function apiRequest<T = unknown>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const token = options.skipAuth ? null : authStorage.getToken();
   const gymSlug = authStorage.getGymSlug();
@@ -137,9 +142,16 @@ export async function apiRequest<T = unknown>(path: string, options: ApiRequestO
     if (response.status === 401 && !skipAuth) {
       // La sesión vive en dos lugares (token/usuario y la cuenta actual): se limpian ambos.
       const acceso = rutaAcceso(authStorage.getUser()?.rol);
-      cerrarSesionActual('sesion-expirada');
+      const problema = (await response.json().catch(() => null)) as ProblemaRespuesta | null;
+      // El gimnasio se quedó sin servicio: decir que la sesión expiró haría que lo intente en vano.
+      const motivo = CODIGOS_SIN_SERVICIO.includes(problema?.codigo ?? '') ? problema?.detail : undefined;
+      cerrarSesionActual('sesion-expirada', motivo);
       window.location.href = acceso;
-      throw new ApiError('Sesión expirada. Por favor, inicia sesión de nuevo.', 401, 'NO_AUTENTICADO');
+      throw new ApiError(
+        motivo || 'Sesión expirada. Por favor, inicia sesión de nuevo.',
+        401,
+        (motivo && problema?.codigo) || 'NO_AUTENTICADO',
+      );
     }
     const tipoError = response.headers.get('content-type') || '';
     if (tipoError.includes('application/problem+json')) {
@@ -589,7 +601,10 @@ type SucursalPeticion = Partial<Omit<Sucursal, 'diasAtencion'>> & { diasAtencion
 export const sucursalesApi = {
   listar: () => apiRequest<Sucursal[]>('/sucursales'),
   /** Público (sin sesión): solo id y nombre, para el formulario de registro. */
-  listarDisponibles: () => apiRequest<SucursalDisponible[]>('/sucursales/disponibles', { skipAuth: true }),
+  listarDisponibles: (slug = authStorage.getGymSlug()) => apiRequest<SucursalDisponible[]>('/sucursales/disponibles', {
+    skipAuth: true,
+    headers: { 'X-Gimnasio-Slug': slug },
+  }),
   crear: (sucursal: SucursalPeticion) => apiRequest<Sucursal>('/sucursales', {
     method: 'POST',
     body: JSON.stringify(sucursal),
@@ -616,6 +631,72 @@ export interface GimnasioPlataforma {
   sociosConAccesoHoy: number;
   /** Último pago confirmado o asistencia; null si todavía no hay. */
   ultimaActividad: string | null;
+  suscripcion: SuscripcionResumen;
+}
+
+/** Contrato en docs/plan-suscripciones.md. Las fechas de cobro son días («2027-03-15»), sin hora. */
+export interface SuscripcionResumen {
+  estado: 'SIN_COBRO' | 'PRUEBA' | 'AL_DIA' | 'POR_VENCER' | 'VENCIDO' | 'SUSPENDIDO_POR_PAGO';
+  enPrueba: boolean;
+  proximoCobro: string | null;
+  diasRestantes: number | null;
+  total: number;
+  monedaCobro: 'NIO' | 'USD';
+  porDarDeBaja: boolean;
+}
+
+export interface ExtraSuscripcion { nombre: string; monto: number }
+
+export interface SuscripcionDetalle extends SuscripcionResumen {
+  modalidad: 'SIN_COBRO' | 'PRUEBA' | 'COBRO';
+  precioBase: number;
+  extras: ExtraSuscripcion[];
+  seSuspendeEl: string | null;
+  suspendidoDesde: string | null;
+}
+
+export interface PagoSuscripcion {
+  id: string;
+  fecha: string;
+  monto: number;
+  moneda: 'NIO' | 'USD';
+  metodo: string;
+  meses: number;
+  nota: string | null;
+  registradoPor: string;
+  registradoEn: string;
+  anulado: boolean;
+  anuladoPor: string | null;
+  anuladoEn: string | null;
+  anuladoMotivo: string | null;
+}
+
+export interface GimnasioPlataformaDetalle extends Omit<GimnasioPlataforma, 'suscripcion'> {
+  correo: string | null;
+  telefono: string | null;
+  sociosNuevosPorMes: { mes: string; cantidad: number }[];
+  suscripcion: SuscripcionDetalle;
+  pagos: PagoSuscripcion[];
+  historial: { tipo: string; autor: string | null; fecha: string; detalle: string | null }[];
+}
+
+export interface ResumenPlataforma {
+  gimnasiosActivos: number;
+  sociosConAcceso: number;
+  ingresoMensualEsperado: { moneda: 'NIO' | 'USD'; total: number }[];
+  cobrosPorVencer: number;
+  cobrosVencidos: number;
+  suspendidosPorPago: number;
+  porDarDeBaja: number;
+}
+
+export interface AvisoSuscripcion {
+  avisar: boolean;
+  estado: string | null;
+  enPrueba: boolean | null;
+  venceEl: string | null;
+  diasRestantes: number | null;
+  seSuspendeEl: string | null;
 }
 
 export interface AdministradorGimnasio {
@@ -661,6 +742,9 @@ export interface RegistroGimnasioResponse {
 
 const GIMNASIOS_PLATAFORMA = '/plataforma/gimnasios';
 
+const cambiarSuscripcion = <T>(id: string, method: 'POST' | 'PUT', ruta: string, datos: object) =>
+  apiRequest<T>(`${GIMNASIOS_PLATAFORMA}/${id}/suscripcion/${ruta}`, { method, ignoreSucursal: true, body: JSON.stringify(datos) });
+
 /** Solo para la cuenta de plataforma. */
 export const plataformaApi = {
   listar: () => apiRequest<GimnasioPlataforma[]>(GIMNASIOS_PLATAFORMA, { ignoreSucursal: true }),
@@ -687,6 +771,24 @@ export const plataformaApi = {
     `${GIMNASIOS_PLATAFORMA}/${id}/administradores/${usuarioId}/enlace-acceso`,
     { method: 'POST', ignoreSucursal: true },
   ),
+  resumen: () => apiRequest<ResumenPlataforma>('/plataforma/resumen', { ignoreSucursal: true }),
+  detalle: (id: string) => apiRequest<GimnasioPlataformaDetalle>(`${GIMNASIOS_PLATAFORMA}/${id}`, { ignoreSucursal: true }),
+  cambiarPrecio: (id: string, datos: { precioBase: number; monedaCobro: 'NIO' | 'USD'; extras: ExtraSuscripcion[] }) =>
+    cambiarSuscripcion<SuscripcionDetalle>(id, 'PUT', 'precio', datos),
+  cambiarVigencia: (id: string, datos: { modalidad: SuscripcionDetalle['modalidad']; venceEl?: string; confirmarSuspension?: boolean }) =>
+    cambiarSuscripcion<SuscripcionDetalle>(id, 'PUT', 'vigencia', datos),
+  /** `clave`: la misma en cada reintento, para que un doble clic no sume dos veces. */
+  darDias: (id: string, datos: { clave: string; dias: number; nota?: string }) =>
+    cambiarSuscripcion<SuscripcionDetalle>(id, 'POST', 'dias', datos),
+  registrarPago: (id: string, datos: { clave: string; fecha: string; monto: number; metodo: string; meses: number; nota?: string }) =>
+    cambiarSuscripcion<{ pago: PagoSuscripcion; suscripcion: SuscripcionDetalle }>(id, 'POST', 'pagos', datos),
+  anularPago: (id: string, pagoId: string, datos: { motivo: string; confirmarSuspension?: boolean }) =>
+    cambiarSuscripcion<{ pago: PagoSuscripcion; suscripcion: SuscripcionDetalle }>(id, 'POST', `pagos/${pagoId}/anular`, datos),
+};
+
+/** Lo que el dueño del gimnasio ve de su propia suscripción. */
+export const suscripcionApi = {
+  aviso: () => apiRequest<AvisoSuscripcion>('/suscripcion/aviso', { ignoreSucursal: true }),
 };
 
 export const finanzasApi = {
@@ -719,6 +821,8 @@ export const operacionApi = {
 export const configuracionApi = {
   /** La marca pública del gimnasio elegido en este navegador (sirve sin sesión). */
   obtener: () => apiRequest('/configuracion'),
+  /** La marca pública de un gimnasio por su slug, sin cambiar el que recuerda el navegador. */
+  obtenerDe: (slug: string) => apiRequest('/configuracion', { skipAuth: true, headers: { 'X-Gimnasio-Slug': slug } }),
   /** La del gimnasio de la sesión: es la que se edita, aunque el navegador recuerde el slug de otro. */
   obtenerDelGimnasio: () => apiRequest('/configuracion', { headers: { 'X-Gimnasio-Slug': '' } }),
   guardar: (configuracion: Record<string, unknown>) => apiRequest('/configuracion', {
