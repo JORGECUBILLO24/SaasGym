@@ -3,10 +3,11 @@ package ni.edu.uam.GimnasioAPI.dto;
 import lombok.Builder;
 import lombok.Data;
 import ni.edu.uam.GimnasioAPI.models.SolicitudPagoMembresia;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.UUID;
+import java.time.OffsetDateTime;
 
 @Data
 @Builder
@@ -31,8 +32,8 @@ public class SolicitudPagoResponse {
     private String comprobanteUrl;
     private String estado;
     private String motivoRechazo;
-    private LocalDateTime fechaCreacion;
-    private LocalDateTime fechaRevision;
+    private OffsetDateTime fechaCreacion;
+    private OffsetDateTime fechaRevision;
     private String revisadoPor;
     private String numeroFactura;
 
@@ -57,8 +58,8 @@ public class SolicitudPagoResponse {
                 .comprobanteUrl(conComprobante ? s.getComprobanteUrl() : null)
                 .estado(s.getEstado())
                 .motivoRechazo(s.getMotivoRechazo())
-                .fechaCreacion(s.getFechaCreacion())
-                .fechaRevision(s.getFechaRevision())
+                .fechaCreacion(FechaNegocio.enElGimnasio(s.getFechaCreacion()))
+                .fechaRevision(FechaNegocio.enElGimnasio(s.getFechaRevision()))
                 .revisadoPor(s.getRevisadoPor())
                 .numeroFactura(s.getPago() != null ? s.getPago().getNumeroFactura() : null)
                 .build();

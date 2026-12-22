@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.OffsetDateTime;
 
 /**
  * "Hoy" según el reloj del gimnasio, no el del servidor.
@@ -52,6 +53,16 @@ public final class FechaNegocio {
     public static String zonaDelServidor() {
         String id = ZoneId.systemDefault().getId();
         return "Z".equals(id) ? "UTC" : id;
+    }
+
+    /**
+     * Una hora guardada por el servidor, dicha en la hora del gimnasio y con su desfase
+     * («2026-12-20T20:15:00-06:00»). Es como van en las respuestas: el navegador la entiende y la app,
+     * que lee los dígitos sin mirar la zona, también muestra la correcta.
+     */
+    public static OffsetDateTime enElGimnasio(LocalDateTime delServidor) {
+        return delServidor == null ? null
+                : delServidor.atZone(ZoneId.systemDefault()).withZoneSameInstant(zona()).toOffsetDateTime();
     }
 
     /** Solo para pruebas: fija el reloj. */

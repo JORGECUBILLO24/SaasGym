@@ -3,9 +3,10 @@ package ni.edu.uam.GimnasioAPI.dto;
 import lombok.Builder;
 import lombok.Data;
 import ni.edu.uam.GimnasioAPI.models.Asistencia;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
-import java.time.LocalDateTime;
 import java.util.UUID;
+import java.time.OffsetDateTime;
 
 /**
  * Asistencia tal como la ve el cliente. Antes el endpoint devolvía la entidad JPA, que
@@ -17,7 +18,7 @@ public class AsistenciaResponse {
     private UUID id;
     private UUID socioId;
     private String socio;
-    private LocalDateTime fechaHora;
+    private OffsetDateTime fechaHora;
     /** Decisión de acceso de esa entrada: Permitido, Sin membresia, Suspendido o Denegado (null en entradas antiguas). */
     private String estado;
     private String mensaje;
@@ -27,7 +28,7 @@ public class AsistenciaResponse {
                 .id(asistencia.getId())
                 .socioId(asistencia.getSocio().getUsuarioId())
                 .socio(asistencia.getSocio().getNombres() + " " + asistencia.getSocio().getApellidos())
-                .fechaHora(asistencia.getFechaHora())
+                .fechaHora(FechaNegocio.enElGimnasio(asistencia.getFechaHora()))
                 .estado(asistencia.getEstadoAcceso())
                 .build();
     }

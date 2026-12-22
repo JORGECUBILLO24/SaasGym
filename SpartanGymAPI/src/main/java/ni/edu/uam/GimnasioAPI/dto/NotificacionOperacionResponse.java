@@ -1,9 +1,10 @@
 package ni.edu.uam.GimnasioAPI.dto;
 
 import ni.edu.uam.GimnasioAPI.models.Notificacion;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
-import java.time.LocalDateTime;
 import java.util.UUID;
+import java.time.OffsetDateTime;
 
 public record NotificacionOperacionResponse(
         UUID id,
@@ -11,7 +12,7 @@ public record NotificacionOperacionResponse(
         String titulo,
         String mensaje,
         Boolean leida,
-        LocalDateTime fechaCreacion
+        OffsetDateTime fechaCreacion
 ) {
     public static NotificacionOperacionResponse desde(Notificacion notificacion) {
         return desde(notificacion, Boolean.TRUE.equals(notificacion.getLeida()));
@@ -24,7 +25,7 @@ public record NotificacionOperacionResponse(
                 notificacion.getTitulo(),
                 notificacion.getMensaje(),
                 leida,
-                notificacion.getFechaCreacion()
+                FechaNegocio.enElGimnasio(notificacion.getFechaCreacion())
         );
     }
 }

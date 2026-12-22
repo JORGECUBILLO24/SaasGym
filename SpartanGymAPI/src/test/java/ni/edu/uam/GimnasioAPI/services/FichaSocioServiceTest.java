@@ -1,5 +1,6 @@
 package ni.edu.uam.GimnasioAPI.services;
 
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import ni.edu.uam.GimnasioAPI.dto.FichaSocioResponse;
 import ni.edu.uam.GimnasioAPI.dto.RachaDtos.RachaRecepcion;
 import ni.edu.uam.GimnasioAPI.dto.RachaDtos.RecompensaResponse;
@@ -49,7 +50,7 @@ class FichaSocioServiceTest {
         assertThat(ficha.membresia().fechaInicio()).isEqualTo(hoy.minusDays(20));
         assertThat(ficha.membresia().diasRestantes()).isEqualTo(10);
         assertThat(ficha.ultimasAsistencias()).hasSize(2);
-        assertThat(ficha.ultimasAsistencias().get(0).getFechaHora()).isEqualTo(hoy.atTime(7, 30));
+        assertThat(ficha.ultimasAsistencias().get(0).getFechaHora()).isEqualTo(FechaNegocio.enElGimnasio(hoy.atTime(7, 30)));
     }
 
     @Test

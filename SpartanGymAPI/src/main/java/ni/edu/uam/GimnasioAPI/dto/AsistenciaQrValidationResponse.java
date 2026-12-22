@@ -4,8 +4,8 @@ import lombok.Builder;
 import lombok.Data;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.UUID;
+import java.time.OffsetDateTime;
 
 @Data
 @Builder
@@ -21,6 +21,6 @@ public class AsistenciaQrValidationResponse {
     private String estadoAcceso;
     private LocalDate fechaVencimiento;
     private String estado;
-    private LocalDateTime fechaHora;
+    private OffsetDateTime fechaHora;
     private String mensaje;
 }

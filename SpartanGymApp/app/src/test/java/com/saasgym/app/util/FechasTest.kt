@@ -25,6 +25,13 @@ class FechasTest {
     }
 
     @Test
+    fun conLaZonaEscritaSeLeeLaHoraDelGimnasio() {
+        // Así la manda la API desde fix/finanzas-membresias; esta versión de la app ya la entendía.
+        assertEquals("20 dic 2026 · 8:15 p. m.", fechaHoraLegible("2026-12-20T20:15:00-06:00"))
+        assertEquals("20 dic 2026 · 8:15 p. m.", fechaHoraLegible("2026-12-20T20:15:33.120456-06:00"))
+    }
+
+    @Test
     fun fechaYHoraJuntas() {
         assertEquals("16 nov 2026 · 7:37 p. m.", fechaHoraLegible("2026-11-16T19:37:53"))
         assertEquals("16 nov 2026", fechaHoraLegible("2026-11-16"))

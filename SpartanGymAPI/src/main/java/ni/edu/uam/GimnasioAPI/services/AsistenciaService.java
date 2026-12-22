@@ -317,7 +317,7 @@ public class AsistenciaService {
                 .estadoAcceso(socio.getEstadoAcceso())
                 .fechaVencimiento(membresiaActiva != null ? membresiaActiva.getFechaVencimiento() : null)
                 .estado(estado)
-                .fechaHora(asistencia.getFechaHora())
+                .fechaHora(FechaNegocio.enElGimnasio(asistencia.getFechaHora()))
                 .mensaje(mensajeFinal)
                 .build();
     }
