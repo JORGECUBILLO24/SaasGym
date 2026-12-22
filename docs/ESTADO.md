@@ -4,30 +4,47 @@ Actualizado: 21-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Dónde estamos
 
-`main` está en `791b7936`. Los PR #61 a #64 están mergeados.
+`main` está en `0289681a`. Los PR #61 a #67 están mergeados. Las ramas en curso están abajo.
 
 | Trabajo | Plan | Estado |
 |---|---|---|
-| Separar el superadmin de plataforma del administrador | `docs/plan-superadmin-plataforma.md` | PR 1 mergeado (#64). PR 2 abierto (#65). Faltan PR 3 y 4 |
-| Registro de entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | PR 1 mergeado (#62). PR 2 y 3 abiertos (#66 y #67). Faltan PR 4 y 6 |
+| Separar el superadmin de plataforma del administrador | `docs/plan-superadmin-plataforma.md` | PR 1 y 2 mergeados. PR 3 en borrador. PR 4 en curso |
+| Registro de entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | PR 1 a 3 mergeados. PR 4 en curso. Falta el PR 6 |
 
-## Ramas abiertas
+## Ramas en curso
 
-Las tres están programadas, con sus pruebas en verde y su revisión independiente hecha. Esperan la revisión y el merge de Gabo.
+### `feat/superadmin-fuera-del-gimnasio` (roles, PR 3)
 
-| PR | Rama | Contenido | Migración |
-|---|---|---|---|
-| #65 | `feat/plataforma-api` | Roles, PR 2: login de plataforma y `/api/plataforma/**` | V24 |
-| #66 | `feat/api-registro-series` | Entrenamiento, PR 2: series, última vez, récord y marca automática | V25 |
-| #67 | `feat/app-base-local` | Entrenamiento, PR 3: rutina sin conexión y checks que no se pierden | — |
+Tareas 6 y 7 programadas: 735 pruebas, 0 fallos y 18 omitidas. PR en borrador hasta tener su revisión independiente. **Al mergearlo no se sincroniza el fork:** se espera al PR 4.
 
-### Qué falta en cada una
+- Se comprobó además con la API arrancada de verdad: sin superadmin, creando la cuenta y en un segundo arranque. El SQL de `docs/DEVELOPMENT.md` se ejecutó en una base de prueba.
+- Se agregó el resultado `INACTIVA`, que el plan describe pero no nombra.
+- `/api/gimnasios` ya no existe: hasta el PR 4 la web no puede registrar gimnasios.
 
-- **#65:** nada de código. Antes de usar los enlaces de acceso, comprobar en Render que `APP_WEB_RESET_PASSWORD_URL` es la dirección https de la web.
-- **#66:** nada de código. Mergear después del #65 y con «Squash and merge» (el motivo está en su descripción). Los dos juntos pasan 707 pruebas. La corrección que salió de su revisión no pasó por una segunda revisión.
-- **#67:** probarlo en un celular; los cinco pasos están en la descripción del PR. No depende de los otros dos. Las correcciones que salieron de su revisión no pasaron por una segunda revisión.
+### `feat/plataforma-web` (roles, PR 4)
 
-Los detalles menores de cada uno están en su descripción.
+En curso. Sale de la rama del PR 3.
+
+### `feat/app-entrenar` (entrenamiento, PR 4)
+
+**No está lista para mergear.** En `d445836e` está la base sin interfaz: 240 pruebas unitarias sin fallos y `assembleDebug` compila. No se probó en un celular.
+
+- **Hecho:** kg/lb, precarga, descanso, Room versión 2 con migración a mano, registro y subida de series con reintentos, `ID_NO_DISPONIBLE`, limpieza por cuenta, `subirTodo()` y `EntrenarViewModel`.
+- **Desvío del plan:** con `ID_NO_DISPONIBLE` la serie siempre estrena id; la sesión, solo si la API no la confirmó como del socio.
+
+Falta:
+
+1. Crear `ui/screen/PantallaEntrenar.kt` sobre `EntrenarViewModel`: pregunta de kg/lb, controles, descanso con vibración, pantalla encendida, TalkBack y estado de la subida.
+2. Botón «Entrenar» en la rutina y llamar a `actualizarResumen`, que hoy nadie llama.
+3. `MainActivity` y `Reapertura.kt`: seguir entrenando si vence la sesión y «Entrenar sin conexión» en el login.
+4. Diálogo «Subir y cerrar / Cerrar igual / Cancelar». `TextosSubida.kt` llama «checks» también a las series.
+5. `versionCode` 3, `assembleRelease`, revisión independiente y PR con los pasos para el celular.
+
+Puntos débiles conocidos:
+
+- Si el resumen llega después de subir la primera serie, «la vez pasada» sale vacía ese día.
+- Si la API de series falla, los checks de esos ejercicios esperan con ellas.
+- `assembleDebugAndroidTest` no compila: `AvisosScreenInstrumentedTest.kt:71` usa `BarraNavegacion`, que no existe. Según el informe de esa rama, ya fallaba en `main`.
 
 ## Orden que hay que respetar
 
@@ -44,7 +61,7 @@ Los detalles menores de cada uno están en su descripción.
 
 ## Pendiente
 
-- Roles, PR 3 `feat/superadmin-fuera-del-gimnasio` y PR 4 `feat/plataforma-web`.
+- Roles: revisión del PR 3 y terminar el PR 4 `feat/plataforma-web`.
 - Entrenamiento, PR 4 `feat/app-entrenar` y PR 6 `feat/app-record-historial`. El PR 5 (descanso en segundo plano) quedó fuera de alcance.
 - Antes de desplegar los PR 3 y 4 de roles: variable `PLATAFORMA_ADMIN_EMAIL` en Render y los pasos de la sección 7 de su plan.
 - El soporte abierto de Spring Boot 4.0.x termina el 31-dic-2026: planear el paso a 4.1.x.
@@ -74,9 +91,9 @@ Los avisos para los PR 3 y 4 de roles están dentro de su plan, en las tareas 6,
 
 ## Siguiente paso
 
-1. Mergear el #65 y después el #66; luego sincronizar el fork.
-2. Probar el #67 en un celular y mergearlo.
-3. Roles, PR 3: rama `feat/superadmin-fuera-del-gimnasio` desde `main`, tareas 6 y 7 del plan. No empezarlo sin el visto bueno de Gabo.
+1. Revisión independiente del PR 3 de roles.
+2. Terminar `feat/app-entrenar`, con su lista, revisarla y abrir su PR.
+3. Terminar el PR 4 de roles.
 
 ## Cómo se trabaja
 

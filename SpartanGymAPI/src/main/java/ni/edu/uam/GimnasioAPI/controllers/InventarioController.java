@@ -34,7 +34,7 @@ public class InventarioController {
     private final ni.edu.uam.GimnasioAPI.repositories.AjusteStockRepository ajusteStockRepository;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
     @Transactional(readOnly = true)
     public ResponseEntity<List<ProductoInventario>> listar(Authentication auth) {
         UUID sucursalId = sucursalDelSocio(auth);
@@ -65,8 +65,7 @@ public class InventarioController {
         }
         return usuarioRepository.findByEmail(auth.getName())
                 .map(usuario -> {
-                    String rol = usuario.getRol() != null ? usuario.getRol().getNombre() : "";
-                    if ("ROLE_SUPERADMIN".equals(rol) || "ROLE_ADMIN".equals(rol)) {
+                    if ("ROLE_ADMIN".equals(usuario.nombreRol())) {
                         return null;
                     }
                     return socioRepository.findById(usuario.getId())
@@ -93,19 +92,19 @@ public class InventarioController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProductoInventario> crear(@RequestBody ProductoInventarioRequest request) {
         return ResponseEntity.ok(inventarioService.crear(request));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProductoInventario> actualizar(@PathVariable UUID id, @RequestBody ProductoInventarioRequest request) {
         return ResponseEntity.ok(inventarioService.actualizar(id, request));
     }
 
     @PostMapping("/{id}/ajuste-stock")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProductoInventario> ajustarStock(@PathVariable UUID id,
                                                            @RequestBody AjusteStockRequest request,
                                                            Authentication auth) {
@@ -114,7 +113,7 @@ public class InventarioController {
     }
 
     @GetMapping("/{id}/ajustes")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public ResponseEntity<List<java.util.Map<String, Object>>> ajustes(@PathVariable UUID id) {
         return ResponseEntity.ok(ajusteStockRepository.findTop50ByProducto_IdOrderByFechaDesc(id).stream()
@@ -132,7 +131,7 @@ public class InventarioController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> eliminar(@PathVariable UUID id) {
         inventarioService.eliminar(id);
         return ResponseEntity.noContent().build();

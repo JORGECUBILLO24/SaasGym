@@ -42,20 +42,20 @@ public class HorarioController {
     }
 
     @PutMapping("/general")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public HorarioGeneralResponse guardarGeneral(@RequestBody HorarioGeneralRequest request) {
         return horarioService.guardarGeneral(request);
     }
 
     @PutMapping("/dias/{fecha}")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public DiaHorario guardarDia(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
                                  @RequestBody DiaEspecialRequest request) {
         return horarioService.guardarDia(fecha, request);
     }
 
     @DeleteMapping("/dias/{fecha}")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> quitarDia(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha) {
         horarioService.quitarDia(fecha);
         return ResponseEntity.noContent().build();

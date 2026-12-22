@@ -24,7 +24,7 @@ public class ControlBiometricoController {
     // progreso a otro con solo cambiarlo.
     @PostMapping
     // El personal de una sucursal solo registra progreso de socios de su sucursal.
-    @PreAuthorize("(hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA', 'ENTRENADOR') "
+    @PreAuthorize("(hasAnyRole('ADMIN', 'RECEPCIONISTA', 'ENTRENADOR') "
             + "and @alcanceSucursal.puedeAtenderSocio(authentication, #request.idSocio)) "
             + "or @accesoSocio.esElMismo(authentication, #request.idSocio)")
     public ResponseEntity<ControlBiometricoResponse> registrar(@RequestBody ControlBiometricoRequest request, Authentication auth) {
@@ -33,7 +33,7 @@ public class ControlBiometricoController {
 
     // Endpoint para obtener la gráfica de historial
     @GetMapping("/socio/{socioId}")
-    @PreAuthorize("(hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA', 'ENTRENADOR') "
+    @PreAuthorize("(hasAnyRole('ADMIN', 'RECEPCIONISTA', 'ENTRENADOR') "
             + "and @alcanceSucursal.puedeAtenderSocio(authentication, #socioId)) "
             + "or @accesoSocio.esElMismo(authentication, #socioId)")
     public ResponseEntity<List<ControlBiometricoResponse>> obtenerHistorial(@PathVariable UUID socioId) {

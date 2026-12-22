@@ -41,8 +41,7 @@ import java.util.stream.Collectors;
  * y después ajusta días sueltos del calendario: cerrado, otro horario o una nota. El socio lo ve en
  * la app y la racha no cuenta como falta un día en que el gimnasio no abrió.
  *
- * <p>Todas las consultas filtran por el gimnasio de la sesión a mano: el superadmin tiene acceso
- * raíz y Hibernate no le filtra por gimnasio.
+ * <p>Todas las consultas nombran el gimnasio de la sesión, además del filtro de Hibernate.
  */
 @Service
 @RequiredArgsConstructor

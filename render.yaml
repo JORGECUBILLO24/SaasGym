@@ -47,6 +47,10 @@ services:
       # sin https la API no envía los correos de recuperación ni de credenciales.
       - key: APP_WEB_RESET_PASSWORD_URL
         sync: false
+      # Correo de la cuenta que administra la plataforma (/plataforma). Uno que no use ninguna
+      # otra cuenta. La API la crea al arrancar; si falta, arranca igual y lo avisa en el log.
+      - key: PLATAFORMA_ADMIN_EMAIL
+        sync: false
       # Zona horaria del gimnasio para fechas de membresía y el vencimiento automático.
       # El servidor corre en UTC; sin esto se usa America/Managua.
       - key: APP_ZONA_HORARIA

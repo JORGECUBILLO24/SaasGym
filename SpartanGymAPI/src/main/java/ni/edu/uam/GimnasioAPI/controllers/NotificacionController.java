@@ -26,7 +26,7 @@ public class NotificacionController {
     private final NotificacionRepository notificacionRepository;
 
     @GetMapping("/globales")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<NotificacionGlobalResponse>> listarGlobales() {
         return ResponseEntity.ok(notificacionRepository.findByUsuarioIsNullOrderByFechaCreacionDesc().stream()
                 .map(NotificacionGlobalResponse::desde)
@@ -34,7 +34,7 @@ public class NotificacionController {
     }
 
     @PostMapping("/globales")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<NotificacionGlobalResponse> crearGlobal(@RequestBody MensajeGlobalRequest request) {
         String tipo = request.getTipo() == null || request.getTipo().isBlank() ? "General" : request.getTipo().trim();
         String titulo = request.getTitulo() == null || request.getTitulo().isBlank()

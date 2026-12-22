@@ -39,25 +39,25 @@ public class RachaController {
     }
 
     @GetMapping("/recompensas")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<RecompensaResponse> recompensas() {
         return rachaService.listar();
     }
 
     @PostMapping("/recompensas")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public RecompensaResponse crear(@RequestBody RecompensaRequest request) {
         return rachaService.crear(request);
     }
 
     @PutMapping("/recompensas/{id}")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public RecompensaResponse actualizar(@PathVariable UUID id, @RequestBody RecompensaRequest request) {
         return rachaService.actualizar(id, request);
     }
 
     @DeleteMapping("/recompensas/{id}")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> eliminar(@PathVariable UUID id) {
         rachaService.eliminar(id);
         return ResponseEntity.noContent().build();

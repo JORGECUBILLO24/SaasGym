@@ -22,14 +22,14 @@ public class UsuarioPasswordController {
     private final DesbloqueoCuentaService desbloqueoCuentaService;
 
     @PostMapping("/{usuarioId}/password-reset-link")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
     public ResponseEntity<MensajeResponse> enviarEnlace(@PathVariable UUID usuarioId, Authentication auth) {
         passwordResetService.enviarRestablecimientoGestionado(usuarioId, auth);
         return ResponseEntity.ok(new MensajeResponse("Enlace de restablecimiento enviado al correo registrado."));
     }
 
     @PutMapping("/{usuarioId}/password")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
     public ResponseEntity<MensajeResponse> cambiarPassword(
             @PathVariable UUID usuarioId,
             @Valid @RequestBody CambiarPasswordRequest request,
@@ -41,7 +41,7 @@ public class UsuarioPasswordController {
 
     // HU-74 CA3: solo administración levanta la espera por intentos fallidos.
     @PostMapping("/{usuarioId}/desbloquear")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<MensajeResponse> desbloquear(@PathVariable UUID usuarioId, Authentication auth) {
         desbloqueoCuentaService.desbloquear(usuarioId, auth);
         return ResponseEntity.ok(new MensajeResponse("Cuenta desbloqueada: ya puede volver a iniciar sesión."));

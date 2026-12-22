@@ -26,13 +26,13 @@ public class RutinaController {
     private final UsuarioRepository usuarioRepository;
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPERADMIN', 'ROLE_ADMIN', 'ROLE_ENTRENADOR')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ENTRENADOR')")
     public ResponseEntity<List<Map<String, Object>>> listarRutinas(Authentication auth) {
         return ResponseEntity.ok(rutinaService.listarRutinas(auth));
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPERADMIN', 'ROLE_ADMIN', 'ROLE_ENTRENADOR')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ENTRENADOR')")
     public ResponseEntity<Object> crearRutina(@RequestBody RutinaRequest request, Authentication auth) {
         fijarEntrenadorAutenticado(request, auth);
         if (Boolean.TRUE.equals(request.getEsGlobal())) {
@@ -43,21 +43,21 @@ public class RutinaController {
     }
 
     @PutMapping("/{rutinaId}")
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPERADMIN', 'ROLE_ADMIN', 'ROLE_ENTRENADOR')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ENTRENADOR')")
     public ResponseEntity<Map<String, Object>> actualizarRutina(@PathVariable UUID rutinaId,
             @RequestBody RutinaRequest request, Authentication auth) {
         return ResponseEntity.ok(rutinaService.actualizarRutina(rutinaId, request, auth));
     }
 
     @PostMapping("/global")
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPERADMIN', 'ROLE_ADMIN', 'ROLE_ENTRENADOR')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ENTRENADOR')")
     public ResponseEntity<Map<String, Object>> crearRutinaGlobal(@RequestBody RutinaRequest request, Authentication auth) {
         fijarEntrenadorAutenticado(request, auth);
         return ResponseEntity.ok(rutinaService.crearRutinaGlobal(request));
     }
 
     @PatchMapping("/{rutinaId}/imagen")
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPERADMIN', 'ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<Void> actualizarImagen(@PathVariable UUID rutinaId, @RequestBody Map<String, String> request) {
         rutinaService.actualizarImagen(rutinaId, request.get("imagenUrl"));
         return ResponseEntity.noContent().build();

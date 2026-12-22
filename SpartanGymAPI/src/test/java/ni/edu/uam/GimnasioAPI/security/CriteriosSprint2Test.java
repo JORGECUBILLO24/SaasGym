@@ -105,9 +105,9 @@ class CriteriosSprint2Test {
     }
 
     @Test
-    @DisplayName("HU-04 CA3: el superadministrador puede cambiar el rol de un empleado")
-    void superadministradorPuedeCambiarRol() throws Exception {
-        cambiarRolComo("SUPERADMIN", 200);
+    @DisplayName("HU-04 CA3: el superadministrador de la plataforma no toca al personal de un gimnasio (403)")
+    void superadministradorNoPuedeCambiarRol() throws Exception {
+        cambiarRolComo("SUPERADMIN", 403);
     }
 
     @Test

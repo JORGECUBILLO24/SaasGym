@@ -27,19 +27,19 @@ public class VentaProductoController {
     private final VentaProductoService service;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
     public ResponseEntity<List<VentaProductoResponse>> listar(Authentication auth) {
         return ResponseEntity.ok(service.listar(auth));
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
     public ResponseEntity<VentaProductoResponse> obtener(@PathVariable UUID id, Authentication auth) {
         return ResponseEntity.ok(service.obtener(id, auth));
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
     public ResponseEntity<VentaProductoResponse> vender(@RequestBody VentaProductoRequest request, Authentication auth) {
         return ResponseEntity.ok(service.vender(request, auth));
     }
@@ -65,13 +65,13 @@ public class VentaProductoController {
     }
 
     @GetMapping("/pedido/{codigo}")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA', 'ENTRENADOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA', 'ENTRENADOR')")
     public ResponseEntity<VentaProductoResponse> buscarPedido(@PathVariable String codigo, Authentication auth) {
         return ResponseEntity.ok(service.buscarPedido(codigo, auth));
     }
 
     @PostMapping("/pedido/{codigo}/confirmar")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA', 'ENTRENADOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA', 'ENTRENADOR')")
     public ResponseEntity<VentaProductoResponse> confirmarPedido(@PathVariable String codigo,
                                                                  @RequestBody(required = false) ConfirmarPedidoRequest request,
                                                                  Authentication auth) {
@@ -79,7 +79,7 @@ public class VentaProductoController {
     }
 
     @PostMapping("/pedido/{codigo}/cancelar")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA', 'ENTRENADOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA', 'ENTRENADOR')")
     public ResponseEntity<VentaProductoResponse> cancelarPedido(@PathVariable String codigo, Authentication auth) {
         return ResponseEntity.ok(service.cancelarPedido(codigo, auth));
     }

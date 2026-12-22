@@ -180,7 +180,7 @@ public class AuthService {
                 .id(usuario.getId().toString())
                 .token(token)
                 .email(usuario.getEmail())
-                .rol(usuario.getRol().getNombre())
+                .rol(usuario.nombreRol())
                 .debeCambiarPassword(Boolean.TRUE.equals(usuario.getDebeCambiarPassword()))
                 .build();
     }

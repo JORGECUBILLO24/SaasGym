@@ -51,6 +51,21 @@ public class Usuario {
     @Column(name = "auth_version", nullable = false)
     private Integer authVersion = 0;
 
+    /**
+     * El rol con el que trabaja esta cuenta. El de superadmin solo vale en la plataforma: dentro de
+     * un gimnasio cuenta como su administrador.
+     *
+     * <p>Decide lo que puede hacer quien actúa. Para saber si alguien puede tocar esta cuenta se
+     * mira su rol real, {@code getRol()}: a un superadmin no lo gestiona ningún administrador.
+     */
+    public String nombreRol() {
+        if (rol == null || rol.getNombre() == null) {
+            return "";
+        }
+        boolean superadminEnGimnasio = "ROLE_SUPERADMIN".equals(rol.getNombre()) && !Gimnasio.PLATAFORMA_ID.equals(gimnasioId);
+        return superadminEnGimnasio ? "ROLE_ADMIN" : rol.getNombre();
+    }
+
     /** Invalida todas las sesiones emitidas hasta ahora. */
     public void cerrarSesionesAbiertas() {
         authVersion = (authVersion == null ? 0 : authVersion) + 1;

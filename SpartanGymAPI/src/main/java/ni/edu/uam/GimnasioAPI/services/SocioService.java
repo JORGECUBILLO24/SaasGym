@@ -31,8 +31,8 @@ public class SocioService {
     private final AlcanceSucursal alcanceSucursal;
 
     /**
-     * Listado para el panel. Recepción y entrenadores solo ven los socios de su sucursal; admin y
-     * superadmin, todos. El socio de otra sede igual puede entrar escaneando el QR de recepción.
+     * Listado para el panel. Recepción y entrenadores solo ven los socios de su sucursal; el
+     * admin, todos. El socio de otra sede igual puede entrar escaneando el QR de recepción.
      */
     @Transactional(readOnly = true)
     public List<SocioResponse> listarSocios(Authentication auth) {
