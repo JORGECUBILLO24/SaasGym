@@ -8,12 +8,14 @@ DECLARE
 BEGIN
     FOR fila IN SELECT gimnasio_id, configuracion_json FROM configuracion_app WHERE id = 1 LOOP
         BEGIN
-            guardada := fila.configuracion_json::jsonb ->> 'currency';
+            -- La columna es texto y admite JSON que PostgreSQL no lee: jsonb rechaza números enormes, y json,
+            -- el carácter \u0000, que aquí se toma por un espacio.
+            guardada := replace(fila.configuracion_json, '\u0000', '\u0020')::json ->> 'currency';
             IF guardada IN ('NIO', 'USD') THEN
                 UPDATE gimnasios SET moneda = guardada WHERE id = fila.gimnasio_id AND moneda <> guardada;
             END IF;
-        EXCEPTION WHEN invalid_text_representation THEN
-            -- Una configuración con JSON inválido no debe impedir que la API arranque.
+        EXCEPTION WHEN others THEN
+            -- Una configuración ilegible no debe impedir que la API arranque para todos.
             RAISE NOTICE 'Configuración ilegible en el gimnasio %: se queda en NIO', fila.gimnasio_id;
         END;
     END LOOP;
