@@ -100,6 +100,7 @@ const Configuracion = () => {
   const logosVigentes = obtenerLogosApp(configConLogos);
   const nombreGimnasio = String(config.gymName || '').trim() || CONFIGURACION_DEFECTO.gymName;
   const monedaSeleccionada = MONEDAS_DISPONIBLES.find((moneda) => moneda.codigo === config.currency) || MONEDAS_DISPONIBLES[1];
+  const monedaBloqueada = Boolean(config.currencyLocked);
   const nombreApp = String(config.appName || '').trim() || nombreGimnasio;
   const logoAppNombre = String(configConLogos.appLogoNombre || '').trim();
   const logoAppVigente = (logoAppNombre
@@ -282,6 +283,7 @@ const Configuracion = () => {
                         name="currency"
                         value={config.currency}
                         onChange={handleChange}
+                        disabled={monedaBloqueada}
                         className="w-full cursor-pointer appearance-none rounded-xl border border-white/5 bg-[#111] py-2.5 pl-10 pr-3 text-sm outline-none transition-all focus:border-red-600"
                       >
                         {MONEDAS_DISPONIBLES.map((moneda) => (
@@ -291,8 +293,10 @@ const Configuracion = () => {
                         ))}
                       </select>
                     </div>
-                    <p className="mt-1 text-xs font-bold text-gray-500">
-                      Los cobros usarán {monedaSeleccionada.simbolo} después de guardar.
+                    <p className="mt-1 text-[10px] font-bold text-gray-500">
+                      {monedaBloqueada
+                        ? 'Solo el superadmin puede cambiarla cuando ya existen pagos o ventas; no se convertirán los montos guardados.'
+                        : `Los cobros usarán ${monedaSeleccionada.simbolo} después de guardar.`}
                     </p>
                   </div>
 
