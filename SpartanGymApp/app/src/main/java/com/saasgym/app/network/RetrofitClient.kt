@@ -12,6 +12,10 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
+private const val SESION_EXPIRADA = "Tu sesión expiró. Vuelve a iniciar sesión."
+private val SIN_SERVICIO = setOf("SUSCRIPCION_VENCIDA", "GIMNASIO_NO_DISPONIBLE")
+private const val MAXIMO_AVISO = 8_192L
+
 object RetrofitClient {
     @Volatile private var authToken: String? = null
     @Volatile private var gimnasioSlug: String = SessionStore.SLUG_POR_DEFECTO
@@ -25,6 +29,10 @@ object RetrofitClient {
      * llena de errores sin decir por qué.
      */
     val sesionExpirada: StateFlow<Int> = _sesionExpirada.asStateFlow()
+
+    /** Lo que se le dice a quien se quedó sin sesión. */
+    @Volatile var avisoDeCierre: String = SESION_EXPIRADA
+        private set
 
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -49,6 +57,10 @@ object RetrofitClient {
 
     fun gimnasioActual(): String = gimnasioSlug
 
+    /** Si el gimnasio se quedó sin servicio, lo que dice la API: volver a entrar no serviría. */
+    private fun avisoDeCierre(cuerpo: String?): String =
+        detalleDeError(cuerpo)?.takeIf { codigoDeError(cuerpo) in SIN_SERVICIO } ?: SESION_EXPIRADA
+
     /** Firma cada pedido y detecta la sesión vencida. */
     internal val interceptor = Interceptor { chain ->
         // La subida de lo pendiente trae su propia sesión: la del dueño de esos datos.
@@ -64,6 +76,8 @@ object RetrofitClient {
         val response = chain.proceed(builder.build())
         if (response.code == 401 && !token.isNullOrBlank() && soltarVencido(token)) {
             appContext?.let { SessionStore.vencer(it, token) }
+            // Sin gastar el cuerpo: la pantalla que hizo el pedido también lo lee.
+            avisoDeCierre = avisoDeCierre(runCatching { response.peekBody(MAXIMO_AVISO).string() }.getOrNull())
             _sesionExpirada.value = _sesionExpirada.value + 1
         }
         response

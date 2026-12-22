@@ -22,12 +22,13 @@ import org.robolectric.RuntimeEnvironment
 class InterceptorSesionTest {
     private val app: Context = RuntimeEnvironment.getApplication()
     private var codigo = 200
+    private var cuerpo = ""
     private var ultimo: Request? = null
     private var mientrasResponde: () -> Unit = {}
     private val http = OkHttpClient.Builder().addInterceptor(RetrofitClient.interceptor).addInterceptor { chain ->
         ultimo = chain.request()
         mientrasResponde()
-        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(codigo).message("").body("".toResponseBody(null)).build()
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(codigo).message("").body(cuerpo.toResponseBody(null)).build()
     }.build()
 
     private val ana = sesionDe("ana")
@@ -79,6 +80,21 @@ class InterceptorSesionTest {
         assertEquals(avisos + 1, RetrofitClient.sesionExpirada.value)
         assertNull(SessionStore.cargar(app))
         assertEquals(Cuenta("gym-1", "ana"), SessionStore.ultimaCuenta(app))
+    }
+
+    @Test
+    fun siElGimnasioSeQuedoSinServicioElAvisoDiceElMotivo() {
+        codigo = 401
+        for (motivo in listOf("SUSCRIPCION_VENCIDA", "GIMNASIO_NO_DISPONIBLE")) {
+            entrar(ana)
+            cuerpo = """{"codigo":"$motivo","detail":"Motivo de la API."}"""
+            pedir()
+            assertEquals("Motivo de la API.", RetrofitClient.avisoDeCierre)
+        }
+        entrar(ana)
+        cuerpo = """{"codigo":"SESION_INVALIDA","detail":"Otro texto."}"""
+        pedir()
+        assertEquals("Tu sesión expiró. Vuelve a iniciar sesión.", RetrofitClient.avisoDeCierre)
     }
 
     @Test

@@ -204,7 +204,7 @@ fun SaasGymNavigation(
         volverAlInicio()
     }
 
-    fun avisarSesionExpirada() = Toast.makeText(context, "Tu sesión expiró. Vuelve a iniciar sesión.", Toast.LENGTH_LONG).show()
+    fun avisarSesionExpirada() = Toast.makeText(context, RetrofitClient.avisoDeCierre, Toast.LENGTH_LONG).show()
 
     LaunchedEffect(sinSesion) { if (sinSesion) avisarSesionExpirada() }
 
