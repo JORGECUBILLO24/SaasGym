@@ -154,6 +154,8 @@ public class AuthService {
                 .orElseThrow(() -> new IllegalStateException("Usuario no encontrado tras autenticación."));
         // Solo después de comprobar la contraseña: así no revela qué correos están pendientes.
         if (!Boolean.TRUE.equals(usuario.getCorreoVerificado())) {
+            // Con el gimnasio suspendido no se le manda un código que no podría usar.
+            exigirGimnasioConServicio(usuario);
             // Le llega un código vigente (respeta la espera de 60 s entre envíos).
             verificacionCorreo.reenviar(email);
             throw new CorreoNoVerificadoException();
@@ -172,7 +174,12 @@ public class AuthService {
         verificacionCorreo.reenviar(email);
     }
 
+    /**
+     * Por aquí pasan todas las formas de entrar: contraseña, Google, código del correo y cambio de contraseña.
+     * Por eso se niega aquí si el gimnasio está suspendido por pago, cuando ya se sabe quién entra.
+     */
     AuthResponse iniciarSesion(Usuario usuario) {
+        exigirGimnasioConServicio(usuario);
         UserDetailsImpl userDetails = new UserDetailsImpl(usuario);
         String token = jwtService.generateToken(userDetails, sucursalDe(usuario.getId()));
 
@@ -183,6 +190,12 @@ public class AuthService {
                 .rol(usuario.nombreRol())
                 .debeCambiarPassword(Boolean.TRUE.equals(usuario.getDebeCambiarPassword()))
                 .build();
+    }
+
+    private void exigirGimnasioConServicio(Usuario usuario) {
+        if (tenantLookupService.suspendidoPorPago(usuario.getGimnasioId())) {
+            throw new GimnasioSuspendidoException("ROLE_ADMIN".equals(usuario.nombreRol()));
+        }
     }
 
     private java.util.UUID sucursalDe(java.util.UUID usuarioId) {

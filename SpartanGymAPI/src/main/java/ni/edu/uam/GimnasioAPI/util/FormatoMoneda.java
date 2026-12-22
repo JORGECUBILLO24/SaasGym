@@ -24,6 +24,9 @@ public final class FormatoMoneda {
         simbolos.setDecimalSeparator('.');
         DecimalFormat formato = new DecimalFormat("#,##0.00", simbolos);
         formato.setRoundingMode(RoundingMode.HALF_UP);
-        return simbolo(moneda) + " " + formato.format(valor.setScale(2, RoundingMode.HALF_UP));
+        BigDecimal redondeado = valor.setScale(2, RoundingMode.HALF_UP);
+        // "- US$ 165.00": el signo va delante del símbolo.
+        String signo = redondeado.signum() < 0 ? "- " : "";
+        return signo + simbolo(moneda) + " " + formato.format(redondeado.abs());
     }
 }

@@ -1,15 +1,20 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import Home from './pages/Home.jsx';
+import { BrowserRouter as Router, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import Portada from './pages/Producto/Portada.jsx';
 import { authStorage } from './services/api';
 import { ROL_PLATAFORMA, rutaInicio } from './utils/rutasPorRol';
 import { obtenerNombreGimnasio, sincronizarConfiguracionRemota, useConfiguracionApp } from './utils/configuracionApp';
+import { NOMBRE_PRODUCTO, esPaginaDeGimnasio, esPaginaDelProducto } from './utils/marcaProducto';
 
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Registro = lazy(() => import('./pages/Registro.jsx'));
 const RestablecerContrasena = lazy(() => import('./pages/RestablecerContrasena.jsx'));
 const CambiarContrasena = lazy(() => import('./pages/CambiarContrasena.jsx'));
-const DetalleBeneficio = lazy(() => import('./pages/DetalleBeneficio.jsx'));
+const PaginaGimnasio = lazy(() => import('./pages/Gimnasio/PaginaGimnasio.jsx'));
+const PortadaGimnasio = lazy(() => import('./pages/Gimnasio/PortadaGimnasio.jsx'));
+const Privacidad = lazy(() => import('./pages/Producto/Legales.jsx').then((m) => ({ default: m.Privacidad })));
+const Terminos = lazy(() => import('./pages/Producto/Legales.jsx').then((m) => ({ default: m.Terminos })));
+const Cookies = lazy(() => import('./pages/Producto/Legales.jsx').then((m) => ({ default: m.Cookies })));
 
 const AdminLayout = lazy(() => import('./pages/Admin/AdminLayout.jsx'));
 const InicioAdmin = lazy(() => import('./pages/Admin/sub_pages/Inicio.jsx'));
@@ -33,6 +38,7 @@ const PerfilAdmin = lazy(() => import('./pages/Admin/sub_pages/PerfilAdmin.jsx')
 const PlataformaLayout = lazy(() => import('./pages/Plataforma/PlataformaLayout.jsx'));
 const AccesoPlataforma = lazy(() => import('./pages/Plataforma/AccesoPlataforma.jsx'));
 const GimnasiosPlataforma = lazy(() => import('./pages/Plataforma/GimnasiosPlataforma.jsx'));
+const DetalleGimnasio = lazy(() => import('./pages/Plataforma/DetalleGimnasio.jsx'));
 const RegistrarGimnasio = lazy(() => import('./pages/Plataforma/RegistrarGimnasio.jsx'));
 
 const RecepcionistaLayout = lazy(() => import('./pages/Recepcionista/RecepcionistaLayout.jsx'));
@@ -54,20 +60,32 @@ const TiendaUnificadaRecepcion = lazy(() => import('./pages/Recepcionista/sub_pa
 const PedidosApp = lazy(() => import('./pages/TiendaPedidos.jsx'));
 const TransferenciasPendientes = lazy(() => import('./components/TransferenciasPendientes.jsx'));
 
-const NOMBRE_PLATAFORMA = 'Plataforma SaasGym';
+const NOMBRE_PLATAFORMA = `Plataforma ${NOMBRE_PRODUCTO}`;
 
 /** La plataforma no es de ningún gimnasio: ahí no se carga ni se muestra la marca de uno. */
 const useEnPlataforma = () => /^\/plataforma(\/|$)/.test(useLocation().pathname);
 
+/**
+ * El título de la página si no es de la sesión de un gimnasio. En /g/… va vacío: lo pone la propia
+ * página cuando sabe de qué gimnasio es.
+ */
+const useTituloPropio = () => {
+  const { pathname } = useLocation();
+  const enPlataforma = useEnPlataforma();
+  if (enPlataforma) return NOMBRE_PLATAFORMA;
+  if (esPaginaDelProducto(pathname)) return NOMBRE_PRODUCTO;
+  return esPaginaDeGimnasio(pathname) ? '' : null;
+};
+
 const PantallaCarga = () => {
   const configuracion = useConfiguracionApp();
-  const enPlataforma = useEnPlataforma();
-  const nombreGimnasio = enPlataforma ? NOMBRE_PLATAFORMA : obtenerNombreGimnasio(configuracion);
+  const tituloPropio = useTituloPropio();
+  const nombre = tituloPropio ?? obtenerNombreGimnasio(configuracion);
 
   return (
     <div role="status" aria-live="polite" className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-[#050505] px-4 text-center text-gray-300">
       <span aria-hidden="true" className="loading-indicator" />
-      <p className="text-sm font-medium">Cargando {nombreGimnasio}…</p>
+      <p className="text-sm font-medium">{nombre ? `Cargando ${nombre}…` : 'Cargando…'}</p>
     </div>
   );
 };
@@ -104,21 +122,31 @@ function RestablecerScroll() {
   return null;
 }
 
-/** El nombre de la pestaña y la marca del gimnasio, salvo en la plataforma. */
+/** El nombre de la pestaña y la marca del gimnasio, solo en las páginas que son de ese gimnasio. */
 function MarcaDeLaPagina() {
   const configuracion = useConfiguracionApp();
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
-
-  const enPlataforma = useEnPlataforma();
+  const tituloPropio = useTituloPropio();
+  const usaMarcaGuardada = tituloPropio === null;
+  const [parametros] = useSearchParams();
+  // Quien llega de /g/x a entrar o registrarse ve la marca de x, no la del último gimnasio que abrió.
+  // Con una sesión abierta no se cambia: el panel usa esa misma marca.
+  const slugDelEnlace = parametros.get('gimnasio') || '';
 
   useEffect(() => {
-    if (!enPlataforma) void sincronizarConfiguracionRemota();
-  }, [enPlataforma]);
+    if (usaMarcaGuardada) void sincronizarConfiguracionRemota(authStorage.haySesion() ? '' : slugDelEnlace);
+  }, [usaMarcaGuardada, slugDelEnlace]);
 
   useEffect(() => {
-    document.title = enPlataforma ? NOMBRE_PLATAFORMA : nombreGimnasio;
-  }, [enPlataforma, nombreGimnasio]);
+    if (tituloPropio !== '') document.title = tituloPropio ?? nombreGimnasio;
+  }, [tituloPropio, nombreGimnasio]);
   return null;
+}
+
+/** Las páginas de beneficios ya no existen: cada dirección lleva a la del gimnasio. */
+function BeneficioAnterior() {
+  const { slug = authStorage.getGymSlug() } = useParams();
+  return <Navigate to={`/g/${slug}`} replace />;
 }
 
 function App() {
@@ -129,12 +157,19 @@ function App() {
       <div className="app-theme min-h-screen bg-[#050505] font-sans text-white transition-colors duration-300">
         <Suspense fallback={<PantallaCarga />}>
           <Routes>
-            <Route path="/" element={<Home />} />
+            <Route path="/" element={<Portada />} />
+            <Route path="/privacidad" element={<Privacidad />} />
+            <Route path="/terminos" element={<Terminos />} />
+            <Route path="/cookies" element={<Cookies />} />
+            <Route path="/g/:slug" element={<PaginaGimnasio />}>
+              <Route index element={<PortadaGimnasio />} />
+            </Route>
+            <Route path="/g/:slug/beneficios/:beneficio" element={<BeneficioAnterior />} />
             <Route path="/login" element={<Login />} />
             <Route path="/registro" element={<Registro />} />
             <Route path="/restablecer-contrasena" element={<RestablecerContrasena />} />
             <Route path="/cambiar-contrasena" element={<CambiarContrasena />} />
-            <Route path="/beneficios/:slug" element={<DetalleBeneficio />} />
+            <Route path="/beneficios/:beneficio" element={<BeneficioAnterior />} />
 
             <Route
               path="/admin"
@@ -147,7 +182,7 @@ function App() {
               <Route index element={<InicioAdmin />} />
               <Route path="usuarios" element={<Usuarios />} />
               <Route path="rutinas" element={<Rutinas />} />
-              <Route path="finanzas" element={<Navigate to="/admin/membresias/renovaciones" replace />} />
+              <Route path="finanzas" element={<Finanzas />} />
               <Route path="inventario" element={<Navigate to="/admin/tienda/inventario" replace />} />
               <Route path="ventas" element={<Navigate to="/admin/tienda/ventas" replace />} />
               <Route path="reportes" element={<Reportes />} />
@@ -155,7 +190,7 @@ function App() {
               <Route path="membresias" element={<MembresiasUnificadasAdmin />}>
                 <Route index element={<Navigate to="planes" replace />} />
                 <Route path="planes" element={<MembresiasAdmin />} />
-                <Route path="renovaciones" element={<Finanzas mostrarTransferencias={false} />} />
+                <Route path="renovaciones" element={<Pagos mostrarTransferencias={false} conBuscador conFactura />} />
                 <Route path="transferencias" element={<TransferenciasPendientes />} />
               </Route>
               <Route path="tienda" element={<TiendaUnificadaAdmin />}>
@@ -220,6 +255,7 @@ function App() {
               )}
             >
               <Route index element={<GimnasiosPlataforma />} />
+              <Route path="gimnasios/:id" element={<DetalleGimnasio />} />
               <Route path="registrar" element={<RegistrarGimnasio />} />
             </Route>
 

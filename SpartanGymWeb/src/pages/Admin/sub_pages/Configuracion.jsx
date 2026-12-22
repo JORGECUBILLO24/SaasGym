@@ -384,7 +384,7 @@ const Configuracion = () => {
                     <SelectorLogo
                       titulo="Fondo de acceso"
                       accion="Subir imagen"
-                      descripcion="Se usa como fondo de login y bienvenida móvil."
+                      descripcion="Se usa en la página pública del gimnasio y en la app."
                       valor={config.fondoLogin}
                       hayValor={Boolean(config.fondoLogin)}
                       respaldo={LOGOS_APP_DEFECTO.fondoLogin}

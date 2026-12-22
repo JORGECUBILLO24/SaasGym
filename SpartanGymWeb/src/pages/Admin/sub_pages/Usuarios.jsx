@@ -1,705 +1,389 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { 
-  User, Mail, Phone, Save, CheckCircle2, 
-  Camera, ShieldAlert, Key, Briefcase, 
-  Dumbbell, Headset, Lock, Building2, AlertCircle, Trash2, Send, KeyRound, Unlock, X
-} from 'lucide-react';
+import { useCallback, useRef, useState } from 'react';
+import { Camera, KeyRound, Send, Settings2, Unlock, UserPlus, Users, UserX } from 'lucide-react';
 import DialogoConfirmar from '../../../components/DialogoConfirmar';
+import {
+  Aviso, Boton, Buscar, Campo, Dialogo, Encabezado, enfocarPrimerError, Estado, Filtros, Formulario, Pantalla, Seccion,
+} from '../../../components/pantalla/Pantalla';
+import { Lista } from '../../../components/pantalla/Estados';
 import { personalApi, sucursalesApi, usuariosApi } from '../../../services/api';
+import { normalizar } from '../../../utils/busquedaEjercicios';
+import { crearClaveTemporal } from '../../../utils/claveTemporal';
 import { prepararImagen } from '../../../utils/imagen';
-import { claseEstado, ETIQUETAS_ROL } from '../../../utils/textos';
-
-const crearFormularioInicial = (sucursalId = '') => ({
-  nombre: '',
-  apellido: '',
-  correo: '',
-  telefono: '',
-  rol: '',
-  password: '',
-  sucursalId,
-  fotoUrl: '',
-});
+import { ETIQUETAS_ROL } from '../../../utils/textos';
+import { useCarga } from '../../../utils/useCarga';
+import './usuarios.css';
 
 const ROL_API_POR_UI = {
   Administrador: 'ROLE_ADMIN',
   Entrenador: 'ROLE_ENTRENADOR',
   Recepcionista: 'ROLE_RECEPCIONISTA',
 };
+const ROLES = Object.keys(ROL_API_POR_UI);
+const AYUDA_ROL = {
+  Administrador: 'Entra a todo el panel.',
+  Entrenador: 'Trabaja con rutinas y socios.',
+  Recepcionista: 'Registra pagos y entradas.',
+};
 
-const obtenerNombrePersonal = (persona) =>
-  [persona.nombre, persona.apellido].filter(Boolean).join(' ').trim() ||
-  [persona.nombres, persona.apellidos].filter(Boolean).join(' ').trim() ||
-  persona.correo ||
-  persona.email ||
-  'Usuario';
+const crearFormularioInicial = (sucursalId = '') => ({
+  nombre: '', apellido: '', correo: '', telefono: '', rol: '', password: '', sucursalId, fotoUrl: '',
+});
 
 const mapearPersonalApi = (persona) => ({
   id: persona.id,
-  nombre: persona.nombres || '',
-  apellido: persona.apellidos || '',
+  nombre: [persona.nombres, persona.apellidos].filter(Boolean).join(' ').trim() || persona.email || 'Usuario',
   correo: persona.email || '',
   telefono: persona.telefono || '',
   rol: ETIQUETAS_ROL[persona.rol] || persona.rol || 'Sin rol',
   sucursalId: persona.sucursalId || '',
-  sucursal: persona.sucursal || 'Sin sucursal',
-  estado: persona.activo ? 'Activo' : 'Inactivo',
   activo: Boolean(persona.activo),
 });
 
+const revisar = (datos) => {
+  const errores = {};
+  if (!datos.nombre.trim()) errores.nombre = 'Escribe los nombres.';
+  if (!datos.apellido.trim()) errores.apellido = 'Escribe los apellidos.';
+  if (!/^\S+@\S+\.\S+$/.test(datos.correo.trim())) errores.correo = 'Escribe un correo válido.';
+  if (!datos.rol) errores.rol = 'Elige un rol.';
+  if (!datos.sucursalId) errores.sucursalId = 'Elige una sucursal.';
+  if (datos.password.length < 8) errores.password = 'Usa al menos 8 caracteres o genera una.';
+  return errores;
+};
+
 const Usuarios = () => {
-  const [formData, setFormData] = useState(crearFormularioInicial);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [preparandoFoto, setPreparandoFoto] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
-  const [errorRegistro, setErrorRegistro] = useState('');
-  const [mensajeGestion, setMensajeGestion] = useState(null);
-  const [passwordGestion, setPasswordGestion] = useState(null);
-  const [porDesactivar, setPorDesactivar] = useState(null);
-  const [passwordTemporal, setPasswordTemporal] = useState('');
-  const [personalRegistrado, setPersonalRegistrado] = useState([]);
+  const [personal, setPersonal] = useState([]);
   const [sucursales, setSucursales] = useState([]);
-  const selectorFotoRef = useRef(null);
+  const [mensaje, setMensaje] = useState(null);
+  const [formulario, setFormulario] = useState(crearFormularioInicial);
+  const [registrando, setRegistrando] = useState(false);
+  const [gestionando, setGestionando] = useState(null);
+  const [cambiandoClave, setCambiandoClave] = useState(null);
+  const [porDesactivar, setPorDesactivar] = useState(null);
+  const [consulta, setConsulta] = useState('');
+  const [rol, setRol] = useState('');
 
   const cargarPersonal = useCallback(async () => {
-    const [personal, sucursalesApiData] = await Promise.all([
-      personalApi.listar(),
-      sucursalesApi.listar(),
-    ]);
-
-    setPersonalRegistrado(personal.map(mapearPersonalApi));
-    setSucursales(sucursalesApiData);
-    setFormData((actual) => ({
-      ...actual,
-      sucursalId: actual.sucursalId || sucursalesApiData[0]?.id || '',
-    }));
+    const [lista, sedes] = await Promise.all([personalApi.listar(), sucursalesApi.listar()]);
+    setPersonal(lista.map(mapearPersonalApi));
+    setSucursales(sedes);
+    setFormulario((actual) => ({ ...actual, sucursalId: actual.sucursalId || sedes[0]?.id || '' }));
   }, []);
 
-  useEffect(() => {
-    Promise.resolve()
-      .then(cargarPersonal)
-      .catch(() => setMensajeGestion({
-        tipo: 'error',
-        texto: 'No se pudo cargar el personal desde la API.',
-      }));
-  }, [cargarPersonal]);
+  const carga = useCarga(cargarPersonal);
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-    setErrorRegistro('');
-    setMensajeGestion(null);
+  /** Hace la acción, avisa y vuelve a leer la lista si cambió. */
+  const ejecutar = async (accion, exito, fallo, recargar = false) => {
+    setGestionando(null);
+    setMensaje(null);
+    try {
+      await accion();
+      setMensaje({ tipo: 'exito', texto: exito });
+    } catch (error) {
+      setMensaje({ tipo: 'error', texto: error.message || fallo });
+      return;
+    }
+    if (recargar) await carga.recargar();
   };
 
-  const generarPassword = () => {
-    const bytes = new Uint8Array(12);
-    crypto.getRandomValues(bytes);
-    const randomPass = `${Array.from(bytes, (byte) => (byte % 36).toString(36)).join('')}Gym!`;
-    setFormData({ ...formData, password: randomPass });
+  const cambiarRol = (persona, nuevo) => ejecutar(
+    () => personalApi.actualizarRol(persona.id, ROL_API_POR_UI[nuevo]),
+    `Rol de ${persona.nombre} actualizado a ${nuevo}.`, 'No se pudo actualizar el rol.', true,
+  );
+
+  // HU-04 CA3: solo administración llega a esta pantalla; la API además lo exige (403).
+  const cambiarSucursal = (persona, sucursalId) => {
+    const destino = sucursales.find((s) => s.id === sucursalId)?.nombre || 'Sin sucursal';
+    return ejecutar(
+      () => personalApi.actualizarSucursal(persona.id, sucursalId || null),
+      `${persona.nombre} ahora pertenece a ${destino}. Deberá iniciar sesión de nuevo.`, 'No se pudo cambiar la sucursal.', true,
+    );
   };
+
+  const desactivar = async () => {
+    await personalApi.eliminar(porDesactivar.id);
+    setMensaje({ tipo: 'exito', texto: `${porDesactivar.nombre} fue desactivado correctamente.` });
+    await carga.recargar();
+    setPorDesactivar(null);
+  };
+
+  if (registrando) {
+    return (
+      <RegistroPersonal
+        formulario={formulario}
+        onCambio={setFormulario}
+        sucursales={sucursales}
+        onVolver={() => setRegistrando(false)}
+        onRegistrado={async () => {
+          setRegistrando(false);
+          const texto = `${formulario.nombre.trim()} ${formulario.apellido.trim()} ya puede iniciar sesión con ${formulario.correo.trim()}.`;
+          setFormulario(crearFormularioInicial(formulario.sucursalId));
+          setMensaje({ tipo: 'exito', texto });
+          await carga.recargar();
+        }}
+      />
+    );
+  }
+
+  const sinDatos = carga.estado === 'listo' && !personal.length;
+  const abrirRegistro = () => { setMensaje(null); setRegistrando(true); };
+  const palabras = normalizar(consulta).split(' ').filter(Boolean);
+  const filtrados = personal.filter((p) => (!rol || p.rol === rol)
+    && palabras.every((palabra) => normalizar(`${p.nombre} ${p.correo} ${p.telefono}`).includes(palabra)));
+
+  const columnas = [
+    { id: 'usuario', titulo: 'Usuario', principal: true, ancho: '26%', celda: (p) => <><strong>{p.nombre}</strong><small>{p.correo || p.telefono || 'Sin contacto'}</small></> },
+    {
+      id: 'rol',
+      titulo: 'Rol',
+      ancho: '22%',
+      silueta: 'campo',
+      celda: (p) => (
+        <select value={p.rol} disabled={!p.activo} onChange={(e) => cambiarRol(p, e.target.value)} aria-label={`Cambiar rol de ${p.nombre}`}>
+          {!ROLES.includes(p.rol) && <option value={p.rol}>{p.rol}</option>}
+          {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+        </select>
+      ),
+    },
+    {
+      id: 'sucursal',
+      titulo: 'Sucursal asignada',
+      ancho: '22%',
+      silueta: 'campo',
+      celda: (p) => (
+        <select value={p.sucursalId} disabled={!p.activo} onChange={(e) => cambiarSucursal(p, e.target.value)} aria-label={`Cambiar sucursal de ${p.nombre}`}>
+          <option value="">Sin sucursal</option>
+          {sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+        </select>
+      ),
+    },
+    { id: 'estado', titulo: 'Estado', ancho: '12%', silueta: 'etiqueta', celda: (p) => <Estado>{p.activo ? 'Activo' : 'Inactivo'}</Estado> },
+    {
+      id: 'acciones',
+      titulo: 'Acciones',
+      silueta: 'boton',
+      celda: (p) => <Boton icono={Settings2} disabled={!p.activo} aria-label={`Gestionar la cuenta de ${p.nombre}`} aria-haspopup="dialog" onClick={() => setGestionando(p)}>Gestionar</Boton>,
+    },
+  ];
+
+  return (
+    <Pantalla>
+      <Encabezado titulo="Personal" detalle="Quién trabaja en el gimnasio, qué puede hacer y en qué sucursal.">
+        {!sinDatos && <Boton principal icono={UserPlus} disabled={carga.estado !== 'listo'} onClick={abrirRegistro}>Registrar personal</Boton>}
+      </Encabezado>
+      {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}
+      {(carga.estado === 'cargando' || personal.length > 0) && (
+        <Filtros>
+          <Buscar etiqueta="Buscar por nombre, correo o teléfono" valor={consulta} onCambio={setConsulta} />
+          <select aria-label="Filtrar por rol" value={rol} onChange={(e) => setRol(e.target.value)}>
+            <option value="">Todos los roles</option>
+            {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </Filtros>
+      )}
+      <Lista
+        carga={carga}
+        nombre="personal"
+        etiqueta="Personal"
+        columnas={columnas}
+        filas={filtrados}
+        total={personal.length}
+        vacio={{
+          icono: Users,
+          titulo: 'Todavía no hay personal registrado',
+          detalle: 'Aquí verás a administradores, entrenadores y recepcionistas, con su rol y su sucursal.',
+          accion: <Boton principal icono={UserPlus} onClick={abrirRegistro}>Registrar a la primera persona</Boton>,
+        }}
+        onQuitarFiltros={() => { setConsulta(''); setRol(''); }}
+      />
+
+      {gestionando && (
+        <Dialogo titulo={`Cuenta de ${gestionando.nombre}`} detalle={gestionando.correo} onCerrar={() => setGestionando(null)}>
+          <div className="personal-acciones">
+            <Boton icono={Send} onClick={() => ejecutar(
+              () => usuariosApi.enviarEnlacePassword(gestionando.id),
+              `Enlace de restablecimiento enviado a ${gestionando.correo}.`, 'No se pudo enviar el enlace de restablecimiento.',
+            )}>Enviar enlace para restablecer la contraseña</Boton>
+            <Boton icono={KeyRound} onClick={() => { setMensaje(null); setCambiandoClave(gestionando); setGestionando(null); }}>Cambiar contraseña</Boton>
+            <div>
+              <Boton icono={Unlock} onClick={() => ejecutar(
+                () => usuariosApi.desbloquear(gestionando.id),
+                `${gestionando.nombre} ya puede volver a iniciar sesión.`, 'No se pudo desbloquear la cuenta.',
+              )}>Desbloquear</Boton>
+              <p className="pantalla-ayuda">Quita la espera por intentos fallidos de inicio de sesión.</p>
+            </div>
+            <Boton peligro icono={UserX} onClick={() => { setMensaje(null); setPorDesactivar(gestionando); setGestionando(null); }}>Desactivar</Boton>
+          </div>
+          <Boton onClick={() => setGestionando(null)}>Cerrar</Boton>
+        </Dialogo>
+      )}
+
+      {cambiandoClave && (
+        <DialogoClave
+          persona={cambiandoClave}
+          onCerrar={() => setCambiandoClave(null)}
+          onGuardada={() => {
+            setMensaje({ tipo: 'exito', texto: `Contraseña actualizada para ${cambiandoClave.nombre}.` });
+            setCambiandoClave(null);
+          }}
+        />
+      )}
+
+      {porDesactivar && (
+        <DialogoConfirmar
+          titulo={`¿Desactivar a ${porDesactivar.nombre}?`}
+          mensaje="Ya no podrá iniciar sesión. Su historial no se borra."
+          textoConfirmar="Sí, desactivar"
+          onConfirmar={desactivar}
+          onCancelar={() => setPorDesactivar(null)}
+        />
+      )}
+    </Pantalla>
+  );
+};
+
+const DialogoClave = ({ persona, onCerrar, onGuardada }) => {
+  const [clave, setClave] = useState('');
+  const [error, setError] = useState('');
+  const [guardando, setGuardando] = useState(false);
+
+  const guardar = async (evento) => {
+    evento.preventDefault();
+    if (guardando) return;
+    if (clave.length < 8) {
+      setError('Usa al menos 8 caracteres.');
+      return;
+    }
+    setGuardando(true);
+    try {
+      await usuariosApi.cambiarPassword(persona.id, clave);
+      onGuardada();
+    } catch (fallo) {
+      setError(fallo.message || 'No se pudo cambiar la contraseña.');
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <Dialogo titulo="Cambiar contraseña" detalle={`${persona.nombre} · ${persona.correo}`} onCerrar={onCerrar}>
+      <form noValidate onSubmit={guardar} className="grid gap-4">
+        <Campo
+          etiqueta="Nueva contraseña"
+          autoComplete="off"
+          data-foco-inicial
+          value={clave}
+          error={error}
+          ayuda="Al menos 8 caracteres."
+          onChange={(e) => { setClave(e.target.value); setError(''); }}
+          accion={<button type="button" onClick={() => { setClave(crearClaveTemporal()); setError(''); }}>Generar</button>}
+        />
+        <div className="pantalla-dialogo-pie">
+          <Boton onClick={onCerrar}>Cancelar</Boton>
+          <Boton type="submit" principal disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar contraseña'}</Boton>
+        </div>
+      </form>
+    </Dialogo>
+  );
+};
+
+const RegistroPersonal = ({ formulario, onCambio, sucursales, onVolver, onRegistrado }) => {
+  const [intento, setIntento] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [preparandoFoto, setPreparandoFoto] = useState(false);
+  const [error, setError] = useState('');
+  const selectorFoto = useRef(null);
+  const errores = intento ? revisar(formulario) : {};
+  const campo = (name) => ({
+    id: `personal-${name}`, name, value: formulario[name], error: errores[name],
+    onChange: (e) => { const { value } = e.target; onCambio((actual) => ({ ...actual, [name]: value })); setError(''); },
+  });
 
   const cambiarFoto = async (evento) => {
     const archivo = evento.target.files?.[0];
     evento.target.value = '';
-    if (!archivo || preparandoFoto || isSubmitting) return;
-
+    if (!archivo || preparandoFoto || guardando) return;
     setPreparandoFoto(true);
-    setErrorRegistro('');
+    setError('');
     try {
-      const fotoUrl = await prepararImagen(archivo, {
-        maxLado: 512,
-        calidad: 0.8,
-        maxBytesEntrada: 5 * 1024 * 1024,
-      });
-      setFormData((actual) => ({ ...actual, fotoUrl }));
-    } catch (error) {
-      setErrorRegistro(error.message || 'No se pudo preparar la foto.');
+      const fotoUrl = await prepararImagen(archivo, { maxLado: 512, calidad: 0.8, maxBytesEntrada: 5 * 1024 * 1024 });
+      onCambio((actual) => ({ ...actual, fotoUrl }));
+    } catch (fallo) {
+      setError(fallo.message || 'No se pudo preparar la foto.');
     } finally {
       setPreparandoFoto(false);
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (preparandoFoto) return;
-    setIsSubmitting(true);
-    setErrorRegistro('');
-    
+  const enviar = async (evento) => {
+    evento.preventDefault();
+    if (preparandoFoto || guardando) return;
+    setIntento(true);
+    if (Object.keys(revisar(formulario)).length) {
+      enfocarPrimerError(evento.currentTarget);
+      return;
+    }
+    setGuardando(true);
+    setError('');
     try {
       await personalApi.registrar({
-        nombres: formData.nombre,
-        apellidos: formData.apellido,
-        email: formData.correo,
-        telefono: formData.telefono,
-        password: formData.password,
-        rol: ROL_API_POR_UI[formData.rol],
-        especialidad: formData.rol,
-        sucursalId: formData.sucursalId,
-        fotoUrl: formData.fotoUrl,
+        nombres: formulario.nombre,
+        apellidos: formulario.apellido,
+        email: formulario.correo,
+        telefono: formulario.telefono,
+        password: formulario.password,
+        rol: ROL_API_POR_UI[formulario.rol],
+        especialidad: formulario.rol,
+        sucursalId: formulario.sucursalId,
+        fotoUrl: formulario.fotoUrl,
       });
-      await cargarPersonal();
-      setIsSubmitting(false);
-      setIsSaved(true);
-      setTimeout(() => {
-        setFormData(crearFormularioInicial(formData.sucursalId));
-        setIsSaved(false);
-      }, 3000);
-    } catch (error) {
-      setIsSubmitting(false);
-      setIsSaved(false);
-      setErrorRegistro(error.message || 'No se pudo registrar el personal en la API.');
+      await onRegistrado();
+    } catch (fallo) {
+      setError(fallo.message || 'No se pudo registrar al personal.');
+      setGuardando(false);
     }
   };
-
-  const desactivarUsuario = async () => {
-    await personalApi.eliminar(porDesactivar.id);
-    setMensajeGestion({
-      tipo: 'exito',
-      texto: `${obtenerNombrePersonal(porDesactivar)} fue desactivado correctamente.`,
-    });
-    await cargarPersonal().catch(() => setMensajeGestion({
-      tipo: 'error',
-      texto: 'La cuenta se desactivó, pero no se pudo actualizar la lista. Recarga la página.',
-    }));
-    setPorDesactivar(null);
-  };
-
-  const actualizarRolUsuario = async (persona, rolVisual) => {
-    try {
-      await personalApi.actualizarRol(persona.id, ROL_API_POR_UI[rolVisual]);
-      await cargarPersonal();
-      setMensajeGestion({
-        tipo: 'exito',
-        texto: `Rol de ${obtenerNombrePersonal(persona)} actualizado a ${rolVisual}.`,
-      });
-    } catch (error) {
-      setMensajeGestion({
-        tipo: 'error',
-        texto: error.message || 'No se pudo actualizar el rol.',
-      });
-    }
-  };
-
-  // HU-04 CA3: solo administración llega a esta pantalla; la API además lo exige (403).
-  const actualizarSucursalUsuario = async (persona, sucursalId) => {
-    try {
-      await personalApi.actualizarSucursal(persona.id, sucursalId || null);
-      await cargarPersonal();
-      const destino = sucursales.find((sucursal) => sucursal.id === sucursalId)?.nombre || 'Sin sucursal';
-      setMensajeGestion({
-        tipo: 'exito',
-        texto: `${obtenerNombrePersonal(persona)} ahora pertenece a ${destino}. Deberá iniciar sesión de nuevo.`,
-      });
-    } catch (error) {
-      setMensajeGestion({
-        tipo: 'error',
-        texto: error.message || 'No se pudo cambiar la sucursal.',
-      });
-    }
-  };
-
-  const enviarEnlacePassword = async (persona) => {
-    try {
-      await usuariosApi.enviarEnlacePassword(persona.id);
-      setMensajeGestion({
-        tipo: 'exito',
-        texto: `Enlace de restablecimiento enviado a ${persona.correo}.`,
-      });
-    } catch (error) {
-      setMensajeGestion({
-        tipo: 'error',
-        texto: error.message || 'No se pudo enviar el enlace de restablecimiento.',
-      });
-    }
-  };
-
-  const desbloquearCuenta = async (persona) => {
-    try {
-      await usuariosApi.desbloquear(persona.id);
-      setMensajeGestion({
-        tipo: 'exito',
-        texto: `${obtenerNombrePersonal(persona)} ya puede volver a iniciar sesión.`,
-      });
-    } catch (error) {
-      setMensajeGestion({
-        tipo: 'error',
-        texto: error.message || 'No se pudo desbloquear la cuenta.',
-      });
-    }
-  };
-
-  const abrirCambioPassword = (persona) => {
-    setPasswordGestion(persona);
-    setPasswordTemporal('');
-    setMensajeGestion(null);
-  };
-
-  const guardarCambioPassword = async (event) => {
-    event.preventDefault();
-    if (!passwordGestion) return;
-
-    try {
-      await usuariosApi.cambiarPassword(passwordGestion.id, passwordTemporal);
-      setMensajeGestion({
-        tipo: 'exito',
-        texto: `Contraseña actualizada para ${obtenerNombrePersonal(passwordGestion)}.`,
-      });
-      setPasswordGestion(null);
-      setPasswordTemporal('');
-    } catch (error) {
-      setMensajeGestion({
-        tipo: 'error',
-        texto: error.message || 'No se pudo cambiar la contraseña.',
-      });
-    }
-  };
-
-  const getRoleDetails = (rol) => {
-    switch (rol) {
-      case 'Administrador': return { icon: ShieldAlert, color: 'text-red-500', bg: 'bg-red-500/10', label: 'Acceso Total' };
-      case 'Entrenador': return { icon: Dumbbell, color: 'text-orange-500', bg: 'bg-orange-500/10', label: 'Rutinas y Clientes' };
-      case 'Recepcionista': return { icon: Headset, color: 'text-blue-500', bg: 'bg-blue-500/10', label: 'Pagos y Accesos' };
-      default: return { icon: Briefcase, color: 'text-gray-500', bg: 'bg-gray-800', label: 'Sin permisos asignados' };
-    }
-  };
-
-  const RoleIcon = getRoleDetails(formData.rol).icon;
-  const sucursalSeleccionada = sucursales.find((sucursal) => sucursal.id === formData.sucursalId);
 
   return (
-    <div className="flex w-full flex-col gap-6">
-
-      <div className="workspace-grid workspace-grid--split-wide">
-        
-        {/* COLUMNA IZQUIERDA: FORMULARIO */}
-        <div className="relative min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-[#090909] p-4 shadow-2xl sm:p-6">
-          
-          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-red-600 to-transparent opacity-50"></div>
-
-          <form onSubmit={handleSubmit} className="space-y-6 relative z-10">
-          {errorRegistro && (
-              <div className="flex items-center gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs font-bold text-error">
-                <AlertCircle size={15} />
-                {errorRegistro}
-              </div>
-            )}
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label htmlFor="personal-nombre" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Nombres del empleado</label>
-                <div className="relative">
-                  <User className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input id="personal-nombre" 
-                    type="text" name="nombre" required value={formData.nombre} onChange={handleChange}
-                    placeholder="Ej. Carlos Roberto" 
-                    className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
-                  />
-                </div>
-              </div>
-              
-              <div>
-                <label htmlFor="personal-apellido" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Apellidos</label>
-                <div className="relative">
-                  <User className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input id="personal-apellido" 
-                    type="text" name="apellido" required value={formData.apellido} onChange={handleChange}
-                    placeholder="Ej. Méndez" 
-                    className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label htmlFor="personal-correo" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Correo electrónico (usuario)</label>
-                <div className="relative">
-                  <Mail className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input id="personal-correo" 
-                    type="email" name="correo" required value={formData.correo} onChange={handleChange}
-                    placeholder="admin@saasgym.com" 
-                    className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
-                  />
-                </div>
-              </div>
-              
-              <div>
-                <label htmlFor="personal-telefono" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Teléfono</label>
-                <div className="relative">
-                  <Phone className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input id="personal-telefono" 
-                    type="tel" name="telefono" value={formData.telefono} onChange={handleChange}
-                    placeholder="+505 0000 0000" 
-                    className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
-                  />
-                </div>
-              </div>
-            </div>
-
-            <hr className="border-white/5 my-6" />
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label htmlFor="personal-rol" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Rol en el sistema</label>
-                <div className="relative">
-                  <Briefcase className="absolute left-4 top-3.5 text-gray-500 z-10" size={18} />
-                  <select id="personal-rol" 
-                    name="rol" required value={formData.rol} onChange={handleChange}
-                    className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 transition-all appearance-none cursor-pointer relative z-0"
-                  >
-                    <option value="" disabled>Selecciona un rol...</option>
-                    <option value="Administrador">Administrador (Acceso Total)</option>
-                    <option value="Entrenador">Entrenador</option>
-                    <option value="Recepcionista">Recepcionista</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <div className="mb-2 flex justify-between text-xs font-bold uppercase text-gray-500">
-                  <label htmlFor="personal-password">Contraseña de acceso</label>
-                  <button type="button" onClick={generarPassword} className="text-red-500 hover:text-red-400">Generar</button>
-                </div>
-                <div className="relative">
-                  <Key className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input id="personal-password" 
-                    type="text" name="password" required value={formData.password} onChange={handleChange}
-                    placeholder="Asigna una contraseña" 
-                    className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="personal-sucursal" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Sucursal asignada</label>
-              <div className="relative">
-                <Building2 className="absolute left-4 top-3.5 text-gray-500 z-10" size={18} />
-                <select id="personal-sucursal"
-                  name="sucursalId"
-                  required
-                  value={formData.sucursalId}
-                  onChange={handleChange}
-                  className="w-full cursor-pointer appearance-none rounded-xl border border-white/5 bg-[#111] py-3 pl-12 pr-4 text-white outline-none transition-all focus:border-red-600"
-                >
-                  <option value="">Selecciona sucursal...</option>
-                  {sucursales.map((sucursal) => (
-                    <option key={sucursal.id} value={sucursal.id}>{sucursal.nombre}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="flex justify-stretch pt-6 sm:justify-end">
-              <button 
-                type="submit" disabled={isSubmitting || isSaved || preparandoFoto}
-                className={`flex w-full items-center justify-center gap-2 rounded-xl px-8 py-3 text-sm font-bold shadow-lg transition-all sm:w-auto
-                  ${isSaved ? 'bg-green-600 text-white shadow-green-900/20' : 'bg-red-600 hover:bg-red-700 text-white shadow-red-900/20'} 
-                  ${isSubmitting ? 'opacity-70 cursor-wait' : ''}
-                `}
-              >
-                {isSubmitting ? (<>Creando credenciales...</>) : isSaved ? (<><CheckCircle2 size={18} /> Usuario Registrado</>) : (<><Save size={18} /> Registrar Personal</>)}
-              </button>
-            </div>
-          </form>
-        </div>
-
-        {/* COLUMNA DERECHA: VISTA PREVIA */}
-        <div className="group relative flex min-w-0 flex-col items-center justify-start overflow-hidden rounded-2xl border border-white/10 bg-[#090909] p-5 shadow-2xl sm:p-6 lg:justify-center">
-          
-          <h3 className="mb-6 w-full text-center text-xs font-bold uppercase tracking-widest text-gray-500">
-            Credencial del sistema
-          </h3>
-          
-          {/* Tarjeta tipo gafete premium: h-auto permite que crezca si el texto es largo */}
-          <div className="w-full max-w-sm bg-gradient-to-b from-[#151515] to-[#050505] rounded-2xl border border-white/10 p-6 flex flex-col items-center shadow-[0_0_40px_rgba(0,0,0,0.8)] relative transition-all duration-300 h-auto">
-            
-            {/* Lanyard/Clip design */}
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-20 h-3 bg-black border border-white/10 rounded-b-xl flex justify-center items-center">
-              <div className="w-8 h-1 bg-white/20 rounded-full"></div>
-            </div>
-            
-            {/* Contenedor del texto forzado a w-full para que respete el padding */}
-            <div className="mt-4 flex flex-col items-center w-full">
-              <div className="mb-4">
-                <input
-                  ref={selectorFotoRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
-                  className="sr-only"
-                  aria-label="Seleccionar foto del personal"
-                  onChange={cambiarFoto}
-                />
-                <button
-                  type="button"
-                  onClick={() => selectorFotoRef.current?.click()}
-                  disabled={isSubmitting || preparandoFoto}
-                  aria-label={formData.fotoUrl ? 'Cambiar foto del personal' : 'Subir foto del personal'}
-                  className="group relative flex h-24 w-24 shrink-0 rotate-3 items-center justify-center overflow-hidden rounded-2xl border-2 border-white/5 bg-[#111] shadow-inner transition-colors duration-300 hover:rotate-0 hover:border-red-500/50 disabled:cursor-wait"
-                >
-                  {formData.fotoUrl
-                    ? <img src={formData.fotoUrl} alt="" className="h-full w-full object-cover" />
-                    : <Camera size={32} className="text-gray-700" />}
-                  <span className="absolute inset-0 flex items-center justify-center bg-black/60 text-xs font-bold text-white opacity-0 transition-opacity group-hover:opacity-100">
-                    {preparandoFoto ? 'PREPARANDO...' : formData.fotoUrl ? 'CAMBIAR FOTO' : 'SUBIR FOTO'}
-                  </span>
-                </button>
-              </div>
-
-              {/* Nombre con break-words para que baje a la siguiente línea si es muy largo */}
-              <h4 className="text-xl font-black text-white text-center tracking-tight leading-tight w-full break-words px-2">
-                {formData.nombre || formData.apellido ? `${formData.nombre} ${formData.apellido}` : 'Nombre del empleado'}
-              </h4>
-              
-              {/* Correo con break-all para cortar strings sin espacios */}
-              <p className="text-xs text-gray-400 mt-1 mb-6 font-mono w-full text-center break-all px-2">
-                {formData.correo || 'usuario@saasgym.com'}
-              </p>
-            </div>
-
-            {/* Etiqueta de Rol Dinámica */}
-            <div className={`w-full rounded-xl p-4 flex items-center justify-between border border-white/5 ${getRoleDetails(formData.rol).bg}`}>
-              <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-lg bg-black/50 ${getRoleDetails(formData.rol).color}`}>
-                  <RoleIcon size={20} />
-                </div>
-                <div>
-                  <p className="text-xs text-gray-400 uppercase font-bold tracking-wider">Cargo asignado</p>
-                  <p className={`text-sm font-bold ${getRoleDetails(formData.rol).color}`}>
-                    {formData.rol || 'Sin asignar'}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 w-full rounded-xl border border-white/5 bg-black/20 p-4">
-              <p className="text-xs text-gray-400 uppercase font-bold tracking-wider">Sucursal asignada</p>
-              <div className="mt-2 flex items-center gap-2 text-sm font-bold text-white">
-                <Building2 size={16} className="text-red-500" />
-                <span className="min-w-0 break-words">{sucursalSeleccionada?.nombre || 'Sin sucursal'}</span>
-              </div>
-            </div>
-
-            {/* Permisos */}
-            <div className="w-full mt-4 flex items-center justify-between px-2">
-              <div className="flex items-center gap-1.5 text-gray-500">
-                <Lock size={12} />
-                <span className="text-xs uppercase font-bold w-full break-words">{getRoleDetails(formData.rol).label}</span>
-              </div>
-              <div className="flex gap-1 shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-gray-700"></span>
-                <span className="w-1.5 h-1.5 rounded-full bg-gray-700"></span>
-                    <span className={`h-1.5 w-1.5 rounded-full ${formData.rol ? 'bg-green-500' : 'bg-gray-700'}`}></span>
-              </div>
-            </div>
-
-          </div>
-        </div>
-
-      </div>
-
-      <section className="rounded-2xl border border-white/10 bg-[#090909] p-5 shadow-2xl sm:p-6">
-        <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs font-black uppercase tracking-[0.22em] text-gray-500">Personal global</p>
-            <h3 className="text-lg font-black text-white">Usuarios registrados por sucursal</h3>
-            <p className="mt-1 text-xs text-gray-500">Administradores, recepcionistas y entrenadores quedan ligados a la sucursal seleccionada.</p>
-          </div>
-          <span className="w-fit rounded-full bg-white/5 px-3 py-1 text-xs font-black text-gray-400">
-            {personalRegistrado.length} usuarios
-          </span>
-        </div>
-
-        {mensajeGestion && (
-          <div className={`mb-4 flex items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
-            mensajeGestion.tipo === 'exito'
-              ? 'border-green-500/20 bg-green-500/10 text-green-500'
-              : 'border-error/30 bg-error/10 text-error'
-          }`}>
-            {mensajeGestion.tipo === 'exito' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
-            {mensajeGestion.texto}
-          </div>
-        )}
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-gray-500">
-                <th className="pb-3 pr-4 font-bold">Usuario</th>
-                <th className="pb-3 pr-4 font-bold">Rol</th>
-                <th className="pb-3 pr-4 font-bold">Sucursal asignada</th>
-                <th className="pb-3 pr-4 font-bold">Estado</th>
-                <th className="pb-3 font-bold">Acciones</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5">
-              {personalRegistrado.map((persona) => {
-                const puedeEliminar = persona.activo;
-
-                return (
-                  <tr key={persona.id} className="hover:bg-white/[0.03]">
-                    <td className="py-3 pr-4">
-                      <p className="font-black text-white">{obtenerNombrePersonal(persona)}</p>
-                      <p className="text-xs text-gray-500">{persona.correo || persona.telefono || 'Sin contacto'}</p>
-                    </td>
-                    <td className="py-3 pr-4 text-gray-400">{persona.rol}</td>
-                    <td className="py-3 pr-4">
-                      <select
-                        value={persona.sucursalId}
-                        disabled={!persona.activo}
-                        onChange={(e) => actualizarSucursalUsuario(persona, e.target.value)}
-                        className="select-legible min-w-[140px] rounded-lg border border-white/10 bg-[#111] px-3 py-2 text-xs font-black uppercase text-white outline-none transition-all focus:border-red-600 disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-500"
-                        aria-label={`Cambiar sucursal de ${obtenerNombrePersonal(persona)}`}
-                      >
-                        <option value="">Sin sucursal</option>
-                        {sucursales.map((sucursal) => (
-                          <option key={sucursal.id} value={sucursal.id}>{sucursal.nombre}</option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="py-3 pr-4">
-                      <span className={`rounded-full border px-2 py-1 text-xs font-black uppercase ${claseEstado(persona.estado)}`}>
-                        {persona.estado}
-                      </span>
-                    </td>
-                    <td className="py-3">
-                      <div className="flex flex-col gap-2 sm:flex-row">
-                      <select
-                        value={persona.rol}
-                        disabled={!persona.activo}
-                        onChange={(e) => actualizarRolUsuario(persona, e.target.value)}
-                        className="select-legible min-w-[132px] rounded-lg border border-white/10 bg-[#111] px-3 py-2 text-xs font-black uppercase text-white outline-none transition-all focus:border-red-600 disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-500"
-                        aria-label={`Cambiar rol de ${obtenerNombrePersonal(persona)}`}
-                      >
-                        <option value="Administrador">Administrador</option>
-                        <option value="Entrenador">Entrenador</option>
-                        <option value="Recepcionista">Recepcionista</option>
-                      </select>
-                      <button
-                        type="button"
-                        disabled={!puedeEliminar}
-                        onClick={() => { setMensajeGestion(null); setPorDesactivar(persona); }}
-                        className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-black uppercase transition-all ${
-                          puedeEliminar
-                            ? 'border-red-500/20 bg-red-500/10 text-red-500 hover:bg-red-600 hover:text-white'
-                            : 'cursor-not-allowed border-white/5 bg-white/5 text-gray-600'
-                        }`}
-                        title={puedeEliminar ? 'Desactivar usuario' : 'Usuario ya desactivado'}
-                        aria-label={`Desactivar ${obtenerNombrePersonal(persona)}`}
-                      >
-                        <Trash2 size={13} />
-                        Desactivar
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!persona.activo}
-                        onClick={() => enviarEnlacePassword(persona)}
-                        className="inline-flex items-center gap-2 rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-xs font-black uppercase text-blue-300 transition-all hover:bg-blue-600 hover:text-white disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-600"
-                        aria-label={`Enviar enlace de restablecimiento a ${obtenerNombrePersonal(persona)}`}
-                      >
-                        <Send size={13} />
-                        Enlace
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!persona.activo}
-                        onClick={() => abrirCambioPassword(persona)}
-                        className="inline-flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs font-black uppercase text-amber-300 transition-all hover:bg-amber-500 hover:text-black disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-600"
-                        aria-label={`Cambiar contraseña de ${obtenerNombrePersonal(persona)}`}
-                      >
-                        <KeyRound size={13} />
-                        Cambiar
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!persona.activo}
-                        onClick={() => desbloquearCuenta(persona)}
-                        className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs font-black uppercase text-emerald-300 transition-all hover:bg-emerald-600 hover:text-white disabled:cursor-not-allowed disabled:border-white/5 disabled:bg-white/5 disabled:text-gray-600"
-                        title="Quitar la espera por intentos fallidos de inicio de sesión"
-                        aria-label={`Desbloquear la cuenta de ${obtenerNombrePersonal(persona)}`}
-                      >
-                        <Unlock size={13} />
-                        Desbloquear
-                      </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {porDesactivar && (
-        <DialogoConfirmar
-          titulo={`¿Desactivar a ${obtenerNombrePersonal(porDesactivar)}?`}
-          mensaje="Ya no podrá iniciar sesión. Su historial no se borra."
-          textoConfirmar="Sí, desactivar"
-          onConfirmar={desactivarUsuario}
-          onCancelar={() => setPorDesactivar(null)}
-        />
+    <Formulario
+      titulo="Registrar personal"
+      volver="Volver a personal"
+      onVolver={onVolver}
+      onSubmit={enviar}
+      pie={(
+        <>
+          {error && <Aviso tipo="error">{error}</Aviso>}
+          <Boton type="submit" principal disabled={guardando || preparandoFoto}>{guardando ? 'Registrando…' : 'Registrar'}</Boton>
+        </>
       )}
-
-      {passwordGestion && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm">
-          <form
-            onSubmit={guardarCambioPassword}
-            className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0b0b0c] p-5 shadow-2xl"
-          >
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-black uppercase tracking-[0.22em] text-amber-300">Gestión de acceso</p>
-                <h3 className="mt-1 text-lg font-black text-white">Cambiar contraseña</h3>
-                <p className="mt-1 text-xs text-gray-500">{obtenerNombrePersonal(passwordGestion)} - {passwordGestion.correo}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPasswordGestion(null)}
-                className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-white/10 hover:text-white"
-                aria-label="Cerrar"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <label className="block">
-              <span className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">Nueva contraseña</span>
-              <span className="relative block">
-                <Lock className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                <input
-                  type="text"
-                  minLength={8}
-                  required
-                  value={passwordTemporal}
-                  onChange={(e) => setPasswordTemporal(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-[#050505] py-3 pl-12 pr-4 text-sm text-white outline-none transition-all focus:border-amber-400"
-                  placeholder="Mínimo 8 caracteres"
-                />
-              </span>
-            </label>
-
-            <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  const bytes = new Uint8Array(12);
-                  crypto.getRandomValues(bytes);
-                  setPasswordTemporal(`${Array.from(bytes, (byte) => (byte % 36).toString(36)).join('')}Gym!`);
-                }}
-                className="rounded-xl border border-white/10 px-4 py-3 text-sm font-bold text-gray-300 transition-colors hover:bg-white/10"
-              >
-                Generar
-              </button>
-              <button
-                type="submit"
-                className="rounded-xl bg-amber-400 px-5 py-3 text-sm font-black text-black transition-colors hover:bg-amber-300"
-              >
-                Guardar contraseña
-              </button>
-            </div>
-          </form>
+    >
+      <Seccion titulo="Datos personales">
+        <Campo etiqueta="Nombres del empleado" autoComplete="off" {...campo('nombre')} />
+        <Campo etiqueta="Apellidos" autoComplete="off" {...campo('apellido')} />
+        <Campo etiqueta="Teléfono" opcional type="tel" autoComplete="off" {...campo('telefono')} />
+        <div className="es-ancho personal-foto">
+          {formulario.fotoUrl ? <img src={formulario.fotoUrl} alt="Foto elegida" /> : <span aria-hidden="true"><Camera size={26} /></span>}
+          <input ref={selectorFoto} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" tabIndex={-1} aria-label="Seleccionar foto del personal" onChange={cambiarFoto} />
+          <Boton disabled={guardando || preparandoFoto} onClick={() => selectorFoto.current?.click()}
+            aria-label={formulario.fotoUrl ? 'Cambiar foto del personal' : 'Subir foto del personal'}>
+            {preparandoFoto ? 'Preparando…' : formulario.fotoUrl ? 'Cambiar foto' : 'Subir foto'}
+          </Boton>
         </div>
-      )}
-    </div>
+      </Seccion>
+      <Seccion titulo="Trabajo" detalle="El rol decide a qué partes del sistema entra.">
+        <Campo etiqueta="Rol en el sistema" como="select" ayuda={AYUDA_ROL[formulario.rol]} {...campo('rol')}>
+          <option value="" disabled>Selecciona un rol</option>
+          {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+        </Campo>
+        <Campo etiqueta="Sucursal asignada" como="select" {...campo('sucursalId')}>
+          <option value="">Selecciona una sucursal</option>
+          {sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+        </Campo>
+      </Seccion>
+      <Seccion titulo="Acceso" detalle="Con estos datos inicia sesión.">
+        <Campo etiqueta="Correo electrónico (usuario)" type="email" autoComplete="off" {...campo('correo')} />
+        <Campo etiqueta="Contraseña de acceso" autoComplete="off" {...campo('password')}
+          accion={<button type="button" onClick={() => onCambio((actual) => ({ ...actual, password: crearClaveTemporal() }))}>Generar</button>} />
+      </Seccion>
+    </Formulario>
   );
 };
 
