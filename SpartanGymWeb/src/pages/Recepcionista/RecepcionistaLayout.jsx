@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, CreditCard, DollarSign, Bell,
+  LayoutDashboard, CreditCard, Bell,
   UserPlus, Menu, X, QrCode, ClipboardList, User, LogOut, ShoppingCart, IdCard
 } from 'lucide-react';
 

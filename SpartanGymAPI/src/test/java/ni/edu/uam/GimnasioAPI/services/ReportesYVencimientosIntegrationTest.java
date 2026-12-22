@@ -183,7 +183,7 @@ class ReportesYVencimientosIntegrationTest extends IntegracionPostgresBase {
     void elReporteFinancieroMuestraLosMovimientosDeLaSucursal() {
         ReporteGeneradoResponse reporte = reporteService.generar("fin", sucursalId.toString());
 
-        assertThat(reporte.getSummary()).contains(List.of("Balance", "$50.00")); // 55 + 10 - 15
+        assertThat(reporte.getSummary()).contains(List.of("Balance", "C$ 50.00")); // 55 + 10 - 15
         assertThat(reporte.getDetalles().get(0).getRows()).hasSize(2);
     }
 

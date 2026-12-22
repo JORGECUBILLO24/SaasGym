@@ -176,6 +176,19 @@ describe('perfil del administrador: cambiar contraseña', () => {
     expect(mocks.cambiarPassword).not.toHaveBeenCalled();
   });
 
+  it('marca la confirmación que no coincide y la limpia al escribir', async () => {
+    await abrir();
+    const repetida = () => formulario().getByLabelText('Repite la nueva contraseña');
+    expect(repetida()).not.toHaveAttribute('aria-invalid', 'true');
+
+    llenar('ClaveVieja1', 'ClaveNueva1', 'ClaveNueva2');
+    expect(repetida()).toHaveAttribute('aria-invalid', 'true');
+    expect(formulario().getByLabelText('Nueva contraseña')).not.toHaveAttribute('aria-invalid', 'true');
+
+    fireEvent.change(repetida(), { target: { value: 'ClaveNueva1' } });
+    expect(repetida()).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('muestra el motivo cuando la API la rechaza', async () => {
     mocks.cambiarPassword.mockRejectedValue(new Error('La contraseña actual no es correcta.'));
     await abrir();

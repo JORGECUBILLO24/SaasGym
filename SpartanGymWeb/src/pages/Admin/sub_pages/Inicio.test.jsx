@@ -59,6 +59,13 @@ describe('inicio del administrador', () => {
     });
   });
 
+  it('no dice que está en tiempo real ni muestra una versión fija', async () => {
+    render(<MemoryRouter><Inicio /></MemoryRouter>);
+
+    expect(await screen.findByRole('heading', { name: 'Operación de Iron Norte' })).toBeInTheDocument();
+    expect(screen.queryByText(/tiempo real|Versión/i)).not.toBeInTheDocument();
+  });
+
   it('muestra lo que requiere atención en vez de repetir el menú', async () => {
     render(<MemoryRouter><Inicio /></MemoryRouter>);
 

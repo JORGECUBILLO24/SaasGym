@@ -4,28 +4,24 @@ Actualizado: 21-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Dónde estamos
 
-`main` está en `f254f298`. Los PR #61 a #71 están mergeados. #68 y #69 ya están en producción, confirmado por el dueño. Las ramas en curso están abajo.
+`main` está en `a00941ed`. Los PR #61 a #73 están mergeados. #68 y #69 ya están en producción, confirmado por el dueño. La rama en curso está abajo.
 
 | Trabajo | Plan | Estado |
 |---|---|---|
 | Separar el superadmin de plataforma del administrador | `docs/plan-superadmin-plataforma.md` | Terminado: los 4 PR están en `main` y en producción |
 | Registro de entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | PR 1 a 4 mergeados. **Falta probar la app (#70) en un celular.** Falta el PR 6 |
-| Web sin datos falsos, legible y con pie completo | Encargo del 21-dic-2026, tres PR | #71 mergeado. #72 y #73 abiertos |
+| Web sin datos falsos, legible y con pie completo | Encargo del 21-dic-2026, cuatro PR | #71, #72 y #73 mergeados. Falta `fix/web-datos-reales` |
 
-## Ramas en curso
+## Rama en curso
 
-### `fix/ux-web` (web, #72)
+### `fix/web-datos-reales` (web, #74)
 
-- Configuración pierde «Borrar Historial de Asistencias» y «Cierre automático», que no hacían nada.
-- Los botones respetan su tamaño de letra: `font:inherit` estaba fuera de las capas de Tailwind. Los campos siguen en 16 px en pantallas táctiles por el zoom del iPhone.
-- Diálogo propio (`DialogoConfirmar`) en vez de las ventanas del navegador, tildes, estados con su color, mínimo de 12 px y etiquetas en los campos.
-- Borde de los campos: neutro en reposo, color del gimnasio al enfocar y rojo solo con error (`aria-invalid`). Las tarjetas que no se presionan ya no cambian con el mouse.
-- Ya tiene `main` unido. 277 pruebas sin fallos. Revisado con datos simulados; falta un iPhone real.
-- **Espera una decisión:** la descripción del PR lista los controles sin efecto y las cifras que la API no envía. No se quitaron.
-
-### `feat/pie-publico` (web, #73)
-
-Pie de la portada con descripción, enlaces a sus secciones, acceso para gimnasios y copyright. El contacto sale de Configuración y no aparece si falta o es el de ejemplo. 221 pruebas sin fallos. Unido en local con #72, las 284 pruebas pasan.
+- Recepción: «Total recaudado» y «Últimos 8 pagos» suman solo pagos confirmados. Los pendientes salen aparte en Pagos, con su monto.
+- Asistencias filtra por Permitido y Denegado sin dejar registros fuera; cada fila conserva el motivo real.
+- Las facturas no imprimen el correo ni el teléfono que falte o sea de ejemplo (`utils/contacto.js`, el mismo filtro del pie de la portada).
+- Fuera las cifras y los textos fijos de la lista que traía #72: 23 filas.
+- La web ya no trae `emailAlerts`, `smsAlerts`, `dailyReports`, `twoFactor` ni `sessionTimeout`. Si están en la base, se reenvían iguales al guardar.
+- 357 pruebas sin fallos. Revisado con datos simulados, no contra la API real.
 
 ## En `main`, sin probar en un celular
 
@@ -46,10 +42,11 @@ Puntos débiles conocidos:
 ## Orden que hay que respetar
 
 1. La API de series (#66, V25) tiene que estar en producción antes de repartir la app con la pantalla de entrenamiento (#70). Está en `main`; confirmar que también llegó a producción.
-2. #72 y #73 son independientes: se pueden mergear en cualquier orden.
 
 ## Hecho
 
+- Web, pie de la portada (#73): descripción, secciones, acceso para gimnasios y contacto real.
+- Web, legibilidad (#72): diálogo propio, tildes, estados con su color, etiquetas, contraste y borde de los campos. Falta verla en un iPhone real.
 - Web, Mi perfil del administrador (#71): muestra solo datos reales.
 - Roles, PR 3 y 4 (#68 y #69): el superadmin queda fuera de los gimnasios y tiene su panel en `/plataforma`, con entrada en `/plataforma/acceso`.
 - Roles, PR 1 (#64): el administrador edita la marca de su gimnasio; el último administrador activo no se puede quitar.
@@ -59,7 +56,7 @@ Puntos débiles conocidos:
 
 ## Pendiente
 
-- Web: revisar y mergear #72 y #73, y decidir qué hacer con la lista de controles sin efecto de #72.
+- Web: revisar y mergear #74.
 - Entrenamiento: probar #70 en un celular, y programar el PR 6 `feat/app-record-historial`. El PR 5 (descanso en segundo plano) quedó fuera de alcance.
 - Roles: confirmar que se completaron los pasos de la sección 7 de su plan, incluida la variable `PLATAFORMA_ADMIN_EMAIL` en Render.
 - El soporte abierto de Spring Boot 4.0.x termina el 31-dic-2026: planear el paso a 4.1.x.
@@ -68,11 +65,13 @@ Puntos débiles conocidos:
 
 - Con un color de gimnasio muy claro, la letra blanca de los botones no se lee. Ya pasaba antes.
 - Los diálogos de contraseña de Personal y de Socios, y los de Horario, no usan el control de foco nuevo.
-- En Mi perfil del administrador, «Las contraseñas nuevas no coinciden» no marca el campo.
 - La API no dice qué campo falló al guardar, así que esos errores salen como mensaje general.
 - La API redacta algunos mensajes sin tildes, como «La cuenta del socio esta desactivada». Se corrigen en la API.
-- La factura imprime el teléfono de ejemplo si el gimnasio no configuró el suyo.
-- `configuracionApp.js` conserva cinco claves que nadie usa: `emailAlerts`, `smsAlerts`, `dailyReports`, `twoFactor` y `sessionTimeout`.
+- El PDF de Reportes imprime el correo de la configuración aunque sea el de ejemplo.
+- En el inicio de recepción, la columna «Membresía» de los pagos siempre dice «Pago registrado» y «Vencimientos» no pasa de 8: es lo que manda la API.
+- El historial de Pagos no dice qué pago está pendiente.
+- Un teléfono real que termine en siete ceros se toma por uno de ejemplo y no se muestra.
+- En el inicio del administrador, a 820 px se corta un monto de cuatro cifras en «Ingresos mes».
 
 ### Detalles menores que quedaron del PR 1 de roles
 
@@ -98,7 +97,7 @@ Puntos débiles conocidos:
 
 ## Siguiente paso
 
-1. Revisar y mergear #72 y #73.
+1. Revisar y mergear #74.
 2. Probar la app en un celular con los pasos que trae #70.
 3. Entrenamiento, PR 6.
 
