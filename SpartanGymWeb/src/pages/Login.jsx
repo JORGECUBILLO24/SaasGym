@@ -37,6 +37,9 @@ const Login = () => {
     const desdeEnlace = new URLSearchParams(window.location.search).get('gimnasio')?.trim().toLowerCase();
     return desdeEnlace || authStorage.getGymSlug();
   });
+  const slugDelEnlace = new URLSearchParams(window.location.search).get('gimnasio')?.trim().toLowerCase();
+  const registro = slugDelEnlace ? `/registro?gimnasio=${encodeURIComponent(slugDelEnlace)}` : '/registro';
+  const inicio = slugDelEnlace ? `/g/${encodeURIComponent(slugDelEnlace)}` : '/';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -191,7 +194,7 @@ const Login = () => {
       <div className="w-full flex flex-col justify-between p-6 sm:p-8 lg:p-10 xl:p-12 min-h-screen z-10">
         <header className="flex items-center justify-between gap-4">
           <Link
-            to="/"
+            to={inicio}
             className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-400 hover:text-white transition-colors px-3 py-1.5 rounded-full border border-white/10 hover:border-white/25 bg-white/[0.03]"
             aria-label="Volver al inicio"
           >
@@ -201,7 +204,7 @@ const Login = () => {
 
         <div className="w-full max-w-md mx-auto my-auto py-4">
           <div className="flex flex-col items-center text-center mb-5">
-            <Link to="/" className="group inline-block" aria-label={nombreGimnasio}>
+            <Link to={inicio} className="group inline-block" aria-label={nombreGimnasio}>
               <div className="relative inline-flex items-center justify-center">
                 {mostrarLogoMarca ? (
                   <img src={logoMarca} alt={nombreGimnasio} width="180" height="90" className="relative h-20 sm:h-24 w-auto object-contain" />
@@ -222,7 +225,7 @@ const Login = () => {
               Iniciar sesión
             </span>
             <Link
-              to="/registro"
+              to={registro}
               className="flex-1 text-center py-2 text-xs font-semibold rounded-full text-neutral-400 hover:text-white transition-colors"
             >
               Crear cuenta
@@ -435,7 +438,7 @@ const Login = () => {
 
           <div className="mt-4 text-center text-xs text-neutral-500">
             ¿Aún no tienes una cuenta?{' '}
-            <Link to="/registro" className="font-bold text-white hover:underline ml-1">
+            <Link to={registro} className="font-bold text-white hover:underline ml-1">
               Regístrate aquí
             </Link>
           </div>

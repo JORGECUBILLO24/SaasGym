@@ -1,0 +1,131 @@
+import { Link } from 'react-router-dom';
+import { Plus } from 'lucide-react';
+import { CONTACTO_PRODUCTO, NOMBRE_PRODUCTO, mediosDeContacto } from '../../utils/marcaProducto';
+import { CAPTURA_INICIO, FUNCIONES, PASOS, PREGUNTAS, PROBLEMAS } from './contenido';
+import Marco, { BotonDemo } from './Marco';
+
+/** Las dos versiones de cada captura; el CSS deja a la vista solo la del tema en uso. */
+const Captura = ({ captura, prioridad = false }) => ['claro', 'oscuro'].map((tema) => (
+  <img
+    key={tema}
+    className={`pg-captura pg-solo-${tema}`}
+    src={captura[tema]}
+    alt={captura.alt}
+    width={captura.ancho}
+    height={captura.alto}
+    loading={prioridad ? 'eager' : 'lazy'}
+    decoding="async"
+  />
+));
+
+const Portada = ({ contacto = CONTACTO_PRODUCTO }) => {
+  const medios = mediosDeContacto(contacto);
+
+  return (
+    <Marco contacto={contacto}>
+      <section className="pg-ancho pg-inicio" aria-labelledby="pg-titulo">
+        <h1 id="pg-titulo">Mira quién entra, quién debe y qué te falta.</h1>
+        <div className="pg-inicio-texto">
+          <p>
+            {NOMBRE_PRODUCTO} es para dueños de gimnasios de Nicaragua que quieren dejar el cuaderno.
+            Socios, cobros, entrada, inventario y rutinas quedan en un mismo lugar.
+          </p>
+          <div className="pg-acciones">
+            <BotonDemo contacto={contacto} />
+            <Link className="pg-boton pg-boton--borde" to="/#funciones">Ver funciones</Link>
+          </div>
+        </div>
+        <figure>
+          <Captura captura={CAPTURA_INICIO} prioridad />
+          <figcaption>Inicio del administrador, con datos de ejemplo.</figcaption>
+        </figure>
+      </section>
+
+      <section className="pg-banda" aria-labelledby="pg-problemas">
+        <div className="pg-ancho">
+          <h2 id="pg-problemas">Lo que cambia en tu día</h2>
+          <div className="pg-cambios" role="table" aria-label="Antes y después">
+            <div role="row" className="pg-cambios-titulos">
+              <span role="columnheader">Sin sistema</span>
+              <span role="columnheader">Con {NOMBRE_PRODUCTO}</span>
+            </div>
+            {PROBLEMAS.map(({ hoy, con }) => (
+              <div role="row" key={hoy}>
+                <p role="cell">{hoy}</p>
+                <p role="cell">{con}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="funciones" className="pg-ancho pg-funciones" aria-labelledby="pg-funciones">
+        <h2 id="pg-funciones">Lo que ya hace</h2>
+        {FUNCIONES.map(({ id, titulo, texto, puntos, captura }) => (
+          <article key={id} id={id} className="pg-funcion">
+            <div>
+              <h3>{titulo}</h3>
+              <p>{texto}</p>
+              <ul>{puntos.map((punto) => <li key={punto}>{punto}</li>)}</ul>
+            </div>
+            <figure><Captura captura={captura} /></figure>
+          </article>
+        ))}
+        <p className="pg-nota">Las capturas son del sistema, con datos de ejemplo.</p>
+      </section>
+
+      <section id="como-empezar" className="pg-banda" aria-labelledby="pg-pasos">
+        <div className="pg-ancho">
+          <h2 id="pg-pasos">Cómo se empieza</h2>
+          <ol className="pg-pasos">
+            {PASOS.map(({ titulo, texto }) => (
+              <li key={titulo}>
+                <h3>{titulo}</h3>
+                <p>{texto}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section id="preguntas" className="pg-ancho pg-preguntas" aria-labelledby="pg-preguntas">
+        <h2 id="pg-preguntas">Preguntas frecuentes</h2>
+        <div>
+          {PREGUNTAS.map(({ pregunta, respuesta }) => (
+            <details key={pregunta}>
+              <summary>{pregunta}<Plus size={20} aria-hidden="true" /></summary>
+              <p>{respuesta}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section id={medios.length ? 'contacto' : undefined} className="pg-cierre" aria-labelledby="pg-cierre">
+        <div className="pg-ancho">
+          {medios.length > 0 ? (
+            <>
+              <div>
+                <h2 id="pg-cierre">Míralo con los datos de tu gimnasio</h2>
+                <p>Escríbenos y te mostramos cómo quedaría.</p>
+                <ul>
+                  {medios.map(({ tipo, texto, enlace }) => <li key={tipo}>{tipo}: <a href={enlace}>{texto}</a></li>)}
+                </ul>
+              </div>
+              <BotonDemo contacto={contacto} />
+            </>
+          ) : (
+            <>
+              <div>
+                <h2 id="pg-cierre">¿Tu gimnasio ya usa {NOMBRE_PRODUCTO}?</h2>
+                <p>Entra con el correo y la contraseña de tu cuenta.</p>
+              </div>
+              <Link className="pg-boton" to="/login">Iniciar sesión</Link>
+            </>
+          )}
+        </div>
+      </section>
+    </Marco>
+  );
+};
+
+export default Portada;

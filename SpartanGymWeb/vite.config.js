@@ -2,11 +2,19 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import process from 'node:process'
+import { DESCRIPCION_PRODUCTO, NOMBRE_PRODUCTO } from './src/utils/marcaProducto.js'
 
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    {
+      // El nombre del producto vive en marcaProducto.js; index.html lo toma de ahí.
+      name: 'marca-producto',
+      transformIndexHtml: (html) => html
+        .replaceAll('%NOMBRE_PRODUCTO%', NOMBRE_PRODUCTO)
+        .replaceAll('%DESCRIPCION_PRODUCTO%', DESCRIPCION_PRODUCTO),
+    },
   ],
   server: {
     host: '0.0.0.0',
