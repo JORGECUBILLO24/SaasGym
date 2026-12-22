@@ -29,9 +29,11 @@ El vencimiento es el **último día pagado** (o el último de la prueba). Ese d�
 
 ### Anular un pago
 
-Se repasan en orden todos los movimientos (fechas fijadas, días y pagos) sin el anulado. Por eso los pagos y los días posteriores se conservan. Una fecha fijada a mano manda sobre lo anterior: anular un pago de antes de esa fecha no la mueve.
+Se repasan en orden todos los movimientos (fechas fijadas, días y pagos) sin el anulado. Por eso los pagos y los días posteriores se conservan. Una fecha fijada a mano manda sobre lo anterior: anular un pago de antes de esa fecha no la mueve. Vale también si se fija la misma fecha que ya tenía.
 
 Si al anular, o al fijar una fecha, el gimnasio queda suspendido en ese momento, la API responde `409 CONFIRMAR_SUSPENSION` y no guarda nada. Se repite con `confirmarSuspension: true`.
+
+Para corregir un pago mal anotado, primero se registra el correcto y después se anula el malo. En ese orden el gimnasio no pasa por la suspensión, y el `detail` del 409 al anular lo recuerda.
 
 ### Suspendido por pago
 
@@ -48,6 +50,8 @@ Nadie usa nada, ni en la web ni en la app.
 | `GET /api/configuracion` por slug (nombre, logo y colores) | Sigue, para pintar el inicio de sesión |
 
 El login responde 403 porque la app instalada traduce cualquier 400 o 401 a «Correo o contraseña incorrectos». Al reactivarse, las sesiones de antes no reviven: cada quien vuelve a entrar.
+
+La app deja entrenar sin conexión a quien se le venció la sesión. Si el gimnasio se quedó sin servicio, no: al enterarse saca a quien esté entrenando y oculta esa entrada hasta el próximo inicio de sesión correcto. Las series sin subir se quedan en el celular y se suben al volver a entrar.
 
 ## Contrato
 
@@ -130,7 +134,7 @@ Los campos de la lista, con `suscripcion` completa, más:
 | `POST /pagos/{pagoId}/anular` | `{"motivo": "Se registró dos veces", "confirmarSuspension": false}` | `200` `{"pago": …, "suscripcion": Detalle}` |
 
 - **Precio:** reemplaza todo, así que los extras que no vengan se quitan. Hasta 20. `monedaCobro` es `NIO` o `USD`.
-- **Vigencia:** `modalidad` es `SIN_COBRO` (sin `venceEl`), `PRUEBA` o `COBRO` (con `venceEl`, entre un año atrás y cinco adelante). Sirve para empezar a cobrar, dejar de cobrar y corregir la fecha.
+- **Vigencia:** `modalidad` es `SIN_COBRO` (sin `venceEl`), `PRUEBA` o `COBRO` (con `venceEl`, entre un año atrás y cinco adelante). Sirve para empezar a cobrar, dejar de cobrar y corregir la fecha. Repetir la última vigencia fijada no anota nada.
 - **Días:** de 1 a 365. En un gimnasio sin cobro da `409`.
 - **Pago:** `metodo` es `Efectivo`, `Transferencia`, `Tarjeta` u `Otro`; de 1 a 24 meses; la fecha no puede ser futura ni de hace más de un año. La moneda es la de cobro del gimnasio en ese momento. El monto se escribe a mano y no se compara con el precio.
 - **`clave`:** un UUID que la web genera al abrir el formulario y repite si reintenta. La misma clave devuelve lo ya guardado; con otros datos da `409 CONFLICTO`.
@@ -160,7 +164,9 @@ Con `avisar: false` lo demás va en `null`. Avisa desde 7 días antes y durante 
 8. Las tareas diarias (vencimientos, avisos) se saltan los gimnasios suspendidos por pago, como ya hacían con los manuales.
 9. Con las dos suspensiones a la vez manda la manual: el dueño no ve el mensaje de renovar, porque pagar no lo arreglaría.
 10. Todos los gimnasios comparten la zona de `APP_ZONA_HORARIA`; no hay una por gimnasio.
+11. Si al reactivarse por pago sigue la suspensión manual, el evento `REACTIVADO_POR_PAGO` dice «Sigue suspendido por la plataforma».
+12. Un celular que no vuelve a conectarse no puede enterarse de la suspensión: ahí se puede seguir entrenando sin conexión con lo guardado. Se acepta.
 
 ## Base de datos (V29)
 
-`suscripciones`, `suscripcion_extras`, `suscripcion_pagos`, `suscripcion_movimientos` y `plataforma_eventos`. La migración no crea ninguna fila. La V28 está en `fix/entregas-correcciones` y **tiene que entrar antes**.
+`suscripciones`, `suscripcion_extras`, `suscripcion_pagos`, `suscripcion_movimientos` y `plataforma_eventos`. La migración no crea ninguna fila. La V28 (moneda guardada) **tiene que estar aplicada antes**; ya está en `main`.
