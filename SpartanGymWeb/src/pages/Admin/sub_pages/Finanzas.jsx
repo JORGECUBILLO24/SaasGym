@@ -83,10 +83,12 @@ const Finanzas = () => {
         metodo: nuevoMovimiento.metodo,
         categoria: nuevoMovimiento.categoria,
       });
-      await cargarTransacciones();
       setNuevoMovimiento(movimientoInicial);
       setIsSaved(true);
       window.setTimeout(() => setIsSaved(false), 1800);
+      // Ya se guardó: si la lista no carga, no puede parecer que falló, o se anotaría dos veces.
+      await cargarTransacciones()
+        .catch(() => setErrorApi('El movimiento se guardó, pero la lista no se pudo actualizar.'));
     } catch {
       setErrorApi('No se pudo guardar el movimiento. Revisa los datos e inténtalo de nuevo.');
     } finally {
@@ -121,7 +123,7 @@ const Finanzas = () => {
         <div className="finance-summary-item">
           <span>Ingresos</span>
           <strong className="text-emerald-300">{formatearMonto(ingresos)}</strong>
-          <small>{ingresosCount} registros</small>
+          <small>{ingresosCount} {ingresosCount === 1 ? 'registro' : 'registros'}</small>
         </div>
         <div className="finance-summary-item">
           <span>Egresos</span>

@@ -8,7 +8,14 @@ import App from './App';
 vi.mock('./pages/Admin/AdminLayout.jsx', () => ({ default: () => <Outlet /> }));
 vi.mock('./pages/Recepcionista/RecepcionistaLayout.jsx', () => ({ default: () => <Outlet /> }));
 vi.mock('./pages/Admin/sub_pages/Finanzas.jsx', () => ({ default: () => <p>Pantalla de Finanzas</p> }));
-vi.mock('./pages/Recepcionista/sub_pages/Pagos.jsx', () => ({ default: () => <p>Pantalla de Renovaciones</p> }));
+vi.mock('./pages/Recepcionista/sub_pages/Pagos.jsx', () => ({
+  default: ({ mostrarTransferencias = true, conBuscador = false, conFactura = false }) => (
+    <>
+      <p>Pantalla de Renovaciones</p>
+      <p data-testid="opciones">{JSON.stringify({ mostrarTransferencias, conBuscador, conFactura })}</p>
+    </>
+  ),
+}));
 vi.mock('./pages/Admin/sub_pages/Membresias.jsx', () => ({ default: () => <p>Planes de administración</p> }));
 vi.mock('./pages/Recepcionista/sub_pages/Membresia.jsx', () => ({ default: () => <p>Planes de recepción</p> }));
 vi.mock('./pages/Admin/sub_pages/Inventario.jsx', () => ({ default: () => <p>Pantalla de Inventario</p> }));
@@ -50,6 +57,14 @@ describe('Finanzas es su propia pantalla', () => {
     expect(await screen.findByText('Pantalla de Renovaciones')).toBeInTheDocument();
     expect(screen.queryByText('Pantalla de Finanzas')).not.toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Secciones de membresías' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['ROLE_ADMIN', '/admin/membresias/renovaciones', { mostrarTransferencias: false, conBuscador: true, conFactura: true }],
+    ['ROLE_RECEPCIONISTA', '/recepcion/membresias/renovaciones', { mostrarTransferencias: false, conBuscador: false, conFactura: false }],
+  ])('%s: Renovaciones lleva lo suyo', async (rol, ruta, opciones) => {
+    abrir(ruta, rol);
+    expect(JSON.parse((await screen.findByTestId('opciones')).textContent)).toEqual(opciones);
   });
 
   it('las pestañas de Membresías llevan cada una a lo suyo', async () => {
