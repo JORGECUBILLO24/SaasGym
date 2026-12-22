@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Users, CreditCard, DollarSign, Box,
+  LayoutDashboard, Users, CreditCard, DollarSign,
   BarChart3, Settings, Bell, UserPlus, ShoppingCart,
   Menu, X, Building2, UserCircle, LogOut, Dumbbell,
   PanelLeftClose, PanelLeftOpen, IdCard, QrCode, Flame, CalendarClock,
@@ -68,11 +68,17 @@ const AdminLayout = () => {
       case '/admin/usuarios': return 'Personal';
       case '/admin/check-in': return 'Validación QR';
       case '/admin/finanzas': return 'Reportes Financieros';
-      case '/admin/inventario': return 'Control de Inventario';
+      case '/admin/inventario': return 'Tienda';
+      case '/admin/tienda/inventario': return 'Tienda · Inventario';
+      case '/admin/tienda/ventas': return 'Tienda · Ventas';
+      case '/admin/tienda/pedidos': return 'Tienda · Pedidos';
       case '/admin/reportes': return 'Reportes Estadísticos';
       case '/admin/configuracion': return 'Ajustes del Sistema';
       case '/admin/sucursales': return 'Gestión de Sucursales';
-      case '/admin/membresias': return 'Gestión de Membresías';
+      case '/admin/membresias': return 'Membresías';
+      case '/admin/membresias/planes': return 'Membresías · Planes';
+      case '/admin/membresias/renovaciones': return 'Membresías · Renovaciones';
+      case '/admin/membresias/transferencias': return 'Membresías · Transferencias';
       case '/admin/rachas': return 'Rachas y recompensas';
       case '/admin/horario': return 'Horario del gimnasio';
       case '/admin/registrar-socio': return 'Registro de Socio';
@@ -134,7 +140,7 @@ const AdminLayout = () => {
           <GrupoNavegacion compacto={menuCompacto} titulo="Socios" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/registrar-socio" icono={<UserPlus size={18} />} etiqueta="Registrar socio" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/socios" icono={<IdCard size={18} />} etiqueta="Fichas de socios" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/membresias" icono={<CreditCard size={18} />} etiqueta="Membresías" />
+          <ElementoNavegacion compacto={menuCompacto} to="/admin/membresias/planes" icono={<CreditCard size={18} />} etiqueta="Membresías" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/rachas" icono={<Flame size={18} />} etiqueta="Rachas" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/check-in" icono={<QrCode size={18} />} etiqueta="Validación QR" />
 
@@ -145,8 +151,7 @@ const AdminLayout = () => {
           <ElementoNavegacion compacto={menuCompacto} to="/admin/horario" icono={<CalendarClock size={18} />} etiqueta="Horario" />
 
           <GrupoNavegacion compacto={menuCompacto} titulo="Tienda" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/ventas" icono={<ShoppingCart size={18} />} etiqueta="Ventas" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/inventario" icono={<Box size={18} />} etiqueta="Inventario" />
+          <ElementoNavegacion compacto={menuCompacto} to="/admin/tienda/inventario" icono={<ShoppingCart size={18} />} etiqueta="Tienda" />
 
           <GrupoNavegacion compacto={menuCompacto} titulo="Dinero" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/finanzas" icono={<DollarSign size={18} />} etiqueta="Finanzas" />

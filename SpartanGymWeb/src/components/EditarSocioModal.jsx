@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { AlertCircle, History, IdCard, Mail, MapPin, Phone, Save, User, X } from 'lucide-react';
-import { sociosApi } from '../services/api';
+import { personalApi, sociosApi } from '../services/api';
 import { useFocoDialogo } from '../utils/useFocoDialogo';
 
 const datosDe = (socio) => ({
@@ -29,14 +29,26 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado }) => {
   const [historial, setHistorial] = useState(null);
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const [entrenadores, setEntrenadores] = useState([]);
+  const [entrenadorId, setEntrenadorId] = useState(socio.entrenadorAsignadoId || '');
 
   useEffect(() => {
     let vigente = true;
     sociosApi.cambios(socio.id)
       .then((cambios) => { if (vigente) setHistorial(Array.isArray(cambios) ? cambios : []); })
       .catch(() => { if (vigente) setHistorial([]); });
+    personalApi.listar()
+      .then((personal) => {
+        if (!vigente) return;
+        setEntrenadores((Array.isArray(personal) ? personal : []).filter((persona) =>
+          persona.activo !== false
+            && persona.rol === 'ROLE_ENTRENADOR'
+            && (!socio.sucursalId || !persona.sucursalId || persona.sucursalId === socio.sucursalId)
+        ));
+      })
+      .catch(() => { if (vigente) setEntrenadores([]); });
     return () => { vigente = false; };
-  }, [socio.id]);
+  }, [socio.id, socio.sucursalId]);
 
   const dialogoRef = useFocoDialogo(() => { if (!guardando) onCerrar(); });
 
@@ -60,6 +72,11 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado }) => {
         direccion: datos.direccion.trim() || null,
         cedula: datos.cedula.trim() || null,
       });
+      await sociosApi.asignarEntrenador(socio.id, entrenadorId || null);
+      actualizado.entrenadorAsignadoId = entrenadorId || null;
+      actualizado.entrenadorAsignado = entrenadores.find((entrenador) => entrenador.id === entrenadorId)?.nombres
+        ? `${entrenadores.find((entrenador) => entrenador.id === entrenadorId).nombres} ${entrenadores.find((entrenador) => entrenador.id === entrenadorId).apellidos || ''}`.trim()
+        : null;
       onGuardado(actualizado, { cambiaCorreo });
     } catch (errorApi) {
       setError(errorApi?.message || 'No se pudieron guardar los cambios.');
@@ -101,6 +118,25 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado }) => {
           <Campo icono={Phone} etiqueta="Teléfono" nombre="telefono" type="tel" valor={datos.telefono} onChange={actualizar} placeholder="+505 0000 0000" maxLength={20} />
           <Campo icono={IdCard} etiqueta="Cédula" nombre="cedula" valor={datos.cedula} onChange={actualizar} placeholder="001-010190-0001A" maxLength={24} />
           <Campo icono={MapPin} etiqueta="Dirección" nombre="direccion" valor={datos.direccion} onChange={actualizar} placeholder="Barrio, calle, referencia" maxLength={200} />
+          <div>
+            <label htmlFor="entrenador-asignado" className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">
+              Entrenador asignado
+            </label>
+            <select
+              id="entrenador-asignado"
+              value={entrenadorId}
+              onChange={(evento) => setEntrenadorId(evento.target.value)}
+              className="campo-sistema w-full rounded-xl border border-white/10 bg-[#050505] py-3 px-4 text-sm text-white outline-none transition-all focus:border-red-600"
+            >
+              <option value="">Sin entrenador asignado</option>
+              {entrenadores.map((entrenador) => (
+                <option key={entrenador.id} value={entrenador.id}>
+                  {[entrenador.nombres, entrenador.apellidos].filter(Boolean).join(' ')}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-gray-500">Solo entrenadores activos de la sucursal del socio.</p>
+          </div>
         </div>
 
         {cambiaCorreo && (

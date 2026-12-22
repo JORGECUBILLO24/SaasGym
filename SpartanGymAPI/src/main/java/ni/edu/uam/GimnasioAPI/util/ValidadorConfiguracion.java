@@ -56,6 +56,12 @@ public final class ValidadorConfiguracion {
     }
 
     private static void validarValor(String clave, Object valor) {
+        if ("currency".equals(clave)) {
+            if (!(valor instanceof String moneda) || (!"NIO".equals(moneda) && !"USD".equals(moneda))) {
+                throw new ReglaNegocioException("La moneda debe ser NIO o USD.");
+            }
+            return;
+        }
         if ("gymName".equals(clave)) {
             validarNombre(valor);
             return;

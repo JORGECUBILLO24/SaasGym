@@ -14,6 +14,7 @@ public record GimnasioPlataformaResponse(
         UUID id,
         String nombre,
         String slug,
+        String moneda,
         boolean activo,
         Instant fechaAlta,
         long sucursales,

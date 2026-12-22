@@ -15,11 +15,14 @@ import ni.edu.uam.GimnasioAPI.repositories.GimnasioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.PlataformaRepository;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
+import org.springframework.security.core.Authentication;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -35,6 +38,7 @@ public class PlataformaService {
     private final GimnasioRepository gimnasioRepository;
     private final RegistroGimnasioService registroGimnasioService;
     private final PasswordResetService passwordResetService;
+    private final ConfiguracionAppService configuracionAppService;
 
     @Transactional(readOnly = true)
     public List<GimnasioPlataformaResponse> listarGimnasios() {
@@ -61,6 +65,19 @@ public class PlataformaService {
         log.info("Gimnasio {} {} por la cuenta de plataforma {}", gimnasio.getSlug(),
                 activo ? "reactivado" : "suspendido", autor.getId());
         return activo;
+    }
+
+    /** La plataforma selecciona el gimnasio antes de abrir la transacción de configuración. */
+    public String cambiarMoneda(UUID gimnasioId, String moneda, Authentication auth) {
+        return TenantContext.ejecutarEn(gimnasioId, () -> {
+            gimnasioRepository.findById(gimnasioId)
+                    .filter(encontrado -> !Boolean.TRUE.equals(encontrado.getEsPlataforma()))
+                    .orElseThrow(() -> new RecursoNoEncontradoException("Gimnasio no encontrado"));
+            Map<String, Object> configuracion = new LinkedHashMap<>(configuracionAppService.obtener());
+            configuracion.remove("currencyLocked");
+            configuracion.put("currency", moneda);
+            return String.valueOf(configuracionAppService.guardar(configuracion, auth).get("currency"));
+        });
     }
 
     @Transactional(readOnly = true)

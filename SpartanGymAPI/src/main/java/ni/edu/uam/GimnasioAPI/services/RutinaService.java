@@ -92,6 +92,7 @@ public class RutinaService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("Socio no encontrado"));
 
         validarMismaSucursal(entrenador, socio);
+        asignarEntrenadorSiNoTiene(socio, entrenador);
 
         Rutina guardada = rutinaRepository.save(construirRutina(request, socio, entrenador, false));
         notificarRutinaAsignada(guardada);
@@ -161,6 +162,7 @@ public class RutinaService {
 
         List<Rutina> guardadas = new ArrayList<>();
         for (Socio socio : sociosActivos) {
+            asignarEntrenadorSiNoTiene(socio, entrenador);
             Rutina guardada = rutinaRepository.save(construirRutina(request, socio, entrenador, true));
             guardadas.add(guardada);
             notificarRutinaAsignada(guardada);
@@ -274,6 +276,13 @@ public class RutinaService {
         return entrenador.getUsuario() != null
                 && entrenador.getUsuario().getRol() != null
                 && "ROLE_ENTRENADOR".equals(entrenador.getUsuario().getRol().getNombre());
+    }
+
+    private void asignarEntrenadorSiNoTiene(Socio socio, Personal entrenador) {
+        if (socio.getEntrenadorAsignado() == null) {
+            socio.setEntrenadorAsignado(entrenador);
+            socioRepository.save(socio);
+        }
     }
 
     private String fechaTexto(LocalDate fecha) {

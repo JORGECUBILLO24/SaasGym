@@ -30,7 +30,7 @@ public class PlataformaRepository {
     /** Los socios con acceso siguen la misma regla que MembresiaSocioRepository.contarSociosConAcceso. */
     public List<GimnasioPlataformaResponse> listar(LocalDate hoy) {
         return jdbcTemplate.query("""
-                SELECT g.id, g.nombre_comercial, g.slug, g.activo, g.fecha_alta,
+                SELECT g.id, g.nombre_comercial, g.slug, g.moneda, g.activo, g.fecha_alta,
                        (SELECT COUNT(*) FROM sucursales s WHERE s.gimnasio_id = g.id) AS sucursales,
                        (SELECT COUNT(*) FROM socios s WHERE s.gimnasio_id = g.id) AS socios,
                        (SELECT COUNT(*)
@@ -55,6 +55,7 @@ public class PlataformaRepository {
                         fila.getObject("id", UUID.class),
                         fila.getString("nombre_comercial"),
                         fila.getString("slug"),
+                        fila.getString("moneda"),
                         fila.getBoolean("activo"),
                         instante(fila, "fecha_alta"),
                         fila.getLong("sucursales"),

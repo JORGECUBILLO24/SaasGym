@@ -415,7 +415,8 @@ public class ReporteService {
     }
 
     private String money(BigDecimal valor) {
-        return "$" + (valor == null ? BigDecimal.ZERO : valor).setScale(2, RoundingMode.HALF_UP);
+        String moneda = configuracionAppService.monedaActual();
+        return ni.edu.uam.GimnasioAPI.util.FormatoMoneda.formato(valor, moneda);
     }
 
     private String valor(String texto) {

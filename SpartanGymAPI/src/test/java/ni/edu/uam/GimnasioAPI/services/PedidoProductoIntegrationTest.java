@@ -207,7 +207,7 @@ class PedidoProductoIntegrationTest extends IntegracionPostgresBase {
 
         assertThat(pedidoCreado.getEstado()).isEqualTo("Pendiente");
         assertThat(avisosPedido(recepcionSucursal.getId()))
-                .containsExactly("Nuevo pedido " + pedidoCreado.getCodigoPedido() + ": 3 productos, total C$"
+                .containsExactly("Nuevo pedido " + pedidoCreado.getCodigoPedido() + ": 3 productos, total C$ "
                         + pedidoCreado.getTotal().setScale(2).toPlainString());
         assertThat(avisosPedido(recepcionOtraSucursal.getId())).isEmpty();
         assertThat(avisosPedido(recepcionInactiva.getId())).isEmpty();

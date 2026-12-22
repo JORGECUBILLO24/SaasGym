@@ -45,6 +45,12 @@ const Notificaciones = lazy(() => import('./pages/Recepcionista/sub_pages/Notifi
 const Perfil = lazy(() => import('./pages/Recepcionista/sub_pages/Perfil.jsx'));
 const FichaSocios = lazy(() => import('./components/FichaSocios.jsx'));
 const PantallaAsistencia = lazy(() => import('./pages/PantallaAsistencia/PantallaAsistencia.jsx'));
+const MembresiasUnificadasAdmin = lazy(() => import('./pages/Admin/sub_pages/MembresiasUnificadas.jsx'));
+const TiendaUnificadaAdmin = lazy(() => import('./pages/Admin/sub_pages/TiendaUnificada.jsx'));
+const MembresiasUnificadasRecepcion = lazy(() => import('./pages/Recepcionista/sub_pages/MembresiasUnificadas.jsx'));
+const TiendaUnificadaRecepcion = lazy(() => import('./pages/Recepcionista/sub_pages/TiendaUnificada.jsx'));
+const PedidosApp = lazy(() => import('./pages/TiendaPedidos.jsx'));
+const TransferenciasPendientes = lazy(() => import('./components/TransferenciasPendientes.jsx'));
 
 const NOMBRE_PLATAFORMA = 'Plataforma SaasGym';
 
@@ -139,12 +145,23 @@ function App() {
               <Route index element={<InicioAdmin />} />
               <Route path="usuarios" element={<Usuarios />} />
               <Route path="rutinas" element={<Rutinas />} />
-              <Route path="finanzas" element={<Finanzas />} />
-              <Route path="inventario" element={<Inventario />} />
-              <Route path="ventas" element={<VentaProductosAdmin />} />
+              <Route path="finanzas" element={<Navigate to="/admin/membresias/renovaciones" replace />} />
+              <Route path="inventario" element={<Navigate to="/admin/tienda/inventario" replace />} />
+              <Route path="ventas" element={<Navigate to="/admin/tienda/ventas" replace />} />
               <Route path="reportes" element={<Reportes />} />
               <Route path="sucursales" element={<Sucursales />} />
-              <Route path="membresias" element={<MembresiasAdmin />} />
+              <Route path="membresias" element={<MembresiasUnificadasAdmin />}>
+                <Route index element={<Navigate to="planes" replace />} />
+                <Route path="planes" element={<MembresiasAdmin />} />
+                <Route path="renovaciones" element={<Finanzas mostrarTransferencias={false} />} />
+                <Route path="transferencias" element={<TransferenciasPendientes />} />
+              </Route>
+              <Route path="tienda" element={<TiendaUnificadaAdmin />}>
+                <Route index element={<Navigate to="inventario" replace />} />
+                <Route path="inventario" element={<Inventario />} />
+                <Route path="ventas" element={<VentaProductosAdmin />} />
+                <Route path="pedidos" element={<PedidosApp />} />
+              </Route>
               <Route path="rachas" element={<RachasAdmin />} />
               <Route path="horario" element={<HorarioAdmin />} />
               <Route path="configuracion" element={<Configuracion />} />
@@ -167,9 +184,19 @@ function App() {
               <Route path="check-in" element={<CheckIn />} />
               <Route path="registrar-socio" element={<RegistrarSocio />} />
               <Route path="socios" element={<FichaSocios />} />
-              <Route path="pagos" element={<Pagos />} />
-              <Route path="ventas" element={<VentaProductosRecepcion />} />
-              <Route path="membresias" element={<MembresiasRecepcion />} />
+              <Route path="pagos" element={<Navigate to="/recepcion/membresias/renovaciones" replace />} />
+              <Route path="ventas" element={<Navigate to="/recepcion/tienda/ventas" replace />} />
+              <Route path="membresias" element={<MembresiasUnificadasRecepcion />}>
+                <Route index element={<Navigate to="planes" replace />} />
+                <Route path="planes" element={<MembresiasRecepcion />} />
+                <Route path="renovaciones" element={<Pagos mostrarTransferencias={false} />} />
+                <Route path="transferencias" element={<TransferenciasPendientes />} />
+              </Route>
+              <Route path="tienda" element={<TiendaUnificadaRecepcion />}>
+                <Route index element={<Navigate to="ventas" replace />} />
+                <Route path="ventas" element={<VentaProductosRecepcion />} />
+                <Route path="pedidos" element={<PedidosApp />} />
+              </Route>
               <Route path="asistencias" element={<Asistencias />} />
               <Route path="notificaciones" element={<Notificaciones />} />
               <Route path="perfil" element={<Perfil />} />

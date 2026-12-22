@@ -66,8 +66,8 @@ const Inicio = () => {
     pendientes ? `, sin sumar ${pendientes} ${pendientes === 1 ? 'pendiente' : 'pendientes'}` : ''}`;
   const indicadoresRecepcion = [
     { icono: QrCode, titulo: 'Acceso', valor: 'Check-in', detalle: 'Registrar una entrada', ruta: '/recepcion/check-in' },
-    { icono: DollarSign, titulo: 'Últimos 8 pagos', valor: formatearMonto(recaudado), detalle: detallePagos, ruta: '/recepcion/pagos' },
-    { icono: CalendarClock, titulo: 'Vencimientos', valor: String(proximosVencimientos.length), detalle: 'Próximos días', ruta: '/recepcion/membresias' },
+    { icono: DollarSign, titulo: 'Últimos 8 pagos', valor: formatearMonto(recaudado), detalle: detallePagos, ruta: '/recepcion/membresias/renovaciones' },
+    { icono: CalendarClock, titulo: 'Vencimientos', valor: String(proximosVencimientos.length), detalle: 'Próximos días', ruta: '/recepcion/membresias/planes' },
     { icono: UserPlus, titulo: 'Socios activos', valor: String(datosInicio.sociosActivos || 0), detalle: 'Con membresía activa', ruta: '/recepcion/registrar-socio' },
   ];
 
@@ -132,7 +132,7 @@ const Inicio = () => {
           icono={DollarSign}
           columnas={['Socio', 'Membresía', 'Monto', 'Fecha', 'Estado']}
           accion="Ver todos los pagos"
-          onClick={() => navegar('/recepcion/pagos')}
+          onClick={() => navegar('/recepcion/membresias/renovaciones')}
         >
           {pagosRecientes.map((pago) => (
             <tr key={pago.id} className="border-b border-white/5 last:border-0 hover:bg-white/5">
@@ -166,7 +166,7 @@ const Inicio = () => {
           icono={CalendarClock}
           columnas={['Socio', 'Membresía', 'Vence el', 'Días restantes']}
           accion="Ver vencimientos"
-          onClick={() => navegar('/recepcion/membresias')}
+          onClick={() => navegar('/recepcion/membresias/planes')}
         >
           {proximosVencimientos.map((vencimiento) => (
             <tr key={vencimiento.id} className="border-b border-white/5 last:border-0 hover:bg-white/5">
