@@ -130,6 +130,7 @@ const RegistrarGimnasio = () => {
 
   return (
     <div className="workspace-page text-white">
+      <h1 className="text-xl font-black tracking-tight text-white">Registrar gimnasio</h1>
       {error && (
         <div role="alert" className="flex items-center gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs font-bold text-error">
           <AlertCircle size={15} />

@@ -47,14 +47,14 @@ const Notificaciones = () => {
         ) : notificaciones.length > 0 ? (
           notificaciones.map((notif) => (
             <article key={notif.id} className={`flex min-w-0 flex-wrap items-start gap-3 border-b border-white/5 p-4 transition-colors hover:bg-[#171717] sm:gap-4 sm:p-5 ${notif.leida ? 'opacity-60' : ''}`}>
-              <div className={`p-3 rounded-full ${notif.tipo === 'info' ? 'bg-blue-500/10 text-blue-500' : notif.tipo === 'alerta' ? 'bg-red-500/10 text-red-500' : notif.tipo === 'global' ? 'bg-red-500/10 text-red-500' : 'bg-green-500/10 text-green-500'}`}>
+              <div className={`p-3 rounded-full ${notif.tipo === 'info' ? 'bg-blue-500/10 text-blue-500' : notif.tipo === 'alerta' ? 'bg-aviso/10 text-aviso' : notif.tipo === 'global' ? 'bg-red-500/10 text-red-500' : 'bg-green-500/10 text-green-500'}`}>
                 {notif.tipo === 'info' && <Info size={20} />}
                 {notif.tipo === 'alerta' && <AlertCircle size={20} />}
                 {notif.tipo === 'global' && <Mail size={20} />}
                 {notif.tipo === 'exito' && <CheckCircle2 size={20} />}
               </div>
 
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-48">
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-sm font-bold text-white">{notif.titulo}</h4>
                   {notif.tipo === 'global' && (

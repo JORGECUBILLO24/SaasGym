@@ -172,7 +172,7 @@ const Horario = () => {
                 {dia?.estado === 'ABIERTO' && (
                   <span className="mt-auto hidden text-xs leading-tight text-gray-400 sm:block">{a12(dia.apertura)}<br />{a12(dia.cierre)}</span>
                 )}
-                {dia?.estado === 'CERRADO' && <span className="mt-auto text-xs font-bold text-gray-300">Cerrado</span>}
+                {dia?.estado === 'CERRADO' && <span className="-mx-1 mt-auto text-xs font-bold tracking-tighter text-gray-300 sm:mx-0 sm:tracking-normal">Cerrado</span>}
                 {dia?.nota && <StickyNote size={12} className="absolute right-1.5 top-1.5 text-amber-300" aria-hidden="true" />}
               </button>
             );

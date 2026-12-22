@@ -751,9 +751,9 @@ const normalizarDetalles = (detalles, ejercicios) => {
 };
 
 const ResumenMini = ({ valor, etiqueta }) => (
-  <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
+  <div className="rounded-xl border border-white/10 bg-white/[0.03] px-2 py-3 sm:px-4">
     <p className="text-lg font-black text-white">{valor}</p>
-    <p className="text-xs font-black uppercase tracking-widest text-gray-500">{etiqueta}</p>
+    <p className="text-xs font-black uppercase tracking-tight sm:tracking-widest text-gray-500">{etiqueta}</p>
   </div>
 );
 

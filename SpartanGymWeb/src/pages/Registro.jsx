@@ -317,7 +317,7 @@ const Registro = () => {
           </div>
         </div>
 
-        <footer className="text-center text-xs text-neutral-600 mt-3">
+        <footer className="text-center text-xs text-neutral-400 mt-3">
           © {new Date().getFullYear()} {nombreGimnasio} • Todos los derechos reservados.
         </footer>
       </div>
@@ -395,7 +395,7 @@ const CampoRegistro = ({
           <button
             type="button"
             onClick={() => setMostrar((v) => !v)}
-            className="absolute right-3.5 top-3.5 text-neutral-500 transition-colors hover:text-white"
+            className="absolute right-2 top-2 rounded p-1.5 text-neutral-400 transition-colors hover:text-white"
             aria-label={mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña'}
           >
             {mostrar ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

@@ -178,6 +178,13 @@ input,select,textarea{
 	--sp-rojo:#b91c1c;
 }
 
+/* Tarjetas que siguen negras en el tema claro: también sus colores de estado son los del oscuro. */
+:root[data-theme="light"] .superficie-oscura{
+	--sp-verde:#86efac;
+	--sp-ambar:#fcd34d;
+	--sp-rojo:#fca5a5;
+}
+
 /* El acento del gimnasio como letra: el mismo tono, aclarado u oscurecido solo si hace falta para leerse
    sobre el fondo. Los navegadores sin color relativo usan el acento tal cual. */
 :root{
@@ -189,6 +196,9 @@ input,select,textarea{
 	}
 	:root[data-theme="light"]{
 		--accent-texto:oklch(from var(--accent-color) min(l,.5) c h);
+	}
+	:root[data-theme="light"] .superficie-oscura{
+		--accent-texto:oklch(from var(--accent-color) max(l,.68) c h);
 	}
 }
 
@@ -1031,7 +1041,7 @@ input,select,textarea{
 
 /* Los tonos claros de estado y de roles se leen sobre negro, no sobre blanco. */
 :root[data-theme="light"] .app-theme :is(.text-green-300,.text-green-400,.text-green-500,.text-emerald-300,.text-emerald-400,.text-emerald-500){
-	color:#166534 !important;
+	color:var(--sp-verde)!important;
 }
 :root[data-theme="light"] .app-theme :is(.text-amber-200,.text-amber-300,.text-amber-400,.text-amber-500,.text-yellow-300,.text-yellow-400,.text-yellow-500){
 	color:#854d0e !important;
@@ -1950,7 +1960,7 @@ input,select,textarea{
   color: var(--sp-texto);
   box-shadow: 0 1px 3px rgb(0 0 0 / .35);
 }
-.finance-kind-toggle button[aria-pressed="true"].is-income { background: rgb(16 110 66 / .28); color: var(--sp-verde); }
+.finance-kind-toggle button[aria-pressed="true"].is-income { background: rgb(16 110 66 / .16); color: var(--sp-verde); }
 .finance-kind-toggle button[aria-pressed="true"].is-expense { background: rgb(153 27 27 / .28); color: var(--sp-rojo); }
 .finance-operation-form {
   display: flex;
@@ -2215,7 +2225,7 @@ input,select,textarea{
 .sales-cart-trigger-icon { display: grid; width: 2.25rem; height: 2.25rem; flex: 0 0 auto; place-items: center; border-radius: .65rem; background: rgb(255 255 255 / .14); }
 .sales-cart-trigger-copy > span:last-child { display: grid; min-width: 0; gap: .06rem; }
 .sales-cart-trigger-copy strong, .workspace-sales-cart-trigger > strong { font-size: .78rem; font-variant-numeric: tabular-nums; }
-.sales-cart-trigger-copy small { overflow: hidden; color: rgb(255 255 255 / .76); font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
+.sales-cart-trigger-copy small { overflow: hidden; color: #fff; font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-sales-checkout.sales-checkout { display: none; min-width: 0; flex-direction: column; gap: .7rem; padding: .8rem; container-name: sales-checkout; container-type: inline-size; animation: workspaceSubscreenEnter 180ms cubic-bezier(.22, 1, .36, 1) both; }
 .sales-checkout-heading { display: flex; min-width: 0; align-items: center; gap: .55rem; }
 .sales-back-button { display: none; min-height: 2.5rem; flex: 0 0 auto; align-items: center; gap: .35rem; border-radius: .55rem; padding-inline: .45rem; color: var(--sp-texto-2); font-size: .75rem; font-weight: 650; }

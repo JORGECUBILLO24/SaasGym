@@ -446,7 +446,7 @@ const TarjetaIndicador = ({ titulo, valor, detalle, falla, cargando, onReintenta
       ) : (
         <>
           <h2 className="text-xl font-black leading-none sm:text-2xl">{valor}</h2>
-          <p className="mt-2 truncate text-xs font-bold text-gray-500">{detalle}</p>
+          <p className="mt-2 text-xs font-bold text-gray-500">{detalle}</p>
         </>
       )}
     </div>
