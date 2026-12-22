@@ -4,6 +4,7 @@ import {
   Camera, ShieldAlert, Key, Briefcase, 
   Dumbbell, Headset, Lock, Building2, AlertCircle, Trash2, Send, KeyRound, Unlock, X
 } from 'lucide-react';
+import DialogoConfirmar from '../../../components/DialogoConfirmar';
 import { personalApi, sucursalesApi, usuariosApi } from '../../../services/api';
 import { prepararImagen } from '../../../utils/imagen';
 
@@ -59,6 +60,7 @@ const Usuarios = () => {
   const [errorRegistro, setErrorRegistro] = useState('');
   const [mensajeGestion, setMensajeGestion] = useState(null);
   const [passwordGestion, setPasswordGestion] = useState(null);
+  const [porDesactivar, setPorDesactivar] = useState(null);
   const [passwordTemporal, setPasswordTemporal] = useState('');
   const [personalRegistrado, setPersonalRegistrado] = useState([]);
   const [sucursales, setSucursales] = useState([]);
@@ -153,26 +155,17 @@ const Usuarios = () => {
     }
   };
 
-  const eliminarUsuario = async (persona) => {
-    const debeEliminar = typeof window === 'undefined'
-      ? true
-      : window.confirm(`Desactivar a ${obtenerNombrePersonal(persona)} del sistema?`);
-
-    if (!debeEliminar) return;
-
-    try {
-      await personalApi.eliminar(persona.id);
-      await cargarPersonal();
-      setMensajeGestion({
-        tipo: 'exito',
-        texto: `${obtenerNombrePersonal(persona)} fue desactivado correctamente.`,
-      });
-    } catch (error) {
-      setMensajeGestion({
-        tipo: 'error',
-        texto: error.message || 'No se pudo desactivar el usuario.',
-      });
-    }
+  const desactivarUsuario = async () => {
+    await personalApi.eliminar(porDesactivar.id);
+    setMensajeGestion({
+      tipo: 'exito',
+      texto: `${obtenerNombrePersonal(porDesactivar)} fue desactivado correctamente.`,
+    });
+    await cargarPersonal().catch(() => setMensajeGestion({
+      tipo: 'error',
+      texto: 'La cuenta se desactivó, pero no se pudo actualizar la lista. Recarga la página.',
+    }));
+    setPorDesactivar(null);
   };
 
   const actualizarRolUsuario = async (persona, rolVisual) => {
@@ -595,7 +588,7 @@ const Usuarios = () => {
                       <button
                         type="button"
                         disabled={!puedeEliminar}
-                        onClick={() => eliminarUsuario(persona)}
+                        onClick={() => { setMensajeGestion(null); setPorDesactivar(persona); }}
                         className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-[10px] font-black uppercase transition-all ${
                           puedeEliminar
                             ? 'border-red-500/20 bg-red-500/10 text-red-500 hover:bg-red-600 hover:text-white'
@@ -647,6 +640,16 @@ const Usuarios = () => {
           </table>
         </div>
       </section>
+
+      {porDesactivar && (
+        <DialogoConfirmar
+          titulo={`¿Desactivar a ${obtenerNombrePersonal(porDesactivar)}?`}
+          mensaje="Ya no podrá iniciar sesión. Su historial no se borra."
+          textoConfirmar="Sí, desactivar"
+          onConfirmar={desactivarUsuario}
+          onCancelar={() => setPorDesactivar(null)}
+        />
+      )}
 
       {passwordGestion && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm">

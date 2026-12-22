@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, AlertTriangle, CalendarClock, Flame, Gift, MessageSquare, Pencil, Percent, Save, Trash2 } from 'lucide-react';
+import { AlertCircle, CalendarClock, Flame, Gift, MessageSquare, Pencil, Percent, Save, Trash2 } from 'lucide-react';
+import DialogoConfirmar from '../../../components/DialogoConfirmar';
 import { rachasApi } from '../../../services/api';
 
 const TIPOS = [
@@ -75,14 +76,10 @@ const Rachas = () => {
 
   const eliminar = async () => {
     const r = porEliminar;
+    await rachasApi.eliminar(r.id);
+    setMensaje({ tipo: 'exito', texto: `Recompensa de ${r.dias} días eliminada.` });
+    await cargar().catch(() => setMensaje({ tipo: 'error', texto: 'La recompensa se eliminó, pero no se pudo actualizar la lista. Recarga la página.' }));
     setPorEliminar(null);
-    try {
-      await rachasApi.eliminar(r.id);
-      await cargar();
-      setMensaje({ tipo: 'exito', texto: `Recompensa de ${r.dias} días eliminada.` });
-    } catch (error) {
-      setMensaje({ tipo: 'error', texto: error.message || 'No se pudo eliminar la recompensa.' });
-    }
   };
 
   const tipoActual = TIPOS.find((t) => t.valor === form.tipo) || TIPOS[0];
@@ -219,18 +216,13 @@ const Rachas = () => {
       </section>
 
       {porEliminar && (
-        <div role="dialog" aria-modal="true" aria-labelledby="titulo-eliminar-racha" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-red-500/30 bg-[#0a0a0a] p-6 shadow-2xl">
-            <div className="flex items-center gap-2 text-red-400"><AlertTriangle size={20} /><h3 id="titulo-eliminar-racha" className="text-lg font-black">Eliminar recompensa</h3></div>
-            <p className="mt-3 text-sm text-gray-300">
-              «{porEliminar.titulo}» ({porEliminar.dias} días) dejará de verse en la app. Si solo quieres pausarla, mejor desactívala.
-            </p>
-            <div className="mt-6 flex gap-3">
-              <button type="button" onClick={() => setPorEliminar(null)} className="min-h-11 flex-1 rounded-xl border border-white/15 text-sm text-gray-300">Cancelar</button>
-              <button type="button" onClick={eliminar} className="min-h-11 flex-1 rounded-xl bg-red-600 text-sm font-bold text-white hover:bg-red-700">Eliminar</button>
-            </div>
-          </div>
-        </div>
+        <DialogoConfirmar
+          titulo="¿Eliminar la recompensa?"
+          mensaje={`«${porEliminar.titulo}» (${porEliminar.dias} días) dejará de verse en la app. Si solo quieres pausarla, mejor desactívala.`}
+          textoConfirmar="Eliminar"
+          onConfirmar={eliminar}
+          onCancelar={() => setPorEliminar(null)}
+        />
       )}
     </div>
   );
