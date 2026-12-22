@@ -1,14 +1,19 @@
 package ni.edu.uam.GimnasioAPI.controllers;
 
+import ni.edu.uam.GimnasioAPI.models.Asistencia;
 import ni.edu.uam.GimnasioAPI.models.Gimnasio;
 import ni.edu.uam.GimnasioAPI.models.Personal;
 import ni.edu.uam.GimnasioAPI.models.Rol;
+import ni.edu.uam.GimnasioAPI.models.Socio;
 import ni.edu.uam.GimnasioAPI.models.Sucursal;
 import ni.edu.uam.GimnasioAPI.models.Usuario;
+import ni.edu.uam.GimnasioAPI.repositories.AsistenciaRepository;
 import ni.edu.uam.GimnasioAPI.repositories.GimnasioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.PersonalRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SocioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.UsuarioRepository;
+import ni.edu.uam.GimnasioAPI.security.AlcanceSucursal;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,10 +21,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.Authentication;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -38,6 +47,25 @@ class OperacionControllerPerfilTest {
         controller = new OperacionController(
                 usuarioRepository, socioRepository, personalRepository, gimnasioRepository,
                 null, null, null, null, null, null, null, null, null);
+    }
+
+    @Test
+    void asistenciasRecientes_vanConLaHoraDelGimnasio() {
+        LocalDateTime enElServidor = LocalDateTime.of(2026, 12, 21, 2, 15);
+        Asistencia asistencia = new Asistencia();
+        asistencia.setSocio(new Socio());
+        asistencia.setFechaHora(enElServidor);
+        AsistenciaRepository asistencias = mock(AsistenciaRepository.class);
+        AlcanceSucursal alcance = mock(AlcanceSucursal.class);
+        when(auth.getName()).thenReturn("recepcion@ejemplo.com");
+        when(usuarioRepository.findByEmail("recepcion@ejemplo.com")).thenReturn(Optional.of(new Usuario()));
+        when(asistencias.findAll()).thenReturn(List.of(asistencia));
+        when(alcance.alcanzaSocio(any(), any())).thenReturn(true);
+
+        var filas = new OperacionController(usuarioRepository, socioRepository, personalRepository, gimnasioRepository,
+                null, null, asistencias, null, null, null, null, null, alcance).asistenciasRecientes(auth).getBody();
+
+        assertEquals(FechaNegocio.enElGimnasio(enElServidor), filas.get(0).get("fechaHora"));
     }
 
     @Test
