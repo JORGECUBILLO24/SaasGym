@@ -22,10 +22,13 @@ const ValidarPedido = ({ formatearMonto, onCambio }) => {
   const [mensaje, setMensaje] = useState(null);
   const [preguntaCancelar, setPreguntaCancelar] = useState(false);
 
+  const [codigoMalo, setCodigoMalo] = useState(false);
+
   const buscar = async (evento) => {
     evento?.preventDefault();
     if (!codigo.trim()) return;
     setOcupado('buscar');
+    setCodigoMalo(false);
     setMensaje(null);
     try {
       const encontrado = await ventasApi.buscarPedido(codigo);
@@ -34,6 +37,7 @@ const ValidarPedido = ({ formatearMonto, onCambio }) => {
       setReferencia(encontrado.referenciaPago || '');
     } catch (error) {
       setPedido(null);
+      setCodigoMalo(error.status === 404);
       setMensaje({ tipo: 'error', texto: error.message || 'No se encontró el pedido.' });
     } finally {
       setOcupado('');
@@ -85,7 +89,8 @@ const ValidarPedido = ({ formatearMonto, onCambio }) => {
           <Search size={15} aria-hidden="true" />
           <input
             value={codigo}
-            onChange={(evento) => setCodigo(evento.target.value.toUpperCase())}
+            onChange={(evento) => { setCodigo(evento.target.value.toUpperCase()); setCodigoMalo(false); }}
+            aria-invalid={codigoMalo}
             placeholder="Código, ej. P-7K3M9Q"
             aria-label="Código del pedido"
             autoComplete="off"
@@ -127,7 +132,7 @@ const ValidarPedido = ({ formatearMonto, onCambio }) => {
               {esEfectivo ? (
                 <label className="sales-field-wrap">
                   <span className="sales-field-label">Efectivo recibido · opcional, para calcular el cambio</span>
-                  <input type="number" min="0" step="0.01" value={recibido} onChange={(evento) => setRecibido(evento.target.value)} placeholder="0.00" className="sales-field" />
+                  <input type="number" min="0" step="0.01" value={recibido} onChange={(evento) => setRecibido(evento.target.value)} aria-invalid={cambio !== null && cambio < 0} placeholder="0.00" className="sales-field" />
                 </label>
               ) : (
                 <label className="sales-field-wrap">

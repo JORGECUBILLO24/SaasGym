@@ -851,9 +851,8 @@ const CampoSelect = ({ label, icono: Icono, value, onChange, disabled, children 
         type="button"
         disabled={disabled}
         onClick={() => !disabled && setAbierto((v) => !v)}
-        className={`campo-sistema relative flex w-full cursor-pointer items-center gap-2 rounded-xl border ${
-          abierto ? 'border-red-600/60' : 'border-white/10'
-        } bg-[#050505] ${Icono ? 'pl-4' : 'pl-4'} pr-4 py-3 text-sm outline-none transition-all disabled:cursor-wait`}
+        aria-expanded={abierto}
+        className={`campo-sistema relative flex w-full cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-[#050505] ${Icono ? 'pl-4' : 'pl-4'} pr-4 py-3 text-sm outline-none transition-all disabled:cursor-wait`}
       >
         {Icono && <Icono size={16} className="shrink-0 text-gray-500" />}
         <span className={`flex-1 truncate text-left ${esPlaceholder ? 'text-gray-600' : 'text-white'}`}>

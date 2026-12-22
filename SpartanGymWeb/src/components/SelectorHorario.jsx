@@ -10,7 +10,7 @@ export const SelectorDias = ({ etiqueta = 'Días que abre', value, onChange, err
   ));
   const atajo = 'rounded-lg border border-white/10 px-2.5 py-1 text-xs font-bold text-gray-400 transition-colors hover:bg-white/10 hover:text-white';
   return (
-    <fieldset>
+    <fieldset aria-label={etiqueta} aria-invalid={Boolean(error)}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <legend className="text-xs font-bold uppercase text-gray-500">{etiqueta}</legend>
         <div className="flex gap-1.5">
@@ -19,7 +19,7 @@ export const SelectorDias = ({ etiqueta = 'Días que abre', value, onChange, err
           <button type="button" className={atajo} onClick={() => onChange([...TODOS_LOS_DIAS])}>Todos</button>
         </div>
       </div>
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className="campo-dias grid grid-cols-7 gap-1.5">
         {DIAS_SEMANA.map((dia) => {
           const activo = elegidos.includes(dia.codigo);
           return (

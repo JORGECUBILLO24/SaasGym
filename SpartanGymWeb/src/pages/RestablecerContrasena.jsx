@@ -29,12 +29,14 @@ const RestablecerContrasena = () => {
   const [confirmacion, setConfirmacion] = useState('');
   const [mensaje, setMensaje] = useState('');
   const [error, setError] = useState('');
+  const [campoMalo, setCampoMalo] = useState('');
   const [loading, setLoading] = useState(false);
 
   const guardar = async (evento) => {
     evento.preventDefault();
     setMensaje('');
     setError('');
+    setCampoMalo('');
 
     if (!token) {
       setError('Este enlace está incompleto. Ábrelo de nuevo desde el correo o solicita uno nuevo.');
@@ -42,14 +44,17 @@ const RestablecerContrasena = () => {
     }
     if (password.length < 8) {
       setError('La contraseña debe tener al menos 8 caracteres.');
+      setCampoMalo('nueva');
       return;
     }
     if (new TextEncoder().encode(password).length > 72) {
       setError('La contraseña es demasiado larga: usa hasta 72 caracteres.');
+      setCampoMalo('nueva');
       return;
     }
     if (password !== confirmacion) {
       setError('Las contraseñas no coinciden.');
+      setCampoMalo('confirmacion');
       return;
     }
 
@@ -89,13 +94,15 @@ const RestablecerContrasena = () => {
           <CampoPassword
             label="Nueva contraseña"
             value={password}
-            onChange={setPassword}
+            onChange={(valor) => { setPassword(valor); setCampoMalo(''); }}
+            conError={campoMalo === 'nueva'}
             placeholder="Mínimo 8 caracteres"
           />
           <CampoPassword
             label="Confirmar contraseña"
             value={confirmacion}
-            onChange={setConfirmacion}
+            onChange={(valor) => { setConfirmacion(valor); setCampoMalo(''); }}
+            conError={campoMalo === 'confirmacion'}
             placeholder="Repite la nueva contraseña"
           />
 
@@ -132,7 +139,7 @@ const RestablecerContrasena = () => {
   );
 };
 
-export const CampoPassword = ({ id, label, value, onChange, placeholder, minLength = 8 }) => {
+export const CampoPassword = ({ id, label, value, onChange, placeholder, minLength = 8, conError = false }) => {
   const [mostrar, setMostrar] = useState(false);
 
   return (
@@ -148,6 +155,7 @@ export const CampoPassword = ({ id, label, value, onChange, placeholder, minLeng
           required
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          aria-invalid={conError}
           className="w-full rounded-xl border border-white/5 bg-[#171717] py-3 pl-10 pr-11 text-white outline-none transition-colors focus:border-red-600 focus:bg-[#1a1a1a]"
           placeholder={placeholder}
         />

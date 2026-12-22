@@ -55,6 +55,7 @@ const Inventario = () => {
   const [ajuste, setAjuste] = useState({ cantidad: '', motivo: '' });
   const [ajustando, setAjustando] = useState(false);
   const [mensajeAjuste, setMensajeAjuste] = useState('');
+  const [ajusteMalo, setAjusteMalo] = useState('');
 
   // Editar un producto ya no cambia su stock (la API lo ignora): el stock se mueve con ventas o
   // con un ajuste explícito, que queda registrado con su motivo y no pisa ventas simultáneas.
@@ -62,12 +63,15 @@ const Inventario = () => {
     const cantidad = Math.abs(Math.trunc(Number(ajuste.cantidad)));
     if (!cantidad) {
       setMensajeAjuste('Indica cuántas unidades sumar o restar.');
+      setAjusteMalo('cantidad');
       return;
     }
     if (!ajuste.motivo.trim()) {
       setMensajeAjuste('Escribe el motivo (compra, merma, conteo...).');
+      setAjusteMalo('motivo');
       return;
     }
+    setAjusteMalo('');
     setAjustando(true);
     setMensajeAjuste('');
     try {
@@ -349,12 +353,12 @@ const Inventario = () => {
                 <span className="mb-1.5 block text-xs font-semibold text-gray-400">Stock actual ({abreviarUnidad(nuevoProducto.unidad)})</span>
                 <p className="flex min-h-11 items-center rounded-[.65rem] border border-white/10 px-3 text-sm font-semibold text-gray-200">{nuevoProducto.stock}</p>
                 <div className="mt-2 grid gap-2 sm:grid-cols-[110px_1fr_auto_auto]">
-                  <input type="number" min="1" step="1" aria-label="Unidades a ajustar" value={ajuste.cantidad} onChange={(e) => setAjuste((a) => ({ ...a, cantidad: e.target.value }))} placeholder="Cantidad" className="inventory-editor-input" />
-                  <input type="text" maxLength={200} aria-label="Motivo del ajuste" value={ajuste.motivo} onChange={(e) => setAjuste((a) => ({ ...a, motivo: e.target.value }))} placeholder="Motivo: compra, merma, conteo..." className="inventory-editor-input" />
+                  <input type="number" min="1" step="1" aria-label="Unidades a ajustar" value={ajuste.cantidad} aria-invalid={ajusteMalo === 'cantidad'} onChange={(e) => { setAjuste((a) => ({ ...a, cantidad: e.target.value })); setAjusteMalo(''); setMensajeAjuste(''); }} placeholder="Cantidad" className="inventory-editor-input" />
+                  <input type="text" maxLength={200} aria-label="Motivo del ajuste" value={ajuste.motivo} aria-invalid={ajusteMalo === 'motivo'} onChange={(e) => { setAjuste((a) => ({ ...a, motivo: e.target.value })); setAjusteMalo(''); setMensajeAjuste(''); }} placeholder="Motivo: compra, merma, conteo..." className="inventory-editor-input" />
                   <button type="button" disabled={ajustando} onClick={() => aplicarAjuste(1)} className="rounded-[.65rem] bg-green-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">+ Sumar</button>
                   <button type="button" disabled={ajustando} onClick={() => aplicarAjuste(-1)} className="rounded-[.65rem] bg-red-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">− Restar</button>
                 </div>
-                {mensajeAjuste && <p className="mt-1.5 text-xs text-gray-400" role="status">{mensajeAjuste}</p>}
+                {mensajeAjuste && <p className={`mt-1.5 text-xs ${ajusteMalo ? 'text-error' : 'text-gray-400'}`} role="status">{mensajeAjuste}</p>}
               </div>
             ) : (
               <label className="block">
