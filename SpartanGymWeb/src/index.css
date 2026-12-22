@@ -162,6 +162,7 @@ input,select,textarea{
 	--sp-verde:#86efac;
 	--sp-ambar:#fcd34d;
 	--sp-rojo:#fca5a5;
+	--sp-borde-campo:#73737c;
 }
 
 :root[data-theme="light"]{
@@ -176,6 +177,7 @@ input,select,textarea{
 	--sp-verde:#166534;
 	--sp-ambar:#854d0e;
 	--sp-rojo:#b91c1c;
+	--sp-borde-campo:#7c8a9e;
 }
 
 /* Tarjetas que siguen negras en el tema claro: también sus colores de estado son los del oscuro. */
@@ -290,10 +292,16 @@ input,select,textarea{
 	color:#ffffff !important;
 }
 
-.app-theme [class*="border-red-"],
-.admin-theme [class*="border-red-"],
-.reception-theme [class*="border-red-"]{
+/* Solo la clase suelta: con [class*="border-red-"] también caían focus:border-red-600 y
+   hover:border-red-600, y el borde salía con el acento sin foco ni mouse encima. */
+:is(.app-theme,.admin-theme,.reception-theme) :is([class^="border-red-"],[class*=" border-red-"]){
 	border-color:rgba(var(--accent-rgb),.38) !important;
+}
+
+@media (hover:hover){
+:is(.app-theme,.admin-theme,.reception-theme) [class*="hover:border-red-"]:hover{
+	border-color:rgba(var(--accent-rgb),.6) !important;
+}
 }
 
 .app-theme [class~="bg-red-500/5"],
@@ -619,13 +627,6 @@ input,select,textarea{
 		background-color .24s var(--motion-ease);
 }
 
-@media (hover:hover) and (pointer:fine){
-.tarjeta-sistema:hover{
-	transform:translateY(-2px);
-	box-shadow:0 22px 44px rgba(0,0,0,.24);
-}
-}
-
 .campo-sistema{
 	box-shadow:inset 0 1px 0 rgba(255,255,255,.03);
 }
@@ -818,7 +819,6 @@ input,select,textarea{
 :root[data-theme="light"] .admin-theme select,
 :root[data-theme="light"] .admin-theme textarea{
 	background:#ffffff !important;
-	border-color:rgba(15,23,42,.12) !important;
 	color:#0f172a !important;
 }
 
@@ -1060,7 +1060,6 @@ input,select,textarea{
 :root[data-theme="light"] .app-theme select,
 :root[data-theme="light"] .app-theme textarea{
 	background:#ffffff !important;
-	border-color:rgba(15,23,42,.12) !important;
 	color:#0f172a !important;
 	box-shadow:0 1px 0 rgba(15,23,42,.03);
 }
@@ -1152,10 +1151,6 @@ input,select,textarea{
 	box-shadow:0 18px 42px rgba(15,23,42,.08) !important;
 }
 
-:root[data-theme="light"] .tarjeta-sistema:hover{
-	box-shadow:0 24px 48px rgba(15,23,42,.12) !important;
-}
-
 :root[data-theme="light"] .panel-gimnasio-global{
 	background:linear-gradient(135deg,#ffffff 0%,#f8fafc 100%) !important;
 	border-color:rgba(15,23,42,.1) !important;
@@ -1196,7 +1191,6 @@ input,select,textarea{
 
 :root[data-theme="light"] .campo-sistema{
 	background:#ffffff !important;
-	border-color:rgba(15,23,42,.12) !important;
 	color:#0f172a !important;
 }
 
@@ -1306,8 +1300,6 @@ input,select,textarea{
 		padding:.75rem !important;
 	}
 
-	.tarjeta-sistema:hover,
-	.tarjeta-indicador:hover,
 	.tarjeta-modulo-admin:hover{
 		transform:none;
 	}
@@ -1747,7 +1739,6 @@ input,select,textarea{
 :where(.admin-theme, .reception-theme) :is(button, a) { touch-action: manipulation; }
 :where(.admin-theme, .reception-theme) .workspace-page :is(button, a):active { transform: scale(.985); }
 :where(.admin-theme, .reception-theme) nav :is(a, button)::after { content: none; }
-:where(.admin-theme, .reception-theme) .tarjeta-sistema:hover { transform: none; box-shadow: inherit; }
 .imagen-modulo-admin { transition: transform 220ms var(--motion-ease), opacity 220ms ease-out, filter 220ms ease-out; }
 .brillo-modulo-admin { transition: opacity 200ms ease-out; }
 .page-transition-shell > :first-child { min-width: 0; }
@@ -1778,8 +1769,7 @@ input,select,textarea{
 .report-metric > span { overflow: hidden; color: var(--sp-suave); font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
 .report-content-grid { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); align-items: start; gap: .85rem; }
 .report-option-list { min-width: 0; }
-.report-option { display: grid; min-width: 0; grid-template-columns: 2.25rem minmax(0, 1fr) auto; align-items: center; gap: .7rem; border-top: 1px solid var(--sp-linea); padding: .75rem .1rem; transition: background-color 150ms ease-out; }
-.report-option:hover { background: var(--sp-tinte); }
+.report-option { display: grid; min-width: 0; grid-template-columns: 2.25rem minmax(0, 1fr) auto; align-items: center; gap: .7rem; border-top: 1px solid var(--sp-linea); padding: .75rem .1rem; }
 .report-option-icon { display: grid; width: 2.15rem; height: 2.15rem; place-items: center; border-radius: .65rem; background: var(--sp-campo); color: var(--accent-color); }
 .report-option--soc .report-option-icon { color: #fb7185; }
 .report-option--inv .report-option-icon { color: #fb923c; }
@@ -2139,7 +2129,6 @@ input,select,textarea{
   :where(.admin-theme, .reception-theme) :is(button, a, input, select, textarea, .tarjeta-sistema, .report-card) {
     transition-duration: .01ms !important;
   }
-  :where(.admin-theme, .reception-theme) :is(.tarjeta-sistema, .report-card):hover,
   :where(.admin-theme, .reception-theme) :is(button, a):active { transform: none !important; }
 }
 
@@ -2451,4 +2440,42 @@ input,select,textarea{
 
 :root[data-theme="light"] .app-theme :is(.superficie-oscura,.superficie-oscura *)[class*="border-white/"]{
 	border-color:rgba(255,255,255,.14) !important;
+}
+
+/* Borde de los campos, en un solo lugar: neutro en reposo, acento del gimnasio al enfocar y rojo
+   de error solo con aria-invalid="true". El neutro llega a 3:1 contra el campo y contra el panel.
+   Los temas pintan los bordes por clase con !important, así que esta regla también lo lleva, y
+   :root repetido le da más peso que a [data-theme="light"] .admin-theme [class*="border-white/"]. */
+:root:root:root :is(.app-theme,.admin-theme,.reception-theme) :is(
+	input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="file"]),
+	select,textarea,.campo-sistema,.sales-search-field,.finance-search-field
+){
+	border-color:var(--sp-borde-campo) !important;
+}
+
+:root:root:root :is(.app-theme,.admin-theme,.reception-theme) :is(
+	input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="file"]),
+	select,textarea,.campo-sistema
+):is(:focus,[aria-expanded="true"]),
+:root:root:root :is(.app-theme,.admin-theme,.reception-theme) :is(.sales-search-field,.finance-search-field):focus-within{
+	border-color:var(--accent-color) !important;
+}
+
+/* El error no depende del tono, porque el acento puede ser rojo: borde doble y una barra a la
+   izquierda. :is(*,:focus) solo suma peso para ganarle a la regla de foco: enfocado sigue
+   viéndose como error, con un contorno del mismo rojo. */
+:root:root:root :is(.app-theme,.admin-theme,.reception-theme) :is(input:not(.sales-search-field input,.finance-search-field input),select,textarea,.campo-sistema)[aria-invalid="true"]:is(*,:focus),
+:root:root:root :is(.app-theme,.admin-theme,.reception-theme) :is(.sales-search-field,.finance-search-field):has([aria-invalid="true"]):is(*,:focus-within){
+	border-color:var(--sp-rojo) !important;
+	box-shadow:inset 0 0 0 1px var(--sp-rojo),inset 5px 0 0 var(--sp-rojo) !important;
+}
+:root:root:root :is(.app-theme,.admin-theme,.reception-theme) :is(input:not(.sales-search-field input,.finance-search-field input),select,textarea,.campo-sistema)[aria-invalid="true"]:focus,
+:root:root:root :is(.app-theme,.admin-theme,.reception-theme) :is(.sales-search-field,.finance-search-field):has([aria-invalid="true"]):focus-within{
+	outline:2px solid var(--sp-rojo) !important;
+	outline-offset:2px !important;
+}
+.campo-dias{ border-radius:.75rem; }
+fieldset[aria-invalid="true"] .campo-dias{
+	outline:2px solid var(--sp-rojo);
+	outline-offset:4px;
 }

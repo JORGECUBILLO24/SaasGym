@@ -433,7 +433,7 @@ const BloquePendientes = ({ pendientes, falla, cargando, onReintentar }) => (
 );
 
 const TarjetaIndicador = ({ titulo, valor, detalle, falla, cargando, onReintentar, icono: Icono, color }) => (
-  <article className="tarjeta-indicador flex items-center justify-between rounded-xl border border-white/5 bg-[#090909] p-3 shadow-xl transition-all duration-300 hover:-translate-y-0.5 hover:border-white/10 sm:p-4">
+  <article className="tarjeta-indicador flex items-center justify-between rounded-xl border border-white/5 bg-[#090909] p-3 shadow-xl sm:p-4">
     <div className="min-w-0 overflow-hidden">
       <p className="mb-1 truncate text-xs font-bold uppercase tracking-wider text-gray-500 sm:text-xs">{titulo}</p>
       {cargando ? (

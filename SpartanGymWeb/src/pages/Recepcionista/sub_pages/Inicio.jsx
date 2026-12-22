@@ -236,7 +236,7 @@ const TarjetaResumen = ({ icono: Icono, titulo, valor, detalle, onClick }) => (
 );
 
 const TarjetaAccion = ({ icono: Icono, titulo, descripcion, boton, onClick, children }) => (
-  <article className="tarjeta-sistema group relative flex min-h-[230px] items-stretch overflow-hidden rounded-2xl border border-white/10 bg-[#111111] p-5 shadow-2xl lg:p-7">
+  <article className="tarjeta-sistema relative flex min-h-[230px] items-stretch overflow-hidden rounded-2xl border border-white/10 bg-[#111111] p-5 shadow-2xl lg:p-7">
     <div className="brillo-panel" />
     <div className="relative z-10 flex w-full flex-col justify-between lg:w-[60%]">
       <div>
@@ -256,7 +256,7 @@ const TarjetaAccion = ({ icono: Icono, titulo, descripcion, boton, onClick, chil
         {boton} <ChevronRight size={16} />
       </button>
     </div>
-    <div className="absolute bottom-5 right-5 top-5 hidden w-[35%] opacity-85 transition-opacity group-hover:opacity-100 lg:block">
+    <div className="absolute bottom-5 right-5 top-5 hidden w-[35%] opacity-85 lg:block">
       {children}
     </div>
   </article>

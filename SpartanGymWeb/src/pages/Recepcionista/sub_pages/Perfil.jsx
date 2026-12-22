@@ -271,10 +271,10 @@ const TarjetaRecepcionista = ({ recepcionista, esActual }) => {
   const nombre = [recepcionista.nombre, recepcionista.apellido].filter(Boolean).join(' ') || recepcionista.nombre;
 
   return (
-    <article className={`rounded-2xl border p-4 shadow-xl transition-all hover:-translate-y-0.5 ${
+    <article className={`rounded-2xl border p-4 shadow-xl ${
       esActual
         ? 'border-red-500/40 bg-red-500/10'
-        : 'border-white/10 bg-white/5 hover:border-red-500/25'
+        : 'border-white/10 bg-white/5'
     }`}>
       <div className="flex items-start gap-3">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-[#111111] text-sm font-black text-red-500">
