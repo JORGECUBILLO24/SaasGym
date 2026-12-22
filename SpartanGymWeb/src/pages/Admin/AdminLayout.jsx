@@ -7,6 +7,7 @@ import {
   PanelLeftClose, PanelLeftOpen, IdCard, QrCode, Flame, CalendarClock,
 } from 'lucide-react';
 
+import AvisoSuscripcion from '../../components/AvisoSuscripcion';
 import ControlSesion from '../../components/ControlSesion';
 import Avatar from '../../components/Avatar';
 import {
@@ -189,6 +190,7 @@ const AdminLayout = () => {
             <MenuCuenta cuenta={cuentaActual} onCerrarSesion={cerrarSesion} />
           </div>
         </header>
+        <AvisoSuscripcion />
 
         <main id="contenido-admin" tabIndex={-1} className="admin-main min-w-0 flex-1 overflow-y-auto bg-[#050505]">
           <div key={ubicacionActual.pathname} className="page-transition-shell sp-workspace-content">

@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({ rol: 'ROLE_ADMIN' }));
 vi.mock('../../services/api', () => ({
   authStorage: { getUser: () => ({ rol: mocks.rol }) },
   cerrarSesionServidor: vi.fn(),
+  suscripcionApi: { aviso: () => Promise.resolve({ avisar: true, estado: 'POR_VENCER', enPrueba: false, venceEl: '2027-03-15', diasRestantes: 5, seSuspendeEl: '2027-03-19' }) },
   operacionApi: { perfil: () => Promise.resolve({ fotoUrl: '' }) },
 }));
 vi.mock('../../utils/logosApp', () => ({ useLogosApp: () => ({ principal: '' }) }));
@@ -44,6 +45,11 @@ describe('navegación del panel de administración', () => {
     expect(within(menu).queryByText('Accesos rápidos')).not.toBeInTheDocument();
     const enlaces = within(menu).getAllByRole('link').map((enlace) => enlace.getAttribute('href'));
     expect(new Set(enlaces).size).toBe(enlaces.length);
+  });
+
+  it('avisa al dueño que su suscripción está por vencer', async () => {
+    renderizar();
+    expect(await screen.findByText(/Tu suscripción vence el 15 mar 2027/)).toBeInTheDocument();
   });
 
   it('registrar socio y la validación QR tienen su propia entrada', () => {
