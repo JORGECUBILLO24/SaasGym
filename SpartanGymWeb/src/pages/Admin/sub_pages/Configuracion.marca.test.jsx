@@ -109,3 +109,36 @@ describe('marca del gimnasio', () => {
     expect(await guardar()).toMatchObject({ gymName: 'Otro', logoPrincipalNombre: 'Gym Anterior' });
   });
 });
+
+describe('ajustes que la web ya no usa', () => {
+  // Con valores distintos a los que traía la web: si se pierden o se pisan, se nota.
+  const GUARDADOS = { emailAlerts: false, smsAlerts: true, dailyReports: false, twoFactor: true, sessionTimeout: '5' };
+  const CLAVES = Object.keys(GUARDADOS);
+  const cambiarNombre = async () => fireEvent.change(
+    await screen.findByLabelText(/Nombre del Gimnasio/),
+    { target: { name: 'gymName', value: 'Gym Renombrado' } },
+  );
+
+  it('si la API los devuelve, guardar otro cambio los reenvía iguales, también la segunda vez', async () => {
+    configuracionApi.obtenerDelGimnasio.mockResolvedValue({ gymName: 'Gym Nuevo', ...GUARDADOS, claveDeLaApp: { a: 1 } });
+    render(<Configuracion />);
+    await cambiarNombre();
+
+    expect(await guardar()).toMatchObject({ gymName: 'Gym Renombrado', ...GUARDADOS, claveDeLaApp: { a: 1 } });
+
+    await screen.findByText(/guardad/i);
+    fireEvent.submit(screen.getByLabelText(/Nombre del Gimnasio/).closest('form'));
+    await waitFor(() => expect(configuracionApi.guardar).toHaveBeenCalledTimes(2));
+    expect(configuracionApi.guardar.mock.calls[1][0]).toMatchObject({ ...GUARDADOS, claveDeLaApp: { a: 1 } });
+  });
+
+  it('si la API no los devuelve, la web no los inventa aunque queden en el navegador', async () => {
+    localStorage.setItem(CLAVE, JSON.stringify(GUARDADOS));
+    configuracionApi.obtenerDelGimnasio.mockResolvedValue({ gymName: 'Gym Nuevo' });
+    render(<Configuracion />);
+    await cambiarNombre();
+
+    const enviado = await guardar();
+    CLAVES.forEach((clave) => expect(enviado).not.toHaveProperty(clave));
+  });
+});

@@ -121,7 +121,8 @@ const Configuracion = () => {
     try {
       const remota = await configuracionApi.obtenerDelGimnasio();
       const configuracion = reemplazarConfiguracionApp(remota || {});
-      // Los datos propios del gimnasio que falten se muestran vacíos, no con los de ejemplo.
+      // La API reemplaza todo lo guardado: se conserva `remota` entera, también lo que esta pantalla
+      // no muestra, para reenviarlo igual al guardar. Los datos propios que falten quedan vacíos.
       setConfig({ ...configuracion, gymName: '', email: '', phone: '', ...remota });
       setNombreGuardado(remota?.gymName || '');
       setEstadoCarga('lista');
