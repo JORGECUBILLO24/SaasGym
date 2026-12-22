@@ -38,7 +38,7 @@ const OPCIONES_MENU = [
 ];
 
 /** Donde la sucursal elegida cambia las cifras. En las demás pantallas no hace nada, así que no se ofrece. */
-const PAGINAS_POR_SUCURSAL = ['/admin', '/admin/reportes'];
+const PAGINAS_POR_SUCURSAL = ['/admin', '/admin/finanzas', '/admin/reportes'];
 
 /** La página abierta. Al cambiar de sucursal se vuelve a montar, para pedir las cifras de la nueva. */
 const PaginaAbierta = ({ ruta }) => {
