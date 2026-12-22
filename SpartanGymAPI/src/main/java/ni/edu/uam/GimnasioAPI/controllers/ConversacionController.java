@@ -1,5 +1,6 @@
 package ni.edu.uam.GimnasioAPI.controllers;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.ConversacionDtos.*;
 import ni.edu.uam.GimnasioAPI.services.MensajeriaService;
@@ -47,8 +48,9 @@ public class ConversacionController {
 
     @PostMapping("/conversaciones/{id}/leido")
     @PreAuthorize("hasAnyRole('SOCIO', 'ENTRENADOR')")
-    public ResponseEntity<Void> marcarLeidos(@PathVariable UUID id, Authentication auth) {
-        mensajeriaService.marcarLeidos(id, auth);
+    public ResponseEntity<Void> marcarLeidos(@PathVariable UUID id, @Valid @RequestBody MarcarLeidosRequest request,
+                                             Authentication auth) {
+        mensajeriaService.marcarLeidos(id, request.mensajeIds(), auth);
         return ResponseEntity.noContent().build();
     }
 
