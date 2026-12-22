@@ -21,6 +21,10 @@ import java.util.UUID;
 /** Contrato de las suscripciones. Con ejemplos en docs/plan-suscripciones.md. */
 public final class SuscripcionDtos {
 
+    /** PostgreSQL no guarda el carácter nulo en un texto. */
+    private static final String SIN_NULOS = "[^\\x00]*";
+    private static final String CON_NULOS = "El texto tiene un carácter que no se puede guardar.";
+
     private SuscripcionDtos() {
     }
 
@@ -43,6 +47,7 @@ public final class SuscripcionDtos {
     public record Extra(
             @NotBlank(message = "Cada extra necesita un nombre.")
             @Size(max = 80, message = "El nombre del extra admite hasta 80 caracteres.")
+            @Pattern(regexp = SIN_NULOS, message = CON_NULOS)
             String nombre,
             @NotNull(message = "Cada extra necesita un monto.")
             @DecimalMin(value = "0", message = "El monto del extra no puede ser negativo.")
@@ -67,7 +72,9 @@ public final class SuscripcionDtos {
             @Min(value = 1, message = "Indica al menos 1 día.")
             @Max(value = 365, message = "Se pueden dar hasta 365 días.")
             Integer dias,
-            @Size(max = 300, message = "La nota admite hasta 300 caracteres.") String nota
+            @Size(max = 300, message = "La nota admite hasta 300 caracteres.")
+            @Pattern(regexp = SIN_NULOS, message = CON_NULOS)
+            String nota
     ) {}
 
     /** @param clave la genera la web al abrir el formulario; un doble clic trae la misma */
@@ -86,12 +93,15 @@ public final class SuscripcionDtos {
             @Min(value = 1, message = "El pago cubre al menos 1 mes.")
             @Max(value = 24, message = "El pago cubre hasta 24 meses.")
             Integer meses,
-            @Size(max = 300, message = "La nota admite hasta 300 caracteres.") String nota
+            @Size(max = 300, message = "La nota admite hasta 300 caracteres.")
+            @Pattern(regexp = SIN_NULOS, message = CON_NULOS)
+            String nota
     ) {}
 
     public record AnularPagoRequest(
             @NotBlank(message = "Escribe por qué se anula el pago.")
             @Size(max = 300, message = "El motivo admite hasta 300 caracteres.")
+            @Pattern(regexp = SIN_NULOS, message = CON_NULOS)
             String motivo,
             Boolean confirmarSuspension
     ) {}

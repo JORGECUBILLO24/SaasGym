@@ -7,8 +7,13 @@ import org.springframework.http.HttpStatus;
  * vuelve a mandar con {@code confirmarSuspension}.
  */
 public class ConfirmarSuspensionException extends ApiException {
-    public ConfirmarSuspensionException() {
+    private static final String AVISO =
+            "Con este cambio el gimnasio queda suspendido por falta de pago ahora mismo: nadie podrá entrar.";
+
+    /** @param alAnular quien anula suele estar corrigiendo un pago: en el otro orden no hay corte */
+    public ConfirmarSuspensionException(boolean alAnular) {
         super(HttpStatus.CONFLICT, "CONFIRMAR_SUSPENSION",
-                "Con este cambio el gimnasio queda suspendido por falta de pago ahora mismo: nadie podrá entrar. Confírmalo para continuar.");
+                AVISO + (alAnular ? " Si estás corrigiendo un pago, registra primero el correcto y después anula este." : "")
+                        + " Confírmalo para continuar.");
     }
 }

@@ -35,7 +35,8 @@ import java.util.function.Predicate;
 
 /**
  * Lo que hace quien administra la plataforma. En el log va su id y no su correo: esa cuenta es la
- * llave de todos los gimnasios. Su correo solo queda en el registro de enlaces generados.
+ * llave de todos los gimnasios. Su correo queda en la base, en lo que ve la propia plataforma: los
+ * enlaces generados, los pagos y el historial de cada gimnasio.
  */
 @Slf4j
 @Service
