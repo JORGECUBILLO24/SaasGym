@@ -85,6 +85,11 @@ public abstract class IntegracionPostgresBase {
         TenantContext.setTenant(gimnasioPruebasId);
     }
 
+    /** El gimnasio con que nace la base trae USD en su configuración: quien compare montos fija la suya. */
+    protected void cobrarEnCordobas() {
+        jdbcTemplate.update("UPDATE gimnasios SET moneda = 'NIO' WHERE id = ?", gimnasioPruebasId);
+    }
+
     @AfterEach
     void limpiarContextoDeGimnasio() {
         TenantContext.clear();
