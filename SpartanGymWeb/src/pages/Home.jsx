@@ -9,6 +9,7 @@ import GaleriaGimnasio from './GaleriaGimnasio';
 import { beneficiosInicio } from '../data/homeBenefits';
 import { useLogosApp } from '../utils/logosApp';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuracionApp';
+import { obtenerContacto } from '../utils/contacto';
 import './Home.css';
 
 const atleta = imagenApi('gym-training-poster.webp');
@@ -22,19 +23,6 @@ const secciones = [
   ['fuerza', 'Ingeniería'],
   ['membresias', 'Membresía'],
 ];
-
-// Los datos de ejemplo con que nace un gimnasio no son un contacto: si no los cambió, no se muestran.
-const CORREOS_DE_EJEMPLO = ['admin@saasgym.com', 'admin@spartangym.com'];
-
-const obtenerContacto = ({ email, phone }) => {
-  const correo = String(email || '').trim();
-  const telefono = String(phone || '').trim();
-  const digitos = telefono.replace(/\D/g, '');
-  return {
-    correo: correo.includes('@') && !CORREOS_DE_EJEMPLO.includes(correo.toLowerCase()) ? correo : '',
-    telefono: digitos.length >= 7 && !/0{7}$/.test(digitos) ? telefono : '',
-  };
-};
 
 const escenas = [
   {
