@@ -74,6 +74,8 @@ import com.saasgym.app.network.precioConDescuento
 import com.saasgym.app.network.ActualizarFotoRequest
 import com.saasgym.app.network.ContactoSocioRequest
 import com.saasgym.app.network.AppConfigResponse
+import com.saasgym.app.util.formatoMoneda
+import com.saasgym.app.util.simboloMoneda
 import com.saasgym.app.network.PedidoResponse
 import com.saasgym.app.network.PedidoSocioRequest
 import com.saasgym.app.ui.components.escalaAlPresionar
@@ -227,7 +229,7 @@ internal fun motivoFallo(codigo: Int?): String = when (codigo) {
 private fun simboloMonedaApp(appConfig: AppConfigResponse) = simboloMoneda(appConfig.currency)
 
 private fun montoTexto(valor: Double?, appConfig: AppConfigResponse): String =
-    valor?.let { simboloMonedaApp(appConfig) + String.format(java.util.Locale.US, "%,.2f", it) } ?: "—"
+    valor?.let { formatoMoneda(it, appConfig.currency) } ?: "—"
 
 /** Etiqueta y color del estado de un pago, según lo que guarda la API. */
 @Composable
@@ -1354,7 +1356,7 @@ private fun RenovarMembresiaUsuario(
                         color = PaletaMovil.TextoSuave, fontSize = 13.sp, lineHeight = 18.sp)
                     Spacer(Modifier.height(10.dp))
                     FilaDato("Plan", pendiente.tipoMembresia.apiValor())
-                    FilaDato("Monto", "${simboloMoneda(appConfig.currency)}${"%.2f".format(pendiente.monto ?: 0.0)}")
+                    FilaDato("Monto", formatoMoneda(pendiente.monto, appConfig.currency))
                     pendiente.descuentoPorcentaje?.let { FilaDato("Descuento", "$it % por tu racha") }
                     FilaDato("Cuenta", "${pendiente.banco.apiValor()} ${pendiente.numeroCuenta.orEmpty()}")
                     FilaDato("Referencia", pendiente.referencia.apiValor())
@@ -1421,14 +1423,14 @@ private fun RenovarMembresiaUsuario(
                             val precioFinal = precioConDescuento(tipo.precio, descuentoRacha?.porcentaje) ?: 0.0
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    "${simboloMoneda(appConfig.currency)}${"%.2f".format(precioFinal)}",
+                                    formatoMoneda(precioFinal, appConfig.currency),
                                     color = PaletaMovil.Texto,
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Black
                                 )
                                 if (descuentoRacha != null && tipo.precio != null && precioFinal < tipo.precio) {
                                     Text(
-                                        "${simboloMoneda(appConfig.currency)}${"%.2f".format(tipo.precio)}",
+                                        formatoMoneda(tipo.precio, appConfig.currency),
                                         color = GrisTexto,
                                         fontSize = 12.sp,
                                         textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
@@ -1534,11 +1536,6 @@ private fun RenovarMembresiaUsuario(
 }
 
 // ─── Tienda / Productos ──────────────────────────────────────────────────────
-private fun simboloMoneda(codigo: String?): String = when (codigo?.trim()?.uppercase()) {
-    "NIO", "C$", "CORDOBA", "CÓRDOBA" -> "C$"
-    "EUR" -> "€"
-    else -> "$"
-}
 
 
 @Composable

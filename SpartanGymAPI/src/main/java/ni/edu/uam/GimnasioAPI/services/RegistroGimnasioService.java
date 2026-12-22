@@ -146,7 +146,7 @@ public class RegistroGimnasioService {
         if (gimnasio.getTelefono() != null) {
             defaults.put("phone", gimnasio.getTelefono());
         }
-        defaults.put("currency", "USD");
+        defaults.put("currency", "NIO");
         defaults.put("taxRate", "0");
         defaults.put("theme", "system");
         defaults.put("themeSource", "system");

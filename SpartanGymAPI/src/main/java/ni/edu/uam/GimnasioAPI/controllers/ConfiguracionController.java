@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.Authentication;
 
 import java.util.Map;
 import java.util.Set;
@@ -35,9 +36,10 @@ public class ConfiguracionController {
     }
 
     @PutMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
     public ResponseEntity<Map<String, Object>> guardar(
-            @RequestBody Map<String, Object> configuracion
+            @RequestBody Map<String, Object> configuracion,
+            Authentication auth
     ) {
         Map<String, Object> actual = service.obtener();
         Map<String, Object> cambios = configuracion == null ? new LinkedHashMap<>() : new LinkedHashMap<>(configuracion);
@@ -48,6 +50,6 @@ public class ConfiguracionController {
         });
 
         ValidadorConfiguracion.validar(cambios, actual);
-        return ResponseEntity.ok(service.guardar(cambios));
+        return ResponseEntity.ok(service.guardar(cambios, auth));
     }
 }

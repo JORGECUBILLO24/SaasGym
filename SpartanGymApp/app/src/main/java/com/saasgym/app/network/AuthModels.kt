@@ -67,7 +67,7 @@ data class AppConfigResponse(
     val appLogoNombre: String? = null,
     val email: String? = null,
     val phone: String? = null,
-    val currency: String? = null,
+    val currency: String? = "NIO",
     val taxRate: String? = null,
     val theme: String? = null,
     val themeSource: String? = null,

@@ -63,6 +63,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.saasgym.app.network.AppConfigResponse
+import com.saasgym.app.util.formatoMoneda
+import com.saasgym.app.util.simboloMoneda
 import com.saasgym.app.network.CompraProductoAppRequest
 import com.saasgym.app.network.ProductoCatalogoResponse
 import com.saasgym.app.network.RetrofitClient
@@ -77,13 +79,9 @@ private val T_BORDE: Color @Composable @ReadOnlyComposable get() = PaletaMovil.B
 private val T_GRIS: Color @Composable @ReadOnlyComposable get() = PaletaMovil.TextoSecundario
 private val T_VERDE: Color @Composable @ReadOnlyComposable get() = PaletaMovil.Verde
 
-internal fun simboloDeMoneda(codigo: String?): String = when (codigo?.trim()?.uppercase()) {
-    "NIO", "C$", "CORDOBA", "CÓRDOBA" -> "C$"
-    "EUR" -> "€"
-    else -> "$"
-}
+internal fun simboloDeMoneda(codigo: String?): String = simboloMoneda(codigo)
 
-internal fun precioTexto(valor: Double?, moneda: String?) = "${simboloDeMoneda(moneda)}${"%.2f".format(valor ?: 0.0)}"
+internal fun precioTexto(valor: Double?, moneda: String?) = formatoMoneda(valor, moneda)
 
 /** Productos que coinciden por nombre o algo relacionado (categoría, descripción). */
 internal fun filtrarProductos(productos: List<ProductoCatalogoResponse>, consulta: String?): List<ProductoCatalogoResponse> {

@@ -13,20 +13,14 @@ export const COLORES_APARIENCIA_DEFECTO = {
 
 export const MONEDAS_DISPONIBLES = [
   { codigo: 'NIO', nombre: 'Cordobas', simbolo: 'C$', locale: 'es-NI' },
-  { codigo: 'USD', nombre: 'Dolares', simbolo: '$', locale: 'en-US' },
-  { codigo: 'EUR', nombre: 'Euros', simbolo: 'EUR', locale: 'es-ES' },
-  { codigo: 'MXN', nombre: 'Pesos mexicanos', simbolo: '$', locale: 'es-MX' },
-  { codigo: 'CRC', nombre: 'Colones costarricenses', simbolo: 'CRC', locale: 'es-CR' },
-  { codigo: 'HNL', nombre: 'Lempiras hondurenos', simbolo: 'L', locale: 'es-HN' },
-  { codigo: 'GTQ', nombre: 'Quetzales', simbolo: 'Q', locale: 'es-GT' },
-  { codigo: 'COP', nombre: 'Pesos colombianos', simbolo: '$', locale: 'es-CO' },
+  { codigo: 'USD', nombre: 'Dolares', simbolo: 'US$', locale: 'en-US' },
 ];
 
 export const CONFIGURACION_DEFECTO = {
   gymName: 'SaasGym',
   email: 'admin@saasgym.com',
   phone: '+505 0000 0000',
-  currency: 'USD',
+  currency: 'NIO',
   taxRate: '15',
   theme: 'system',
   themeSource: 'system',
@@ -155,14 +149,14 @@ export const obtenerMonedaActual = () => {
 export const obtenerSimboloMoneda = () => obtenerMonedaActual().simbolo;
 
 export const formatearMoneda = (valor, codigoMoneda) => {
-  const moneda = MONEDAS_DISPONIBLES.find((item) => item.codigo === codigoMoneda) || obtenerMonedaActual();
+  const codigo = String(codigoMoneda || obtenerMonedaActual().codigo).toUpperCase() === 'USD' ? 'USD' : 'NIO';
+  const moneda = MONEDAS_DISPONIBLES.find((item) => item.codigo === codigo) || MONEDAS_DISPONIBLES[0];
   const numero = Number(valor);
-
-  return new Intl.NumberFormat(moneda.locale, {
-    style: 'currency',
-    currency: moneda.codigo,
+  const miles = new Intl.NumberFormat('en-US', {
     minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format(Number.isFinite(numero) ? numero : 0);
+  return `${moneda.simbolo} ${miles}`;
 };
 
 export const obtenerMontoNumerico = (monto) => {

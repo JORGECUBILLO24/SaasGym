@@ -22,7 +22,8 @@ class AvisoPedidoTest {
 
     private final PersonalRepository personalRepository = mock(PersonalRepository.class);
     private final NotificacionService notificacionService = mock(NotificacionService.class);
-    private final AvisoPedido avisoPedido = new AvisoPedido(personalRepository, notificacionService);
+    private final ConfiguracionAppService configuracionAppService = mock(ConfiguracionAppService.class);
+    private final AvisoPedido avisoPedido = new AvisoPedido(personalRepository, notificacionService, configuracionAppService);
 
     @AfterEach
     void limpiar() {
@@ -49,7 +50,7 @@ class AvisoPedidoTest {
         verify(personalRepository).findBySucursal_IdAndUsuario_ActivoTrueAndUsuario_Rol_Nombre(
                 sucursalId, "ROLE_RECEPCIONISTA");
         verify(notificacionService).registrarAvisosPedido(List.of(recepcionista), "Nuevo pedido",
-                "Nuevo pedido P-AB12CD: 3 productos, total C$125.50");
+                "Nuevo pedido P-AB12CD: 3 productos, total C$ 125.50");
     }
 
     @Test
