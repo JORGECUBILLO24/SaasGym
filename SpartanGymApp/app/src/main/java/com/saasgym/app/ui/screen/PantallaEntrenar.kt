@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -242,6 +243,14 @@ private fun Entrenamiento(
     val subidas = remember(context) { SubidaPendientes.observar(context) }
     val trabajo by subidas.collectAsState(TrabajoSubida())
 
+    val tiempo = LocalAccessibilityManager.current
+    LaunchedEffect(vm.deshacer) {
+        val ultimo = vm.deshacer ?: return@LaunchedEffect
+        // Quien usa TalkBack u otra ayuda puede haber pedido más tiempo para los avisos.
+        delay(tiempo?.calculateRecommendedTimeoutMillis(PARA_DESHACER, containsText = true, containsControls = true) ?: PARA_DESHACER)
+        vm.olvidarDeshacer(ultimo)
+    }
+
     fun guardar(fila: FilaSerie, marca: Marca) = vm.guardar(id, fila.numero, marca) {
         vista.vibrarAlGuardar()
         val inicio = reloj()
@@ -258,7 +267,17 @@ private fun Entrenamiento(
 
     BoxWithConstraints(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
         // Con poca altura o letra muy grande los controles van con el resto: fijos taparían las series.
-        val controlesFijos = maxHeight >= 560.dp && LocalDensity.current.fontScale < 1.5f
+        val letraGrande = LocalDensity.current.fontScale >= 1.5f
+        val controlesFijos = maxHeight >= 560.dp && !letraGrande
+        val deshacer: @Composable (Modifier) -> Unit = { modifier ->
+            vm.deshacer?.let { ultimo ->
+                BarraDeshacer(ultimo.texto, modifier) {
+                    vm.deshacer()
+                    if (!ultimo.eraBorrado) finDescanso = 0L
+                    anuncio = if (ultimo.eraBorrado) "Serie ${ultimo.fila} recuperada." else "Serie ${ultimo.fila} quitada."
+                }
+            }
+        }
         val controles: @Composable () -> Unit = {
             val fila = series.actual
             if (ejercicio.anotaSeries && fila != null) {
@@ -281,26 +300,16 @@ private fun Entrenamiento(
                     } else DatosDelEjercicio(ejercicio)
                     if (!controlesFijos) controles()
                     Subida(datos, trabajo, puedeReintentar = !vencida, vm::reintentarSubida)
-                    Spacer(Modifier.height(if (vm.deshacer != null) 72.dp else 12.dp))
+                    Spacer(Modifier.height(if (controlesFijos && vm.deshacer != null) 72.dp else 12.dp))
                 }
-                vm.deshacer?.let { ultimo ->
-                    val tiempo = LocalAccessibilityManager.current
-                    LaunchedEffect(ultimo) {
-                        // Quien usa TalkBack u otra ayuda puede haber pedido más tiempo para los avisos.
-                        delay(tiempo?.calculateRecommendedTimeoutMillis(PARA_DESHACER, containsText = true, containsControls = true) ?: PARA_DESHACER)
-                        vm.olvidarDeshacer(ultimo)
-                    }
-                    BarraDeshacer(ultimo.texto, Modifier.align(Alignment.BottomCenter)) {
-                        vm.deshacer()
-                        if (!ultimo.eraBorrado) finDescanso = 0L
-                        anuncio = if (ultimo.eraBorrado) "Serie ${ultimo.fila} recuperada." else "Serie ${ultimo.fila} quitada."
-                    }
-                }
+                if (controlesFijos) deshacer(Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 8.dp))
             }
             HorizontalDivider(color = PaletaMovil.Borde)
             Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (finDescanso != 0L) BarraDescanso(
-                    Descanso(finDescanso).quedan(ahora),
+                // Sin lugar para los dos, unos segundos se ve solo «Deshacer»; el descanso sigue corriendo.
+                if (!controlesFijos && vm.deshacer != null) deshacer(Modifier)
+                else if (finDescanso != 0L) BarraDescanso(
+                    Descanso(finDescanso).quedan(ahora), letraGrande,
                     onMover = { segundos -> ahora = reloj(); finDescanso = Descanso(finDescanso).mover(segundos, ahora).fin }
                 ) { finDescanso = 0L }
                 if (controlesFijos) controles()
@@ -500,7 +509,7 @@ private fun Aviso(texto: String, color: androidx.compose.ui.graphics.Color) {
 
 @Composable
 private fun BarraDeshacer(texto: String, modifier: Modifier, onDeshacer: () -> Unit) {
-    Surface(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), shape = RoundedCornerShape(12.dp), color = PaletaMovil.Texto, shadowElevation = 6.dp) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = PaletaMovil.Texto, shadowElevation = 6.dp) {
         Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(texto, color = PaletaMovil.Fondo, fontSize = 14.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = onDeshacer, modifier = Modifier.heightIn(min = 48.dp)) { Text("Deshacer", color = PaletaMovil.Fondo, fontWeight = FontWeight.Black) }
@@ -509,13 +518,17 @@ private fun BarraDeshacer(texto: String, modifier: Modifier, onDeshacer: () -> U
 }
 
 @Composable
-private fun BarraDescanso(quedan: Int, onMover: (Int) -> Unit, onCerrar: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        // Se anuncia al empezar y al terminar, no cada segundo.
+private fun BarraDescanso(quedan: Int, enDosLineas: Boolean, onMover: (Int) -> Unit, onCerrar: () -> Unit) {
+    // Se anuncia al empezar y al terminar, no cada segundo.
+    val texto: @Composable (Modifier) -> Unit = {
         Text(
             if (quedan == 0) "Descanso terminado" else "Descanso ${tiempoDescanso(quedan)}",
-            color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)
+            color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = it
         )
+    }
+    if (enDosLineas) texto(Modifier)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (!enDosLineas) texto(Modifier.weight(1f))
         if (quedan > 0) listOf(-15, 15).forEach { segundos ->
             TextButton(onClick = { onMover(segundos) }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(
@@ -542,7 +555,9 @@ private fun BotonPrincipal(
     } else if (fila != null) {
         val marca = fila.propuesta.completa()
         Button(
-            onClick = { marca?.let { onGuardar(fila, it) } }, enabled = marca != null, shape = RoundedCornerShape(16.dp), modifier = ancho.heightIn(min = 64.dp)
+            onClick = { marca?.let { onGuardar(fila, it) } }, enabled = marca != null, shape = RoundedCornerShape(16.dp), modifier = ancho.heightIn(min = 64.dp),
+            // Dice qué falta: tiene que poder leerse.
+            colors = ButtonDefaults.buttonColors(disabledContainerColor = PaletaMovil.Campo, disabledContentColor = PaletaMovil.TextoSuave)
         ) {
             Text(
                 when {

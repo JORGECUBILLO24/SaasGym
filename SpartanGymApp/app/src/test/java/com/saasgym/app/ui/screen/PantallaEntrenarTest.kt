@@ -205,6 +205,7 @@ class PantallaEntrenarTest {
         pantalla.esperarDescripcion("Subir peso, 40 kilos").performScrollTo().assertIsDisplayed().performClick()
         pantalla.esperarDescripcion("Bajar repeticiones, 10").performScrollTo().assertIsDisplayed()
         guardarSerie(1)
+        pantalla.mainClock.advanceTimeBy(6_000) // «Deshacer» deja su lugar al descanso
         pantalla.esperarTexto("Saltar").assertIsDisplayed()
         assertEquals(Marca(4250, 10), guardadas().single().marca)
     }
