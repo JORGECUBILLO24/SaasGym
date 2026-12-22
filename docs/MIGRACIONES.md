@@ -21,6 +21,8 @@ La API aplica sola los cambios de base de datos al arrancar. Ya no se corre SQL 
 | `V11__lecturas_notificaciones_por_usuario.sql` | Guarda por usuario quién leyó cada notificación global. |
 | `V12__plan_membresia_siguiente.sql` | Permite elegir un plan para el siguiente período y almacenar renovaciones pagadas como programadas. |
 | `V24__gimnasio_plataforma.sql` | Fila reservada de la plataforma en `gimnasios`, marca de los enlaces de acceso y registro de quién generó cada uno. |
+| `V27__moneda_gimnasio.sql` | Moneda de cada gimnasio en `gimnasios.moneda` (NIO o USD). Los deja a todos en NIO. |
+| `V28__moneda_guardada_gimnasio.sql` | Copia a `gimnasios.moneda` la moneda que cada gimnasio tenía en su configuración. |
 
 La tabla resume las principales; la lista completa es la carpeta.
 
