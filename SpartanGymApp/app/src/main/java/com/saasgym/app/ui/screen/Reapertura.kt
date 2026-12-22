@@ -12,7 +12,7 @@ internal fun indiceDeRutina(ids: List<String>, elegida: String?): Int =
  * tanto. Ahí nada cargaría ni subiría, y no habría aviso: hay que volver al inicio de sesión.
  *
  * Entrenar es la excepción: usa solo lo guardado en el celular, así que basta con que esos datos sigan
- * teniendo dueño ([hayCuenta]: la sesión venció, pero nadie la cerró).
+ * teniendo dueño ([hayCuenta]: la sesión venció, pero nadie la cerró ni el gimnasio se quedó sin servicio).
  */
 internal fun quedoSinSesion(haySesion: Boolean, hayCuenta: Boolean, pantalla: String): Boolean = when (pantalla) {
     "inicio" -> false

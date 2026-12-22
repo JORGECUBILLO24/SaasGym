@@ -1,5 +1,7 @@
 package ni.edu.uam.GimnasioAPI.dto;
 
+import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.SuscripcionResumen;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -7,8 +9,10 @@ import java.util.UUID;
  * Un gimnasio visto desde la plataforma: solo cifras. Aquí no se agrega nada que identifique a un
  * socio o a un empleado.
  *
- * @param sociosConAccesoHoy los que hoy pueden entrar con su QR
+ * @param activo             false = suspendido a mano. La suspensión por pago va aparte, en {@code suscripcion}
+ * @param sociosConAccesoHoy los que hoy pueden entrar con su QR, si el gimnasio no está suspendido
  * @param ultimaActividad    último pago confirmado o asistencia; null si todavía no hay
+ * @param suspendidoManual   lo contrario de {@code activo}, para no confundirlo con la suspensión por pago
  */
 public record GimnasioPlataformaResponse(
         UUID id,
@@ -20,5 +24,7 @@ public record GimnasioPlataformaResponse(
         long sucursales,
         long sociosRegistrados,
         long sociosConAccesoHoy,
-        Instant ultimaActividad
+        Instant ultimaActividad,
+        boolean suspendidoManual,
+        SuscripcionResumen suscripcion
 ) {}

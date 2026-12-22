@@ -71,6 +71,7 @@ public class PasswordResetService {
     private long horasEnlaceAcceso;
 
     private final PlataformaRepository plataformaRepository;
+    private final TenantLookupService tenantLookupService;
     private final Environment environment;
 
     @Transactional
@@ -147,6 +148,9 @@ public class PasswordResetService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("Administrador no encontrado"));
         if (!Boolean.TRUE.equals(gimnasio.getActivo())) {
             throw new ConflictoException("Reactiva el gimnasio antes de generar el enlace.");
+        }
+        if (tenantLookupService.suspendidoPorPago(gimnasio.getId())) {
+            throw new ConflictoException("El gimnasio está suspendido por falta de pago: registra el pago o dale días antes de generar el enlace.");
         }
         exigirDireccionPublica();
 
