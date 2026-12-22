@@ -8,6 +8,7 @@ import App from './App';
 vi.mock('./pages/Admin/AdminLayout.jsx', () => ({ default: () => <Outlet /> }));
 vi.mock('./pages/Recepcionista/RecepcionistaLayout.jsx', () => ({ default: () => <Outlet /> }));
 vi.mock('./pages/Admin/sub_pages/Finanzas.jsx', () => ({ default: () => <p>Pantalla de Finanzas</p> }));
+vi.mock('./pages/Admin/sub_pages/Reportes.jsx', () => ({ default: () => <p>Pantalla de Reportes</p> }));
 vi.mock('./pages/Recepcionista/sub_pages/Pagos.jsx', () => ({
   default: ({ mostrarTransferencias = true, conBuscador = false, conFactura = false }) => (
     <>
@@ -49,6 +50,16 @@ describe('Finanzas es su propia pantalla', () => {
     expect(await screen.findByText('Pantalla de Finanzas')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/admin/finanzas');
     expect(screen.queryByRole('navigation', { name: 'Secciones de membresías' })).not.toBeInTheDocument();
+  });
+
+  it('Finanzas y Reportes son dos pestañas y cada una conserva su dirección', async () => {
+    abrir('/admin/reportes');
+    expect(await screen.findByText('Pantalla de Reportes')).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/admin/reportes');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Finanzas' }));
+    expect(await screen.findByText('Pantalla de Finanzas')).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/admin/finanzas');
   });
 
   it('Membresías > Renovaciones solo renueva: no es la pantalla de Finanzas', async () => {

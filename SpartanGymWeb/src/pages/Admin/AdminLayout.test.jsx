@@ -53,7 +53,7 @@ describe('navegación del panel de administración', () => {
 
     expect(enlaces.map((enlace) => enlace.textContent.trim())).toEqual([
       'Inicio', 'Socios', 'Membresías', 'Entrada QR', 'Rutinas',
-      'Personal', 'Tienda', 'Reportes', 'Mensajes', 'Configuración',
+      'Personal', 'Tienda', 'Finanzas y reportes', 'Mensajes', 'Configuración',
     ]);
     expect(new Set(enlaces.map((enlace) => enlace.getAttribute('href'))).size).toBe(10);
   });
@@ -66,6 +66,7 @@ describe('navegación del panel de administración', () => {
   it.each([
     ['/admin/membresias/planes', 'Membresías'], ['/admin/membresias/renovaciones', 'Membresías'], ['/admin/membresias/transferencias', 'Membresías'],
     ['/admin/tienda/inventario', 'Tienda'], ['/admin/tienda/pedidos', 'Tienda'], ['/admin/configuracion/rachas', 'Configuración'],
+    ['/admin/finanzas', 'Finanzas y reportes'], ['/admin/reportes', 'Finanzas y reportes'],
   ])('en %s queda marcado «%s»', (ruta, nombre) => {
     renderizar(ruta);
     const marcados = within(screen.getByRole('navigation', { name: 'Principal' })).getAllByRole('link', { current: 'page' });

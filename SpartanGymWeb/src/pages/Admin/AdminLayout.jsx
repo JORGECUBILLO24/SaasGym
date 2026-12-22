@@ -32,7 +32,7 @@ const OPCIONES_MENU = [
   { to: '/admin/rutinas', etiqueta: 'Rutinas', icono: Dumbbell },
   { to: '/admin/usuarios', etiqueta: 'Personal', icono: Users },
   { to: '/admin/tienda', etiqueta: 'Tienda', icono: ShoppingCart },
-  { to: '/admin/reportes', etiqueta: 'Reportes', icono: BarChart3 },
+  { to: '/admin/finanzas', tambien: '/admin/reportes', etiqueta: 'Finanzas y reportes', icono: BarChart3 },
   { to: '/admin/mensajes', etiqueta: 'Mensajes', icono: Bell },
   { to: '/admin/configuracion', etiqueta: 'Configuración', icono: Settings },
 ];
@@ -211,9 +211,10 @@ const AdminLayout = () => {
   );
 };
 
-const ElementoNavegacion = ({ icono: Icono, etiqueta, to, exact, compacto }) => (
+// `tambien`: otra dirección de la misma sección. Estando en ella, el enlace la usa para quedar marcado.
+const ElementoNavegacion = ({ icono: Icono, etiqueta, to, tambien, exact, compacto }) => (
   <NavLink
-    to={to}
+    to={useLocation().pathname === tambien ? tambien : to}
     end={exact}
     aria-label={etiqueta}
     title={compacto ? etiqueta : undefined}
