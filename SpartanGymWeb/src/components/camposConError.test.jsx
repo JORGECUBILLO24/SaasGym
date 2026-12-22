@@ -13,6 +13,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../utils/logosApp', () => ({ useLogosApp: () => ({ principal: '', acceso: '', fondoLogin: '' }) }));
+vi.mock('../utils/marcaAcceso', () => {
+  const marca = { nombre: 'Iron Norte', logo: '', esProducto: false, estado: 'lista', estilo: {} };
+  return { useMarcaAcceso: () => marca };
+});
 vi.mock('../services/api', async (original) => ({
   ...(await original()),
   authApi: { verificarCorreo: mocks.verificarCorreo, reenviarCodigo: mocks.reenviarCodigo, login: mocks.login },
@@ -111,7 +115,10 @@ describe('el rojo marca solo el campo que falló', () => {
   });
 
   it('login: marca el rol que no coincide; con credenciales malas no culpa a ningún campo', async () => {
+    localStorage.setItem('saasgym_gym_slug', 'iron-norte');
     render(<MemoryRouter><Login /></MemoryRouter>);
+    fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'alguien@ejemplo.com' } });
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'una-clave' } });
     const rol = screen.getByLabelText(/^Rol/);
     fireEvent.change(rol, { target: { value: 'ROLE_ADMIN' } });
     mocks.login.mockResolvedValueOnce({ rol: 'ROLE_RECEPCIONISTA' });

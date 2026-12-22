@@ -43,6 +43,7 @@ class EnlaceAccesoDireccionTest {
     @Mock private PasswordResetTokenRepository tokenRepository;
     @Mock private GimnasioRepository gimnasioRepository;
     @Mock private PlataformaRepository plataformaRepository;
+    @Mock private TenantLookupService tenantLookupService;
     @Mock private Environment environment;
 
     @InjectMocks private PasswordResetService servicio;
