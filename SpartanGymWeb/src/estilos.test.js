@@ -10,8 +10,8 @@ const archivos = (carpeta) => fs.readdirSync(carpeta, { withFileTypes: true }).f
 });
 const corta = (ruta) => path.relative(RAIZ, ruta).replaceAll('\\', '/');
 const TODOS = archivos(RAIZ);
-// La portada y el perfil del administrador tienen su propia rama.
-const EN_OTRA_RAMA = ['pages/Home.jsx', 'pages/Home.css', 'pages/Admin/sub_pages/PerfilAdmin.jsx'];
+// La portada tiene su propia rama.
+const EN_OTRA_RAMA = ['pages/Home.jsx', 'pages/Home.css'];
 
 const estaEnCapa = (nodo) => {
   for (let padre = nodo.parent; padre; padre = padre.parent) {
