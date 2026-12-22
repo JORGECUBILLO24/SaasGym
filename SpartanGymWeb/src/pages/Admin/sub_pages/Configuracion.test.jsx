@@ -24,7 +24,6 @@ vi.mock('../../../utils/configuracionApp', () => ({
     logoAcceso: '',
     logoAccesoNombre: '',
     fondoLogin: '',
-    sessionTimeout: '30',
   },
   guardarConfiguracionApp: vi.fn((configuracion) => configuracion),
   leerConfiguracionApp: vi.fn(() => ({})),

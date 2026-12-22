@@ -3,7 +3,10 @@ import { Search, Calendar, Filter, CheckCircle2, XCircle, Clock, User } from 'lu
 import { operacionApi } from '../../../services/api';
 import { claseEstado, textoVisible } from '../../../utils/textos';
 
-const opcionesFiltro = ['Todos', 'Presente', 'Ausente'];
+const opcionesFiltro = ['Todos', 'Permitido', 'Denegado'];
+
+// Igual que la API: un registro viejo sin estado cuenta como permitido y cualquier otro motivo no dejó entrar.
+const entradaPermitida = (estado) => estado == null || estado === 'Permitido';
 
 const Asistencias = () => {
   const [busqueda, setBusqueda] = useState('');
@@ -27,9 +30,9 @@ const Asistencias = () => {
 
   const asistenciasFiltradas = listaAsistencias.filter((asistencia) => {
     const nombreSocio = asistencia.socio || '';
-    const estado = asistencia.estado || 'Presente';
+    const resultado = entradaPermitida(asistencia.estado) ? 'Permitido' : 'Denegado';
     const coincideBusqueda = nombreSocio.toLowerCase().includes(busqueda.toLowerCase().trim());
-    const coincideEstado = filtroEstado === 'Todos' || estado === filtroEstado;
+    const coincideEstado = filtroEstado === 'Todos' || resultado === filtroEstado;
     return coincideBusqueda && coincideEstado;
   });
 
@@ -85,7 +88,6 @@ const Asistencias = () => {
             <thead>
               <tr className="text-gray-500 border-b border-white/10 uppercase tracking-wider text-xs">
                 <th className="pb-4 font-bold">Socio</th>
-                <th className="pb-4 font-bold">Plan</th>
                 <th className="pb-4 font-bold">Hora de entrada</th>
                 <th className="pb-4 font-bold">Estado</th>
               </tr>
@@ -101,27 +103,26 @@ const Asistencias = () => {
                     <span className="text-white font-medium">{asistencia.socio}</span>
                     </span>
                   </td>
-                  <td className="py-5 text-gray-400">{asistencia.tipoMembresia || 'Registrada'}</td>
                   <td className="py-3 text-gray-400">
                     <span className="workspace-table-cell-content">
                     <Clock size={14} className="text-gray-600" /> {asistencia.fechaHora ? new Date(asistencia.fechaHora).toLocaleString('es-NI') : 'N/A'}
                     </span>
                   </td>
                   <td className="py-5">
-                    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold uppercase ${claseEstado(asistencia.estado || 'Presente')}`}>
-                      {['Presente', 'Permitido'].includes(asistencia.estado || 'Presente') ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
-                      {textoVisible(asistencia.estado) || 'Presente'}
+                    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold uppercase ${claseEstado(asistencia.estado ?? 'Permitido')}`}>
+                      {entradaPermitida(asistencia.estado) ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+                      {textoVisible(asistencia.estado ?? 'Permitido') || 'Denegado'}
                     </span>
                   </td>
                 </tr>
               ))}
 
               {cargando && (
-                <tr><td colSpan="4" className="py-8 text-center text-sm text-gray-400">Cargando asistencias…</td></tr>
+                <tr><td colSpan="3" className="py-8 text-center text-sm text-gray-400">Cargando asistencias…</td></tr>
               )}
               {!cargando && asistenciasFiltradas.length === 0 && (
                 <tr>
-                  <td colSpan="4" className="py-10 text-center text-gray-500">
+                  <td colSpan="3" className="py-10 text-center text-gray-500">
                     {errorApi ? 'No se pudieron mostrar los registros.' : 'No hay asistencias con esos filtros.'}
                   </td>
                 </tr>

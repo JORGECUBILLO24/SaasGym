@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Users, CreditCard, DollarSign, Box,
+  LayoutDashboard, Users, CreditCard, DollarSign,
   BarChart3, Settings, Bell, UserPlus, ShoppingCart,
   Menu, X, Building2, UserCircle, LogOut, Dumbbell,
   PanelLeftClose, PanelLeftOpen, IdCard, QrCode, Flame, CalendarClock,

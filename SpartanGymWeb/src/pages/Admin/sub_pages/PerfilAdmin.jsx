@@ -2,15 +2,10 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { AlertCircle, Building2, CheckCircle2, KeyRound, Mail, Phone, RefreshCw, Save, ShieldCheck, User } from 'lucide-react';
 import { guardarCuentaActual, leerCuentaActual } from '../../../utils/cuentaActual';
 import { prepararImagen } from '../../../utils/imagen';
+import { ETIQUETAS_ROL } from '../../../utils/textos';
 import Avatar from '../../../components/Avatar';
 import { authApi, authStorage, cerrarSesionServidor, operacionApi, personalApi, sucursalesApi } from '../../../services/api';
 import { useSucursalGlobal } from '../../../context/SucursalContext';
-
-const ETIQUETAS_ROL = {
-  ROLE_ADMIN: 'Administrador',
-  ROLE_RECEPCIONISTA: 'Recepcionista',
-  ROLE_ENTRENADOR: 'Entrenador',
-};
 
 // Datos personales que versiones anteriores dejaban en el navegador. Ya nadie los lee.
 const CLAVES_ANTIGUAS = ['saasGym.adminProfile', 'saasgym_personal'];
@@ -257,10 +252,12 @@ const FormularioContrasena = () => {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const [exito, setExito] = useState('');
+  const [noCoincide, setNoCoincide] = useState(false);
 
   const cambiar = (evento) => {
     setClaves({ ...claves, [evento.target.name]: evento.target.value });
     setExito('');
+    setNoCoincide(false);
   };
 
   const guardar = async (evento) => {
@@ -270,6 +267,7 @@ const FormularioContrasena = () => {
     setExito('');
     if (claves.nueva !== claves.repetida) {
       setError('Las contraseñas nuevas no coinciden.');
+      setNoCoincide(true);
       return;
     }
 
@@ -291,7 +289,7 @@ const FormularioContrasena = () => {
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
         <Campo icono={KeyRound} etiqueta="Contraseña actual" name="actual" type="password" autoComplete="current-password" required value={claves.actual} onChange={cambiar} />
         <Campo icono={KeyRound} etiqueta="Nueva contraseña" name="nueva" type="password" autoComplete="new-password" minLength={8} required value={claves.nueva} onChange={cambiar} ayuda="Mínimo 8 caracteres." />
-        <Campo icono={KeyRound} etiqueta="Repite la nueva contraseña" name="repetida" type="password" autoComplete="new-password" minLength={8} required value={claves.repetida} onChange={cambiar} />
+        <Campo icono={KeyRound} etiqueta="Repite la nueva contraseña" name="repetida" type="password" autoComplete="new-password" minLength={8} required value={claves.repetida} onChange={cambiar} aria-invalid={noCoincide} />
       </div>
       <PieFormulario error={error} exito={exito}>
         <button type="submit" disabled={guardando} className={BOTON_PRINCIPAL}>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Pagos from './Pagos';
 
@@ -87,5 +87,55 @@ describe('pagos de recepción', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Guardar pago' }));
     expect(await screen.findByText(/Se aplicó el descuento por racha: cobrado C\$ 18 en vez de C\$ 20/)).toBeInTheDocument();
+  });
+
+  describe('total recaudado', () => {
+    const pago = (id, monto, estado) => ({ id, socio: `Socio ${id}`, monto, estado, metodoPago: 'Efectivo' });
+    const tarjeta = async (titulo) => within((await screen.findByText(titulo)).parentElement);
+
+    it('suma solo los confirmados y muestra aparte los pendientes con su monto', async () => {
+      mocks.pagos.mockResolvedValue([
+        pago('a', 100.5, 'Confirmado'), pago('b', 40, 'Pendiente'), pago('c', 9.5, 'Confirmado'), pago('d', 25.25, 'Pendiente'),
+      ]);
+      render(<Pagos />);
+      await screen.findByText('Socio a');
+
+      const recaudado = await tarjeta('Total recaudado');
+      expect(recaudado.getByText('C$ 110')).toBeInTheDocument();
+      expect(recaudado.getByText('2 pagos confirmados')).toBeInTheDocument();
+      const pendiente = await tarjeta('Pendiente de confirmar');
+      expect(pendiente.getByText('C$ 65.25')).toBeInTheDocument();
+      expect(pendiente.getByText('2 pagos')).toBeInTheDocument();
+    });
+
+    it('si todos están pendientes, lo recaudado es cero', async () => {
+      mocks.pagos.mockResolvedValue([pago('a', 100, 'Pendiente')]);
+      render(<Pagos />);
+      await screen.findByText('Socio a');
+
+      const recaudado = await tarjeta('Total recaudado');
+      expect(recaudado.getByText('C$ 0')).toBeInTheDocument();
+      expect(recaudado.getByText('0 pagos confirmados')).toBeInTheDocument();
+      const pendiente = await tarjeta('Pendiente de confirmar');
+      expect(pendiente.getByText('C$ 100')).toBeInTheDocument();
+      expect(pendiente.getByText('1 pago')).toBeInTheDocument();
+    });
+
+    it('sin pendientes no aparece esa tarjeta, haya pagos o no', async () => {
+      mocks.pagos.mockResolvedValue([pago('a', 100, 'Confirmado')]);
+      const { unmount } = render(<Pagos />);
+      await screen.findByText('Socio a');
+      expect((await tarjeta('Total recaudado')).getByText('1 pago confirmado')).toBeInTheDocument();
+      expect(screen.queryByText('Pendiente de confirmar')).not.toBeInTheDocument();
+      unmount();
+
+      mocks.pagos.mockResolvedValue([]);
+      render(<Pagos />);
+      await screen.findByRole('option', { name: 'Ana López' });
+      const recaudado = await tarjeta('Total recaudado');
+      expect(recaudado.getByText('C$ 0')).toBeInTheDocument();
+      expect(recaudado.getByText('0 pagos confirmados')).toBeInTheDocument();
+      expect(screen.queryByText('Pendiente de confirmar')).not.toBeInTheDocument();
+    });
   });
 });

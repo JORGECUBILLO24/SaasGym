@@ -206,7 +206,7 @@ const Inicio = () => {
               Centro de mando
             </div>
             <h2 className="mt-4 text-2xl font-black leading-tight text-white sm:text-3xl lg:text-4xl">
-              Operación {nombreGimnasio} en tiempo real
+              Operación de {nombreGimnasio}
             </h2>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-gray-400">
               Lo que necesita atención hoy: pagos y pedidos pendientes, membresías por vencer y productos por reponer.
@@ -300,9 +300,8 @@ const Inicio = () => {
         />
       </div>
 
-      <footer className="mt-2 flex flex-col gap-2 border-t border-white/5 pt-4 text-xs text-gray-600 sm:flex-row sm:items-center sm:justify-between sm:text-xs">
+      <footer className="mt-2 border-t border-white/5 pt-4 text-xs text-gray-600">
         <p>© {new Date().getFullYear()} {nombreGimnasio}. Todos los derechos reservados.</p>
-        <p>Versión 1.0.0</p>
       </footer>
     </div>
   );

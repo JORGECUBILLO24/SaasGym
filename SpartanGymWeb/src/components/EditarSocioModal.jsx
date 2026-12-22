@@ -48,7 +48,7 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado }) => {
       })
       .catch(() => { if (vigente) setEntrenadores([]); });
     return () => { vigente = false; };
-  }, [socio.id]);
+  }, [socio.id, socio.sucursalId]);
 
   const dialogoRef = useFocoDialogo(() => { if (!guardando) onCerrar(); });
 

@@ -10,12 +10,14 @@ const BOTON = 'rounded-xl border border-white/10 px-4 py-2.5 text-sm font-bold t
 /** Todos los gimnasios con sus cifras, y lo que se puede hacer con cada uno. */
 const GimnasiosPlataforma = () => {
   const [gimnasios, setGimnasios] = useState(null);
+  const [monedas, setMonedas] = useState({});
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
 
   const pedir = useCallback(() => plataformaApi.listar()
     .then((lista) => {
       setGimnasios(lista);
+      setMonedas(Object.fromEntries(lista.map((gimnasio) => [gimnasio.id, gimnasio.moneda || 'NIO'])));
       setError('');
     })
     .catch(() => setError('No se pudo cargar la lista de gimnasios.'))
@@ -36,6 +38,10 @@ const GimnasiosPlataforma = () => {
 
   const alCambiarMoneda = (id, moneda) => {
     setGimnasios((lista) => lista.map((gimnasio) => (gimnasio.id === id ? { ...gimnasio, moneda } : gimnasio)));
+  };
+
+  const alSeleccionarMoneda = (id, moneda) => {
+    setMonedas((actuales) => ({ ...actuales, [id]: moneda }));
   };
 
   return (
@@ -61,8 +67,10 @@ const GimnasiosPlataforma = () => {
           <Gimnasio
             key={gimnasio.id}
             gimnasio={gimnasio}
+            moneda={monedas[gimnasio.id] ?? gimnasio.moneda ?? 'NIO'}
             onCambiarEstado={alCambiarEstado}
             onCambiarMoneda={alCambiarMoneda}
+            onSeleccionarMoneda={alSeleccionarMoneda}
           />
         ))}
       </div>
@@ -70,17 +78,11 @@ const GimnasiosPlataforma = () => {
   );
 };
 
-const Gimnasio = ({ gimnasio, onCambiarEstado, onCambiarMoneda }) => {
+const Gimnasio = ({ gimnasio, moneda, onCambiarEstado, onCambiarMoneda, onSeleccionarMoneda }) => {
   const [panel, setPanel] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
-  const [moneda, setMoneda] = useState(gimnasio.moneda || 'NIO');
-
-  useEffect(() => {
-    setMoneda(gimnasio.moneda || 'NIO');
-  }, [gimnasio.moneda]);
-
   const abrir = (nombre) => {
     setPanel(nombre);
     setError('');
@@ -111,6 +113,7 @@ const Gimnasio = ({ gimnasio, onCambiarEstado, onCambiarMoneda }) => {
     setAviso('');
     try {
       const respuesta = await plataformaApi.cambiarMoneda(gimnasio.id, moneda);
+      onSeleccionarMoneda(gimnasio.id, respuesta.moneda);
       onCambiarMoneda(gimnasio.id, respuesta.moneda);
       setAviso(`Moneda actualizada a ${respuesta.moneda}. Los montos guardados no se convierten.`);
     } catch (errorApi) {
@@ -148,7 +151,7 @@ const Gimnasio = ({ gimnasio, onCambiarEstado, onCambiarMoneda }) => {
           <select
             id={`moneda-${gimnasio.id}`}
             value={moneda}
-            onChange={(evento) => setMoneda(evento.target.value)}
+            onChange={(evento) => onSeleccionarMoneda(gimnasio.id, evento.target.value)}
             disabled={guardando}
             className="min-w-40 rounded-xl border border-white/10 bg-[#111] px-3 py-2.5 text-sm text-white"
           >

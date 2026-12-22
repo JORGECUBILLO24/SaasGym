@@ -16,11 +16,11 @@ import { operacionApi, personalApi } from '../../../services/api';
 const perfilRecepcionBase = {
   nombre: 'Recepcionista',
   correo: '',
-  telefono: '+505 0000 0000',
+  telefono: '',
   rol: 'Recepcionista',
   gimnasio: '',
   ubicacion: '',
-  estado: 'Activo',
+  estado: '',
 };
 
 const nombreCompleto = (persona) =>
@@ -31,7 +31,7 @@ const mapearRecepcionista = (persona, gimnasio = '') => ({
   nombre: persona.nombres || '',
   apellido: persona.apellidos || '',
   correo: persona.email || '',
-  telefono: '+505 0000 0000',
+  telefono: persona.telefono || '',
   rol: 'Recepcionista',
   gimnasio: persona.gimnasio || gimnasio,
   ubicacion: persona.sucursal || '',
@@ -59,7 +59,7 @@ const Perfil = () => {
           ...perfilRecepcionBase,
           nombre: nombreCompleto(datos),
           correo: datos.email || '',
-          telefono: datos.telefono || '+505 0000 0000',
+          telefono: datos.telefono || '',
           rol: datos.rol || 'Recepcionista',
           gimnasio: datos.gimnasio || '',
           ubicacion: datos.sucursal || '',
@@ -146,6 +146,7 @@ const Perfil = () => {
       ...recepcionistas,
     ];
   }, [perfilActual, recepcionistas]);
+  const activos = recepcionistasVisibles.filter((persona) => persona.estado === 'Activo').length;
 
   return (
     <div className="workspace-page mx-auto w-full max-w-7xl pb-4 text-white">
@@ -159,9 +160,8 @@ const Perfil = () => {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:min-w-[320px]">
+          <div className="sm:min-w-[160px]">
             <IndicadorPerfil titulo="Recepcionistas" valor={recepcionistasVisibles.length} />
-            <IndicadorPerfil titulo="Gimnasios" valor={new Set(recepcionistasVisibles.map((persona) => persona.gimnasio).filter(Boolean)).size} />
           </div>
         </div>
       </section>
@@ -201,19 +201,16 @@ const Perfil = () => {
             <span className="rounded-xl bg-red-600/10 p-3 text-red-500">
               <ShieldCheck size={22} />
             </span>
-            <div>
-              <p className="text-xs font-black uppercase tracking-[0.2em] text-gray-500">Cuenta activa</p>
-              <h3 className="text-lg font-black text-white">Datos del perfil</h3>
-            </div>
+            <h3 className="text-lg font-black text-white">Datos del perfil</h3>
           </div>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             <DetallePerfil icono={User} etiqueta="Nombre completo" valor={perfilActual.nombre} />
             <DetallePerfil icono={Mail} etiqueta="Correo electrónico" valor={perfilActual.correo} />
-            <DetallePerfil icono={Phone} etiqueta="Teléfono" valor={perfilActual.telefono || '+505 0000 0000'} />
+            <DetallePerfil icono={Phone} etiqueta="Teléfono" valor={perfilActual.telefono || 'Sin teléfono'} />
             <DetallePerfil icono={Building2} etiqueta="Gimnasio asignado" valor={perfilActual.gimnasio} />
             <DetallePerfil icono={MapPin} etiqueta="Ubicación" valor={perfilActual.ubicacion || perfilActual.gimnasio} />
-            <DetallePerfil icono={ShieldCheck} etiqueta="Estado" valor={perfilActual.estado || 'Activo'} />
+            <DetallePerfil icono={ShieldCheck} etiqueta="Estado" valor={perfilActual.estado || 'Sin dato'} />
           </div>
         </article>
       </section>
@@ -223,11 +220,10 @@ const Perfil = () => {
           <div>
             <p className="text-xs font-black uppercase tracking-[0.22em] text-gray-500">Listado completo</p>
             <h2 className="mt-1 text-xl font-black text-white">Todos los recepcionistas</h2>
-            <p className="mt-1 text-sm text-gray-400">Personal visible y sincronizado con el panel administrativo.</p>
           </div>
           <span className="inline-flex w-fit items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-xs font-black uppercase text-red-500">
             <Users size={14} />
-            {recepcionistasVisibles.length} activos
+            {activos} {activos === 1 ? 'activo' : 'activos'}
           </span>
         </div>
         {errorApi && (
@@ -293,8 +289,8 @@ const TarjetaRecepcionista = ({ recepcionista, esActual }) => {
 
       <div className="mt-4 grid grid-cols-1 gap-2">
         <MiniDato icono={Building2} valor={recepcionista.gimnasio} />
-        <MiniDato icono={Phone} valor={recepcionista.telefono || '+505 0000 0000'} />
-        <MiniDato icono={ShieldCheck} valor={recepcionista.estado || 'Activo'} />
+        <MiniDato icono={Phone} valor={recepcionista.telefono || 'Sin teléfono'} />
+        <MiniDato icono={ShieldCheck} valor={recepcionista.estado} />
       </div>
     </article>
   );

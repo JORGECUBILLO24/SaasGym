@@ -7,7 +7,7 @@ import {
 import DialogoConfirmar from '../../../components/DialogoConfirmar';
 import { personalApi, sucursalesApi, usuariosApi } from '../../../services/api';
 import { prepararImagen } from '../../../utils/imagen';
-import { claseEstado } from '../../../utils/textos';
+import { claseEstado, ETIQUETAS_ROL } from '../../../utils/textos';
 
 const crearFormularioInicial = (sucursalId = '') => ({
   nombre: '',
@@ -26,12 +26,6 @@ const ROL_API_POR_UI = {
   Recepcionista: 'ROLE_RECEPCIONISTA',
 };
 
-const ROL_UI_POR_API = {
-  ROLE_ADMIN: 'Administrador',
-  ROLE_ENTRENADOR: 'Entrenador',
-  ROLE_RECEPCIONISTA: 'Recepcionista',
-};
-
 const obtenerNombrePersonal = (persona) =>
   [persona.nombre, persona.apellido].filter(Boolean).join(' ').trim() ||
   [persona.nombres, persona.apellidos].filter(Boolean).join(' ').trim() ||
@@ -45,10 +39,9 @@ const mapearPersonalApi = (persona) => ({
   apellido: persona.apellidos || '',
   correo: persona.email || '',
   telefono: persona.telefono || '',
-  rol: ROL_UI_POR_API[persona.rol] || persona.rol || 'Sin rol',
+  rol: ETIQUETAS_ROL[persona.rol] || persona.rol || 'Sin rol',
   sucursalId: persona.sucursalId || '',
   sucursal: persona.sucursal || 'Sin sucursal',
-  creadoPor: 'Base de datos',
   estado: persona.activo ? 'Activo' : 'Inactivo',
   activo: Boolean(persona.activo),
 });
@@ -533,7 +526,6 @@ const Usuarios = () => {
                 <th className="pb-3 pr-4 font-bold">Usuario</th>
                 <th className="pb-3 pr-4 font-bold">Rol</th>
                 <th className="pb-3 pr-4 font-bold">Sucursal asignada</th>
-                <th className="pb-3 pr-4 font-bold">Creado por</th>
                 <th className="pb-3 pr-4 font-bold">Estado</th>
                 <th className="pb-3 font-bold">Acciones</th>
               </tr>
@@ -563,7 +555,6 @@ const Usuarios = () => {
                         ))}
                       </select>
                     </td>
-                    <td className="py-3 pr-4 text-gray-400">{persona.creadoPor}</td>
                     <td className="py-3 pr-4">
                       <span className={`rounded-full border px-2 py-1 text-xs font-black uppercase ${claseEstado(persona.estado)}`}>
                         {persona.estado}

@@ -1538,16 +1538,6 @@ input,select,textarea{
     box-shadow 150ms ease-out, transform 150ms cubic-bezier(.22, 1, .36, 1);
 }
 .workspace-card-action:active { transform: scale(.985); }
-.workspace-capacity-progress {
-  width: 66.6667%;
-  height: 100%;
-  border-radius: 9999px;
-  background: var(--accent-color);
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform 180ms var(--motion-ease);
-}
-.workspace-capacity-progress.is-active { transform: scaleX(1); }
 .workspace-notification-list article { transition: background-color 150ms ease-out; }
 
 /* Inicio del admin: Stock bajo, Sucursales, Planes y Rendimiento en 2×2; angosto, una columna. */
