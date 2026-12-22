@@ -1,6 +1,10 @@
 import { useId, useRef, useState } from 'react';
 import { useFocoDialogo } from '../../utils/useFocoDialogo';
 
+// Sin respuesta, o con una del servidor intermedio, el cambio pudo haberse guardado.
+const sinRespuesta = ({ status }) => !status || status >= 500;
+const NO_SABEMOS = 'No sabemos si se guardó. Reintenta sin cambiar nada, o cierra y revisa antes de volver a hacerlo.';
+
 const Dialogo = (props) => {
   const { titulo, children, textoEnviar, textoEnviando = 'Guardando…', peligro, deshabilitado, onEnviar, onCerrar, terminado } = props;
   const id = useId();
@@ -8,20 +12,26 @@ const Dialogo = (props) => {
   const [error, setError] = useState('');
   const [confirmar, setConfirmar] = useState(false);
   const enviandoRef = useRef(false);
-  const cerrar = () => { if (!enviandoRef.current) onCerrar(); };
+  const revisar = useRef(false);
+  const botonRef = useRef(null);
+  const cerrar = () => { if (!enviandoRef.current) onCerrar(revisar.current); };
   const dialogoRef = useFocoDialogo(() => { if (!terminado) cerrar(); });
 
   const enviar = async (evento) => {
     evento.preventDefault();
     if (enviandoRef.current || terminado) return;
     enviandoRef.current = true;
+    // Los campos se bloquean al enviar: el foco no puede quedarse en uno.
+    botonRef.current?.focus();
     setEnviando(true);
     setError('');
     try {
       await onEnviar(confirmar);
     } catch (errorApi) {
-      setConfirmar(errorApi.codigo === 'CONFIRMAR_SUSPENSION');
-      setError(errorApi.message || 'No se pudo completar. Inténtalo de nuevo.');
+      const preguntar = errorApi.codigo === 'CONFIRMAR_SUSPENSION';
+      if (sinRespuesta(errorApi) || (errorApi.status === 409 && !preguntar)) revisar.current = true;
+      setConfirmar(preguntar);
+      setError(sinRespuesta(errorApi) ? NO_SABEMOS : errorApi.message);
     } finally {
       enviandoRef.current = false;
       setEnviando(false);
@@ -35,7 +45,7 @@ const Dialogo = (props) => {
     <div className="pf-velo">
       <form ref={dialogoRef} role="dialog" aria-modal="true" aria-labelledby={id} onSubmit={enviar} onChange={alCambiar} className="pf-dialogo">
         <h2 id={id} className="pf-h2">{titulo}</h2>
-        {children}
+        <fieldset disabled={enviando} className="pf-cuerpo">{children}</fieldset>
         {error && <p role="alert" className="pf-error">{error}</p>}
         <footer>
           {terminado
@@ -44,7 +54,7 @@ const Dialogo = (props) => {
               <>
                 <button type="button" onClick={cerrar} disabled={enviando} className="pf-boton">Cancelar</button>
                 {/* aria-disabled mientras se envía: el foco se queda en el botón. */}
-                <button type="submit" disabled={deshabilitado} aria-disabled={enviando}
+                <button ref={botonRef} type="submit" disabled={deshabilitado} aria-disabled={enviando}
                   className={`pf-boton ${peligro || confirmar ? 'pf-boton-peligro' : 'pf-boton-principal'}`}>
                   {enviando ? textoEnviando : confirmar ? 'Sí, suspender ahora' : textoEnviar}
                 </button>
@@ -61,6 +71,7 @@ const Dialogo = (props) => {
  * mismo. Si la API avisa que el cambio suspende al gimnasio, lo pregunta y repite con la confirmación.
  *
  * @param onEnviar  función asíncrona; recibe true si ya se confirmó la suspensión. Quien lo usa lo cierra.
+ * @param onCerrar  recibe true si un envío falló y pudo haberse guardado: hay que volver a pedir los datos
  * @param terminado ya no hay nada que enviar: solo queda «Listo», y Escape no lo cierra
  */
 export default Dialogo;

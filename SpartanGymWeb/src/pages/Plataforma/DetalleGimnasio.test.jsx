@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hoyLocal } from '../../utils/fechaLocal';
@@ -90,7 +90,7 @@ describe('detalle de un gimnasio', () => {
     escribir('Método', 'Efectivo');
     pulsar('Registrar', dialogo());
     pulsar(/Registra/, dialogo());
-    expect(await dialogo().findByRole('alert')).toHaveTextContent('Sin conexión');
+    expect(await dialogo().findByRole('alert')).toHaveTextContent('No sabemos si se guardó');
     expect(mocks.registrarPago).toHaveBeenCalledOnce();
 
     pulsar('Registrar', dialogo());
@@ -100,6 +100,53 @@ describe('detalle de un gimnasio', () => {
     expect(segunda).toEqual(primera);
     expect(screen.getByRole('status')).toHaveTextContent('Pago registrado');
     expect(mocks.detalle).toHaveBeenCalledTimes(2);
+  });
+
+  it('si no se supo si se guardó, al cerrar se vuelve a pedir antes de dejar registrar otro', async () => {
+    mocks.registrarPago.mockRejectedValue(new TypeError('Failed to fetch'));
+    await abrir();
+    pulsar('Registrar pago');
+    pulsar('Registrar', dialogo());
+    await dialogo().findByRole('alert');
+    let responder;
+    mocks.detalle.mockReturnValue(new Promise((resolver) => { responder = resolver; }));
+    pulsar('Cancelar', dialogo());
+    expect(mocks.detalle).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'Registrar pago' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Dar días' })).toBeDisabled();
+    responder({ ...GIMNASIO, pagos: [{ ...PAGO, id: 'p2', fecha: '2027-03-01' }, PAGO] });
+    expect(await screen.findByText(/1 mar 2027/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Registrar pago' })).toBeEnabled();
+  });
+
+  it('cancelar sin haber enviado no vuelve a pedir nada', async () => {
+    await abrir();
+    pulsar('Registrar pago');
+    pulsar('Cancelar', dialogo());
+    expect(mocks.detalle).toHaveBeenCalledOnce();
+  });
+
+  it('mientras se envía no se puede cambiar ni cerrar nada', async () => {
+    let fallar;
+    mocks.registrarPago.mockReturnValue(new Promise((_, rechazar) => { fallar = rechazar; }));
+    await abrir();
+    pulsar('Registrar pago');
+    pulsar('Registrar', dialogo());
+    expect(dialogo().getByLabelText('Monto en dólares')).toBeDisabled();
+    expect(dialogo().getByRole('button', { name: 'Registrando…' })).toHaveFocus();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.click(dialogo().getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fallar(problema('REGLA_NEGOCIO', 'Fecha no válida.'));
+    expect(await dialogo().findByRole('alert')).toHaveTextContent('Fecha no válida.');
+    expect(dialogo().getByLabelText('Monto en dólares')).toBeEnabled();
+  });
+
+  it('precio por meses sale en centavos exactos', async () => {
+    await abrir(conSuscripcion({ total: 13.1 }));
+    pulsar('Registrar pago');
+    escribir('Meses que cubre', '3');
+    expect(dialogo().getByLabelText('Monto en dólares')).toHaveValue(39.3);
   });
 
   it('un monto escrito a mano no cambia al tocar los meses', async () => {
@@ -182,6 +229,73 @@ describe('detalle de un gimnasio', () => {
     await waitFor(() => expect(mocks.anularPago).toHaveBeenCalledExactlyOnceWith('g1', 'p1', { motivo: 'Se registró dos veces' }));
   });
 
+  it('anular uno que deja suspendido al gimnasio se confirma', async () => {
+    mocks.anularPago.mockRejectedValueOnce(problema('CONFIRMAR_SUSPENSION', 'Queda suspendido.')).mockResolvedValue({ pago: PAGO, suscripcion: SUSCRIPCION });
+    await abrir();
+    pulsar('Anular el pago del 14 feb 2027');
+    escribir('Motivo', 'Repetido');
+    pulsar('Anular pago', dialogo());
+    fireEvent.click(await dialogo().findByRole('button', { name: 'Sí, suspender ahora' }));
+    await waitFor(() => expect(mocks.anularPago).toHaveBeenLastCalledWith('g1', 'p1', { motivo: 'Repetido', confirmarSuspension: true }));
+    // El botón «Anular» de ese pago se va: el foco pasa al aviso y no se pierde.
+    await waitFor(() => expect(screen.getByRole('status')).toHaveFocus());
+  });
+
+  it('cada pago se ve en la moneda en que se cobró', async () => {
+    await abrir({ ...GIMNASIO, pagos: [PAGO, { ...PAGO, id: 'p0', monto: 500, moneda: 'NIO' }] });
+    const pagos = screen.getByRole('region', { name: 'Pagos' });
+    expect(pagos).toHaveTextContent('US$ 13.50');
+    expect(pagos).toHaveTextContent('C$ 500.00');
+  });
+
+  it('suspendido por pago, la línea dice desde cuándo de verdad', async () => {
+    await abrir(conSuscripcion({ estado: 'SUSPENDIDO_POR_PAGO', diasRestantes: -40, proximoCobro: '2027-01-15', seSuspendeEl: '2027-01-19', suspendidoDesde: '2027-02-20' }));
+    const fechas = within(screen.getByRole('list', { name: 'Fechas de la suscripción' })).getAllByRole('listitem');
+    expect(fechas.map((fecha) => fecha.textContent)).toEqual([
+      '15 ene 2027Venció hace 40 días', '20 feb 2027Se suspendió', expect.stringMatching(/Hoy$/),
+    ]);
+  });
+
+  it('guardar la moneda no cierra un enlace que todavía no se copió', async () => {
+    let guardar;
+    mocks.cambiarMoneda.mockReturnValue(new Promise((resolver) => { guardar = resolver; }));
+    mocks.enlaceAcceso.mockResolvedValue({ enlace: 'https://web.ejemplo.test/r?token=abc', vence: '2026-12-22T02:30:00Z' });
+    await abrir();
+    fireEvent.change(screen.getByLabelText('Moneda del gimnasio'), { target: { value: 'USD' } });
+    pulsar('Guardar moneda');
+    pulsar('Restaurar acceso');
+    fireEvent.click(await dialogo().findByRole('radio', { name: /Ana Pérez/ }));
+    pulsar('Generar enlace', dialogo());
+    await screen.findByLabelText('Enlace de acceso');
+    guardar({ id: 'g1', moneda: 'USD' });
+    await waitFor(() => expect(mocks.detalle).toHaveBeenCalledTimes(2));
+    expect(screen.getByLabelText('Enlace de acceso')).toBeInTheDocument();
+  });
+
+  it('una respuesta que llega tarde no pisa a la última', async () => {
+    const respuestas = [];
+    mocks.registrarPago.mockResolvedValue({ pago: PAGO, suscripcion: SUSCRIPCION });
+    mocks.cambiarEstado.mockResolvedValue({ id: 'g1', activo: false });
+    await abrir();
+    mocks.detalle.mockImplementation(() => new Promise((resolver) => { respuestas.push(resolver); }));
+    pulsar('Registrar pago');
+    pulsar('Registrar', dialogo());
+    await waitFor(() => expect(respuestas).toHaveLength(1));
+    pulsar('Suspender gimnasio');
+    pulsar('Sí, suspender', dialogo());
+    await waitFor(() => expect(respuestas).toHaveLength(2));
+    respuestas[1]({ ...GIMNASIO, activo: false });
+    await screen.findByRole('button', { name: 'Reactivar gimnasio' });
+    await act(async () => respuestas[0](GIMNASIO));
+    expect(screen.getByRole('button', { name: 'Reactivar gimnasio' })).toBeInTheDocument();
+  });
+
+  it('un solo socio va en singular', async () => {
+    await abrir({ ...GIMNASIO, sociosConAccesoHoy: 1 });
+    pulsar('Suspender gimnasio');
+    expect(screen.getByRole('dialog')).toHaveTextContent('1 socio con acceso');
+  });
+
   it('suspender explica a quién afecta; cancelar no llama a la API', async () => {
     mocks.cambiarEstado.mockResolvedValue({ id: 'g1', activo: false });
     await abrir();
@@ -245,6 +359,7 @@ describe('detalle de un gimnasio', () => {
 
   it('si no carga, lo dice y deja reintentar', async () => {
     mocks.detalle.mockRejectedValueOnce(new Error('Gimnasio no encontrado.')).mockResolvedValue(GIMNASIO);
+    mocks.administradores.mockRejectedValueOnce(new Error('Error 503'));
     render(
       <MemoryRouter initialEntries={['/plataforma/gimnasios/g1']}>
         <Routes><Route path="/plataforma/gimnasios/:id" element={<DetalleGimnasio />} /></Routes>
@@ -253,5 +368,6 @@ describe('detalle de un gimnasio', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Gimnasio no encontrado.');
     pulsar('Reintentar');
     expect(await screen.findByRole('heading', { level: 1, name: 'Iron Norte' })).toBeInTheDocument();
+    expect(await screen.findByText('Ana Pérez')).toBeInTheDocument();
   });
 });
