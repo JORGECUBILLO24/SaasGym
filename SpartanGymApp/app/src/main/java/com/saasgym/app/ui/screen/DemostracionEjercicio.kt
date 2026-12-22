@@ -242,7 +242,7 @@ internal fun DemostracionEjercicio(
 }
 
 @Composable
-private fun BotonCompletado(completado: Boolean, onClick: () -> Unit, modifier: Modifier) {
+internal fun BotonCompletado(completado: Boolean, onClick: () -> Unit, modifier: Modifier) {
     if (completado) {
         OutlinedButton(
             onClick = onClick,
