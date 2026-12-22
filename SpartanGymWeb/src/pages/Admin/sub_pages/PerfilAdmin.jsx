@@ -1,118 +1,53 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Activity,
-  AlertCircle,
-  BarChart3,
-  Building2,
-  CheckCircle2,
-  Dumbbell,
-  KeyRound,
-  Mail,
-  MapPin,
-  Phone,
-  Save,
-  ShieldCheck,
-  Trash2,
-  User,
-  UserRoundCog,
-  Users,
-  X,
-} from 'lucide-react';
-import { guardarDatoLocal, leerDatoLocal } from '../../../utils/almacenamientoLocal';
-import {
-  EVENTO_CUENTA_ACTUAL,
-  guardarCuentaActual,
-  leerCuentaActual,
-  obtenerInicialesCuenta,
-} from '../../../utils/cuentaActual';
+import { useEffect, useId, useRef, useState } from 'react';
+import { AlertCircle, Building2, CheckCircle2, KeyRound, Mail, Phone, RefreshCw, Save, ShieldCheck, User } from 'lucide-react';
+import { guardarCuentaActual, leerCuentaActual } from '../../../utils/cuentaActual';
 import { prepararImagen } from '../../../utils/imagen';
 import Avatar from '../../../components/Avatar';
-import {
-  EVENTO_PERSONAL,
-  eliminarPersonalCompartido,
-  leerPersonalCompartido,
-  obtenerNombrePersonal,
-  personalCreadoPorCuentaActual,
-} from '../../../utils/personalCompartido';
-import { formatearMoneda, useConfiguracionApp } from '../../../utils/configuracionApp';
-import { asistenciasApi, authStorage, cerrarSesionServidor, operacionApi, personalApi, sociosApi, sucursalesApi } from '../../../services/api';
+import { authApi, authStorage, cerrarSesionServidor, operacionApi, personalApi, sucursalesApi } from '../../../services/api';
 import { useSucursalGlobal } from '../../../context/SucursalContext';
-import QRCode from 'qrcode';
 
-const CLAVE_PERFIL_ADMIN = 'saasGym.adminProfile';
-
-const perfilPorDefecto = {
-  nombre: 'Administrador',
-  correo: 'admin@saasgym.com',
-  telefono: '+505 0000 0000',
-  cargo: 'Administrador General',
-  sucursal: 'Sede central',
-  ubicacion: 'Managua, Nicaragua',
+const ETIQUETAS_ROL = {
+  ROLE_ADMIN: 'Administrador',
+  ROLE_RECEPCIONISTA: 'Recepcionista',
+  ROLE_ENTRENADOR: 'Entrenador',
 };
 
-const formatearPersonaPerfil = (persona, cuenta) => ({
-  id: persona.id,
-  nombre: obtenerNombrePersonal(persona),
-  correo: persona.correo,
-  rol: persona.cargo || persona.rol,
-  especialidad: persona.especialidad || persona.rol,
-  sucursal: persona.gimnasio,
-  estado: persona.estado,
-  creadoPor: persona.creadoPor,
-  puedeEliminar: personalCreadoPorCuentaActual(persona, cuenta),
+// Datos personales que versiones anteriores dejaban en el navegador. Ya nadie los lee.
+const CLAVES_ANTIGUAS = ['saasGym.adminProfile', 'saasgym_personal'];
+
+const CONTRASENAS_VACIAS = { actual: '', nueva: '', repetida: '' };
+
+const leerPerfilApi = (datos) => ({
+  nombres: datos.nombres || '',
+  apellidos: datos.apellidos || '',
+  correo: datos.email || '',
+  telefono: datos.telefono || '',
 });
 
-const cargarPerfilInicial = () => {
-  const cuenta = leerCuentaActual();
-  const perfilGuardado = leerDatoLocal(CLAVE_PERFIL_ADMIN, {});
-  const correo = cuenta.username || cuenta.email || perfilGuardado.correo || perfilPorDefecto.correo;
-
-  return {
-    ...perfilPorDefecto,
-    ...perfilGuardado,
-    correo,
-  };
-};
-
-// El formulario tiene un solo campo de nombre; la API guarda nombres y apellidos aparte.
-const separarNombre = (nombreCompleto) => {
-  const partes = nombreCompleto.split(/\s+/).filter(Boolean);
-  if (partes.length <= 1) return { nombres: partes[0] || undefined };
-  const corte = partes.length >= 4 ? 2 : 1;
-  return { nombres: partes.slice(0, corte).join(' '), apellidos: partes.slice(corte).join(' ') };
-};
-
-/** Cambiar el correo (el usuario de inicio de sesión) exige la contraseña actual. */
-const cambiaElCorreoDeSesion = (cuenta, correoNuevo) => {
-  const correoSesion = (cuenta.email || authStorage.getUser()?.email || '').trim().toLowerCase();
-  const correo = correoNuevo.trim().toLowerCase();
-  return Boolean(correo) && correo !== correoSesion;
-};
+const mismoCorreo = (uno, otro) => uno.trim().toLowerCase() === otro.trim().toLowerCase();
 
 const PerfilAdmin = () => {
-  const [perfil, setPerfil] = useState(cargarPerfilInicial);
-  // Aparte del perfil a propósito: el perfil se guarda en el navegador y la contraseña no.
-  const [passwordActual, setPasswordActual] = useState('');
-  const [guardando, setGuardando] = useState(false);
-  const [guardado, setGuardado] = useState(false);
-  const [errorPerfil, setErrorPerfil] = useState('');
-  const [mensajePersonal, setMensajePersonal] = useState(null);
-  const [cuentaActual, setCuentaActual] = useState(() => leerCuentaActual());
-  const [gimnasiosAdministrados, setGimnasiosAdministrados] = useState([]);
-  const [cargandoGimnasios, setCargandoGimnasios] = useState(true);
-  const [gimnasioActivoId, setGimnasioActivoId] = useState(null);
-  const { sucursalActivaId, setSucursalActivaId } = useSucursalGlobal();
-  const [gimnasioParaGlobal, setGimnasioParaGlobal] = useState(null);
-  const [personalCompartido, setPersonalCompartido] = useState(() => leerPersonalCompartido());
-  const [modalValidacionQr, setModalValidacionQr] = useState(false);
+  // Lo último que confirmó la API; null mientras no haya respondido.
+  const [perfil, setPerfil] = useState(null);
+  const [rol, setRol] = useState('');
+  const [errorCarga, setErrorCarga] = useState(false);
+  const [intento, setIntento] = useState(0);
   const [fotoUrl, setFotoUrl] = useState(() => leerCuentaActual().fotoUrl || '');
   const [errorFoto, setErrorFoto] = useState('');
   const [subiendoFoto, setSubiendoFoto] = useState(false);
   const fotoTocadaLocalmente = useRef(false);
 
   useEffect(() => {
+    CLAVES_ANTIGUAS.forEach((clave) => window.localStorage.removeItem(clave));
+  }, []);
+
+  useEffect(() => {
+    let vigente = true;
     operacionApi.perfil()
       .then((datos) => {
+        if (!vigente) return;
+        setPerfil(leerPerfilApi(datos));
+        setRol(ETIQUETAS_ROL[datos.rol] || datos.rol || '');
         if (fotoTocadaLocalmente.current) return;
         const remota = datos.fotoUrl || '';
         setFotoUrl(remota);
@@ -121,814 +56,347 @@ const PerfilAdmin = () => {
           guardarCuentaActual({ ...cuenta, fotoUrl: remota });
         }
       })
-      .catch(() => { /* sin sesion API valida: se queda con el valor local */ });
-  }, []);
+      .catch(() => { if (vigente) setErrorCarga(true); });
+    return () => { vigente = false; };
+  }, [intento]);
 
-  useEffect(() => {
-    const cargarGimnasios = async () => {
-      try {
-        const [data, socios] = await Promise.all([
-          sucursalesApi.listar(),
-          sociosApi.listar({ ignoreSucursal: true })
-        ]);
-        
-        const countPorSucursal = socios.reduce((acc, socio) => {
-          const sucursalId = socio.sucursalId || socio.sucursal?.id || socio.sucursal; // Handle different property names
-          if (sucursalId) {
-            acc[sucursalId] = (acc[sucursalId] || 0) + 1;
-          }
-          // Also match by name if the API returns name instead of ID
-          if (socio.sucursal) {
-            acc[socio.sucursal] = (acc[socio.sucursal] || 0) + 1;
-          }
-          return acc;
-        }, {});
-
-        const gyms = data.map(sucursal => ({
-          id: sucursal.id,
-          nombre: sucursal.nombre,
-          ciudad: sucursal.ubicacion || 'Sin ciudad',
-          estado: sucursal.estado || 'Operativa',
-          usuarios: sucursal.usuarios || countPorSucursal[sucursal.id] || countPorSucursal[sucursal.nombre] || 0,
-          personal: sucursal.personal || 0,
-          efectivoDia: sucursal.efectivoDia || 0,
-          ventas: sucursal.ventas || 0,
-          asistencias: sucursal.asistencias || 0,
-          pagosPendientes: sucursal.pagosPendientes || 0,
-        }));
-        setGimnasiosAdministrados(gyms);
-        if (gyms.length > 0) {
-          setGimnasioActivoId(gyms[0].id);
-        }
-      } catch (error) {
-        console.error("Error al cargar sucursales:", error);
-      } finally {
-        setCargandoGimnasios(false);
-      }
-    };
-    cargarGimnasios();
-  }, []);
-
-  useEffect(() => {
-    const actualizarPersonal = () => setPersonalCompartido(leerPersonalCompartido());
-    const actualizarCuenta = () => setCuentaActual(leerCuentaActual());
-
-    window.addEventListener('storage', actualizarPersonal);
-    window.addEventListener('storage', actualizarCuenta);
-    window.addEventListener(EVENTO_PERSONAL, actualizarPersonal);
-    window.addEventListener(EVENTO_CUENTA_ACTUAL, actualizarCuenta);
-
-    return () => {
-      window.removeEventListener('storage', actualizarPersonal);
-      window.removeEventListener('storage', actualizarCuenta);
-      window.removeEventListener(EVENTO_PERSONAL, actualizarPersonal);
-      window.removeEventListener(EVENTO_CUENTA_ACTUAL, actualizarCuenta);
-    };
-  }, []);
-
-  const conteoUsuariosPorSucursal = useMemo(
-    () => gimnasiosAdministrados.map((gimnasio) => ({
-      sucursal: gimnasio.nombre,
-      usuarios: gimnasio.usuarios,
-    })),
-    [gimnasiosAdministrados]
-  );
-  const totalUsuarios = useMemo(
-    () => conteoUsuariosPorSucursal.reduce((total, sucursal) => total + sucursal.usuarios, 0),
-    [conteoUsuariosPorSucursal]
-  );
-  const usuariosMaximos = useMemo(
-    () => conteoUsuariosPorSucursal.length > 0 ? Math.max(...conteoUsuariosPorSucursal.map((sucursal) => sucursal.usuarios)) : 0,
-    [conteoUsuariosPorSucursal]
-  );
-  const gimnasioActivo = useMemo(
-    () => gimnasiosAdministrados.find((gimnasio) => gimnasio.id === gimnasioActivoId) || gimnasiosAdministrados[0],
-    [gimnasioActivoId, gimnasiosAdministrados]
-  );
-  const administradoresCreados = useMemo(
-    () => personalCompartido
-      .filter((persona) => persona.rol === 'Administrador')
-      .map((persona) => formatearPersonaPerfil(persona, cuentaActual)),
-    [cuentaActual, personalCompartido]
-  );
-  const entrenadoresAsignados = useMemo(
-    () => personalCompartido
-      .filter((persona) => persona.rol === 'Entrenador')
-      .map((persona) => formatearPersonaPerfil(persona, cuentaActual)),
-    [cuentaActual, personalCompartido]
-  );
-  const recepcionistasAsignados = useMemo(
-    () => personalCompartido
-      .filter((persona) => persona.rol === 'Recepcionista')
-      .map((persona) => formatearPersonaPerfil(persona, cuentaActual)),
-    [cuentaActual, personalCompartido]
-  );
-
-  const resumenPerfil = [
-    { titulo: 'Gimnasios', valor: gimnasiosAdministrados.length, detalle: 'Bajo tu cuenta', icono: Building2, color: 'text-red-500' },
-    { titulo: 'Admins', valor: administradoresCreados.length, detalle: 'Creados por ti', icono: UserRoundCog, color: 'text-blue-500' },
-    { titulo: 'Entrenadores', valor: entrenadoresAsignados.length, detalle: 'Asignados', icono: Dumbbell, color: 'text-green-500' },
-    { titulo: 'Recepción', valor: recepcionistasAsignados.length, detalle: 'En sucursales', icono: User, color: 'text-cyan-500' },
-    { titulo: 'Usuarios', valor: totalUsuarios.toLocaleString('es-NI'), detalle: 'Total por sucursal', icono: Users, color: 'text-orange-500' },
-  ];
-
-  const actualizarCampo = (evento) => {
-    setPerfil({ ...perfil, [evento.target.name]: evento.target.value });
-    setMensajePersonal(null);
+  const reintentar = () => {
+    setErrorCarga(false);
+    setIntento((actual) => actual + 1);
   };
 
-  const eliminarPersona = (persona) => {
-    if (!persona.puedeEliminar) {
-      setMensajePersonal({
-        tipo: 'error',
-        texto: 'Solo puedes eliminar personal creado por tu cuenta.',
-      });
-      return;
-    }
-
-    const debeEliminar = typeof window === 'undefined'
-      ? true
-      : window.confirm(`Eliminar a ${persona.nombre} del sistema?`);
-
-    if (!debeEliminar) return;
-
-    const resultado = eliminarPersonalCompartido(persona.id);
-    setPersonalCompartido(resultado.personal);
-    setMensajePersonal({
-      tipo: resultado.ok ? 'exito' : 'error',
-      texto: resultado.mensaje,
-    });
-  };
-
-  const guardarPerfil = async (evento) => {
-    evento.preventDefault();
-    if (guardando) return;
-    setGuardando(true);
-    setErrorPerfil('');
-
-    const perfilNormalizado = {
-      ...perfil,
-      nombre: perfil.nombre.trim(),
-      correo: perfil.correo.trim(),
-      telefono: perfil.telefono.trim(),
-      cargo: perfil.cargo.trim(),
-      sucursal: perfil.sucursal.trim(),
-      ubicacion: perfil.ubicacion.trim(),
-    };
-    const cuentaPrevia = leerCuentaActual();
-    const cambiaCorreo = cambiaElCorreoDeSesion(cuentaPrevia, perfilNormalizado.correo);
-
-    try {
-      await personalApi.actualizarPerfil({
-        ...separarNombre(perfilNormalizado.nombre),
-        email: perfilNormalizado.correo || undefined,
-        telefono: perfilNormalizado.telefono,
-        passwordActual: cambiaCorreo ? passwordActual : undefined,
-      });
-    } catch (error) {
-      setErrorPerfil(error.message || 'No se pudieron guardar los datos.');
-      setGuardando(false);
-      return;
-    }
-
-    guardarDatoLocal(CLAVE_PERFIL_ADMIN, perfilNormalizado);
-
-    // El token está emitido para el correo anterior: tras cambiarlo hay que volver a entrar.
-    if (cambiaCorreo) {
-      await cerrarSesionServidor();
-      authStorage.clear();
-      window.location.assign('/login');
-      return;
-    }
-
-    const cuentaGuardada = guardarCuentaActual({
-      ...cuentaPrevia,
-      username: perfilNormalizado.correo,
-      email: perfilNormalizado.correo,
-      name: perfilNormalizado.nombre,
-      role: cuentaPrevia.role || 'Administrador',
-      updatedAt: new Date().toISOString(),
-    });
-
-    setPasswordActual('');
-    setPerfil(perfilNormalizado);
-    setCuentaActual(cuentaGuardada);
-    setGuardando(false);
-    setGuardado(true);
-    setTimeout(() => setGuardado(false), 2600);
-  };
-
-  const persistirFotoLocal = (nueva) => {
-    const cuenta = leerCuentaActual();
-    guardarCuentaActual({ ...cuenta, fotoUrl: nueva });
-  };
-
-  const cambiarFoto = async (evento) => {
-    const archivo = evento.target.files?.[0];
-    evento.target.value = '';
-    if (!archivo || subiendoFoto) return;
-    setErrorFoto('');
-    setSubiendoFoto(true);
-    fotoTocadaLocalmente.current = true;
-    try {
-      const dataUrl = await prepararImagen(archivo, { maxLado: 512, calidad: 0.8, maxBytesEntrada: 5 * 1024 * 1024 });
-      await operacionApi.actualizarFoto(dataUrl);
-      setFotoUrl(dataUrl);
-      persistirFotoLocal(dataUrl);
-    } catch (error) {
-      setErrorFoto(error.message || 'No se pudo actualizar la foto.');
-    } finally {
-      setSubiendoFoto(false);
-    }
-  };
-
-  const quitarFoto = async () => {
+  const guardarFoto = async (preparar, respaldoError) => {
     if (subiendoFoto) return;
     setErrorFoto('');
     setSubiendoFoto(true);
     fotoTocadaLocalmente.current = true;
     try {
-      await operacionApi.actualizarFoto('');
-      setFotoUrl('');
-      persistirFotoLocal('');
+      const nueva = await preparar();
+      await operacionApi.actualizarFoto(nueva);
+      setFotoUrl(nueva);
+      guardarCuentaActual({ ...leerCuentaActual(), fotoUrl: nueva });
     } catch (error) {
-      setErrorFoto(error.message || 'No se pudo quitar la foto.');
+      setErrorFoto(error.message || respaldoError);
     } finally {
       setSubiendoFoto(false);
     }
   };
 
+  const cambiarFoto = (evento) => {
+    const archivo = evento.target.files?.[0];
+    evento.target.value = '';
+    if (!archivo) return;
+    guardarFoto(
+      () => prepararImagen(archivo, { maxLado: 512, calidad: 0.8, maxBytesEntrada: 5 * 1024 * 1024 }),
+      'No se pudo actualizar la foto.',
+    );
+  };
+
+  if (!perfil) {
+    return (
+      <div className="tarjeta-perfil rounded-2xl border border-white/10 bg-[#090909] p-6 text-white">
+        {errorCarga ? (
+          <div role="alert" className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="flex items-center gap-2 text-sm font-bold text-red-400">
+              <AlertCircle size={18} className="shrink-0" />
+              No se pudieron cargar tus datos. Revisa la conexión y vuelve a intentarlo.
+            </p>
+            <button
+              type="button"
+              onClick={reintentar}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-white/10"
+            >
+              <RefreshCw size={16} /> Reintentar
+            </button>
+          </div>
+        ) : (
+          <p role="status" className="text-sm font-medium text-gray-400">Cargando tus datos…</p>
+        )}
+      </div>
+    );
+  }
+
+  const nombre = [perfil.nombres, perfil.apellidos].filter(Boolean).join(' ');
+
   return (
-    <div className="perfil-admin flex min-h-screen flex-col gap-6 pb-10 text-white">
-      {/* Resumen: una franja con la persona y sus datos, y debajo las cifras en una fila compacta. */}
-      <section aria-label="Resumen del perfil y la cuenta" className="flex flex-col gap-4">
-        <aside className="tarjeta-perfil rounded-2xl border border-white/10 bg-[#090909] p-4 sm:p-6">
-          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
-            <Avatar fotoUrl={fotoUrl} nombre={perfil.nombre} email={perfil.correo} tamano={76} respaldo="AD" />
-            <div className="min-w-0 flex-1">
-              <h2 className="truncate text-xl font-black text-white">{perfil.nombre || 'Administrador'}</h2>
-              <p className="mt-1 text-xs font-bold uppercase tracking-widest text-red-500">{perfil.cargo}</p>
-            </div>
-            <div className="col-span-2 flex shrink-0 items-center gap-2 sm:col-span-1">
-              <label className={`rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-gray-200 transition-colors hover:bg-white/10 ${
-                subiendoFoto ? 'pointer-events-none cursor-wait opacity-50' : 'cursor-pointer'
-              }`}>
-                {subiendoFoto ? 'Guardando...' : 'Cambiar foto'}
-                <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={subiendoFoto} onChange={cambiarFoto} />
-              </label>
-              {fotoUrl && (
-                <button
-                  type="button"
-                  onClick={quitarFoto}
-                  disabled={subiendoFoto}
-                  className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-gray-400 transition-colors hover:text-white disabled:cursor-wait disabled:opacity-50 disabled:hover:text-gray-400"
-                >
-                  Quitar foto
-                </button>
-              )}
-            </div>
-          </div>
-          {errorFoto && <p role="alert" className="mt-3 text-sm text-red-400">{errorFoto}</p>}
-
-          <div role="group" aria-label="Datos de contacto y acceso" className="mt-5 grid grid-cols-1 gap-2 border-t border-white/5 pt-5 sm:grid-cols-2 xl:grid-cols-4">
-            <DatoPerfil icono={Mail} etiqueta="Correo" valor={perfil.correo} />
-            <DatoPerfil icono={Phone} etiqueta="Teléfono" valor={perfil.telefono} />
-            <DatoPerfil icono={Building2} etiqueta="Sucursal" valor={perfil.sucursal} />
-            <DatoPerfil icono={ShieldCheck} etiqueta="Rol" valor="Administrador" />
-          </div>
-        </aside>
-
-        <div role="group" aria-label="Métricas de la cuenta" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
-          {resumenPerfil.map((item, index) => (
-            <TarjetaResumenPerfil
-              key={item.titulo}
-              {...item}
-              className={index === resumenPerfil.length - 1 ? 'col-span-2 sm:col-span-1' : ''}
-              style={{ '--perfil-resumen-delay': `${index * 24}ms` }}
-            />
-          ))}
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 pb-10 text-white">
+      <section
+        aria-label="Foto y rol"
+        className="tarjeta-perfil grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 gap-y-4 rounded-2xl border border-white/10 bg-[#090909] p-5 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:p-6"
+      >
+        <Avatar fotoUrl={fotoUrl} nombre={nombre} email={perfil.correo} tamano={76} respaldo="AD" />
+        <div className="min-w-0">
+          <h2 className="break-words text-xl font-black text-white">{nombre || perfil.correo}</h2>
+          <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-gray-400">
+            <ShieldCheck size={16} className="shrink-0 text-red-500" aria-hidden="true" />
+            <span className="sr-only">Rol: </span>
+            <span>{rol}</span>
+          </p>
         </div>
+        <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-1">
+          <label className={`rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-bold text-gray-200 transition-colors focus-within:ring-2 focus-within:ring-red-500 hover:bg-white/10 ${
+            subiendoFoto ? 'pointer-events-none cursor-wait opacity-50' : 'cursor-pointer'
+          }`}>
+            {subiendoFoto ? 'Guardando...' : 'Cambiar foto'}
+            <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={subiendoFoto} onChange={cambiarFoto} />
+          </label>
+          {fotoUrl && (
+            <button
+              type="button"
+              onClick={() => guardarFoto(async () => '', 'No se pudo quitar la foto.')}
+              disabled={subiendoFoto}
+              className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-bold text-gray-300 transition-colors hover:text-white disabled:cursor-wait disabled:opacity-50"
+            >
+              Quitar foto
+            </button>
+          )}
+        </div>
+        {errorFoto && <p role="alert" className="col-span-full text-sm text-red-400">{errorFoto}</p>}
       </section>
 
-      <form
-        onSubmit={guardarPerfil}
-        className="tarjeta-perfil rounded-2xl border border-white/10 bg-[#090909] p-5 sm:p-6 lg:p-8"
-      >
-        <div className="mb-6 flex flex-col gap-3 border-b border-white/5 pb-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-2xl font-black text-white">Datos del administrador</h2>
-            <p className="mt-1 text-sm text-gray-400">Actualiza la informacion visible de la cuenta logueada.</p>
-          </div>
-          {errorPerfil && (
-            <span role="alert" className="inline-flex w-fit items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-xs font-bold text-red-300">
-              {errorPerfil}
-            </span>
-          )}
-          {guardado && (
-            <span role="status" className="inline-flex w-fit items-center gap-2 rounded-full border border-green-500/20 bg-green-500/10 px-3 py-1.5 text-xs font-bold text-green-400">
-              <CheckCircle2 size={14} />
-              Guardado
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          <CampoPerfil icono={User} etiqueta="Nombre completo" nombre="nombre" valor={perfil.nombre} onChange={actualizarCampo} />
-          <CampoPerfil icono={Mail} etiqueta="Correo administrativo" nombre="correo" type="email" valor={perfil.correo} onChange={actualizarCampo} />
-          {cambiaElCorreoDeSesion(cuentaActual, perfil.correo) && (
-            <CampoPerfil
-              icono={KeyRound}
-              etiqueta="Contraseña actual (para cambiar el correo)"
-              nombre="passwordActual"
-              type="password"
-              autoComplete="current-password"
-              valor={passwordActual}
-              onChange={(evento) => setPasswordActual(evento.target.value)}
-            />
-          )}
-          <CampoPerfil icono={Phone} etiqueta="Teléfono / WhatsApp" nombre="telefono" valor={perfil.telefono} onChange={actualizarCampo} />
-          <CampoPerfil icono={KeyRound} etiqueta="Cargo" nombre="cargo" valor={perfil.cargo} onChange={actualizarCampo} />
-          <CampoPerfil icono={Building2} etiqueta="Sucursal principal" nombre="sucursal" valor={perfil.sucursal} onChange={actualizarCampo} />
-          <CampoPerfil icono={MapPin} etiqueta="Ubicacion" nombre="ubicacion" valor={perfil.ubicacion} onChange={actualizarCampo} />
-        </div>
-
-        <div className="mt-6 flex flex-col-reverse gap-3 border-t border-white/5 pt-5 sm:flex-row sm:items-center sm:justify-between">
-          <button
-            type="button"
-            onClick={() => setModalValidacionQr(true)}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gray-800 px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-gray-700 sm:w-auto"
-          >
-            <Activity size={18} className="text-red-500" />
-            Validar por QR
-          </button>
-          <button
-            type="submit"
-            disabled={guardando}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-7 py-3 text-sm font-black uppercase tracking-wide text-white transition-colors hover:bg-red-700 disabled:cursor-wait disabled:opacity-60 sm:w-auto"
-          >
-            {guardando ? 'Guardando...' : <><Save size={17} /> Guardar datos</>}
-          </button>
-        </div>
-      </form>
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(16rem,0.85fr)]">
-        <section className="tarjeta-perfil rounded-2xl border border-white/10 bg-[#090909] p-5 sm:p-6">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <h2 className="text-xl font-black text-white">Gimnasios administrados</h2>
-            <Activity className="text-red-500" size={22} />
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-            {cargandoGimnasios ? (
-              <div className="py-4 text-center text-sm text-gray-400 xl:col-span-2">Cargando sucursales...</div>
-            ) : gimnasiosAdministrados.length > 0 ? (
-              gimnasiosAdministrados.map((gimnasio) => (
-                <TarjetaGimnasio
-                  key={gimnasio.id}
-                  gimnasio={gimnasio}
-                  activo={gimnasio.id === gimnasioActivoId}
-                  esGlobal={gimnasio.id === sucursalActivaId}
-                  onClick={() => setGimnasioActivoId(gimnasio.id)}
-                  onSeleccionarGlobal={() => setGimnasioParaGlobal(gimnasio)}
-                />
-              ))
-            ) : (
-              <div className="py-4 text-center text-sm text-gray-400 xl:col-span-2">No hay sucursales registradas</div>
-            )}
-          </div>
-
-          {gimnasioActivo ? (
-            <PanelGimnasioGlobal gimnasio={gimnasioActivo} />
-          ) : !cargandoGimnasios && (
-            <div className="mt-5 rounded-2xl border border-white/5 bg-[#111]/60 p-4 text-center text-gray-500 text-sm">
-              Seleccione un gimnasio para ver los detalles
-            </div>
-          )}
-        </section>
-
-        <section className="tarjeta-perfil rounded-2xl border border-white/10 bg-[#090909] p-5 sm:p-6">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <h2 className="text-xl font-black text-white">Usuarios por sucursal</h2>
-            <BarChart3 className="text-red-500" size={22} />
-          </div>
-
-          <div className="space-y-4">
-            {conteoUsuariosPorSucursal.length > 0 ? conteoUsuariosPorSucursal.map((sucursal) => (
-              <BarraUsuariosSucursal key={sucursal.sucursal} sucursal={sucursal} maximo={usuariosMaximos} />
-            )) : (
-              <p className="rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-sm text-gray-400">
-                No hay datos de usuarios por sucursal todavía.
-              </p>
-            )}
-          </div>
-        </section>
-      </div>
-
-      {mensajePersonal && (
-        <div className={`flex items-center gap-2 rounded-2xl border p-4 text-xs font-bold ${
-          mensajePersonal.tipo === 'exito'
-            ? 'border-green-500/20 bg-green-500/10 text-green-500'
-            : 'border-red-500/20 bg-red-500/10 text-red-400'
-        }`}>
-          {mensajePersonal.tipo === 'exito' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-          {mensajePersonal.texto}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-        <ListadoPersonas
-          titulo="Administradores creados"
-          subtitulo="Cuentas administrativas creadas desde tu perfil"
-          icono={UserRoundCog}
-          personas={administradoresCreados}
-          tipo="admin"
-          onEliminar={eliminarPersona}
-        />
-        <ListadoPersonas
-          titulo="Entrenadores asignados"
-          subtitulo="Personal tecnico visible para tus gimnasios"
-          icono={Dumbbell}
-          personas={entrenadoresAsignados}
-          tipo="entrenador"
-          onEliminar={eliminarPersona}
-        />
-        <ListadoPersonas
-          titulo="Recepcionistas asignados"
-          subtitulo="Personal de recepción visible por sucursal"
-          icono={User}
-          personas={recepcionistasAsignados}
-          tipo="recepcion"
-          className="sm:col-span-2 2xl:col-span-1"
-          onEliminar={eliminarPersona}
-        />
-      </div>
-
-      {gimnasioParaGlobal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0a0a0a] p-6 shadow-2xl">
-            <h3 className="text-xl font-black text-white">¿Ver en Dashboard global?</h3>
-            <p className="mt-3 text-sm font-medium text-gray-400">
-              Al confirmar, el dashboard, los reportes y todas las analíticas se filtrarán exclusivamente para <strong className="text-white">{gimnasioParaGlobal.nombre}</strong>.
-            </p>
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                onClick={() => setGimnasioParaGlobal(null)}
-                className="rounded-xl px-4 py-2 text-sm font-bold text-gray-400 transition-colors hover:bg-white/5 hover:text-white"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={() => {
-                  setSucursalActivaId(gimnasioParaGlobal.id);
-                  setGimnasioParaGlobal(null);
-                }}
-                className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-red-700"
-              >
-                Confirmar y Filtrar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {/* Modal de Validacion QR */}
-      {modalValidacionQr && (
-        <ModalValidacionQr onClose={() => setModalValidacionQr(false)} />
-      )}
+      <FormularioDatos perfil={perfil} onGuardado={setPerfil} />
+      <FormularioContrasena />
+      <SucursalMostrada />
     </div>
   );
 };
 
-const ModalValidacionQr = ({ onClose }) => {
-  const [qrBase64, setQrBase64] = useState(null);
-  const [qrSesion, setQrSesion] = useState(null);
-  const [estadoQr, setEstadoQr] = useState('pendiente');
-  const [mensajeQr, setMensajeQr] = useState('Escanea este código con la app del gimnasio para registrar tu entrada.');
-  const [cargandoQr, setCargandoQr] = useState(false);
+const FormularioDatos = ({ perfil, onGuardado }) => {
+  const [datos, setDatos] = useState(perfil);
+  // Aparte de los datos a propósito: la contraseña no se guarda en ningún lado.
+  const [passwordActual, setPasswordActual] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [guardado, setGuardado] = useState(false);
+  const [error, setError] = useState('');
+  // El correo es el usuario de inicio de sesión: cambiarlo exige la contraseña actual.
+  const cambiaCorreo = !mismoCorreo(datos.correo, perfil.correo);
 
-  const generarQr = async () => {
-    setCargandoQr(true);
+  const cambiar = (evento) => {
+    setDatos({ ...datos, [evento.target.name]: evento.target.value });
+    setGuardado(false);
+  };
+
+  const guardar = async (evento) => {
+    evento.preventDefault();
+    if (guardando) return;
+    setGuardando(true);
+    setGuardado(false);
+    setError('');
+
+    const enviado = {
+      nombres: datos.nombres.trim(),
+      apellidos: datos.apellidos.trim(),
+      email: datos.correo.trim(),
+      telefono: datos.telefono.trim(),
+    };
+
     try {
-      const response = await asistenciasApi.qrValidacion();
-      const qrDataUrl = await QRCode.toDataURL(response.token, {
-        width: 640,
-        margin: 4,
-        color: { dark: '#FFFFFF', light: '#00000000' }
+      const respuesta = await personalApi.actualizarPerfil({
+        ...enviado,
+        passwordActual: cambiaCorreo ? passwordActual : undefined,
       });
-      setQrBase64(qrDataUrl);
-      setQrSesion(response);
-      setEstadoQr('pendiente');
-      setMensajeQr('Escanea este codigo para validar el ingreso.');
-    } catch (error) {
-      console.error('Error al generar QR:', error);
-      setMensajeQr('Error al generar el codigo QR.');
-      setEstadoQr('error');
+
+      // El token está emitido para el correo anterior: tras cambiarlo hay que volver a entrar.
+      if (cambiaCorreo) {
+        await cerrarSesionServidor();
+        authStorage.clear();
+        window.location.assign('/login');
+        return;
+      }
+
+      // Se muestra lo que quedó guardado, no lo que se escribió.
+      const confirmado = leerPerfilApi({ ...enviado, ...respuesta });
+      guardarCuentaActual({
+        ...leerCuentaActual(),
+        username: confirmado.correo,
+        email: confirmado.correo,
+        name: [confirmado.nombres, confirmado.apellidos].filter(Boolean).join(' '),
+      });
+      setDatos(confirmado);
+      onGuardado(confirmado);
+      setGuardado(true);
+    } catch (errorApi) {
+      setError(errorApi.message || 'No se pudieron guardar los datos.');
     } finally {
-      setCargandoQr(false);
+      setGuardando(false);
     }
   };
 
-  const consultarEstadoQr = useCallback(async () => {
-    if (!qrSesion?.token || estadoQr !== 'pendiente' || cargandoQr) return;
-    try {
-      const respuesta = await asistenciasApi.estadoQrValidacionPorToken(qrSesion.token);
-      if (respuesta?.estado === 'Aprobado') {
-        setEstadoQr('Aprobado');
-        setMensajeQr('Ingreso validado exitosamente.');
-      } else if (respuesta?.estado === 'Rechazado' || respuesta?.estado === 'Expirado') {
-        setEstadoQr('Rechazado');
-        setMensajeQr(respuesta.mensaje || 'QR inválido o expirado.');
-      }
-    } catch {
-      // Ignorar 401 si expiro el QR
+  return (
+    <Tarjeta titulo="Datos personales" onSubmit={guardar}>
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <Campo icono={User} etiqueta="Nombres" name="nombres" autoComplete="given-name" required value={datos.nombres} onChange={cambiar} />
+        {/* La API ignora un apellido vacío: si ya hay uno, se puede corregir pero no borrar. */}
+        <Campo icono={User} etiqueta="Apellidos" name="apellidos" autoComplete="family-name" required={Boolean(perfil.apellidos)} value={datos.apellidos} onChange={cambiar} />
+        <Campo icono={Mail} etiqueta="Correo" name="correo" type="email" autoComplete="email" required value={datos.correo} onChange={cambiar} />
+        <Campo icono={Phone} etiqueta="Teléfono" name="telefono" type="tel" autoComplete="tel" value={datos.telefono} onChange={cambiar} />
+        {cambiaCorreo && (
+          <Campo
+            icono={KeyRound}
+            etiqueta="Contraseña actual (para cambiar el correo)"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={passwordActual}
+            onChange={(evento) => setPasswordActual(evento.target.value)}
+            ayuda="Al guardar tendrás que iniciar sesión con el correo nuevo."
+          />
+        )}
+      </div>
+      <PieFormulario error={error} exito={guardado ? 'Guardado' : ''}>
+        <button type="submit" disabled={guardando} className={BOTON_PRINCIPAL}>
+          <Save size={17} /> {guardando ? 'Guardando...' : 'Guardar datos'}
+        </button>
+      </PieFormulario>
+    </Tarjeta>
+  );
+};
+
+const FormularioContrasena = () => {
+  const [claves, setClaves] = useState(CONTRASENAS_VACIAS);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState('');
+  const [exito, setExito] = useState('');
+
+  const cambiar = (evento) => {
+    setClaves({ ...claves, [evento.target.name]: evento.target.value });
+    setExito('');
+  };
+
+  const guardar = async (evento) => {
+    evento.preventDefault();
+    if (guardando) return;
+    setError('');
+    setExito('');
+    if (claves.nueva !== claves.repetida) {
+      setError('Las contraseñas nuevas no coinciden.');
+      return;
     }
-  }, [cargandoQr, estadoQr, qrSesion]);
+
+    setGuardando(true);
+    try {
+      // La API cierra las sesiones abiertas y devuelve una nueva para este navegador.
+      authStorage.setSession(await authApi.cambiarPassword({ passwordActual: claves.actual, passwordNueva: claves.nueva }));
+      setClaves(CONTRASENAS_VACIAS);
+      setExito('Contraseña cambiada');
+    } catch (errorApi) {
+      setError(errorApi.message || 'No se pudo cambiar la contraseña.');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <Tarjeta titulo="Cambiar contraseña" detalle="Al cambiarla se cierra tu sesión en los demás dispositivos." onSubmit={guardar}>
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+        <Campo icono={KeyRound} etiqueta="Contraseña actual" name="actual" type="password" autoComplete="current-password" required value={claves.actual} onChange={cambiar} />
+        <Campo icono={KeyRound} etiqueta="Nueva contraseña" name="nueva" type="password" autoComplete="new-password" minLength={8} required value={claves.nueva} onChange={cambiar} ayuda="Mínimo 8 caracteres." />
+        <Campo icono={KeyRound} etiqueta="Repite la nueva contraseña" name="repetida" type="password" autoComplete="new-password" minLength={8} required value={claves.repetida} onChange={cambiar} />
+      </div>
+      <PieFormulario error={error} exito={exito}>
+        <button type="submit" disabled={guardando} className={BOTON_PRINCIPAL}>
+          <KeyRound size={17} /> {guardando ? 'Guardando...' : 'Cambiar contraseña'}
+        </button>
+      </PieFormulario>
+    </Tarjeta>
+  );
+};
+
+/** El único lugar del panel donde se elige la sucursal que filtra el inicio y los reportes. */
+const SucursalMostrada = () => {
+  const { sucursalActivaId, setSucursalActivaId } = useSucursalGlobal();
+  const [sucursales, setSucursales] = useState(null);
+  const [error, setError] = useState(false);
+  const id = useId();
 
   useEffect(() => {
-    Promise.resolve().then(generarQr);
+    let vigente = true;
+    sucursalesApi.listar()
+      .then((lista) => { if (vigente) setSucursales(lista); })
+      .catch(() => { if (vigente) setError(true); });
+    return () => { vigente = false; };
   }, []);
 
-  useEffect(() => {
-    const intervalo = window.setInterval(consultarEstadoQr, 2500);
-    return () => window.clearInterval(intervalo);
-  }, [consultarEstadoQr]);
+  const fueraDeLaLista = sucursalActivaId && !sucursales?.some((sucursal) => sucursal.id === sucursalActivaId);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-      <div className="bg-[#111111] border border-gray-800 rounded-2xl p-6 w-full max-w-sm flex flex-col items-center relative">
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors"
-        >
-          <X size={24} />
-        </button>
-        <div className="bg-gradient-to-br from-red-600 to-red-900 p-4 rounded-full mb-4 shadow-lg shadow-red-900/50">
-          <Activity className="w-8 h-8 text-white" />
-        </div>
-        <h3 className="text-xl font-bold text-white mb-2">Validacion por QR</h3>
-        <p className="text-gray-400 text-center text-sm mb-6 h-10">
-          {mensajeQr}
-        </p>
-
-        <div className="bg-[#1a1a1a] p-4 rounded-xl border border-gray-800 mb-6 flex items-center justify-center min-h-[250px] w-full">
-          {cargandoQr ? (
-            <div className="w-10 h-10 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
-          ) : qrBase64 ? (
-            <img src={qrBase64} alt="Codigo QR de Validacion" className="w-48 h-48 rounded-lg" />
-          ) : null}
-        </div>
-
-        {estadoQr === 'Aprobado' && (
-          <div className="flex items-center gap-2 text-green-500 bg-green-500/10 px-4 py-2 rounded-lg w-full justify-center">
-            <CheckCircle2 size={20} />
-            <span className="font-medium">!Validado con Exito!</span>
-          </div>
+    <section className="tarjeta-perfil rounded-2xl border border-white/10 bg-[#090909] p-5 sm:p-6">
+      <label htmlFor={id} className="flex items-center gap-2 text-lg font-black text-white">
+        <Building2 size={18} className="shrink-0 text-red-500" aria-hidden="true" />
+        Sucursal que se muestra
+      </label>
+      <p id={`${id}-detalle`} className="mt-1 text-sm text-gray-400">
+        Filtra las cifras del inicio y de los reportes. Solo cambia lo que ves en este navegador.
+      </p>
+      <select
+        id={id}
+        aria-describedby={`${id}-detalle`}
+        value={sucursalActivaId}
+        onChange={(evento) => setSucursalActivaId(evento.target.value)}
+        className="campo-sistema select-legible mt-4 w-full rounded-xl border border-white/10 bg-[#111] px-4 py-3 text-white outline-none transition-colors focus:border-red-600 sm:max-w-sm"
+      >
+        <option value="">Todas las sucursales</option>
+        {fueraDeLaLista && (
+          <option value={sucursalActivaId}>
+            {sucursales ? 'La sucursal elegida ya no está en la lista' : 'La sucursal elegida antes'}
+          </option>
         )}
-        {(estadoQr === 'Rechazado' || estadoQr === 'error') && (
-          <div className="flex items-center gap-2 text-red-500 bg-red-500/10 px-4 py-2 rounded-lg w-full justify-center">
-            <AlertCircle size={20} />
-            <span className="font-medium">Error al Validar</span>
-          </div>
-        )}
-
-        <button
-          onClick={generarQr}
-          className="mt-6 w-full py-3 bg-gray-800 hover:bg-gray-700 text-white rounded-xl font-medium transition-colors"
-        >
-          Generar Nuevo QR
-        </button>
-      </div>
-    </div>
+        {sucursales?.map((sucursal) => <option key={sucursal.id} value={sucursal.id}>{sucursal.nombre}</option>)}
+      </select>
+      {error && <p role="alert" className="mt-3 text-sm text-red-400">No se pudieron cargar las sucursales.</p>}
+    </section>
   );
 };
 
-const DatoPerfil = ({ icono: Icono, etiqueta, valor }) => (
-  <div className="flex items-center gap-3 rounded-xl border border-white/5 bg-[#111]/60 p-3">
-    <span className="rounded-lg bg-white/5 p-2 text-red-500">
-      <Icono size={16} />
-    </span>
-    <span className="min-w-0">
-      <span className="block text-[10px] font-bold uppercase tracking-wide text-gray-400">{etiqueta}</span>
-      <span className="block truncate text-sm font-bold text-white">{valor}</span>
-    </span>
-  </div>
-);
+const BOTON_PRINCIPAL = 'inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-6 py-3 text-sm font-black text-white transition-colors hover:bg-red-700 disabled:cursor-wait disabled:opacity-60 sm:w-auto';
 
-const CampoPerfil = ({ icono: Icono, etiqueta, nombre, valor, onChange, type = 'text', autoComplete }) => (
-  <label className="block">
-    <span className="mb-2 block text-xs font-bold text-gray-400">{etiqueta}</span>
-    <span className="relative block">
-      <Icono className="absolute left-3 top-3.5 text-gray-600" size={16} />
-      <input
-        required
-        type={type}
-        name={nombre}
-        autoComplete={autoComplete}
-        value={valor}
-        onChange={onChange}
-        className="w-full rounded-xl border border-white/10 bg-[#111] py-3 pl-10 pr-4 text-sm text-white outline-none transition-colors focus:border-red-600"
-      />
-    </span>
-  </label>
-);
-
-const TarjetaResumenPerfil = ({ titulo, valor, detalle, icono: Icono, color, className = '', style }) => (
-  <article
-    style={style}
-    className={`tarjeta-resumen-perfil perfil-resumen-animado flex items-center justify-between rounded-2xl border border-white/10 bg-[#090909] px-4 py-3.5 ${className}`}
-  >
-    <div className="min-w-0">
-      <p className="text-[10px] font-bold uppercase leading-tight tracking-wide text-gray-400">{titulo}</p>
-      <h3 className="mt-1 text-2xl font-black text-white">{valor}</h3>
-      <p className="mt-1 truncate text-xs font-medium text-gray-400">{detalle}</p>
-    </div>
-    <span className={`ml-3 shrink-0 rounded-xl bg-white/5 p-3 ${color}`}>
-      <Icono size={21} />
-    </span>
-  </article>
-);
-
-const TarjetaGimnasio = ({ gimnasio, activo, esGlobal, onClick, onSeleccionarGlobal }) => (
-  <article
-    className={`rounded-2xl border transition-colors ${
-      activo
-        ? 'border-red-500/50 bg-red-500/10'
-        : 'border-white/10 bg-[#111]/60'
-    }`}
-  >
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={activo}
-      className="w-full rounded-t-[15px] p-4 text-left outline-none transition-colors hover:bg-white/[0.03] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500"
+const Tarjeta = ({ titulo, detalle, onSubmit, children }) => {
+  const id = useId();
+  return (
+    <form
+      onSubmit={onSubmit}
+      aria-labelledby={id}
+      className="tarjeta-perfil rounded-2xl border border-white/10 bg-[#090909] p-5 sm:p-6"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="truncate text-sm font-black text-white">{gimnasio.nombre}</h3>
-          <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-gray-400">
-            <MapPin size={13} />
-            {gimnasio.ciudad}
-          </p>
-        </div>
-        <span className="shrink-0 rounded-full border border-red-500/20 bg-red-500/10 px-2 py-1 text-[10px] font-bold uppercase text-red-400">
-          {gimnasio.estado}
-        </span>
-      </div>
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <div className="rounded-xl bg-white/5 p-3">
-          <p className="text-[10px] font-bold uppercase text-gray-400">Usuarios</p>
-          <p className="mt-1 text-lg font-black text-white">{gimnasio.usuarios}</p>
-        </div>
-        <div className="rounded-xl bg-white/5 p-3">
-          <p className="text-[10px] font-bold uppercase text-gray-400">Personal</p>
-          <p className="mt-1 text-lg font-black text-white">{gimnasio.personal}</p>
-        </div>
-      </div>
-    </button>
-    <div className="border-t border-white/5 px-4 py-3">
-      {esGlobal ? (
-        <div className="rounded-xl border border-red-500/20 bg-red-500/10 py-2 text-center text-[10px] font-bold uppercase tracking-wide text-red-400">
-          Activa Globalmente
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => {
-            onSeleccionarGlobal();
-          }}
-          className="w-full rounded-xl bg-white/5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
-        >
-          Ver en Dashboard
-        </button>
-      )}
-    </div>
-  </article>
-);
-
-const PanelGimnasioGlobal = ({ gimnasio }) => {
-  const configuracion = useConfiguracionApp();
-  const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
-
-  return (
-    <div className="panel-gimnasio-global mt-5 rounded-2xl border border-white/5 bg-[#111]/60 p-4">
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h3 className="text-lg font-black text-white">{gimnasio.nombre}</h3>
-          <p className="mt-1 text-sm font-medium text-gray-400">{gimnasio.ciudad} · {gimnasio.estado}</p>
-        </div>
-        <span className="w-fit rounded-full border border-green-500/20 bg-green-500/10 px-3 py-1.5 text-xs font-bold text-green-400">
-          Datos sincronizados
-        </span>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <DatoGimnasio titulo="Socios" valor={gimnasio.usuarios} detalle="Activos" />
-        <DatoGimnasio titulo="Efectivo dia" valor={formatearMonto(gimnasio.efectivoDia)} detalle="Caja actual" />
-        <DatoGimnasio titulo="Ventas" valor={formatearMonto(gimnasio.ventas)} detalle="Mes actual" />
-        <DatoGimnasio titulo="Asistencias" valor={gimnasio.asistencias} detalle="Hoy" />
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="dato-gimnasio-global rounded-xl bg-white/5 p-3">
-          <p className="text-[10px] font-bold uppercase text-gray-400">Personal</p>
-          <p className="mt-1 text-lg font-black text-white">{gimnasio.personal}</p>
-        </div>
-        <div className="dato-gimnasio-global rounded-xl bg-white/5 p-3">
-          <p className="text-[10px] font-bold uppercase text-gray-400">Pagos pendientes</p>
-          <p className="mt-1 text-lg font-black text-orange-400">{gimnasio.pagosPendientes}</p>
-        </div>
-        <div className="dato-gimnasio-global rounded-xl bg-white/5 p-3">
-          <p className="text-[10px] font-bold uppercase text-gray-400">Estado global</p>
-          <p className="mt-1 text-lg font-black text-green-500">{gimnasio.estado}</p>
-        </div>
-      </div>
-    </div>
+      <h2 id={id} className="text-lg font-black text-white">{titulo}</h2>
+      {detalle && <p className="mt-1 text-sm text-gray-400">{detalle}</p>}
+      <div className="mt-5">{children}</div>
+    </form>
   );
 };
 
-const DatoGimnasio = ({ titulo, valor, detalle }) => (
-  <div className="dato-gimnasio-global rounded-xl border border-white/5 bg-[#090909]/70 p-3">
-    <p className="text-[10px] font-bold uppercase text-gray-400">{titulo}</p>
-    <p className="mt-1 truncate text-base font-black text-white sm:text-lg">{valor}</p>
-    <p className="mt-1 text-xs font-medium text-gray-400">{detalle}</p>
-  </div>
-);
-
-const BarraUsuariosSucursal = ({ sucursal, maximo }) => {
-  const porcentaje = maximo > 0 ? Math.round((sucursal.usuarios / maximo) * 100) : 0;
-
+const Campo = ({ icono: Icono, etiqueta, ayuda, ...campo }) => {
+  const id = useId();
   return (
     <div>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <span className="truncate text-xs font-bold text-white">{sucursal.sucursal}</span>
-        <span className="shrink-0 rounded-full bg-white/5 px-2 py-1 text-xs font-bold text-gray-300">
-          {sucursal.usuarios} usuarios
-        </span>
-      </div>
-      <div className="h-2 overflow-hidden rounded-full bg-white/5">
-        <div
-          role="progressbar"
-          aria-label={`Usuarios en ${sucursal.sucursal}`}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={porcentaje}
-          className="barra-sucursal h-full rounded-full bg-gradient-to-r from-red-700 via-red-500 to-orange-400"
-          style={{ '--ancho-barra': `${porcentaje}%` }}
+      <label htmlFor={id} className="mb-2 block text-sm font-bold text-gray-300">{etiqueta}</label>
+      <span className="relative block">
+        <Icono className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} aria-hidden="true" />
+        <input
+          id={id}
+          aria-describedby={ayuda ? `${id}-ayuda` : undefined}
+          className="campo-sistema w-full rounded-xl border border-white/10 bg-[#111] py-3 pl-10 pr-4 text-white outline-none transition-colors focus:border-red-600"
+          {...campo}
         />
-      </div>
+      </span>
+      {ayuda && <p id={`${id}-ayuda`} className="mt-2 text-xs text-gray-400">{ayuda}</p>}
     </div>
   );
 };
 
-const ListadoPersonas = ({ titulo, subtitulo, icono: Icono, personas, tipo, onEliminar, className = '' }) => (
-  <section className={`tarjeta-perfil rounded-2xl border border-white/10 bg-[#090909] p-5 sm:p-6 ${className}`}>
-    <div className="mb-5 flex items-center justify-between gap-3">
-      <div>
-        <h2 className="text-lg font-black text-white">{titulo}</h2>
-        <p className="mt-1 text-sm text-gray-400">{subtitulo}</p>
-      </div>
-      <Icono className="text-red-500" size={22} />
-    </div>
-
-    <div className="space-y-3">
-      {personas.length > 0 ? personas.map((persona) => (
-        <FilaPersona key={persona.id || `${persona.nombre}-${persona.sucursal}`} persona={persona} tipo={tipo} onEliminar={onEliminar} />
-      )) : (
-        <p className="rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-sm text-gray-400">
-          Aún no hay personas para mostrar en esta lista.
-        </p>
-      )}
-    </div>
-  </section>
-);
-
-const FilaPersona = ({ persona, tipo, onEliminar }) => (
-  <div className="flex items-center gap-3 rounded-xl border border-white/5 bg-[#111]/60 p-3 transition-colors hover:border-white/10">
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-600/10 text-xs font-black text-red-500">
-      {obtenerInicialesCuenta({ name: persona.nombre }, tipo === 'admin' ? 'AD' : tipo === 'recepcion' ? 'RC' : 'EN')}
-    </span>
-    <div className="min-w-0 flex-1">
-      <p className="truncate text-sm font-black text-white">{persona.nombre}</p>
-      <p className="mt-0.5 truncate text-xs font-medium text-gray-400">
-        {persona.rol || persona.especialidad} - {persona.sucursal}
+const PieFormulario = ({ error, exito, children }) => (
+  <div className="mt-6 flex flex-col gap-3 border-t border-white/5 pt-5 sm:flex-row sm:items-center sm:justify-end">
+    {error && (
+      <p role="alert" className="flex items-center gap-2 text-sm font-bold text-red-400 sm:mr-auto">
+        <AlertCircle size={16} className="shrink-0" /> {error}
       </p>
-    </div>
-    <span className="hidden rounded-full bg-white/5 px-2 py-1 text-[10px] font-bold uppercase text-gray-300 sm:inline-flex">
-      {persona.estado || persona.correo}
-    </span>
-    <button
-      type="button"
-      disabled={!persona.puedeEliminar}
-      onClick={() => onEliminar(persona)}
-      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${
-        persona.puedeEliminar
-          ? 'border-red-500/20 bg-red-500/10 text-red-500 hover:bg-red-600 hover:text-white'
-          : 'cursor-not-allowed border-white/5 bg-white/5 text-gray-600'
-      }`}
-      title={persona.puedeEliminar ? 'Eliminar personal creado por tu cuenta' : 'Solo puedes eliminar personal creado por tu cuenta'}
-      aria-label={`Eliminar ${persona.nombre}`}
-    >
-      <Trash2 size={15} />
-    </button>
+    )}
+    {exito && (
+      <p role="status" className="flex items-center gap-2 text-sm font-bold text-green-400 sm:mr-auto">
+        <CheckCircle2 size={16} className="shrink-0" /> {exito}
+      </p>
+    )}
+    {children}
   </div>
 );
 
