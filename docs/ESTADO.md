@@ -33,6 +33,15 @@ Las reglas y el contrato quedan en `docs/plan-suscripciones.md` de esa rama. Los
 
 Rehace `/plataforma` con identidad propia (neutro, un acento que no es rojo), lista en tabla, detalle en su propia ruta y aviso al dueño 7 días antes de vencer.
 
+### `fix/finanzas` (después de C, desde `main`)
+
+Encargo del 22-dic-2026. Lo hace un subagente (sonnet, esfuerzo high), con revisión independiente y PR. Sin empezar.
+
+1. `/admin/finanzas` vuelve a ser su propia pantalla: balance, movimientos y cuentas para transferencias. Membresías > Renovaciones queda solo para renovar planes y ver esos pagos. Se conservan las pestañas del #75, y ningún enlace lleva al lugar equivocado.
+2. «Balance por categoría» incluye todas las categorías que existan en los movimientos, también Venta de productos. Con una prueba: la suma de las categorías siempre es igual al balance neto.
+3. Un pedido de la app entra como ingreso con la fecha en que se paga, no en la que se creó. Los movimientos viejos no se cambian.
+4. Los negativos se ven «- US$ 165.00», no «US$ -165.00».
+
 ## Orden que hay que respetar
 
 1. A (V28) se mergea antes que B (V29), y C después de B. Si la V29 llegara a producción sin la V28, Flyway rechazaría la V28 después y la API no arrancaría.
@@ -108,7 +117,7 @@ Rehace `/plataforma` con identidad propia (neutro, un acento que no es rojo), li
 ## Siguiente paso
 
 1. Mergear A y sincronizar producción.
-2. Terminar B, después C, y mergearlos en ese orden.
+2. Terminar B, después C, y mergearlos en ese orden. Después, `fix/finanzas`.
 3. Probar en un celular la app: «Entrenar» (#70) y el chat.
 4. Entrenamiento, PR 6.
 
