@@ -34,6 +34,10 @@ const GimnasiosPlataforma = () => {
     setGimnasios((lista) => lista.map((gimnasio) => (gimnasio.id === id ? { ...gimnasio, activo } : gimnasio)));
   };
 
+  const alCambiarMoneda = (id, moneda) => {
+    setGimnasios((lista) => lista.map((gimnasio) => (gimnasio.id === id ? { ...gimnasio, moneda } : gimnasio)));
+  };
+
   return (
     <div className="workspace-page text-white">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -54,18 +58,28 @@ const GimnasiosPlataforma = () => {
 
       <div className="grid items-start gap-4 xl:grid-cols-2">
         {gimnasios?.map((gimnasio) => (
-          <Gimnasio key={gimnasio.id} gimnasio={gimnasio} onCambiarEstado={alCambiarEstado} />
+          <Gimnasio
+            key={gimnasio.id}
+            gimnasio={gimnasio}
+            onCambiarEstado={alCambiarEstado}
+            onCambiarMoneda={alCambiarMoneda}
+          />
         ))}
       </div>
     </div>
   );
 };
 
-const Gimnasio = ({ gimnasio, onCambiarEstado }) => {
+const Gimnasio = ({ gimnasio, onCambiarEstado, onCambiarMoneda }) => {
   const [panel, setPanel] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
+  const [moneda, setMoneda] = useState(gimnasio.moneda || 'NIO');
+
+  useEffect(() => {
+    setMoneda(gimnasio.moneda || 'NIO');
+  }, [gimnasio.moneda]);
 
   const abrir = (nombre) => {
     setPanel(nombre);
@@ -91,6 +105,21 @@ const Gimnasio = ({ gimnasio, onCambiarEstado }) => {
     }
   };
 
+  const guardarMoneda = async () => {
+    setGuardando(true);
+    setError('');
+    setAviso('');
+    try {
+      const respuesta = await plataformaApi.cambiarMoneda(gimnasio.id, moneda);
+      onCambiarMoneda(gimnasio.id, respuesta.moneda);
+      setAviso(`Moneda actualizada a ${respuesta.moneda}. Los montos guardados no se convierten.`);
+    } catch (errorApi) {
+      setError(errorApi.message || 'No se pudo cambiar la moneda.');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
   return (
     <article className="min-w-0 rounded-2xl border border-white/10 bg-[#090909] p-5">
       <div className="flex items-start justify-between gap-3">
@@ -110,6 +139,31 @@ const Gimnasio = ({ gimnasio, onCambiarEstado }) => {
         <Dato etiqueta="Alta" valor={fechaCorta(gimnasio.fechaAlta) || 'Sin dato'} />
         <Dato etiqueta="Última actividad" valor={fechaYHora(gimnasio.ultimaActividad) || 'Sin actividad'} ancho />
       </dl>
+
+      <div className="mt-4 border-t border-white/10 pt-4">
+        <label htmlFor={`moneda-${gimnasio.id}`} className="mb-2 block text-xs font-bold text-gray-300">
+          Moneda del gimnasio
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <select
+            id={`moneda-${gimnasio.id}`}
+            value={moneda}
+            onChange={(evento) => setMoneda(evento.target.value)}
+            disabled={guardando}
+            className="min-w-40 rounded-xl border border-white/10 bg-[#111] px-3 py-2.5 text-sm text-white"
+          >
+            <option value="NIO">Córdobas (C$)</option>
+            <option value="USD">Dólares (US$)</option>
+          </select>
+          <button type="button" onClick={guardarMoneda} disabled={guardando || moneda === gimnasio.moneda}
+            className={BOTON}>
+            {guardando ? 'Guardando…' : 'Guardar moneda'}
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-amber-200">
+          Al cambiarla, los montos guardados no se convierten.
+        </p>
+      </div>
 
       {aviso && <p role="status" className="mt-4 text-sm text-gray-300">{aviso}</p>}
       {error && <p role="alert" className="mt-4 text-sm font-medium text-error">{error}</p>}
