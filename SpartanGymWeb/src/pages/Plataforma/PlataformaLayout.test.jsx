@@ -38,11 +38,11 @@ describe('layout de la plataforma', () => {
     expect(screen.getByText('Lista de gimnasios')).toBeInTheDocument();
   });
 
-  it('no usa el color ni el nombre que otro gimnasio dejó en este navegador', () => {
+  it('tiene su propio color, que no es rojo ni el que otro gimnasio dejó en este navegador', () => {
     localStorage.setItem('saasGym.settings', JSON.stringify({ gymName: 'Iron Norte', accentColor: '#00ff00' }));
     const { container } = renderizar();
     expect(screen.queryByText(/Iron Norte/)).not.toBeInTheDocument();
-    expect(container.firstChild.style.getPropertyValue('--accent-color')).toBe('#e50914');
+    expect(container.firstChild.style.getPropertyValue('--accent-color')).toBe('#1f5cb8');
   });
 
   it('cerrar sesión, o cerrarla por inactividad, vuelve a la puerta de la plataforma', async () => {

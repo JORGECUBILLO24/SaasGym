@@ -1,209 +1,213 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowDown, ArrowUp, RefreshCw } from 'lucide-react';
 import { plataformaApi } from '../../services/api';
-import { fechaCorta, fechaYHora } from '../../utils/fechaLocal';
-import RestaurarAcceso from './RestaurarAcceso';
+import { formatearMoneda } from '../../utils/configuracionApp';
+import { fechaDia, fechaYHora, haceCuanto } from '../../utils/fechaLocal';
+import {
+  COLUMNAS, FILTROS, estadoGimnasio, etiquetaSuscripcion, filtrarGimnasios, necesitanAtencion, ordenarGimnasios, plazo, suscripcionDe,
+} from '../../utils/suscripcion';
+import Estado from './Estado';
 
-const BOTON = 'rounded-xl border border-white/10 px-4 py-2.5 text-sm font-bold text-gray-300 transition-colors hover:bg-white/10 disabled:opacity-60';
+const URGENTES = 5;
+const numero = new Intl.NumberFormat('en-US');
+const rutaDetalle = ({ id }) => `/plataforma/gimnasios/${id}`;
 
-/** Todos los gimnasios con sus cifras, y lo que se puede hacer con cada uno. */
+/** Todos los gimnasios: cómo va el conjunto, a cuáles hay que mirar y la lista completa. */
 const GimnasiosPlataforma = () => {
   const [gimnasios, setGimnasios] = useState(null);
-  const [monedas, setMonedas] = useState({});
+  const [resumen, setResumen] = useState(null);
+  const [errorLista, setErrorLista] = useState(false);
+  const [errorResumen, setErrorResumen] = useState(false);
   const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState('');
 
-  const pedir = useCallback(() => plataformaApi.listar()
-    .then((lista) => {
-      setGimnasios(lista);
-      setMonedas(Object.fromEntries(lista.map((gimnasio) => [gimnasio.id, gimnasio.moneda || 'NIO'])));
-      setError('');
-    })
-    .catch(() => setError('No se pudo cargar la lista de gimnasios.'))
-    .finally(() => setCargando(false)), []);
+  const pedir = useCallback(() => Promise.all([
+    plataformaApi.listar().then((lista) => { setGimnasios(lista); setErrorLista(false); }).catch(() => setErrorLista(true)),
+    plataformaApi.resumen().then((datos) => { setResumen(datos); setErrorResumen(false); }).catch(() => setErrorResumen(true)),
+  ]).finally(() => setCargando(false)), []);
 
-  useEffect(() => {
-    void pedir();
-  }, [pedir]);
+  useEffect(() => { void pedir(); }, [pedir]);
 
   const actualizar = () => {
     setCargando(true);
     void pedir();
   };
 
-  const alCambiarEstado = (id, activo) => {
-    setGimnasios((lista) => lista.map((gimnasio) => (gimnasio.id === id ? { ...gimnasio, activo } : gimnasio)));
-  };
-
-  const alCambiarMoneda = (id, moneda) => {
-    setGimnasios((lista) => lista.map((gimnasio) => (gimnasio.id === id ? { ...gimnasio, moneda } : gimnasio)));
-  };
-
-  const alSeleccionarMoneda = (id, moneda) => {
-    setMonedas((actuales) => ({ ...actuales, [id]: moneda }));
-  };
-
   return (
-    <div className="workspace-page text-white">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-black tracking-tight text-white">Gimnasios</h1>
-        <button type="button" onClick={actualizar} disabled={cargando} className={`${BOTON} inline-flex items-center gap-2`}>
+    <div className="pf-pila">
+      <div className="pf-titular">
+        <h1 className="pf-h1">Gimnasios</h1>
+        <button type="button" onClick={actualizar} disabled={cargando} className="pf-boton">
           <RefreshCw size={16} aria-hidden="true" /> Actualizar
         </button>
       </div>
 
-      {error && <p role="alert" className="rounded-xl border border-error/30 bg-error/10 p-3 text-sm font-medium text-error">{error}</p>}
-      {!gimnasios && cargando && <p role="status" className="text-sm text-gray-400">Cargando gimnasios…</p>}
+      {errorLista && <p role="alert" className="pf-error">No se pudo cargar la lista de gimnasios.</p>}
+      {errorResumen && <p role="alert" className="pf-error">No se pudo cargar el resumen.</p>}
+      {resumen && <Resumen resumen={resumen} />}
+      {!gimnasios && cargando && <p role="status" className="pf-suave">Cargando gimnasios…</p>}
       {gimnasios?.length === 0 && (
-        <p className="rounded-2xl border border-white/10 bg-[#090909] p-8 text-center text-sm text-gray-400">
-          Todavía no hay gimnasios.{' '}
-          <Link to="/plataforma/registrar" className="font-bold text-white underline underline-offset-4">Registra el primero</Link>
+        <p className="pf-panel">
+          Todavía no hay gimnasios. <Link to="/plataforma/registrar" className="pf-enlace">Registra el primero</Link>
         </p>
       )}
-
-      <div className="grid items-start gap-4 xl:grid-cols-2">
-        {gimnasios?.map((gimnasio) => (
-          <Gimnasio
-            key={gimnasio.id}
-            gimnasio={gimnasio}
-            moneda={monedas[gimnasio.id] ?? gimnasio.moneda ?? 'NIO'}
-            onCambiarEstado={alCambiarEstado}
-            onCambiarMoneda={alCambiarMoneda}
-            onSeleccionarMoneda={alSeleccionarMoneda}
-          />
-        ))}
-      </div>
+      {gimnasios?.length > 0 && (
+        <>
+          <Atencion gimnasios={gimnasios} />
+          <Lista gimnasios={gimnasios} />
+        </>
+      )}
     </div>
   );
 };
 
-const Gimnasio = ({ gimnasio, moneda, onCambiarEstado, onCambiarMoneda, onSeleccionarMoneda }) => {
-  const [panel, setPanel] = useState('');
-  const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState('');
-  const [aviso, setAviso] = useState('');
-  const abrir = (nombre) => {
-    setPanel(nombre);
-    setError('');
-    setAviso('');
-  };
-
-  const cambiarEstado = async (activo) => {
-    setGuardando(true);
-    setError('');
-    setAviso('');
-    try {
-      const respuesta = await plataformaApi.cambiarEstado(gimnasio.id, activo);
-      onCambiarEstado(gimnasio.id, respuesta.activo);
-      setPanel('');
-      setAviso(respuesta.activo
-        ? 'Reactivado. Sus cuentas tienen que volver a iniciar sesión.'
-        : 'Suspendido. Nadie puede entrar y se cerraron sus sesiones.');
-    } catch (errorApi) {
-      setError(errorApi.message || 'No se pudo cambiar el estado.');
-    } finally {
-      setGuardando(false);
-    }
-  };
-
-  const guardarMoneda = async () => {
-    setGuardando(true);
-    setError('');
-    setAviso('');
-    try {
-      const respuesta = await plataformaApi.cambiarMoneda(gimnasio.id, moneda);
-      onSeleccionarMoneda(gimnasio.id, respuesta.moneda);
-      onCambiarMoneda(gimnasio.id, respuesta.moneda);
-      setAviso(`Moneda actualizada a ${respuesta.moneda}. Los montos guardados no se convierten.`);
-    } catch (errorApi) {
-      setError(errorApi.message || 'No se pudo cambiar la moneda.');
-    } finally {
-      setGuardando(false);
-    }
-  };
-
+const Resumen = ({ resumen }) => {
+  const { gimnasiosActivos, sociosConAcceso, ingresoMensualEsperado, cobrosPorVencer, cobrosVencidos, suspendidosPorPago } = resumen;
+  const pendientes = [
+    cobrosVencidos > 0 && `${cobrosVencidos} ${cobrosVencidos === 1 ? 'vencido' : 'vencidos'}`,
+    suspendidosPorPago > 0 && `${suspendidosPorPago} sin pagar`,
+  ].filter(Boolean);
   return (
-    <article className="min-w-0 rounded-2xl border border-white/10 bg-[#090909] p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="break-words text-lg font-black text-white">{gimnasio.nombre}</h2>
-          <p className="break-all font-mono text-xs text-gray-400">{gimnasio.slug}</p>
+    <section aria-label="Resumen">
+      <dl className="pf-panel pf-resumen">
+        <div><dt>Gimnasios activos</dt><dd>{numero.format(gimnasiosActivos)}</dd></div>
+        <div><dt>Socios con acceso</dt><dd>{numero.format(sociosConAcceso)}</dd></div>
+        <div>
+          <dt>Ingreso mensual esperado</dt>
+          {ingresoMensualEsperado.length
+            ? ingresoMensualEsperado.map(({ moneda, total }) => <dd key={moneda}>{formatearMoneda(total, moneda)}</dd>)
+            : <dd className="pf-vacio">Sin cobros activos</dd>}
         </div>
-        <span className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold ${gimnasio.activo ? 'bg-ok/10 text-ok' : 'bg-aviso/10 text-aviso'}`}>
-          {gimnasio.activo ? 'Activo' : 'Suspendido'}
-        </span>
-      </div>
-
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-        <Dato etiqueta="Socios registrados" valor={gimnasio.sociosRegistrados} />
-        <Dato etiqueta="Con acceso hoy" valor={gimnasio.sociosConAccesoHoy} />
-        <Dato etiqueta="Sucursales" valor={gimnasio.sucursales} />
-        <Dato etiqueta="Alta" valor={fechaCorta(gimnasio.fechaAlta) || 'Sin dato'} />
-        <Dato etiqueta="Última actividad" valor={fechaYHora(gimnasio.ultimaActividad) || 'Sin actividad'} ancho />
+        <div>
+          <dt>Cobros por vencer</dt>
+          <dd>{numero.format(cobrosPorVencer)}</dd>
+          {pendientes.length > 0 && <dd className="pf-nota">Además, {pendientes.join(' y ')}</dd>}
+        </div>
       </dl>
-
-      <div className="mt-4 border-t border-white/10 pt-4">
-        <label htmlFor={`moneda-${gimnasio.id}`} className="mb-2 block text-xs font-bold text-gray-300">
-          Moneda del gimnasio
-        </label>
-        <div className="flex flex-wrap gap-2">
-          <select
-            id={`moneda-${gimnasio.id}`}
-            value={moneda}
-            onChange={(evento) => onSeleccionarMoneda(gimnasio.id, evento.target.value)}
-            disabled={guardando}
-            className="min-w-40 rounded-xl border border-white/10 bg-[#111] px-3 py-2.5 text-sm text-white"
-          >
-            <option value="NIO">Córdobas (C$)</option>
-            <option value="USD">Dólares (US$)</option>
-          </select>
-          <button type="button" onClick={guardarMoneda} disabled={guardando || moneda === gimnasio.moneda}
-            className={BOTON}>
-            {guardando ? 'Guardando…' : 'Guardar moneda'}
-          </button>
-        </div>
-        <p className="mt-2 text-xs text-amber-200">
-          Al cambiarla, los montos guardados no se convierten.
-        </p>
-      </div>
-
-      {aviso && <p role="status" className="mt-4 text-sm text-gray-300">{aviso}</p>}
-      {error && <p role="alert" className="mt-4 text-sm font-medium text-error">{error}</p>}
-
-      {!panel && (
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-white/10 pt-4">
-          <button type="button" onClick={() => abrir('acceso')} disabled={guardando} className={BOTON}>Restaurar acceso</button>
-          {gimnasio.activo
-            ? <button type="button" onClick={() => abrir('suspender')} className={BOTON}>Suspender</button>
-            : <button type="button" onClick={() => cambiarEstado(true)} disabled={guardando} className={BOTON}>{guardando ? 'Reactivando…' : 'Reactivar'}</button>}
-        </div>
-      )}
-
-      {panel === 'suspender' && (
-        <div className="mt-4 space-y-3 border-t border-white/10 pt-4">
-          <p className="text-sm font-bold text-white">¿Suspender {gimnasio.nombre}?</p>
-          <p className="text-sm text-gray-300">Nadie de ese gimnasio podrá entrar y se cerrarán todas sus sesiones. No se borra nada.</p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => cambiarEstado(false)} disabled={guardando}
-              className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-red-700 disabled:opacity-60">
-              {guardando ? 'Suspendiendo…' : 'Sí, suspender'}
-            </button>
-            <button type="button" onClick={() => abrir('')} disabled={guardando} className={BOTON}>Cancelar</button>
-          </div>
-        </div>
-      )}
-
-      {panel === 'acceso' && <RestaurarAcceso gimnasio={gimnasio} onCerrar={() => abrir('')} />}
-    </article>
+    </section>
   );
 };
 
-const Dato = ({ etiqueta, valor, ancho }) => (
-  <div className={ancho ? 'col-span-2' : ''}>
-    <dt className="text-xs text-gray-400">{etiqueta}</dt>
-    <dd className="mt-0.5 text-sm font-bold tabular-nums text-white">{valor}</dd>
-  </div>
-);
+const Atencion = ({ gimnasios }) => {
+  const [todos, setTodos] = useState(false);
+  const lista = useMemo(() => necesitanAtencion(gimnasios), [gimnasios]);
+  if (!lista.length) return null;
+  return (
+    <section aria-labelledby="titulo-atencion" className="pf-panel pf-atencion">
+      <header><h2 id="titulo-atencion" className="pf-h2">Necesitan atención</h2></header>
+      <ul>
+        {(todos ? lista : lista.slice(0, URGENTES)).map(({ gimnasio, motivos, tono }) => (
+          <li key={gimnasio.id}>
+            <Link to={rutaDetalle(gimnasio)} className="pf-nombre">{gimnasio.nombre}</Link>
+            <Estado etiqueta={motivos.join('. ')} tono={tono} />
+          </li>
+        ))}
+      </ul>
+      {!todos && lista.length > URGENTES && (
+        <footer><button type="button" onClick={() => setTodos(true)} className="pf-boton pf-boton-chico">Ver los {lista.length}</button></footer>
+      )}
+    </section>
+  );
+};
+
+const Lista = ({ gimnasios }) => {
+  // En la dirección, para volver del detalle a la misma lista.
+  const [parametros, setParametros] = useSearchParams();
+  const busqueda = parametros.get('buscar') || '';
+  const filtro = parametros.get('mostrar') || '';
+  const orden = parametros.get('orden') || 'nombre';
+  const descendente = orden.startsWith('-');
+  const campo = orden.replace(/^-/, '');
+
+  const poner = (cambios) => setParametros((actuales) => {
+    const siguientes = new URLSearchParams(actuales);
+    Object.entries(cambios).forEach(([clave, valor]) => (valor ? siguientes.set(clave, valor) : siguientes.delete(clave)));
+    return siguientes;
+  }, { replace: true });
+
+  const ordenarPor = (columna) => {
+    const alReves = columna.campo === campo ? !descendente : Boolean(columna.mayorPrimero);
+    poner({ orden: `${alReves ? '-' : ''}${columna.campo}` });
+  };
+
+  const visibles = useMemo(
+    () => ordenarGimnasios(filtrarGimnasios(gimnasios, { busqueda, filtro }), campo, descendente),
+    [gimnasios, busqueda, filtro, campo, descendente],
+  );
+
+  return (
+    <>
+      <div className="pf-herramientas">
+        <label className="pf-campo">
+          <span>Buscar gimnasio</span>
+          <input type="search" value={busqueda} onChange={(evento) => poner({ buscar: evento.target.value })} className="pf-entrada" />
+        </label>
+        <label className="pf-campo">
+          <span>Mostrar</span>
+          <select value={filtro} onChange={(evento) => poner({ mostrar: evento.target.value })} className="pf-entrada">
+            {FILTROS.map(({ valor, etiqueta }) => <option key={valor} value={valor}>{etiqueta}</option>)}
+          </select>
+        </label>
+        <label className="pf-campo pf-solo-angosto">
+          <span>Ordenar por</span>
+          <select value={campo} onChange={(evento) => ordenarPor(COLUMNAS.find((columna) => columna.campo === evento.target.value))} className="pf-entrada">
+            {COLUMNAS.map((columna) => <option key={columna.campo} value={columna.campo}>{columna.etiqueta}</option>)}
+          </select>
+        </label>
+        <p aria-live="polite" className="pf-nota pf-cifra">{visibles.length} de {gimnasios.length}</p>
+      </div>
+
+      {visibles.length === 0 ? (
+        <p className="pf-panel">
+          Ningún gimnasio coincide.{' '}
+          <button type="button" onClick={() => poner({ buscar: '', mostrar: '' })} className="pf-enlace">Quitar filtros</button>
+        </p>
+      ) : (
+        <div className="pf-panel pf-tabla-marco">
+          {/* Los roles van escritos: en pantallas angostas las filas se apilan y el navegador los perdería. */}
+          <table role="table" aria-label="Gimnasios" className="pf-tabla">
+            <thead role="rowgroup">
+              <tr role="row">
+                {COLUMNAS.map((columna) => {
+                  const elegida = columna.campo === campo;
+                  const Flecha = descendente ? ArrowDown : ArrowUp;
+                  return (
+                    <th key={columna.campo} role="columnheader" scope="col" className={columna.numero ? 'pf-numero' : undefined}
+                      aria-sort={elegida ? (descendente ? 'descending' : 'ascending') : undefined}>
+                      <button type="button" onClick={() => ordenarPor(columna)}>
+                        {columna.etiqueta}{elegida && <Flecha size={14} aria-hidden="true" />}
+                      </button>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody role="rowgroup">{visibles.map((gimnasio) => <Fila key={gimnasio.id} gimnasio={gimnasio} />)}</tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+};
+
+const Fila = ({ gimnasio }) => {
+  const suscripcion = suscripcionDe(gimnasio);
+  const { proximoCobro, diasRestantes } = suscripcion;
+  return (
+    <tr role="row">
+      <td role="cell"><Link to={rutaDetalle(gimnasio)} className="pf-nombre">{gimnasio.nombre}</Link><small>{gimnasio.slug}</small></td>
+      <td role="cell"><Estado {...estadoGimnasio(gimnasio)} /></td>
+      <td role="cell" data-etiqueta="Suscripción"><Estado {...etiquetaSuscripcion(suscripcion)} /></td>
+      <td role="cell" data-etiqueta="Próximo cobro" className="pf-cifra">
+        {proximoCobro ? <>{fechaDia(proximoCobro)}<small>{plazo(diasRestantes)}</small></> : <span className="pf-suave">Ninguno</span>}
+      </td>
+      <td role="cell" data-etiqueta="Socios con acceso" className="pf-numero pf-cifra">{numero.format(gimnasio.sociosConAccesoHoy)}</td>
+      <td role="cell" data-etiqueta="Sucursales" className="pf-numero pf-cifra">{gimnasio.sucursales}</td>
+      <td role="cell" data-etiqueta="Última actividad" title={fechaYHora(gimnasio.ultimaActividad) || undefined}>
+        {haceCuanto(gimnasio.ultimaActividad) || <span className="pf-suave">Sin actividad</span>}
+      </td>
+    </tr>
+  );
+};
 
 export default GimnasiosPlataforma;

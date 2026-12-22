@@ -103,9 +103,9 @@ export const COLUMNAS = [
   { campo: 'estado', etiqueta: 'Estado', dato: (gimnasio) => estadoGimnasio(gimnasio).etiqueta },
   { campo: 'suscripcion', etiqueta: 'Suscripción', dato: (gimnasio) => ORDEN_ESTADO.indexOf(suscripcionDe(gimnasio).estado) },
   { campo: 'cobro', etiqueta: 'Próximo cobro', dato: (gimnasio) => suscripcionDe(gimnasio).proximoCobro },
-  { campo: 'socios', etiqueta: 'Socios con acceso', numero: true, dato: (gimnasio) => gimnasio.sociosConAccesoHoy },
-  { campo: 'sucursales', etiqueta: 'Sucursales', numero: true, dato: (gimnasio) => gimnasio.sucursales },
-  { campo: 'actividad', etiqueta: 'Última actividad', dato: (gimnasio) => gimnasio.ultimaActividad },
+  { campo: 'socios', etiqueta: 'Socios con acceso', numero: true, mayorPrimero: true, dato: (gimnasio) => gimnasio.sociosConAccesoHoy },
+  { campo: 'sucursales', etiqueta: 'Sucursales', numero: true, mayorPrimero: true, dato: (gimnasio) => gimnasio.sucursales },
+  { campo: 'actividad', etiqueta: 'Última actividad', mayorPrimero: true, dato: (gimnasio) => gimnasio.ultimaActividad },
 ];
 
 const comparar = (a, b) => (typeof a === 'number' ? a - b : String(a).localeCompare(String(b), 'es'));
