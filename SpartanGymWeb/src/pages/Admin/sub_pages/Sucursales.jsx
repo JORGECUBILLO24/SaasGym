@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react';
-import { 
-  Building2, MapPin, Clock, Users2, Phone, 
-  Save, CheckCircle2, Activity, Dumbbell, AlertCircle, Trash2, Star
-} from 'lucide-react';
-import { sucursalesApi, imagenApi } from '../../../services/api';
-import { SelectorDias } from '../../../components/SelectorHorario';
+import { Plus, Star, Trash2 } from 'lucide-react';
+import DialogoConfirmar from '../../../components/DialogoConfirmar';
+import {
+  Aviso, Boton, Buscar, Campo, Encabezado, enfocarPrimerError, Estado, Filtros, Formulario, Pantalla, Seccion, Tabla,
+} from '../../../components/pantalla/Pantalla';
 import { CampoHora } from '../../../components/SelectorFechaHora';
-import { TODOS_LOS_DIAS, diasDesdeApi, textoDias } from '../../../utils/horario';
-import { claseEstado } from '../../../utils/textos';
-
-const imgGymCard = imagenApi('estadisticas.webp');
+import { SelectorDias } from '../../../components/SelectorHorario';
+import { sucursalesApi } from '../../../services/api';
+import { normalizar } from '../../../utils/busquedaEjercicios';
+import { diasDesdeApi, textoDias, TODOS_LOS_DIAS } from '../../../utils/horario';
 
 const SUCURSAL_VACIA = {
   nombreSucursal: '',
@@ -20,368 +19,207 @@ const SUCURSAL_VACIA = {
   horarioCierre: '10:00 PM',
   diasAtencion: TODOS_LOS_DIAS,
   estado: 'Operativa',
-  principal: false
+  principal: false,
 };
 
-// Reutilizamos la imagen de estadísticas o laptop como fondo de tarjeta, o puedes cambiarla por una de la infraestructura
+const revisar = (datos) => {
+  const errores = {};
+  if (!datos.nombreSucursal.trim()) errores.nombreSucursal = 'Escribe el nombre de la sucursal.';
+  if (!datos.ubicacion.trim()) errores.ubicacion = 'Escribe la dirección.';
+  if (!(Number(datos.capacidad) > 0)) errores.capacidad = 'Escribe cuántas personas caben.';
+  if (!datos.diasAtencion.length) errores.diasAtencion = 'Elige al menos un día.';
+  return errores;
+};
+
 const Sucursales = () => {
-  const [formData, setFormData] = useState(SUCURSAL_VACIA);
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
   const [sucursales, setSucursales] = useState([]);
-  const [errorApi, setErrorApi] = useState('');
+  const [cargando, setCargando] = useState(true);
+  const [mensaje, setMensaje] = useState(null);
+  const [formulario, setFormulario] = useState(SUCURSAL_VACIA);
+  const [creando, setCreando] = useState(false);
+  const [porEliminar, setPorEliminar] = useState(null);
+  const [consulta, setConsulta] = useState('');
 
-  const cargarSucursales = async () => {
-    setSucursales(await sucursalesApi.listar());
-  };
+  const cargar = async () => setSucursales(await sucursalesApi.listar());
+  const recargar = (texto) => cargar()
+    .then(() => setMensaje({ tipo: 'exito', texto }))
+    .catch(() => setMensaje({ tipo: 'error', texto: `${texto} No se pudo actualizar la lista: recarga la página.` }));
 
   useEffect(() => {
     Promise.resolve()
-      .then(cargarSucursales)
-      .catch(() => setErrorApi('No se pudieron cargar las sucursales desde la API.'));
+      .then(cargar)
+      .catch(() => setMensaje({ tipo: 'error', texto: 'No se pudieron cargar las sucursales. Revisa tu conexión y recarga la página.' }))
+      .finally(() => setCargando(false));
   }, []);
 
-  const handleChange = (e) => {
-    const { name, type, value, checked } = e.target;
-    setFormData((current) => ({ ...current, [name]: type === 'checkbox' ? checked : value }));
-    setErrorApi('');
-  };
-
-  // Los selectores de hora y días entregan el valor ya armado, no un evento.
-  const cambiarValor = (name, value) => {
-    setFormData((current) => ({ ...current, [name]: value }));
-    setErrorApi('');
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!formData.diasAtencion.length) {
-      setErrorApi('Elige al menos un día en que abre la sucursal.');
+  const marcarPrincipal = async (sucursal) => {
+    setMensaje(null);
+    try {
+      await sucursalesApi.marcarPrincipal(sucursal.id);
+    } catch (error) {
+      setMensaje({ tipo: 'error', texto: error.message || 'No se pudo marcar la sucursal como principal.' });
       return;
     }
-    setIsSubmitting(true);
-    setErrorApi('');
-    
+    await recargar(`${sucursal.nombre} es ahora la sucursal principal.`);
+  };
+
+  if (creando) {
+    return (
+      <NuevaSucursal
+        formulario={formulario}
+        onCambio={setFormulario}
+        onVolver={() => setCreando(false)}
+        onGuardada={async () => {
+          setCreando(false);
+          setFormulario(SUCURSAL_VACIA);
+          await recargar(`Sucursal ${formulario.nombreSucursal.trim()} guardada.`);
+        }}
+      />
+    );
+  }
+
+  const palabras = normalizar(consulta).split(' ').filter(Boolean);
+  const filtradas = sucursales.filter((s) => palabras.every((p) => normalizar(`${s.nombre} ${s.ubicacion || ''}`).includes(p)));
+
+  const columnas = [
+    {
+      id: 'sucursal',
+      titulo: 'Sucursal',
+      principal: true,
+      celda: (s) => <><strong>{s.nombre}</strong><small>{[s.principal && 'Principal', s.ubicacion].filter(Boolean).join(' · ')}</small></>,
+    },
+    {
+      id: 'horario',
+      titulo: 'Horario',
+      celda: (s) => <><span>{textoDias(diasDesdeApi(s.diasAtencion))}</span><small>{s.horarioApertura} a {s.horarioCierre}</small></>,
+    },
+    { id: 'aforo', titulo: 'Aforo', celda: (s) => s.capacidad },
+    { id: 'telefono', titulo: 'Teléfono', celda: (s) => s.telefono || 'Sin teléfono' },
+    { id: 'estado', titulo: 'Estado', celda: (s) => <Estado>{s.estado}</Estado> },
+    {
+      id: 'acciones',
+      titulo: 'Acciones',
+      // La principal no se borra: primero hay que marcar otra (la API también lo impide).
+      celda: (s) => (s.principal ? <span className="pantalla-nota">Es la principal</span> : (
+        <div className="pantalla-acciones">
+          <Boton icono={Star} aria-label={`Hacer principal ${s.nombre}`} onClick={() => marcarPrincipal(s)}>Hacer principal</Boton>
+          <Boton icono={Trash2} className="pantalla-boton--icono" aria-label={`Eliminar ${s.nombre}`} onClick={() => { setMensaje(null); setPorEliminar(s); }} />
+        </div>
+      )),
+    },
+  ];
+
+  return (
+    <Pantalla>
+      <Encabezado titulo="Sucursales" detalle="Dónde está cada una, cuándo abre y cuántas personas caben.">
+        <Boton principal icono={Plus} disabled={cargando} onClick={() => { setMensaje(null); setCreando(true); }}>Nueva sucursal</Boton>
+      </Encabezado>
+      {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}
+      {sucursales.length > 1 && (
+        <Filtros><Buscar etiqueta="Buscar por nombre o dirección" valor={consulta} onCambio={setConsulta} /></Filtros>
+      )}
+      <section className="pantalla-panel" aria-label="Lista de sucursales">
+        {cargando ? <p role="status" className="pantalla-vacio">Cargando sucursales…</p>
+          : !sucursales.length ? <p className="pantalla-vacio">Todavía no hay sucursales.</p>
+            : !filtradas.length ? <p className="pantalla-vacio">Ninguna sucursal coincide con la búsqueda.</p>
+              : <Tabla etiqueta="Sucursales" columnas={columnas} filas={filtradas} />}
+      </section>
+
+      {porEliminar && (
+        <DialogoConfirmar
+          titulo={`¿Eliminar ${porEliminar.nombre}?`}
+          mensaje="Dejará de aparecer en la web y en la app."
+          textoConfirmar="Eliminar"
+          onConfirmar={async () => {
+            await sucursalesApi.eliminar(porEliminar.id);
+            await recargar(`Sucursal ${porEliminar.nombre} eliminada.`);
+            setPorEliminar(null);
+          }}
+          onCancelar={() => setPorEliminar(null)}
+        />
+      )}
+    </Pantalla>
+  );
+};
+
+const NuevaSucursal = ({ formulario, onCambio, onVolver, onGuardada }) => {
+  const [intento, setIntento] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState('');
+  const errores = intento ? revisar(formulario) : {};
+  const cambiar = (name, value) => { onCambio((actual) => ({ ...actual, [name]: value })); setError(''); };
+  const campo = (name, id) => ({
+    id: `sucursal-${id}`, name, value: formulario[name], error: errores[name], onChange: (e) => cambiar(name, e.target.value),
+  });
+
+  const enviar = async (evento) => {
+    evento.preventDefault();
+    if (guardando) return;
+    setIntento(true);
+    if (Object.keys(revisar(formulario)).length) {
+      enfocarPrimerError(evento.currentTarget);
+      return;
+    }
+    setGuardando(true);
+    setError('');
     try {
       await sucursalesApi.crear({
-        nombre: formData.nombreSucursal,
-        ubicacion: formData.ubicacion,
-        telefono: formData.telefono,
-        capacidad: Number(formData.capacidad),
-        horarioApertura: formData.horarioApertura,
-        horarioCierre: formData.horarioCierre,
-        diasAtencion: formData.diasAtencion,
-        estado: formData.estado,
-        principal: formData.principal,
+        nombre: formulario.nombreSucursal,
+        ubicacion: formulario.ubicacion,
+        telefono: formulario.telefono,
+        capacidad: Number(formulario.capacidad),
+        horarioApertura: formulario.horarioApertura,
+        horarioCierre: formulario.horarioCierre,
+        diasAtencion: formulario.diasAtencion,
+        estado: formulario.estado,
+        principal: formulario.principal,
       });
-      await cargarSucursales();
-      setIsSaved(true);
-      setTimeout(() => {
-        setFormData(SUCURSAL_VACIA);
-        setIsSaved(false);
-      }, 3000);
-    } catch (error) {
-      setErrorApi(error.message || 'No se pudo guardar la sucursal en la API.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const marcarPrincipal = async (id) => {
-    setErrorApi('');
-    try {
-      await sucursalesApi.marcarPrincipal(id);
-      await cargarSucursales();
-    } catch (error) {
-      setErrorApi(error.message || 'No se pudo marcar la sucursal como principal.');
-    }
-  };
-
-  const eliminarSucursal = async (id) => {
-    setErrorApi('');
-    try {
-      await sucursalesApi.eliminar(id);
-      await cargarSucursales();
-    } catch (error) {
-      setErrorApi(error.message || 'No se pudo eliminar la sucursal.');
+      await onGuardada();
+    } catch (fallo) {
+      setError(fallo.message || 'No se pudo guardar la sucursal.');
+      setGuardando(false);
     }
   };
 
   return (
-    <div className="workspace-page text-white">
-      {errorApi && (
-        <div className="flex items-center gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs font-bold text-error">
-          <AlertCircle size={15} />
-          {errorApi}
-        </div>
+    <Formulario
+      titulo="Nueva sucursal"
+      volver="Volver a sucursales"
+      onVolver={onVolver}
+      onSubmit={enviar}
+      pie={(
+        <>
+          {error && <Aviso tipo="error">{error}</Aviso>}
+          <Boton type="submit" principal disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar sucursal'}</Boton>
+        </>
       )}
-      
-      <div className="workspace-grid workspace-grid--split-wide">
-        
-        {/* COLUMNA IZQUIERDA: FORMULARIO */}
-        <div className="min-w-0 bg-[#090909] rounded-2xl border border-white/10 p-4 shadow-2xl relative overflow-hidden sm:p-6">
-          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-red-600 to-transparent opacity-50"></div>
-
-          <form onSubmit={handleSubmit} className="space-y-6 relative z-10">
-            
-            {/* NOMBRE Y UBICACIÓN */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label htmlFor="sucursal-nombre" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Nombre de la sucursal</label>
-                <div className="relative">
-                  <Building2 className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input id="sucursal-nombre" 
-                    type="text" name="nombreSucursal" required value={formData.nombreSucursal} onChange={handleChange}
-                    placeholder="Ej. Sucursal Central, Sucursal Norte..." 
-                    className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
-                  />
-                </div>
-              </div>
-              
-              <div>
-                <label htmlFor="sucursal-ubicacion" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Dirección / Ubicación</label>
-                <div className="relative">
-                  <MapPin className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input id="sucursal-ubicacion" 
-                    type="text" name="ubicacion" required value={formData.ubicacion} onChange={handleChange}
-                    placeholder="Ej. Km 10.5 Carretera a Masaya, Managua" 
-                    className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* TELÉFONO Y CAPACIDAD */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label htmlFor="sucursal-telefono" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Teléfono de contacto</label>
-                <div className="relative">
-                  <Phone className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input id="sucursal-telefono" 
-                    type="tel" name="telefono" value={formData.telefono} onChange={handleChange}
-                    placeholder="Ej. +505 2222 0000" 
-                    className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
-                  />
-                </div>
-              </div>
-              
-              <div>
-                <label htmlFor="sucursal-capacidad" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Capacidad máxima (aforo)</label>
-                <div className="relative">
-                  <Users2 className="absolute left-4 top-3.5 text-gray-500" size={18} />
-                  <input id="sucursal-capacidad" 
-                    type="number" name="capacidad" required value={formData.capacidad} onChange={handleChange}
-                    placeholder="Ej. 150 socios" 
-                    className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 focus:bg-[#151515] transition-all" 
-                  />
-                </div>
-              </div>
-            </div>
-
-            <hr className="border-white/5 my-6" />
-
-            {/* DÍAS, HORARIOS Y ESTADO */}
-            <SelectorDias value={formData.diasAtencion} onChange={(dias) => cambiarValor('diasAtencion', dias)}
-              error={formData.diasAtencion.length ? '' : 'Elige al menos un día.'} />
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <CampoHora formato12 id="sucursal-apertura" etiqueta="Hora de apertura" value={formData.horarioApertura}
-                onChange={(hora) => cambiarValor('horarioApertura', hora)} />
-              <CampoHora formato12 id="sucursal-cierre" etiqueta="Hora de cierre" value={formData.horarioCierre}
-                onChange={(hora) => cambiarValor('horarioCierre', hora)} />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label htmlFor="sucursal-estado" className="text-xs text-gray-500 uppercase font-bold mb-2 block">Estado inicial</label>
-                <div className="relative">
-                  <Activity className="absolute left-4 top-3.5 text-gray-500 z-10" size={18} />
-                  <select id="sucursal-estado" 
-                    name="estado" value={formData.estado} onChange={handleChange}
-                    className="w-full bg-[#111] border border-white/5 rounded-xl py-3 pl-12 pr-4 text-white outline-none focus:border-red-600 transition-all appearance-none cursor-pointer relative z-0"
-                  >
-                    <option value="Operativa">Operativa (activa)</option>
-                    <option value="Mantenimiento">En mantenimiento</option>
-                    <option value="Próximamente">Próxima apertura</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* BOTÓN GUARDAR */}
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-amber-400/40 bg-amber-400/10 p-4">
-              <input
-                type="checkbox"
-                name="principal"
-                checked={formData.principal}
-                onChange={handleChange}
-                className="mt-1 h-4 w-4 accent-amber-400"
-              />
-              <span>
-                <span className="block text-sm font-black text-white">Marcar como sucursal principal</span>
-                <span className="mt-1 block text-xs text-gray-400">
-                  Aparecerá primero en las opciones disponibles. Solo puede haber una por gimnasio.
-                </span>
-              </span>
-            </label>
-
-            <div className="pt-4 flex justify-end">
-              <button 
-                type="submit" disabled={isSubmitting || isSaved}
-                className={`flex items-center gap-2 font-bold py-3 px-8 rounded-xl transition-all shadow-lg text-sm
-                  ${isSaved ? 'bg-green-600 text-white shadow-green-900/20' : 'bg-red-600 hover:bg-red-700 text-white shadow-red-900/20'} 
-                  ${isSubmitting ? 'opacity-70 cursor-wait' : ''}
-                `}
-              >
-                {isSubmitting ? (<>Registrando...</>) : isSaved ? (<><CheckCircle2 size={18} /> ¡Sucursal Guardada!</>) : (<><Save size={18} /> Guardar Sucursal</>)}
-              </button>
-            </div>
-          </form>
+    >
+      <Seccion titulo="Datos de la sucursal">
+        <Campo etiqueta="Nombre de la sucursal" placeholder="Ej. Sucursal Norte" {...campo('nombreSucursal', 'nombre')} />
+        <Campo etiqueta="Teléfono de contacto" opcional type="tel" {...campo('telefono', 'telefono')} />
+        <Campo ancho etiqueta="Dirección / Ubicación" {...campo('ubicacion', 'ubicacion')} />
+        <Campo etiqueta="Capacidad máxima (aforo)" type="number" min="1" inputMode="numeric" ayuda="Cuántas personas caben a la vez." {...campo('capacidad', 'capacidad')} />
+      </Seccion>
+      <Seccion titulo="Horario">
+        <div className="es-ancho" data-error={errores.diasAtencion ? '' : undefined}>
+          <SelectorDias value={formulario.diasAtencion} onChange={(dias) => cambiar('diasAtencion', dias)} error={formulario.diasAtencion.length ? '' : 'Elige al menos un día.'} />
         </div>
-
-        {/* COLUMNA DERECHA: VISTA PREVIA DE TARJETA DE SUCURSAL */}
-        <div className="min-w-0 bg-[#090909] rounded-2xl border border-white/10 p-4 flex flex-col items-center justify-center shadow-2xl relative overflow-hidden group sm:p-5">
-          <h3 className="font-bold text-xs text-gray-500 w-full mb-5 uppercase tracking-widest text-center">Tarjeta de Sucursal</h3>
-          
-          {/* Tarjeta de Sucursal Digital */}
-          <div className="w-full max-w-sm bg-gradient-to-b from-[#151515] to-[#050505] rounded-2xl border border-white/10 p-6 flex flex-col justify-between shadow-[0_15px_40px_rgba(0,0,0,0.8)] relative overflow-hidden transition-all duration-300 h-auto">
-            <img
-              src={imgGymCard}
-              className="absolute inset-0 w-full h-full object-cover opacity-10 pointer-events-none"
-              alt=""
-              loading="lazy"
-              decoding="async"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/70 to-black pointer-events-none" />
-            
-            {/* Header de tarjeta */}
-            <div className="flex justify-between items-start w-full gap-4 mb-4 relative z-10">
-              <div className="overflow-hidden flex-1">
-                <p className="text-xs uppercase font-black text-red-500 tracking-widest mb-1 flex items-center gap-1">
-                  <Dumbbell size={10} /> {formData.principal ? 'Sucursal principal' : 'Sucursal'}
-                </p>
-                <h4 className="text-lg font-black text-white tracking-tight leading-tight break-words w-full">
-                  {formData.nombreSucursal || 'NOMBRE DE SUCURSAL'}
-                </h4>
-              </div>
-              <span className={`mt-1 shrink-0 rounded border px-2 py-0.5 text-xs font-black uppercase tracking-wider ${claseEstado(formData.estado)}`}>
-                {formData.estado}
-              </span>
-            </div>
-
-            {/* Cuerpo de la tarjeta con dirección y contacto */}
-            <div className="space-y-3 w-full border-t border-white/5 pt-3 relative z-10">
-              <div className="flex items-start gap-2.5 text-xs text-gray-400">
-                <MapPin size={14} className="text-red-500 shrink-0 mt-0.5" />
-                <p className="break-words w-full leading-5">{formData.ubicacion || 'Dirección de la sucursal...'}</p>
-              </div>
-
-              {formData.telefono && (
-                <div className="flex items-center gap-2.5 text-xs text-gray-400">
-                  <Phone size={14} className="text-gray-500 shrink-0" />
-                  <p className="font-mono">{formData.telefono}</p>
-                </div>
-              )}
-              
-              <div className="flex items-center gap-2.5 text-xs text-gray-400">
-                <Clock size={14} className="text-gray-500 shrink-0" />
-                <p>{textoDias(formData.diasAtencion)}: <span className="text-white font-bold">{formData.horarioApertura} - {formData.horarioCierre}</span></p>
-              </div>
-            </div>
-
-            <div className="w-full bg-[#0a0a0a] rounded-xl p-3 border border-white/5 mt-4 relative z-10">
-              <div className="flex justify-between items-center text-xs uppercase font-bold tracking-wider text-gray-500">
-                <span>Capacidad Asignada</span>
-                <span className="text-white font-mono">{formData.capacidad || '0'} Socios</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-      <section className="rounded-2xl border border-white/10 bg-[#090909] p-5 shadow-2xl sm:p-6">
-        <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs font-black uppercase tracking-[0.22em] text-gray-500">Base de datos</p>
-            <h3 className="text-lg font-black text-white">Sucursales registradas</h3>
-            <p className="mt-1 text-xs text-gray-500">Sucursales de tu gimnasio disponibles para administración y operación.</p>
-          </div>
-          <span className="w-fit rounded-full bg-white/5 px-3 py-1 text-xs font-black text-gray-400">
-            {sucursales.length} sucursales
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {sucursales.map((sucursal) => (
-            <article key={sucursal.id} className="rounded-2xl border border-white/10 bg-[#111]/60 p-4">
-              <div className="mb-3 flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h4 className="break-words text-sm font-black text-white">{sucursal.nombre}</h4>
-                    {sucursal.principal && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-400/10 px-2 py-0.5 text-xs font-black uppercase tracking-wide text-amber-300">
-                        <Star size={10} fill="currentColor" aria-hidden="true" />
-                        Principal
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 flex items-center gap-1 text-xs font-bold text-gray-500">
-                    <MapPin size={11} />
-                    <span className="truncate">{sucursal.ubicacion}</span>
-                  </p>
-                </div>
-                {/* La principal no se borra: primero hay que marcar otra (la API también lo impide). */}
-                {!sucursal.principal && (
-                  <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => marcarPrincipal(sucursal.id)}
-                      className="rounded-lg border border-amber-400/30 bg-amber-400/10 p-2 text-amber-300 transition-colors hover:bg-amber-400 hover:text-black"
-                      aria-label={`Hacer principal ${sucursal.nombre}`}
-                      title="Hacer principal"
-                    >
-                      <Star size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => eliminarSucursal(sucursal.id)}
-                      className="rounded-lg border border-red-500/20 bg-red-500/10 p-2 text-red-500 transition-colors hover:bg-red-600 hover:text-white"
-                      aria-label={`Eliminar ${sucursal.nombre}`}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <DatoSucursal etiqueta="Capacidad" valor={`${sucursal.capacidad} socios`} />
-                <DatoSucursal etiqueta="Estado" valor={<span className={`rounded border px-2 py-0.5 text-xs ${claseEstado(sucursal.estado)}`}>{sucursal.estado}</span>} />
-                <DatoSucursal etiqueta="Apertura" valor={sucursal.horarioApertura} />
-                <DatoSucursal etiqueta="Cierre" valor={sucursal.horarioCierre} />
-                <div className="col-span-2">
-                  <DatoSucursal etiqueta="Abre" valor={textoDias(diasDesdeApi(sucursal.diasAtencion))} />
-                </div>
-              </div>
-            </article>
-          ))}
-          {!sucursales.length && (
-            <div className="rounded-2xl border border-white/5 bg-[#111]/60 p-8 text-center text-sm text-gray-500 md:col-span-2 xl:col-span-3">
-              No hay sucursales registradas en la base de datos.
-            </div>
-          )}
-        </div>
-      </section>
-    </div>
+        <CampoHora formato12 id="sucursal-apertura" etiqueta="Hora de apertura" value={formulario.horarioApertura} onChange={(hora) => cambiar('horarioApertura', hora)} />
+        <CampoHora formato12 id="sucursal-cierre" etiqueta="Hora de cierre" value={formulario.horarioCierre} onChange={(hora) => cambiar('horarioCierre', hora)} />
+      </Seccion>
+      <Seccion titulo="Estado">
+        <Campo etiqueta="Estado inicial" como="select" {...campo('estado', 'estado')}>
+          <option value="Operativa">Operativa (activa)</option>
+          <option value="Mantenimiento">En mantenimiento</option>
+          <option value="Próximamente">Próxima apertura</option>
+        </Campo>
+        <label className="pantalla-casilla es-ancho">
+          <input type="checkbox" name="principal" checked={formulario.principal} onChange={(e) => cambiar('principal', e.target.checked)} />
+          <span>Marcar como sucursal principal<small>Aparece primero en las opciones. Solo puede haber una por gimnasio.</small></span>
+        </label>
+      </Seccion>
+    </Formulario>
   );
 };
-
-const DatoSucursal = ({ etiqueta, valor }) => (
-  <div className="rounded-xl border border-white/5 bg-black/20 p-3">
-    <p className="text-xs font-black uppercase tracking-widest text-gray-500">{etiqueta}</p>
-    <p className="mt-1 truncate font-bold text-white">{valor}</p>
-  </div>
-);
 
 export default Sucursales;

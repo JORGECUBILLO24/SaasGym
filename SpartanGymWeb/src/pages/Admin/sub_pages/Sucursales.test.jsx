@@ -52,4 +52,14 @@ describe('sucursal principal', () => {
     await waitFor(() => expect(mocks.marcarPrincipal).toHaveBeenCalledWith('s2'));
     await waitFor(() => expect(mocks.listar).toHaveBeenCalledTimes(2));
   });
+
+  it('pregunta antes de eliminar', async () => {
+    mocks.eliminar.mockResolvedValue({});
+    render(<Sucursales />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar Norte' }));
+    expect(mocks.eliminar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
+    await waitFor(() => expect(mocks.eliminar).toHaveBeenCalledWith('s2'));
+    expect(await screen.findByText('Sucursal Norte eliminada.')).toBeInTheDocument();
+  });
 });

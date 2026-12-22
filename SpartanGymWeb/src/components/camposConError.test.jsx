@@ -101,9 +101,12 @@ describe('el rojo marca solo el campo que falló', () => {
 
   it('horario: marca la hora de cierre cuando es anterior a la de apertura', async () => {
     render(<Horario />);
-    await waitFor(() => expect(screen.getByLabelText('Hora de apertura')).toHaveTextContent('09:00 PM'));
+    const cambiar = screen.getByRole('button', { name: 'Cambiar horario general' });
+    await waitFor(() => expect(cambiar).toBeEnabled());
+    fireEvent.click(cambiar);
+    expect(screen.getByLabelText('Hora de apertura')).toHaveTextContent('09:00 PM');
     expect(marcados()).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: /Elegir meses y aplicar/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar horario' }));
     expect(marcados()).toEqual([screen.getByLabelText('Hora de cierre')]);
   });
 

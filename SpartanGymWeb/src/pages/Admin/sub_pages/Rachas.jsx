@@ -1,218 +1,138 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, CalendarClock, Flame, Gift, MessageSquare, Pencil, Percent, Save, Trash2 } from 'lucide-react';
+import { Flame, Gift, MessageSquare, Pencil, Percent, Plus, Trash2 } from 'lucide-react';
 import DialogoConfirmar from '../../../components/DialogoConfirmar';
+import {
+  Aviso, Boton, Campo, Encabezado, enfocarPrimerError, Estado, Filtros, Formulario, Opciones, Pantalla, Seccion, Tabla,
+} from '../../../components/pantalla/Pantalla';
 import { rachasApi } from '../../../services/api';
+import './rachas.css';
 
 const TIPOS = [
   { valor: 'DESCUENTO', etiqueta: 'Descuento', icono: Percent, ayuda: 'Un porcentaje menos en la mensualidad u otro cobro.' },
   { valor: 'PREMIO', etiqueta: 'Premio', icono: Gift, ayuda: 'Algo que se entrega en recepción: un batido, una toalla…' },
   { valor: 'MENSAJE', etiqueta: 'Reconocimiento', icono: MessageSquare, ayuda: 'Solo un mensaje de felicitación en la app.' },
 ];
+const tipoDe = (valor) => TIPOS.find((t) => t.valor === valor) || TIPOS[0];
 
-const formularioInicial = { dias: '15', titulo: '', descripcion: '', tipo: 'DESCUENTO', porcentaje: '10', activa: true };
+const FORMULARIO_INICIAL = { dias: '15', titulo: '', descripcion: '', tipo: 'DESCUENTO', porcentaje: '10', activa: true };
 
 /** Niveles de la llama en la app: mismos cortes que el servidor (15 y 30 días). */
-const nivelDe = (dias) => (dias >= 30 ? { nombre: 'Legendaria', clase: 'text-amber-300' }
-  : dias >= 15 ? { nombre: 'Épica', clase: 'text-purple-300' } : { nombre: 'Encendida', clase: 'text-orange-300' });
+const nivelDe = (dias) => (dias >= 30 ? 'Legendaria' : dias >= 15 ? 'Épica' : 'Encendida');
+
+const enteroEntre = (valor, minimo, maximo) => Number.isInteger(Number(valor)) && Number(valor) >= minimo && Number(valor) <= maximo;
+
+const revisar = (datos) => {
+  const errores = {};
+  if (!enteroEntre(datos.dias, 1, 365)) errores.dias = 'Los días de racha van de 1 a 365.';
+  if (datos.tipo === 'DESCUENTO' && !enteroEntre(datos.porcentaje, 1, 100)) errores.porcentaje = 'El descuento va de 1 a 100.';
+  if (!datos.titulo.trim()) errores.titulo = 'Escribe el título que verá el socio.';
+  return errores;
+};
 
 /**
  * Recompensas por racha de asistencia. Son opcionales: si no hay ninguna, la app solo muestra
  * la llama. La racha la calcula el servidor con las entradas al gimnasio (QR o recepción).
  */
 const Rachas = () => {
-  const [form, setForm] = useState(formularioInicial);
   const [lista, setLista] = useState([]);
-  const [mensaje, setMensaje] = useState(null);
-  const [guardando, setGuardando] = useState(false);
   const [cargando, setCargando] = useState(true);
+  const [mensaje, setMensaje] = useState(null);
+  const [formulario, setFormulario] = useState(FORMULARIO_INICIAL);
   const [editandoId, setEditandoId] = useState(null);
+  const [abierto, setAbierto] = useState(false);
   const [porEliminar, setPorEliminar] = useState(null);
-  const formularioRef = useRef(null);
+  const [ver, setVer] = useState('todas');
 
   const cargar = async () => setLista(await rachasApi.recompensas());
 
   useEffect(() => {
     Promise.resolve()
       .then(cargar)
-      .catch(() => setMensaje({ tipo: 'error', texto: 'No se pudieron cargar las recompensas.' }))
+      .catch(() => setMensaje({ tipo: 'error', texto: 'No se pudieron cargar las recompensas. Revisa tu conexión y recarga la página.' }))
       .finally(() => setCargando(false));
   }, []);
 
-  const guardar = async (evento) => {
-    evento.preventDefault();
-    setGuardando(true);
+  const abrir = (r) => {
+    // Al pasar de editar a crear, el formulario empieza limpio.
+    if (r) setFormulario({ dias: String(r.dias), titulo: r.titulo, descripcion: r.descripcion || '', tipo: r.tipo, porcentaje: String(r.porcentaje ?? 10), activa: r.activa });
+    else if (editandoId) setFormulario(FORMULARIO_INICIAL);
+    setEditandoId(r?.id || null);
     setMensaje(null);
-    try {
-      const dias = Number(form.dias);
-      if (!Number.isInteger(dias) || dias < 1 || dias > 365) throw new Error('Los días de racha van de 1 a 365.');
-      const datos = {
-        dias,
-        titulo: form.titulo.trim(),
-        descripcion: form.descripcion.trim() || null,
-        tipo: form.tipo,
-        porcentaje: form.tipo === 'DESCUENTO' ? Number(form.porcentaje) : null,
-        activa: form.activa,
-      };
-      if (editandoId) await rachasApi.actualizar(editandoId, datos);
-      else await rachasApi.crear(datos);
-      setForm(formularioInicial);
-      setEditandoId(null);
-      await cargar();
-      setMensaje({ tipo: 'exito', texto: 'Recompensa guardada. Los socios la verán en Progreso de la app.' });
-    } catch (error) {
-      setMensaje({ tipo: 'error', texto: error.message || 'No se pudo guardar la recompensa.' });
-    } finally {
-      setGuardando(false);
-    }
+    setAbierto(true);
   };
 
-  const editar = (r) => {
-    setEditandoId(r.id);
-    setForm({ dias: String(r.dias), titulo: r.titulo, descripcion: r.descripcion || '', tipo: r.tipo, porcentaje: String(r.porcentaje ?? 10), activa: r.activa });
-    setMensaje(null);
-    formularioRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  if (abierto) {
+    return (
+      <FormularioRecompensa
+        formulario={formulario}
+        onCambio={setFormulario}
+        editandoId={editandoId}
+        onVolver={() => setAbierto(false)}
+        onGuardada={async () => {
+          setAbierto(false);
+          setEditandoId(null);
+          setFormulario(FORMULARIO_INICIAL);
+          const texto = 'Recompensa guardada. Los socios la verán en Progreso de la app.';
+          setMensaje({ tipo: 'exito', texto });
+          await cargar().catch(() => setMensaje({ tipo: 'error', texto: 'Recompensa guardada, pero no se pudo actualizar la lista. Recarga la página.' }));
+        }}
+      />
+    );
+  }
 
-  const eliminar = async () => {
-    const r = porEliminar;
-    await rachasApi.eliminar(r.id);
-    setMensaje({ tipo: 'exito', texto: `Recompensa de ${r.dias} días eliminada.` });
-    await cargar().catch(() => setMensaje({ tipo: 'error', texto: 'La recompensa se eliminó, pero no se pudo actualizar la lista. Recarga la página.' }));
-    setPorEliminar(null);
-  };
-
-  const tipoActual = TIPOS.find((t) => t.valor === form.tipo) || TIPOS[0];
+  const visibles = lista.filter((r) => ver === 'todas' || r.activa === (ver === 'activas'));
+  const columnas = [
+    {
+      id: 'recompensa',
+      titulo: 'Recompensa',
+      principal: true,
+      celda: (r) => <><strong>{r.titulo}</strong>{r.descripcion && <small>{r.descripcion}</small>}</>,
+    },
+    {
+      id: 'racha',
+      titulo: 'Racha',
+      celda: (r) => <><span className="racha-dias"><Flame size={18} aria-hidden="true" /> {r.dias} días</span><small>Llama {nivelDe(r.dias)}</small></>,
+    },
+    { id: 'tipo', titulo: 'Tipo', celda: (r) => `${tipoDe(r.tipo).etiqueta}${r.tipo === 'DESCUENTO' ? ` del ${r.porcentaje} %` : ''}` },
+    { id: 'estado', titulo: 'Estado', celda: (r) => <Estado>{r.activa ? 'Activa' : 'Inactiva'}</Estado> },
+    {
+      id: 'acciones',
+      titulo: 'Acciones',
+      celda: (r) => (
+        <div className="pantalla-acciones">
+          <Boton icono={Pencil} aria-label={`Editar recompensa de ${r.dias} días`} onClick={() => abrir(r)}>Editar</Boton>
+          <Boton icono={Trash2} className="pantalla-boton--icono" aria-label={`Eliminar recompensa de ${r.dias} días`} onClick={() => { setMensaje(null); setPorEliminar(r); }} />
+        </div>
+      ),
+    },
+  ];
 
   return (
-    <div className="workspace-page w-full text-white">
-      {mensaje && (
-        <div role="status" className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
-          mensaje.tipo === 'exito' ? 'border-green-500/20 bg-green-500/10 text-green-400' : 'border-error/30 bg-error/10 text-error'
-        }`}>
-          <AlertCircle size={15} /> {mensaje.texto}
-        </div>
+    <Pantalla>
+      <Encabezado titulo="Recompensas por racha" detalle="Premia a quien viene seguido. Es opcional: sin recompensas, la app solo muestra la llama.">
+        <Boton principal icono={Plus} disabled={cargando} onClick={() => abrir()}>Nueva recompensa</Boton>
+      </Encabezado>
+      {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}
+      {lista.length > 0 && (
+        <Filtros>
+          <Opciones etiqueta="Estado" valor={ver} onCambio={setVer}
+            opciones={[{ valor: 'todas', etiqueta: 'Todas' }, { valor: 'activas', etiqueta: 'Activas' }, { valor: 'inactivas', etiqueta: 'Inactivas' }]} />
+        </Filtros>
       )}
-
-      <div className="workspace-grid workspace-grid--split-wide">
-        <form ref={formularioRef} onSubmit={guardar} className="tarjeta-sistema rounded-2xl border border-white/10 bg-[#0a0a0a] p-5 shadow-2xl sm:p-6 lg:p-8">
-          <div className="mb-6">
-            <p className="text-xs font-black uppercase tracking-[0.22em] text-red-400">Rachas · opcional</p>
-            <h2 className="mt-1 text-xl font-black text-white">{editandoId ? 'Editar recompensa' : 'Nueva recompensa'}</h2>
-            <p className="mt-2 text-sm leading-6 text-gray-400">
-              Premia la constancia: la racha cuenta los días que el socio entra, se gana con una semana (7 días) de ir y se pierde con 3 faltas en un mismo mes. Los días que el gimnasio no abre (según su horario) no cuentan como falta. Si no defines ninguna recompensa, la app solo muestra la llama de la racha.
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="block text-xs font-semibold text-gray-300">Días de racha
-                <input required type="number" min="1" max="365" inputMode="numeric" value={form.dias}
-                  className="campo-sistema mt-2 w-full rounded-xl border border-white/10 bg-[#151515] p-3 text-white outline-none"
-                  onChange={(e) => setForm({ ...form, dias: e.target.value })} />
-                <span className={`mt-1 block text-xs ${nivelDe(Number(form.dias) || 0).clase}`}>Llama {nivelDe(Number(form.dias) || 0).nombre} en la app</span>
-              </label>
-              {form.tipo === 'DESCUENTO' && (
-                <label className="block text-xs font-semibold text-gray-300">Descuento (%)
-                  <input required type="number" min="1" max="100" inputMode="numeric" value={form.porcentaje}
-                    className="campo-sistema mt-2 w-full rounded-xl border border-white/10 bg-[#151515] p-3 text-white outline-none"
-                    onChange={(e) => setForm({ ...form, porcentaje: e.target.value })} />
-                </label>
-              )}
-            </div>
-
-            <fieldset>
-              <legend className="text-xs font-semibold text-gray-300">Tipo</legend>
-              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {TIPOS.map(({ valor, etiqueta, icono: Icono }) => (
-                  <button key={valor} type="button" aria-pressed={form.tipo === valor} onClick={() => setForm({ ...form, tipo: valor })}
-                    className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold transition-colors ${
-                      form.tipo === valor ? 'border-red-500 bg-red-600/15 text-white' : 'border-white/10 text-gray-400 hover:bg-white/5'
-                    }`}>
-                    <Icono size={16} /> {etiqueta}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-2 text-xs text-gray-500">{tipoActual.ayuda}</p>
-            </fieldset>
-
-            <label className="block text-xs font-semibold text-gray-300">Título que verá el socio
-              <input required maxLength={80} placeholder="Ej. 10 % en tu mensualidad" value={form.titulo}
-                className="campo-sistema mt-2 w-full rounded-xl border border-white/10 bg-[#151515] p-3 text-white outline-none"
-                onChange={(e) => setForm({ ...form, titulo: e.target.value })} />
-            </label>
-            <label className="block text-xs font-semibold text-gray-300">Detalle (opcional)
-              <textarea rows={2} maxLength={300} placeholder="Ej. Se aplica en tu próxima renovación. Reclámalo en recepción." value={form.descripcion}
-                className="campo-sistema mt-2 w-full resize-y rounded-xl border border-white/10 bg-[#151515] p-3 text-white outline-none"
-                onChange={(e) => setForm({ ...form, descripcion: e.target.value })} />
-            </label>
-            <label className="flex items-center gap-3 text-sm text-gray-300">
-              <input type="checkbox" checked={form.activa} onChange={(e) => setForm({ ...form, activa: e.target.checked })} className="size-4 accent-red-600" />
-              Activa (los socios la ven en la app)
-            </label>
-          </div>
-
-          <div className="mt-6 flex gap-3">
-            {editandoId && <button type="button" onClick={() => { setEditandoId(null); setForm(formularioInicial); }} className="min-h-11 rounded-xl border border-white/15 px-4 text-sm text-gray-300">Cancelar</button>}
-            <button disabled={guardando} type="submit" className="boton-primario flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 font-bold text-white hover:bg-red-700 disabled:cursor-wait disabled:opacity-60">
-              <Save size={18} /> {guardando ? 'Guardando…' : editandoId ? 'Guardar cambios' : 'Guardar recompensa'}
-            </button>
-          </div>
-        </form>
-
-        <section className="tarjeta-sistema rounded-2xl border border-white/10 bg-[#0a0a0a] p-5 shadow-2xl sm:p-6">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-black uppercase tracking-[0.22em] text-gray-500">Escalera de rachas</p>
-              <h3 className="text-lg font-black text-white">Recompensas definidas</h3>
-            </div>
-            <span className="rounded-full bg-white/5 px-3 py-1 text-xs font-black text-gray-400">{lista.filter((r) => r.activa).length} activas</span>
-          </div>
-
-          <ol className="space-y-3">
-            {lista.map((r) => {
-              const nivel = nivelDe(r.dias);
-              const Icono = (TIPOS.find((t) => t.valor === r.tipo) || TIPOS[0]).icono;
-              return (
-                <li key={r.id} className={`flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3 ${r.activa ? '' : 'opacity-75'}`}>
-                  <div className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl border border-white/10 bg-[#151515]">
-                    <Flame size={16} className={nivel.clase} />
-                    <span className="text-lg font-black leading-none">{r.dias}</span>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-1.5 truncate text-sm font-bold text-white"><Icono size={14} className="text-red-400" /> {r.titulo}</p>
-                    <p className="truncate text-xs text-gray-400">
-                      {r.dias} días de racha · Llama {nivel.nombre}{r.tipo === 'DESCUENTO' ? ` · ${r.porcentaje} %` : ''}{r.activa ? '' : ' · Inactiva'}
-                    </p>
-                  </div>
-                  <button type="button" onClick={() => editar(r)} aria-label={`Editar recompensa de ${r.dias} días`} className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-white/15 text-gray-300 hover:bg-white/10 hover:text-white"><Pencil size={17} /></button>
-                  <button type="button" onClick={() => setPorEliminar(r)} aria-label={`Eliminar recompensa de ${r.dias} días`} className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-red-500/30 text-red-400 hover:bg-red-600 hover:text-white"><Trash2 size={17} /></button>
-                </li>
-              );
-            })}
-          </ol>
-          {cargando && lista.length === 0 && <p role="status" className="rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-gray-400">Cargando recompensas…</p>}
-          {!cargando && lista.length === 0 && (
-            <p className="rounded-xl border border-dashed border-white/10 bg-white/[0.02] p-6 text-center text-sm text-gray-400">
-              {mensaje?.tipo === 'error' ? 'No se pudieron cargar las recompensas.' : 'Sin recompensas: la app muestra solo la llama de la racha.'}
-            </p>
-          )}
-        </section>
-      </div>
-
-      <section className="tarjeta-sistema flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#0a0a0a] p-5 shadow-2xl sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div className="flex items-start gap-3">
-          <CalendarClock size={20} className="mt-0.5 shrink-0 text-red-400" aria-hidden="true" />
-          <div>
-            <h3 className="text-base font-black text-white">Días que el gimnasio no abre</h3>
-            <p className="mt-1 text-sm text-gray-400">
-              Los días fuera del horario y los que marques cerrados en el calendario no cuentan como falta para la racha.
-            </p>
-          </div>
-        </div>
-        <Link to="/admin/horario" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-white/15 px-4 text-sm font-bold text-gray-200 hover:bg-white/10">
-          Abrir horario
-        </Link>
+      <section className="pantalla-panel" aria-label="Lista de recompensas">
+        {cargando ? <p role="status" className="pantalla-vacio">Cargando recompensas…</p>
+          : !lista.length ? <p className="pantalla-vacio">Todavía no hay recompensas.</p>
+            : !visibles.length ? <p className="pantalla-vacio">No hay recompensas {ver}.</p>
+              : <Tabla etiqueta="Recompensas" columnas={columnas} filas={visibles} />}
+      </section>
+      <section className="pantalla-panel" aria-labelledby="racha-reglas">
+        <h3 id="racha-reglas">Cómo se cuenta la racha</h3>
+        <ul className="racha-reglas">
+          <li>Suma los días que el socio entra al gimnasio.</li>
+          <li>Se gana con una semana de ir (7 días) y se pierde con 3 faltas en un mismo mes.</li>
+          <li>Los días que el gimnasio no abre no cuentan como falta. <Link to="/admin/horario">Abrir horario</Link></li>
+        </ul>
       </section>
 
       {porEliminar && (
@@ -220,11 +140,87 @@ const Rachas = () => {
           titulo="¿Eliminar la recompensa?"
           mensaje={`«${porEliminar.titulo}» (${porEliminar.dias} días) dejará de verse en la app. Si solo quieres pausarla, mejor desactívala.`}
           textoConfirmar="Eliminar"
-          onConfirmar={eliminar}
+          onConfirmar={async () => {
+            await rachasApi.eliminar(porEliminar.id);
+            setMensaje({ tipo: 'exito', texto: `Recompensa de ${porEliminar.dias} días eliminada.` });
+            await cargar().catch(() => setMensaje({ tipo: 'error', texto: 'La recompensa se eliminó, pero no se pudo actualizar la lista. Recarga la página.' }));
+            setPorEliminar(null);
+          }}
           onCancelar={() => setPorEliminar(null)}
         />
       )}
-    </div>
+    </Pantalla>
+  );
+};
+
+const FormularioRecompensa = ({ formulario, onCambio, editandoId, onVolver, onGuardada }) => {
+  const [intento, setIntento] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState('');
+  const errores = intento ? revisar(formulario) : {};
+  const cambiar = (cambios) => { onCambio((actual) => ({ ...actual, ...cambios })); setError(''); };
+
+  const enviar = async (evento) => {
+    evento.preventDefault();
+    if (guardando) return;
+    setIntento(true);
+    if (Object.keys(revisar(formulario)).length) {
+      enfocarPrimerError(evento.currentTarget);
+      return;
+    }
+    setGuardando(true);
+    setError('');
+    const datos = {
+      dias: Number(formulario.dias),
+      titulo: formulario.titulo.trim(),
+      descripcion: formulario.descripcion.trim() || null,
+      tipo: formulario.tipo,
+      porcentaje: formulario.tipo === 'DESCUENTO' ? Number(formulario.porcentaje) : null,
+      activa: formulario.activa,
+    };
+    try {
+      if (editandoId) await rachasApi.actualizar(editandoId, datos);
+      else await rachasApi.crear(datos);
+      await onGuardada();
+    } catch (fallo) {
+      setError(fallo.message || 'No se pudo guardar la recompensa.');
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <Formulario
+      titulo={editandoId ? 'Editar recompensa' : 'Nueva recompensa'}
+      volver="Volver a recompensas"
+      onVolver={onVolver}
+      onSubmit={enviar}
+      pie={(
+        <>
+          {error && <Aviso tipo="error">{error}</Aviso>}
+          <Boton type="submit" principal disabled={guardando}>{guardando ? 'Guardando…' : editandoId ? 'Guardar cambios' : 'Guardar recompensa'}</Boton>
+        </>
+      )}
+    >
+      <Seccion titulo="Cuándo se gana">
+        <Campo etiqueta="Días de racha" type="number" min="1" max="365" inputMode="numeric" value={formulario.dias} error={errores.dias}
+          ayuda={`La app muestra la llama ${nivelDe(Number(formulario.dias) || 0)}.`} onChange={(e) => cambiar({ dias: e.target.value })} />
+      </Seccion>
+      <Seccion titulo="Qué recibe el socio">
+        <div className="es-ancho">
+          <Opciones etiqueta="Tipo" visible opciones={TIPOS} valor={formulario.tipo} onCambio={(tipo) => cambiar({ tipo })} />
+          <p className="pantalla-ayuda">{tipoDe(formulario.tipo).ayuda}</p>
+        </div>
+        {formulario.tipo === 'DESCUENTO' && (
+          <Campo etiqueta="Descuento (%)" type="number" min="1" max="100" inputMode="numeric" value={formulario.porcentaje} error={errores.porcentaje} onChange={(e) => cambiar({ porcentaje: e.target.value })} />
+        )}
+        <Campo etiqueta="Título que verá el socio" maxLength={80} placeholder="Ej. 10 % en tu mensualidad" value={formulario.titulo} error={errores.titulo} onChange={(e) => cambiar({ titulo: e.target.value })} />
+        <Campo ancho opcional etiqueta="Detalle" como="textarea" rows={2} maxLength={300} placeholder="Ej. Se aplica en tu próxima renovación. Reclámalo en recepción." value={formulario.descripcion} onChange={(e) => cambiar({ descripcion: e.target.value })} />
+        <label className="pantalla-casilla es-ancho">
+          <input type="checkbox" checked={formulario.activa} onChange={(e) => cambiar({ activa: e.target.checked })} />
+          <span>Activa<small>Los socios la ven en la app.</small></span>
+        </label>
+      </Seccion>
+    </Formulario>
   );
 };
 
