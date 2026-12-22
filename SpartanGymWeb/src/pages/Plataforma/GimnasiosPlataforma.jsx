@@ -43,7 +43,7 @@ const GimnasiosPlataforma = () => {
         </button>
       </div>
 
-      {error && <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm font-medium text-red-400">{error}</p>}
+      {error && <p role="alert" className="rounded-xl border border-error/30 bg-error/10 p-3 text-sm font-medium text-error">{error}</p>}
       {!gimnasios && cargando && <p role="status" className="text-sm text-gray-400">Cargando gimnasios…</p>}
       {gimnasios?.length === 0 && (
         <p className="rounded-2xl border border-white/10 bg-[#090909] p-8 text-center text-sm text-gray-400">
@@ -98,7 +98,7 @@ const Gimnasio = ({ gimnasio, onCambiarEstado }) => {
           <h2 className="break-words text-lg font-black text-white">{gimnasio.nombre}</h2>
           <p className="break-all font-mono text-xs text-gray-400">{gimnasio.slug}</p>
         </div>
-        <span className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold ${gimnasio.activo ? 'bg-green-500/10 text-green-500' : 'bg-amber-500/10 text-amber-500'}`}>
+        <span className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold ${gimnasio.activo ? 'bg-ok/10 text-ok' : 'bg-aviso/10 text-aviso'}`}>
           {gimnasio.activo ? 'Activo' : 'Suspendido'}
         </span>
       </div>
@@ -112,7 +112,7 @@ const Gimnasio = ({ gimnasio, onCambiarEstado }) => {
       </dl>
 
       {aviso && <p role="status" className="mt-4 text-sm text-gray-300">{aviso}</p>}
-      {error && <p role="alert" className="mt-4 text-sm font-medium text-red-400">{error}</p>}
+      {error && <p role="alert" className="mt-4 text-sm font-medium text-error">{error}</p>}
 
       {!panel && (
         <div className="mt-4 flex flex-wrap gap-2 border-t border-white/10 pt-4">

@@ -59,10 +59,32 @@ describe('configuración del sistema', () => {
     expect(screen.queryByText('Recordatorios por SMS / WhatsApp')).not.toBeInTheDocument();
     expect(screen.queryByText('Reporte Diario de Caja')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Seguridad y Datos' }));
-
-    expect(screen.queryByText('Autenticacion de Dos Pasos (2FA)')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('no ofrece borrar asistencias ni elegir el cierre automático, que no hacían nada', async () => {
+    render(<Configuracion />);
+    await screen.findByRole('button', { name: /Guardar configuración/ });
+
+    expect(screen.queryByRole('button', { name: 'Seguridad y Datos' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Borrar Historial/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cierre autom[aá]tico/i)).not.toBeInTheDocument();
+  });
+
+  it('el fondo de acceso pide una imagen y los logos piden un logo', async () => {
+    render(<Configuracion />);
+
+    expect(await screen.findByLabelText('Subir imagen: Fondo de acceso')).toHaveAttribute('type', 'file');
+    expect(screen.getByLabelText('Subir logo: Logo principal')).toHaveAttribute('type', 'file');
+    expect(screen.getAllByText('Subir imagen')).toHaveLength(1);
+    expect(screen.getAllByText('Subir logo')).toHaveLength(3);
+  });
+
+  it('cada campo de la configuración general tiene su etiqueta', async () => {
+    render(<Configuracion />);
+
+    expect(await screen.findByLabelText('Moneda base')).toHaveValue('USD');
+    expect(screen.getByLabelText('Impuesto aplicable (%)')).toHaveAttribute('name', 'taxRate');
   });
 
   it('el administrador edita el nombre, los logos y los colores de su gimnasio', async () => {

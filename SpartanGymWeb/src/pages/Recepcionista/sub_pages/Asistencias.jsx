@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Search, Calendar, Filter, CheckCircle2, XCircle, Clock, User } from 'lucide-react';
 import { operacionApi } from '../../../services/api';
+import { claseEstado, textoVisible } from '../../../utils/textos';
 
 const opcionesFiltro = ['Todos', 'Presente', 'Ausente'];
 
@@ -41,7 +42,7 @@ const Asistencias = () => {
     <div className="workspace-page w-full">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-white">Control de Asistencias</h2>
+          <h2 className="text-2xl font-bold text-white">Control de asistencias</h2>
           <p className="text-gray-500 text-sm">Gestiona el flujo diario de los socios</p>
           <div className="flex items-center gap-2 mt-2 text-xs text-gray-500 capitalize">
             <Calendar size={14} />
@@ -54,6 +55,7 @@ const Asistencias = () => {
             <Search className="absolute left-3 top-3 text-gray-600" size={16} />
             <input
               type="text"
+              aria-label="Buscar socio"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder="Buscar socio..."
@@ -72,7 +74,7 @@ const Asistencias = () => {
 
       <section className="rounded-2xl border border-white/5 bg-[#0d0d0d] p-4 sm:p-5">
         {errorApi && (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs font-bold text-red-400">
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs font-bold text-error">
             <XCircle size={15} />
             {errorApi}
           </div>
@@ -81,7 +83,7 @@ const Asistencias = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm text-gray-300">
             <thead>
-              <tr className="text-gray-500 border-b border-white/10 uppercase tracking-wider text-[10px]">
+              <tr className="text-gray-500 border-b border-white/10 uppercase tracking-wider text-xs">
                 <th className="pb-4 font-bold">Socio</th>
                 <th className="pb-4 font-bold">Plan</th>
                 <th className="pb-4 font-bold">Hora de entrada</th>
@@ -106,13 +108,9 @@ const Asistencias = () => {
                     </span>
                   </td>
                   <td className="py-5">
-                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase ${
-                      (asistencia.estado || 'Presente') === 'Presente'
-                        ? 'text-green-500 bg-green-500/10'
-                        : 'text-red-500 bg-red-500/10'
-                    }`}>
-                      {(asistencia.estado || 'Presente') === 'Presente' ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
-                      {asistencia.estado || 'Presente'}
+                    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold uppercase ${claseEstado(asistencia.estado || 'Presente')}`}>
+                      {['Presente', 'Permitido'].includes(asistencia.estado || 'Presente') ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+                      {textoVisible(asistencia.estado) || 'Presente'}
                     </span>
                   </td>
                 </tr>

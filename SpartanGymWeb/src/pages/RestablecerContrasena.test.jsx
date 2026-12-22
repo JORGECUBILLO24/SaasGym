@@ -61,4 +61,16 @@ describe('restablecer la contraseña', () => {
     await guardar();
     expect(screen.getByRole('link', { name: 'Pedir un enlace nuevo' })).toHaveAttribute('href', '/login?gimnasio=iron-norte');
   });
+
+  it.each([
+    ['es corta', 'corta', 'corta', 0],
+    ['no coincide', 'una-nueva-1', 'otra-nueva-2', 1],
+  ])('si la contraseña %s marca solo el campo que falló', async (_, nueva, confirmacion, malo) => {
+    abrir('/restablecer-contrasena?token=abc');
+    const campos = document.querySelectorAll('input');
+    fireEvent.change(campos[0], { target: { value: nueva } });
+    fireEvent.change(campos[1], { target: { value: confirmacion } });
+    await act(async () => { fireEvent.submit(document.querySelector('form')); });
+    expect([...document.querySelectorAll('[aria-invalid="true"]')]).toEqual([campos[malo]]);
+  });
 });

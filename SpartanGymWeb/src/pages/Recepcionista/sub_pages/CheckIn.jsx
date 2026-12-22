@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { asistenciasApi, operacionApi, sociosApi, urlArchivoApi } from '../../../services/api';
 import { abrirPantallaAsistencia, SEGUNDOS_RESULTADO } from '../../PantallaAsistencia/canalAsistencia';
+import { claseEstado, textoVisible } from '../../../utils/textos';
 import { usePublicadorAsistencia } from '../../PantallaAsistencia/usePublicadorAsistencia';
 
 const formularioManualInicial = {
@@ -68,32 +69,26 @@ const extraerMensajeError = (error, respaldo) => {
 
 const formatearFecha = (valor) => (valor ? new Date(valor).toLocaleString('es-NI') : 'N/A');
 
+const estiloDe = (color) => ({
+  borderColor: `color-mix(in srgb, var(${color}) 35%, transparent)`,
+  backgroundColor: `color-mix(in srgb, var(${color}) 12%, transparent)`,
+  color: `var(${color})`,
+});
+
 const estilosEstadoQr = {
   cargando: {
     borderColor: 'rgba(var(--accent-rgb), 0.3)',
     backgroundColor: 'rgba(var(--accent-rgb), 0.12)',
-    color: 'var(--accent-color)',
+    color: 'var(--accent-texto)',
   },
   pendiente: {
     borderColor: 'rgba(var(--accent-rgb), 0.3)',
     backgroundColor: 'rgba(var(--accent-rgb), 0.12)',
-    color: 'var(--accent-color)',
+    color: 'var(--accent-texto)',
   },
-  validado: {
-    borderColor: 'var(--accent-hover-color)',
-    backgroundColor: 'rgba(var(--accent-rgb), 0.18)',
-    color: 'var(--accent-color)',
-  },
-  expirado: {
-    borderColor: 'var(--accent-soft-color)',
-    backgroundColor: 'rgba(var(--accent-rgb), 0.1)',
-    color: 'var(--accent-hover-color)',
-  },
-  error: {
-    borderColor: 'var(--accent-hover-color)',
-    backgroundColor: 'rgba(var(--accent-rgb), 0.14)',
-    color: 'var(--accent-hover-color)',
-  },
+  validado: estiloDe('--sp-verde'),
+  expirado: estiloDe('--sp-ambar'),
+  error: estiloDe('--sp-rojo'),
 };
 
 const obtenerEstiloEstadoQr = (estado) => estilosEstadoQr[estado] || estilosEstadoQr.pendiente;
@@ -175,7 +170,7 @@ const CheckIn = () => {
       const token = String(respuesta?.token || '').trim();
 
       if (!token) {
-        throw new Error('La API no devolvio un token QR valido.');
+        throw new Error('La API no devolvió un token QR válido.');
       }
 
       const imagen = await QRCode.toDataURL(token, {
@@ -197,10 +192,10 @@ const CheckIn = () => {
       });
       setQrImagen(imagen);
       setEstadoQr('pendiente');
-      setMensajeQr('QR listo. Pide al socio escanearlo desde su app movil.');
+      setMensajeQr('QR listo. Pide al socio escanearlo desde su app móvil.');
     } catch (error) {
       setEstadoQr('error');
-      setErrorQr(extraerMensajeError(error, 'No se pudo generar el QR de validacion.'));
+      setErrorQr(extraerMensajeError(error, 'No se pudo generar el QR de validación.'));
     } finally {
       setCargandoQr(false);
       setAhora(Date.now());
@@ -215,7 +210,7 @@ const CheckIn = () => {
       const estado = normalizarTexto(respuesta?.estado);
 
       if (respuesta?.id || estado === 'permitido') {
-        registrarSocioValidado(respuesta, 'QR movil');
+        registrarSocioValidado(respuesta, 'QR móvil');
         setEstadoQr('validado');
         setMensajeQr(respuesta.mensaje || 'Asistencia validada.');
         setErrorQr('');
@@ -238,7 +233,7 @@ const CheckIn = () => {
       .catch((error) => {
         const mensaje = error?.message || '';
         if (mensaje.includes('403') || mensaje.includes('401')) {
-          setErrorManual('Sesion expirada. Cierra sesion e inicia nuevamente.');
+          setErrorManual('Sesión expirada. Cierra sesión e inicia nuevamente.');
         } else {
           setErrorManual('No se pudieron cargar socios o asistencias desde la API. Verifica que el servidor este activo.');
         }
@@ -376,7 +371,7 @@ const CheckIn = () => {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-white">
                 <span className="h-2 w-2 rounded-full bg-red-500" />
-                <h3 className="text-sm font-black tracking-wide">Validacion de acceso</h3>
+                <h3 className="text-sm font-black tracking-wide">Validación de acceso</h3>
               </div>
               <div className="flex flex-wrap items-center gap-2">
               <button
@@ -413,9 +408,9 @@ const CheckIn = () => {
                   <QrCode size={18} />
                 </span>
                 <div>
-                  <h4 className="text-sm font-black text-white">QR para validar desde movil</h4>
+                  <h4 className="text-sm font-black text-white">QR para validar desde móvil</h4>
                   <p className="mt-1 text-xs leading-5 text-gray-500">
-                    Muestra este codigo en recepcion. El socio lo escanea en su app y confirma su asistencia.
+                    Muestra este código en recepción. El socio lo escanea en su app y confirma su asistencia.
                   </p>
                 </div>
               </div>
@@ -430,7 +425,7 @@ const CheckIn = () => {
                   )}
 
                   {qrImagen ? (
-                    <img src={qrImagen} alt="QR de validacion web" className="h-full w-full object-contain" />
+                    <img src={qrImagen} alt="QR de validación web" className="h-full w-full object-contain" />
                   ) : (
                     <QrCode size={86} className="text-black/10" strokeWidth={1.2} />
                   )}
@@ -440,7 +435,7 @@ const CheckIn = () => {
                   <EstadoQr estadoQr={estadoQr} segundosRestantes={segundosRestantes} />
                   <DatoQr icono={Smartphone} etiqueta="Flujo" valor="Web muestra QR, socio escanea y valida en Android" />
                   <DatoQr icono={Clock} etiqueta="Expira" valor={expiraMs ? formatearFecha(expiraMs) : 'N/A'} />
-                  <DatoQr icono={QrCode} etiqueta="Sesion" valor={qrSesion?.sessionId || 'Pendiente'} />
+                  <DatoQr icono={QrCode} etiqueta="Sesión" valor={qrSesion?.sessionId || 'Pendiente'} />
                 </div>
               </div>
 
@@ -483,13 +478,13 @@ const CheckIn = () => {
                   <Search size={18} />
                 </span>
                 <div>
-                  <h4 className="text-sm font-black text-white">Validacion manual</h4>
+                  <h4 className="text-sm font-black text-white">Validación manual</h4>
                   <p className="mt-1 text-xs leading-5 text-gray-500">Busca al socio por nombre y apellido registrados en la API.</p>
                 </div>
               </div>
 
               {errorManual && (
-                <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs font-bold text-red-400">
+                <div className="mb-4 flex items-center gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs font-bold text-error">
                   <AlertCircle size={15} />
                   {errorManual}
                 </div>
@@ -515,7 +510,7 @@ const CheckIn = () => {
         </section>
 
         <section className="tarjeta-sistema relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#111111] p-4 shadow-2xl sm:p-5">
-          <h3 className="mb-6 text-sm font-black uppercase tracking-wider text-gray-400">Informacion del socio</h3>
+          <h3 className="mb-6 text-sm font-black uppercase tracking-wider text-gray-400">Información del socio</h3>
 
           {socioValidado ? (
             <div className="animate-fade-in relative z-10 flex flex-1 flex-col items-center pt-4">
@@ -536,7 +531,7 @@ const CheckIn = () => {
                     <CheckCircle2 size={18} />
                   </div>
                 ) : (
-                  <div className="absolute -bottom-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full bg-red-500 text-white shadow-lg shadow-red-900/50">
+                  <div className="absolute -bottom-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full bg-[#b91c1c] text-white shadow-lg">
                     <XCircle size={18} />
                   </div>
                 )}
@@ -551,38 +546,38 @@ const CheckIn = () => {
               </p>
 
               {/* Validation Status Message */}
-              <div className={`mb-6 w-full rounded-xl p-3 text-center text-sm font-bold border ${esAccesoPermitido ? 'border-green-500/30 bg-green-500/10 text-green-400' : 'border-red-500/30 bg-red-500/10 text-red-400'}`}>
+              <div className={`mb-6 w-full rounded-xl p-3 text-center text-sm font-bold border ${esAccesoPermitido ? 'border-ok/30 bg-ok/10 text-ok' : 'border-error/30 bg-error/10 text-error'}`}>
                 {socioValidado.mensajeValidacion || (esAccesoPermitido ? 'Asistencia validada con éxito.' : 'Acceso denegado por la API.')}
               </div>
 
               {/* Info Cards */}
               <div className="w-full space-y-3">
-                <div className="flex items-center gap-4 rounded-xl border border-white/5 bg-[#1a1a1a] p-4 transition-colors hover:border-white/10">
+                <div className="flex items-center gap-4 rounded-xl border border-white/5 bg-[#1a1a1a] p-4">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-800 text-gray-400">
                     <CreditCard size={20} />
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Plan actual</p>
-                    <p className="font-bold text-white">{socioValidado.tipoMembresia || 'Sin membresia'}</p>
+                    <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Plan actual</p>
+                    <p className="font-bold text-white">{textoVisible(socioValidado.tipoMembresia) || 'Sin membresía'}</p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-4 rounded-xl border border-white/5 bg-[#1a1a1a] p-4 transition-colors hover:border-white/10">
+                <div className="flex items-center gap-4 rounded-xl border border-white/5 bg-[#1a1a1a] p-4">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-800 text-gray-400">
                     <Calendar size={20} />
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Vencimiento de membresía</p>
+                    <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Vencimiento de membresía</p>
                     <p className="font-bold text-white">{socioValidado.fechaVencimiento || 'N/A'}</p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-4 rounded-xl border border-white/5 bg-[#1a1a1a] p-4 transition-colors hover:border-white/10">
+                <div className="flex items-center gap-4 rounded-xl border border-white/5 bg-[#1a1a1a] p-4">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-800 text-gray-400">
                     <Clock size={20} />
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Hora de validación</p>
+                    <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Hora de validación</p>
                     <p className="font-bold text-white">{formatearFecha(socioValidado.fechaHoraValidacion)}</p>
                   </div>
                 </div>
@@ -591,7 +586,7 @@ const CheckIn = () => {
           ) : (
             <div className="animate-fade-in flex flex-1 flex-col items-center justify-center text-center text-gray-500">
               <QrCode size={60} className="mb-4 opacity-30" />
-              <p className="text-lg font-bold">Esperando validacion movil o manual...</p>
+              <p className="text-lg font-bold">Esperando validación móvil o manual...</p>
             </div>
           )}
         </section>
@@ -625,8 +620,9 @@ const CheckIn = () => {
                   </td>
                   <td className="py-3 pr-4 text-gray-400">{formatearFecha(acceso.fechaHora)}</td>
                   <td className="py-3">
-                    <span className="inline-flex items-center gap-1 rounded border border-green-500/20 bg-green-500/10 px-2 py-1 text-xs font-bold text-green-500">
-                      <CheckCircle2 size={12} /> Permitido
+                    <span className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-xs font-bold ${claseEstado(acceso.estado || 'Permitido')}`}>
+                      {!acceso.estado || acceso.estado === 'Permitido' ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+                      {textoVisible(acceso.estado) || 'Permitido'}
                     </span>
                   </td>
                 </tr>
@@ -650,7 +646,7 @@ const CheckIn = () => {
 const EstadoQr = ({ estadoQr, segundosRestantes }) => {
   const textos = {
     cargando: 'Generando QR',
-    pendiente: `Esperando app movil (${segundosRestantes}s)`,
+    pendiente: `Esperando app móvil (${segundosRestantes}s)`,
     validado: 'Asistencia validada',
     expirado: 'QR expirado',
     error: 'Error de QR',
@@ -673,7 +669,7 @@ const DatoQr = ({ icono: Icono, etiqueta, valor }) => (
       <Icono size={16} />
     </span>
     <div className="min-w-0">
-      <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">{etiqueta}</p>
+      <p className="text-xs font-black uppercase tracking-widest text-gray-500">{etiqueta}</p>
       <p className="break-words text-sm font-bold text-white">{valor}</p>
     </div>
   </div>
@@ -681,7 +677,7 @@ const DatoQr = ({ icono: Icono, etiqueta, valor }) => (
 
 const CampoManual = ({ etiqueta, nombre, valor, placeholder, onChange }) => (
   <label className="block">
-    <span className="mb-2 block text-[10px] font-black uppercase tracking-widest text-gray-500">{etiqueta}</span>
+    <span className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">{etiqueta}</span>
     <input
       type="text"
       name={nombre}

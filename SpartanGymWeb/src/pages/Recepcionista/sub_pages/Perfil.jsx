@@ -152,8 +152,8 @@ const Perfil = () => {
       <section className="tarjeta-sistema overflow-hidden rounded-2xl border border-white/10 bg-[#0d0d0d] p-5 shadow-2xl sm:p-6 lg:p-8">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.24em] text-red-400">Perfil de recepcion</p>
-            <h1 className="mt-2 break-words text-2xl font-black text-white sm:text-3xl">Equipo de recepcionistas</h1>
+            <p className="text-xs font-black uppercase tracking-[0.24em] text-red-400">Perfil de recepción</p>
+            <h2 className="mt-2 break-words text-2xl font-black text-white sm:text-3xl">Equipo de recepcionistas</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-400">
               Consulta tu perfil y la lista de recepcionistas asignados a este gimnasio.
             </p>
@@ -187,9 +187,9 @@ const Perfil = () => {
               </button>
             )}
           </div>
-          {errorFoto && <p className="mt-2 text-xs text-red-400">{errorFoto}</p>}
+          {errorFoto && <p className="mt-2 text-xs text-error">{errorFoto}</p>}
           <h2 className="mt-5 max-w-full break-words text-xl font-black text-white">{perfilActual.nombre}</h2>
-          <p className="mt-1 text-[10px] font-black uppercase tracking-[0.22em] text-red-500">Recepcionista</p>
+          <p className="mt-1 text-xs font-black uppercase tracking-[0.22em] text-red-500">Recepcionista</p>
           <div className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-gray-400">
             <Building2 size={14} className="shrink-0 text-red-500" />
             <span className="truncate">{perfilActual.gimnasio}</span>
@@ -202,17 +202,17 @@ const Perfil = () => {
               <ShieldCheck size={22} />
             </span>
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">Cuenta activa</p>
+              <p className="text-xs font-black uppercase tracking-[0.2em] text-gray-500">Cuenta activa</p>
               <h3 className="text-lg font-black text-white">Datos del perfil</h3>
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             <DetallePerfil icono={User} etiqueta="Nombre completo" valor={perfilActual.nombre} />
-            <DetallePerfil icono={Mail} etiqueta="Correo electronico" valor={perfilActual.correo} />
-            <DetallePerfil icono={Phone} etiqueta="Telefono" valor={perfilActual.telefono || '+505 0000 0000'} />
+            <DetallePerfil icono={Mail} etiqueta="Correo electrónico" valor={perfilActual.correo} />
+            <DetallePerfil icono={Phone} etiqueta="Teléfono" valor={perfilActual.telefono || '+505 0000 0000'} />
             <DetallePerfil icono={Building2} etiqueta="Gimnasio asignado" valor={perfilActual.gimnasio} />
-            <DetallePerfil icono={MapPin} etiqueta="Ubicacion" valor={perfilActual.ubicacion || perfilActual.gimnasio} />
+            <DetallePerfil icono={MapPin} etiqueta="Ubicación" valor={perfilActual.ubicacion || perfilActual.gimnasio} />
             <DetallePerfil icono={ShieldCheck} etiqueta="Estado" valor={perfilActual.estado || 'Activo'} />
           </div>
         </article>
@@ -221,17 +221,17 @@ const Perfil = () => {
       <section className="tarjeta-sistema rounded-2xl border border-white/10 bg-[#0d0d0d] p-5 shadow-2xl sm:p-6 lg:p-8">
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-gray-500">Listado completo</p>
+            <p className="text-xs font-black uppercase tracking-[0.22em] text-gray-500">Listado completo</p>
             <h2 className="mt-1 text-xl font-black text-white">Todos los recepcionistas</h2>
             <p className="mt-1 text-sm text-gray-400">Personal visible y sincronizado con el panel administrativo.</p>
           </div>
-          <span className="inline-flex w-fit items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-[10px] font-black uppercase text-red-500">
+          <span className="inline-flex w-fit items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-xs font-black uppercase text-red-500">
             <Users size={14} />
             {recepcionistasVisibles.length} activos
           </span>
         </div>
         {errorApi && (
-          <div className="mb-4 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs font-bold text-red-400">
+          <div className="mb-4 rounded-xl border border-error/30 bg-error/10 p-3 text-xs font-bold text-error">
             {errorApi}
           </div>
         )}
@@ -252,7 +252,7 @@ const Perfil = () => {
 
 const IndicadorPerfil = ({ titulo, valor }) => (
   <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-    <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">{titulo}</p>
+    <p className="text-xs font-black uppercase tracking-tight text-gray-500 sm:tracking-widest">{titulo}</p>
     <p className="mt-1 text-2xl font-black text-white">{valor}</p>
   </div>
 );
@@ -261,7 +261,7 @@ const DetallePerfil = ({ icono: Icono, etiqueta, valor }) => (
   <div className="min-w-0 rounded-xl border border-white/10 bg-white/5 p-4">
     <div className="mb-2 flex items-center gap-2 text-gray-500">
       <Icono size={15} className="shrink-0 text-red-500" />
-      <p className="truncate text-[10px] font-black uppercase tracking-widest">{etiqueta}</p>
+      <p className="truncate text-xs font-black uppercase tracking-widest">{etiqueta}</p>
     </div>
     <p className="break-words border-b border-white/10 pb-2 text-sm font-bold text-white">{valor}</p>
   </div>
@@ -271,10 +271,10 @@ const TarjetaRecepcionista = ({ recepcionista, esActual }) => {
   const nombre = [recepcionista.nombre, recepcionista.apellido].filter(Boolean).join(' ') || recepcionista.nombre;
 
   return (
-    <article className={`rounded-2xl border p-4 shadow-xl transition-all hover:-translate-y-0.5 ${
+    <article className={`rounded-2xl border p-4 shadow-xl ${
       esActual
         ? 'border-red-500/40 bg-red-500/10'
-        : 'border-white/10 bg-white/5 hover:border-red-500/25'
+        : 'border-white/10 bg-white/5'
     }`}>
       <div className="flex items-start gap-3">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-[#111111] text-sm font-black text-red-500">
@@ -284,10 +284,10 @@ const TarjetaRecepcionista = ({ recepcionista, esActual }) => {
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="min-w-0 break-words text-sm font-black text-white">{nombre}</h3>
             {esActual && (
-              <span className="rounded-full bg-red-600 px-2 py-0.5 text-[8px] font-black uppercase text-white">Tu perfil</span>
+              <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-black uppercase text-white">Tu perfil</span>
             )}
           </div>
-          <p className="mt-1 break-all text-[11px] font-medium text-gray-500">{recepcionista.correo || 'Sin correo'}</p>
+          <p className="mt-1 break-all text-xs font-medium text-gray-500">{recepcionista.correo || 'Sin correo'}</p>
         </div>
       </div>
 
@@ -301,7 +301,7 @@ const TarjetaRecepcionista = ({ recepcionista, esActual }) => {
 };
 
 const MiniDato = ({ icono: Icono, valor }) => (
-  <div className="flex min-w-0 items-center gap-2 rounded-xl bg-black/20 px-3 py-2 text-xs font-bold text-gray-400">
+  <div className="flex min-w-0 items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs font-bold text-gray-400">
     <Icono size={14} className="shrink-0 text-red-500" />
     <span className="min-w-0 truncate">{valor}</span>
   </div>

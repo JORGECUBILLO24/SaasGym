@@ -2,9 +2,9 @@ import VentaProductosCompartida from '../../../components/VentaProductosComparti
 
 const VentaProductos = () => (
   <VentaProductosCompartida
-    subtitulo="Administracion"
+    subtitulo="Administración"
     titulo="Venta de productos"
-    descripcion="Factura productos desde administracion, registra cliente eventual o socio y refleja el ingreso en finanzas."
+    descripcion="Factura productos desde administración, registra cliente eventual o socio y refleja el ingreso en finanzas."
   />
 );
 

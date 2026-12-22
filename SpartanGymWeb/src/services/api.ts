@@ -139,7 +139,7 @@ export async function apiRequest<T = unknown>(path: string, options: ApiRequestO
       const acceso = rutaAcceso(authStorage.getUser()?.rol);
       cerrarSesionActual('sesion-expirada');
       window.location.href = acceso;
-      throw new ApiError('Sesion expirada. Por favor, inicia sesion de nuevo.', 401, 'NO_AUTENTICADO');
+      throw new ApiError('Sesión expirada. Por favor, inicia sesión de nuevo.', 401, 'NO_AUTENTICADO');
     }
     const tipoError = response.headers.get('content-type') || '';
     if (tipoError.includes('application/problem+json')) {

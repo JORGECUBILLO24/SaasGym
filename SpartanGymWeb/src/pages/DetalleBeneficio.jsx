@@ -72,21 +72,21 @@ const DetalleBeneficio = () => {
           </div>
         </section>
 
-        <section className="animate-[homeReveal_800ms_120ms_ease_both] overflow-hidden rounded-3xl border border-white/10 bg-[#0d0c0c]/90 shadow-2xl shadow-black/60 transition-all duration-300 hover:border-white/25">
+        <section className="animate-[homeReveal_800ms_120ms_ease_both] overflow-hidden rounded-3xl border border-white/10 bg-[#0d0c0c]/90 shadow-2xl shadow-black/60">
           {beneficio.imagen && (
             <div className="h-52 overflow-hidden border-b border-white/10 sm:h-60">
               <img
                 src={beneficio.imagen}
                 alt={beneficio.imagenAlt}
                 decoding="async"
-                className="h-full w-full object-cover object-center opacity-85 transition-transform duration-700 hover:scale-105"
+                className="h-full w-full object-cover object-center opacity-85"
               />
             </div>
           )}
 
           <div className="p-5 sm:p-7">
             <div className="mb-6 flex items-center gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06] text-white transition duration-300 hover:scale-105">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06] text-white">
                 <Icono className="h-7 w-7" />
               </div>
               <div>
@@ -101,7 +101,7 @@ const DetalleBeneficio = () => {
               {beneficio.puntos.map((punto) => (
                 <div
                   key={punto}
-                  className="flex gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition-all duration-300 hover:border-white/20 hover:bg-white/[0.06]"
+                  className="flex gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4"
                 >
                   <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-white opacity-80" />
                   <p className="text-sm leading-6 text-neutral-300">{punto}</p>

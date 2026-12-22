@@ -31,7 +31,7 @@ const Membresias = () => {
   useEffect(() => {
     Promise.resolve()
       .then(cargarMembresias)
-      .catch(() => setMensaje({ tipo: 'error', texto: 'No se pudo cargar el catalogo desde la API.' }))
+      .catch(() => setMensaje({ tipo: 'error', texto: 'No se pudo cargar el catálogo desde la API.' }))
       .finally(() => setCargando(false));
   }, []);
 
@@ -76,7 +76,7 @@ const Membresias = () => {
     try {
       await membresiasApi.eliminarTipo(id);
       await cargarMembresias();
-      setMensaje({ tipo: 'exito', texto: 'Membresia eliminada.' });
+      setMensaje({ tipo: 'exito', texto: 'Membresía eliminada.' });
     } catch {
       setMensaje({ tipo: 'error', texto: 'No se pudo eliminar. Puede tener pagos o socios asociados.' });
     }
@@ -107,7 +107,7 @@ const Membresias = () => {
         <div className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
           mensaje.tipo === 'exito'
             ? 'border-green-500/20 bg-green-500/10 text-green-400'
-            : 'border-red-500/20 bg-red-500/10 text-red-400'
+            : 'border-error/30 bg-error/10 text-error'
         }`}>
           <AlertCircle size={15} />
           {mensaje.texto}
@@ -117,10 +117,10 @@ const Membresias = () => {
       <div className="workspace-grid workspace-grid--split-wide">
         <form ref={formularioRef} onSubmit={guardarMembresia} className="tarjeta-sistema rounded-2xl border border-white/10 bg-[#0a0a0a] p-5 shadow-2xl sm:p-6 lg:p-8">
           <div className="mb-6">
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-red-400">Catalogo BD</p>
+            <p className="text-xs font-black uppercase tracking-[0.22em] text-red-400">Catálogo BD</p>
             <h2 className="mt-1 text-xl font-black text-white">{editandoId ? 'Editar membresía' : 'Crear membresía'}</h2>
             <p className="mt-2 text-sm leading-6 text-gray-400">
-              Los planes guardados aqui se reflejan en recepcion, pagos y app movil.
+              Los planes guardados aquí se reflejan en recepción, pagos y app móvil.
             </p>
           </div>
 
@@ -154,10 +154,10 @@ const Membresias = () => {
           <section className="tarjeta-sistema rounded-2xl border border-white/10 bg-[#0a0a0a] p-5 shadow-2xl sm:p-6">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.22em] text-gray-500">Disponibles</p>
-                <h3 className="text-lg font-black text-white">Membresias guardadas</h3>
+                <p className="text-xs font-black uppercase tracking-[0.22em] text-gray-500">Disponibles</p>
+                <h3 className="text-lg font-black text-white">Membresías guardadas</h3>
               </div>
-              <span className="rounded-full bg-white/5 px-3 py-1 text-[10px] font-black text-gray-400">
+              <span className="rounded-full bg-white/5 px-3 py-1 text-xs font-black text-gray-400">
                 {listaMembresias.length} planes
               </span>
             </div>
@@ -202,17 +202,17 @@ const TarjetaMembresia = ({ data, formatearMonto, nombreGimnasio }) => (
 
     <div className="relative z-10 flex justify-between gap-3">
       <div className="min-w-0">
-        <p className="flex items-center gap-1 text-[9px] font-black uppercase text-red-500">
+        <p className="flex items-center gap-1 text-xs font-black uppercase text-red-500">
           <Dumbbell size={10} /> {nombreGimnasio || 'Tu gimnasio'} · Plan
         </p>
         <h4 className="truncate text-lg font-black text-white">{data.nombre}</h4>
-        <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">{data.duracionDias} dias</p>
+        <p className="mt-1 text-xs font-bold uppercase tracking-wider text-gray-400">{data.duracionDias} días</p>
       </div>
       <h3 className="shrink-0 text-xl font-black text-white">{formatearMonto(data.precio)}</h3>
     </div>
 
     <div className="relative z-10 space-y-1 border-t border-white/10 pt-2">
-      <div className="flex items-center gap-1.5 text-[10px] text-gray-300">
+      <div className="flex items-center gap-1.5 text-xs text-gray-300">
         <Check size={10} className="text-green-500" />
         <span className="line-clamp-1">{data.beneficios?.split(/\r?\n/).find((item) => item.trim()) || 'Disponible para pagos y renovaciones'}</span>
       </div>

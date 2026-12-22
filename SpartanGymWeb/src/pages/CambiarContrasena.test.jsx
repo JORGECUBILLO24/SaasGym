@@ -53,4 +53,29 @@ describe('cambio obligatorio de contraseña', () => {
     guardar();
     expect(await screen.findByText('Panel de administración')).toBeInTheDocument();
   });
+
+  it.each([
+    ['las nuevas no coinciden', 'una-nueva-1', 'otra-nueva-2', 'cambio-confirmacion'],
+    ['la nueva es igual a la actual', 'la-de-antes', 'la-de-antes', 'cambio-nueva'],
+  ])('si %s marca solo el campo que falló, y se limpia al corregirlo', (_, nueva, confirmacion, idMalo) => {
+    cambiarComo('ROLE_ADMIN');
+    const campo = (id) => document.getElementById(id);
+    fireEvent.change(campo('cambio-actual'), { target: { value: 'la-de-antes' } });
+    fireEvent.change(campo('cambio-nueva'), { target: { value: nueva } });
+    fireEvent.change(campo('cambio-confirmacion'), { target: { value: confirmacion } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
+
+    const marcados = () => [...document.querySelectorAll('[aria-invalid="true"]')].map((nodo) => nodo.id);
+    expect(marcados()).toEqual([idMalo]);
+    fireEvent.change(campo(idMalo), { target: { value: 'corregida-3' } });
+    expect(marcados()).toEqual([]);
+  });
+
+  it('un error de la API no culpa a ningún campo', async () => {
+    cambiarComo('ROLE_ADMIN');
+    mocks.cambiarPassword.mockRejectedValue(new Error('No se pudo.'));
+    guardar();
+    expect(await screen.findByText('No se pudo.')).toBeInTheDocument();
+    expect(document.querySelector('[aria-invalid="true"]')).toBeNull();
+  });
 });

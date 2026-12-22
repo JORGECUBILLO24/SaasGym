@@ -61,7 +61,7 @@ const AccesoPlataforma = () => {
           </div>
 
           {error && (
-            <p role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
+            <p role="alert" className="flex items-start gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-sm text-error">
               <AlertCircle size={16} className="mt-0.5 shrink-0" /> <span>{error}</span>
             </p>
           )}
