@@ -8,6 +8,7 @@ import com.saasgym.app.entrenamiento.Unidad
 import com.saasgym.app.network.ResumenEntrenamientosResponse
 import com.saasgym.app.network.RutinaResumenResponse
 import com.saasgym.app.network.SerieDeLaApi
+import com.saasgym.app.network.SesionDeEjercicio
 import com.saasgym.app.network.SesionGuardada
 import com.saasgym.app.ui.screen.isoDe
 import com.saasgym.app.ui.screen.lunesDe
@@ -49,6 +50,7 @@ class RegistroSeries(
     private val cuentaActiva: () -> Cuenta?,
     private val sesionActual: () -> SesionGuardada?,
     private val pedirResumen: suspend (token: String) -> Response<ResumenEntrenamientosResponse>,
+    private val pedirAnterior: suspend (token: String, ejercicioId: Long, antesDe: String) -> Response<List<SesionDeEjercicio>>,
     private val programarSubida: suspend () -> Unit = {},
     private val reloj: () -> Long = System::currentTimeMillis
 ) {
@@ -202,13 +204,8 @@ class RegistroSeries(
         val ejercicios = respuesta.body()?.ejercicios
         if (!respuesta.isSuccessful || ejercicios == null) return
         withContext(Dispatchers.Default) {
-            val nuevas = ejercicios.mapNotNull { resumen ->
-                val ultima = resumen.ultimaSesion
-                UltimaSesion(
-                    cuenta.gimnasio, cuenta.usuarioId, resumen.ejercicioId ?: return@mapNotNull null,
-                    ultima?.id ?: return@mapNotNull null, ultima.fecha ?: return@mapNotNull null, gson.toJson(ultima.series.orEmpty())
-                )
-            }
+            val nuevas = ejercicios.mapNotNull { aGuardar(cuenta, it.ejercicioId, it.ultimaSesion) }
+            val anteriores = pedirAnteriores(cuenta, sesion.token, nuevas)
             base.withTransaction {
                 // Dentro de la transacción: si cerró sesión mientras la API respondía, no se guarda nada.
                 if (cuentaActiva() == cuenta) {
@@ -217,12 +214,42 @@ class RegistroSeries(
                     base.resumen().guardar(nuevas)
                     // Se conserva también la anterior: puede que la última ya sea la de hoy.
                     base.resumen().guardar(nuevas.mapNotNull { nueva ->
-                        previas[nueva.ejercicioId].orEmpty()
+                        (previas[nueva.ejercicioId].orEmpty() + anteriores.filter { it.ejercicioId == nueva.ejercicioId })
                             .filter { it.sesionId != nueva.sesionId && it.fecha <= nueva.fecha }.maxByOrNull { it.fecha }
                     })
                 }
             }
         }
+    }
+
+    private fun aGuardar(cuenta: Cuenta, ejercicioId: Long?, sesion: SesionDeEjercicio?): UltimaSesion? {
+        val id = sesion?.id ?: return null
+        return UltimaSesion(
+            cuenta.gimnasio, cuenta.usuarioId, ejercicioId ?: return null, id, sesion.fecha ?: return null, gson.toJson(sesion.series.orEmpty())
+        )
+    }
+
+    /**
+     * Si «la última vez» ya es la sesión abierta en este celular y no hay otra guardada, el resumen llegó
+     * después de subir la primera serie de hoy: se pide la anterior, para que no salga vacía todo el día.
+     */
+    private suspend fun pedirAnteriores(cuenta: Cuenta, token: String, nuevas: List<UltimaSesion>): List<UltimaSesion> {
+        val (abiertas, guardadas) = base.withTransaction {
+            val series = base.series().de(cuenta.gimnasio, cuenta.usuarioId)
+            base.series().sesionesDe(cuenta.gimnasio, cuenta.usuarioId).filter { it.abierta(series, reloj()) }.map { it.id }.toSet() to
+                base.resumen().de(cuenta.gimnasio, cuenta.usuarioId)
+        }
+        return nuevas
+            .filter { nueva -> nueva.sesionId in abiertas && guardadas.none { it.ejercicioId == nueva.ejercicioId && it.sesionId != nueva.sesionId } }
+            .mapNotNull { nueva ->
+                try {
+                    aGuardar(cuenta, nueva.ejercicioId, pedirAnterior(token, nueva.ejercicioId, nueva.fecha).body()?.firstOrNull())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null // se vuelve a pedir la próxima vez que se abra
+                }
+            }
     }
 
     // ─── Completado automático ───
