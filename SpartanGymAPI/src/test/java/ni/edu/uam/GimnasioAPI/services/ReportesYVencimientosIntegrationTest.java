@@ -53,6 +53,7 @@ class ReportesYVencimientosIntegrationTest extends IntegracionPostgresBase {
 
     @BeforeEach
     void preparar() {
+        cobrarEnCordobas();
         String sufijo = UUID.randomUUID().toString().substring(0, 8);
         gimnasioB = UUID.randomUUID();
         jdbc.update("INSERT INTO gimnasios (id, nombre_comercial, correo, slug) VALUES (?, ?, ?, ?)",
