@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CheckCircle2, PackageCheck, RefreshCw, Search, XCircle } from 'lucide-react';
 import { ventasApi } from '../services/api';
+import DialogoConfirmar from './DialogoConfirmar';
 
 const COLOR_ESTADO = {
   Pendiente: 'is-pending',
@@ -19,6 +20,7 @@ const ValidarPedido = ({ formatearMonto, onCambio }) => {
   const [referencia, setReferencia] = useState('');
   const [ocupado, setOcupado] = useState('');
   const [mensaje, setMensaje] = useState(null);
+  const [preguntaCancelar, setPreguntaCancelar] = useState(false);
 
   const buscar = async (evento) => {
     evento?.preventDefault();
@@ -61,19 +63,11 @@ const ValidarPedido = ({ formatearMonto, onCambio }) => {
   };
 
   const cancelar = async () => {
-    if (!window.confirm(`¿Cancelar el pedido ${pedido.codigoPedido}? Los productos vuelven al inventario.`)) return;
-    setOcupado('cancelar');
-    setMensaje(null);
-    try {
-      const cancelado = await ventasApi.cancelarPedido(pedido.codigoPedido);
-      setPedido(cancelado);
-      setMensaje({ tipo: 'exito', texto: `Pedido ${cancelado.codigoPedido} cancelado. El stock se devolvió al inventario.` });
-      onCambio?.();
-    } catch (error) {
-      setMensaje({ tipo: 'error', texto: error.message || 'No se pudo cancelar el pedido.' });
-    } finally {
-      setOcupado('');
-    }
+    const cancelado = await ventasApi.cancelarPedido(pedido.codigoPedido);
+    setPedido(cancelado);
+    setMensaje({ tipo: 'exito', texto: `Pedido ${cancelado.codigoPedido} cancelado. El stock se devolvió al inventario.` });
+    setPreguntaCancelar(false);
+    onCambio?.();
   };
 
   return (
@@ -147,7 +141,7 @@ const ValidarPedido = ({ formatearMonto, onCambio }) => {
                 </p>
               )}
               <div className="order-check-actions">
-                <button type="button" onClick={cancelar} disabled={Boolean(ocupado)} className="order-check-cancel">Cancelar pedido</button>
+                <button type="button" onClick={() => { setMensaje(null); setPreguntaCancelar(true); }} disabled={Boolean(ocupado)} className="order-check-cancel">Cancelar pedido</button>
                 <button type="button" onClick={confirmar} disabled={Boolean(ocupado) || (cambio !== null && cambio < 0)} className="sales-submit-button order-check-confirm">
                   {ocupado === 'confirmar' ? <RefreshCw size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
                   {esEfectivo ? 'Recibí el efectivo · completar' : 'Transferencia recibida · completar'}
@@ -162,6 +156,17 @@ const ValidarPedido = ({ formatearMonto, onCambio }) => {
             </p>
           )}
         </div>
+      )}
+
+      {preguntaCancelar && (
+        <DialogoConfirmar
+          titulo={`¿Cancelar el pedido ${pedido.codigoPedido}?`}
+          mensaje="Los productos vuelven al inventario."
+          textoConfirmar="Sí, cancelar pedido"
+          textoCancelar="Volver"
+          onConfirmar={cancelar}
+          onCancelar={() => setPreguntaCancelar(false)}
+        />
       )}
     </section>
   );

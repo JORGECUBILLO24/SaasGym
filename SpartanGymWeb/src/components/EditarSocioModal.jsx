@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { AlertCircle, History, IdCard, Mail, MapPin, Phone, Save, User, X } from 'lucide-react';
 import { sociosApi } from '../services/api';
+import { useFocoDialogo } from '../utils/useFocoDialogo';
 
 const datosDe = (socio) => ({
   nombres: socio.nombres || '',
@@ -37,11 +38,7 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado }) => {
     return () => { vigente = false; };
   }, [socio.id]);
 
-  useEffect(() => {
-    const alPresionar = (evento) => { if (evento.key === 'Escape' && !guardando) onCerrar(); };
-    window.addEventListener('keydown', alPresionar);
-    return () => window.removeEventListener('keydown', alPresionar);
-  }, [guardando, onCerrar]);
+  const dialogoRef = useFocoDialogo(() => { if (!guardando) onCerrar(); });
 
   const cambiaCorreo = datos.email.trim().toLowerCase() !== (socio.email || '').toLowerCase();
 
@@ -73,6 +70,7 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado }) => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 px-4 py-6 backdrop-blur-sm">
       <form
+        ref={dialogoRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={tituloId}

@@ -83,3 +83,29 @@ describe('HU-74: desbloquear una cuenta', () => {
     expect(await screen.findByText('Carla Ruiz ya puede volver a iniciar sesión.')).toBeInTheDocument();
   });
 });
+
+describe('desactivar una cuenta del personal', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.personalListar.mockResolvedValue([
+      { id: 'p1', nombres: 'Carla', apellidos: 'Ruiz', email: 'carla@ejemplo.com', rol: 'ROLE_RECEPCIONISTA', activo: true },
+    ]);
+    mocks.sucursalesListar.mockResolvedValue([{ id: 'sucursal-1', nombre: 'Central' }]);
+    mocks.personalEliminar.mockResolvedValue({});
+  });
+
+  it('pregunta con el diálogo propio y solo desactiva al confirmar', async () => {
+    const confirmNavegador = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<Usuarios />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Desactivar Carla Ruiz' }));
+
+    expect(confirmNavegador).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: '¿Desactivar a Carla Ruiz?' })).toBeInTheDocument();
+    expect(mocks.personalEliminar).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sí, desactivar' }));
+    await waitFor(() => expect(mocks.personalEliminar).toHaveBeenCalledWith('p1'));
+    expect(await screen.findByText('Carla Ruiz fue desactivado correctamente.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});

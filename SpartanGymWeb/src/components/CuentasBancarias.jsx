@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Banknote, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { cuentasBancariasApi } from '../services/api';
+import DialogoConfirmar from './DialogoConfirmar';
 
 const CUENTA_VACIA = { banco: '', tipoCuenta: 'Ahorro', numeroCuenta: '', titular: '', moneda: 'NIO', activa: true };
 
@@ -14,6 +15,7 @@ const CuentasBancarias = () => {
   const [editandoId, setEditandoId] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
+  const [porOcultar, setPorOcultar] = useState(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -69,14 +71,10 @@ const CuentasBancarias = () => {
     });
   };
 
-  const desactivar = async (cuenta) => {
-    if (!window.confirm(`¿Ocultar la cuenta ${cuenta.banco} ${cuenta.numeroCuenta} de la app?`)) return;
-    try {
-      await cuentasBancariasApi.desactivar(cuenta.id);
-      await cargar();
-    } catch (error) {
-      setMensaje({ tipo: 'error', texto: error.message || 'No se pudo desactivar la cuenta.' });
-    }
+  const ocultar = async () => {
+    await cuentasBancariasApi.desactivar(porOcultar.id);
+    await cargar();
+    setPorOcultar(null);
   };
 
   return (
@@ -134,13 +132,23 @@ const CuentasBancarias = () => {
             <div className="flex gap-1">
               <button type="button" onClick={() => editar(cuenta)} aria-label={`Editar cuenta ${cuenta.banco}`} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 hover:bg-white/10 hover:text-white"><Pencil size={15} /></button>
               {cuenta.activa && (
-                <button type="button" onClick={() => desactivar(cuenta)} aria-label={`Ocultar cuenta ${cuenta.banco}`} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 hover:bg-red-500/10 hover:text-red-500"><Trash2 size={15} /></button>
+                <button type="button" onClick={() => setPorOcultar(cuenta)} aria-label={`Ocultar cuenta ${cuenta.banco}`} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 hover:bg-red-500/10 hover:text-red-500"><Trash2 size={15} /></button>
               )}
             </div>
           </li>
         ))}
         {!cuentas.length && <li className="py-4 text-sm text-gray-500">Aún no hay cuentas. Agrega una para que los socios puedan pagar por transferencia.</li>}
       </ul>
+
+      {porOcultar && (
+        <DialogoConfirmar
+          titulo="¿Ocultar esta cuenta?"
+          mensaje={`${porOcultar.banco} ${porOcultar.numeroCuenta} dejará de verse en la app y los socios no podrán elegirla para pagar.`}
+          textoConfirmar="Ocultar"
+          onConfirmar={ocultar}
+          onCancelar={() => setPorOcultar(null)}
+        />
+      )}
     </section>
   );
 };
