@@ -4,9 +4,9 @@ import lombok.Builder;
 import lombok.Data;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.time.OffsetDateTime;
 
 @Data
 @Builder
@@ -19,7 +19,7 @@ public class VentaProductoResponse {
     private UUID sucursalId;
     private String sucursal;
     /** Solo en pedidos pendientes: hasta cuándo se guarda el stock. */
-    private LocalDateTime fechaExpiracion;
+    private OffsetDateTime fechaExpiracion;
     private UUID vendedorId;
     private String vendedor;
     private String clienteNombre;
@@ -34,11 +34,11 @@ public class VentaProductoResponse {
     private BigDecimal impuesto;
     private BigDecimal total;
     private String observaciones;
-    private LocalDateTime fechaCreacion;
+    private OffsetDateTime fechaCreacion;
     private String estado;
     private String codigoPedido;
     private String referenciaPago;
-    private LocalDateTime fechaValidacion;
+    private OffsetDateTime fechaValidacion;
     private String validadoPor;
     private List<FacturaDetalleResponse> detalles;
 }

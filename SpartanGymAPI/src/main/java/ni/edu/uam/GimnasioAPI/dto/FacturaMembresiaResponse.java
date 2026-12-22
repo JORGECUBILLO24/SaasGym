@@ -5,8 +5,8 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.UUID;
+import java.time.OffsetDateTime;
 
 @Data
 @Builder
@@ -29,5 +29,5 @@ public class FacturaMembresiaResponse {
     private String metodoPago;
     private LocalDate fechaInicio;
     private LocalDate fechaVencimiento;
-    private LocalDateTime fechaTransaccion;
+    private OffsetDateTime fechaTransaccion;
 }
