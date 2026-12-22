@@ -26,6 +26,8 @@ const HorarioAdmin = lazy(() => import('./pages/Admin/sub_pages/Horario.jsx'));
 const Configuracion = lazy(() => import('./pages/Admin/sub_pages/Configuracion.jsx'));
 const SocioAdm = lazy(() => import('./pages/Admin/sub_pages/Socioadm.jsx'));
 const MensajesGlobales = lazy(() => import('./pages/Admin/sub_pages/MensajesGlobales.jsx'));
+const SociosAdmin = lazy(() => import('./pages/Admin/sub_pages/Socios.jsx'));
+const ConfiguracionUnificadaAdmin = lazy(() => import('./pages/Admin/sub_pages/ConfiguracionUnificada.jsx'));
 const PerfilAdmin = lazy(() => import('./pages/Admin/sub_pages/PerfilAdmin.jsx'));
 
 const PlataformaLayout = lazy(() => import('./pages/Plataforma/PlataformaLayout.jsx'));
@@ -149,7 +151,7 @@ function App() {
               <Route path="inventario" element={<Navigate to="/admin/tienda/inventario" replace />} />
               <Route path="ventas" element={<Navigate to="/admin/tienda/ventas" replace />} />
               <Route path="reportes" element={<Reportes />} />
-              <Route path="sucursales" element={<Sucursales />} />
+              <Route path="sucursales" element={<Navigate to="/admin/configuracion/sucursales" replace />} />
               <Route path="membresias" element={<MembresiasUnificadasAdmin />}>
                 <Route index element={<Navigate to="planes" replace />} />
                 <Route path="planes" element={<MembresiasAdmin />} />
@@ -162,11 +164,17 @@ function App() {
                 <Route path="ventas" element={<VentaProductosAdmin />} />
                 <Route path="pedidos" element={<PedidosApp />} />
               </Route>
-              <Route path="rachas" element={<RachasAdmin />} />
-              <Route path="horario" element={<HorarioAdmin />} />
-              <Route path="configuracion" element={<Configuracion />} />
-              <Route path="registrar-socio" element={<SocioAdm />} />
-              <Route path="socios" element={<FichaSocios />} />
+              <Route path="rachas" element={<Navigate to="/admin/configuracion/rachas" replace />} />
+              <Route path="horario" element={<Navigate to="/admin/configuracion/horario" replace />} />
+              <Route path="configuracion" element={<ConfiguracionUnificadaAdmin />}>
+                <Route index element={<Configuracion />} />
+                <Route path="sucursales" element={<Sucursales />} />
+                <Route path="horario" element={<HorarioAdmin />} />
+                <Route path="rachas" element={<RachasAdmin />} />
+              </Route>
+              <Route path="registrar-socio" element={<Navigate to="/admin/socios/registrar" replace />} />
+              <Route path="socios" element={<SociosAdmin />} />
+              <Route path="socios/registrar" element={<SocioAdm />} />
               <Route path="check-in" element={<CheckIn />} />
               <Route path="mensajes" element={<MensajesGlobales />} />
               <Route path="perfil" element={<PerfilAdmin />} />

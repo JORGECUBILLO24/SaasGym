@@ -210,7 +210,7 @@ const Rachas = () => {
             </p>
           </div>
         </div>
-        <Link to="/admin/horario" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-white/15 px-4 text-sm font-bold text-gray-200 hover:bg-white/10">
+        <Link to="/admin/configuracion/horario" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-white/15 px-4 text-sm font-bold text-gray-200 hover:bg-white/10">
           Abrir horario
         </Link>
       </section>
