@@ -1,7 +1,9 @@
 package com.saasgym.app.ui.screen
 
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
@@ -23,6 +25,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import retrofit2.Response
+import java.io.IOException
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
+import kotlin.coroutines.resumeWithException
 
 /** El chat visto por el socio: ningún mensaje se salta ni queda leído sin haberse mostrado. */
 @RunWith(RobolectricTestRunner::class)
@@ -35,6 +41,10 @@ class MensajeriaScreenTest {
     private val marcados = mutableListOf<String>()
     private var alAbrir: Response<ConversacionResponse> = Response.success(ConversacionResponse("c1", entrenadorNombre = "Beto Entrenador"))
 
+    private var enPausa = false
+    private var pausado: Continuation<Any?>? = null
+
+    @Suppress("UNCHECKED_CAST")
     private val api = apiFalsa { metodo, args ->
         when (metodo) {
             "abrirConversacion" -> alAbrir
@@ -43,7 +53,7 @@ class MensajeriaScreenTest {
                 pedidosDesde += desde
                 Response.success(servidor.filter { desde == null || it.enviadoEn!! > desde || (it.autorRol == ENTRENADOR && it.id !in marcados) })
             }
-            "enviarMensaje" -> mensaje("mio", SOCIO, 30, (args[1] as EnviarMensajeRequest).texto).also { servidor += it }.let { Response.success(it) }
+            "enviarMensaje" -> if (enPausa) { pausado = args.last() as Continuation<Any?>; COROUTINE_SUSPENDED } else mensaje("mio", SOCIO, 30, (args[1] as EnviarMensajeRequest).texto).also { servidor += it }.let { Response.success(it) }
             "marcarMensajesLeidos" -> { marcados += (args[1] as MarcarLeidosRequest).mensajeIds; Response.success(Unit) }
             "contarMensajesNoLeidos" -> Response.success(NoLeidosResponse(servidor.count { it.autorRol == ENTRENADOR && it.id !in marcados }.toLong()))
             else -> error("No se esperaba $metodo")
@@ -95,6 +105,38 @@ class MensajeriaScreenTest {
         pantalla.onNode(hasScrollToIndexAction()).performScrollToIndex(79)
         pantalla.waitUntil(5_000) { "m79" in marcados }
         assertFalse("m40" in marcados)
+    }
+
+    @Test
+    fun unoQueApenasAsomaNoCuentaComoVisto() {
+        repeat(40) { servidor += mensaje("m$it", ENTRENADOR, it, "texto m$it " + "largo ".repeat(it % 7 * 9)) }
+        abrirChat()
+        pantalla.waitUntil(5_000) { marcados.isNotEmpty() }
+        val fondo = pantalla.onNode(hasScrollToIndexAction()).getUnclippedBoundsInRoot().bottom
+        for (indice in listOf(7, 12, 18, 25, 33)) {
+            pantalla.onNode(hasScrollToIndexAction()).performScrollToIndex(indice)
+            pantalla.waitForIdle()
+            val ultimo = marcados.maxOf { it.removePrefix("m").toInt() }
+            val bajo = pantalla.onNodeWithText("texto m$ultimo ", substring = true).getUnclippedBoundsInRoot().bottom
+            assertTrue("m$ultimo termina en $bajo y la lista en $fondo", bajo <= fondo)
+        }
+    }
+
+    @Test
+    fun siSeVuelveMientrasEnviaYFallaElTextoNoSePierde() {
+        servidor += mensaje("ajeno", ENTRENADOR, 1)
+        enPausa = true
+        abrirChat()
+        pantalla.esperarTexto("texto ajeno")
+        pantalla.onNode(hasSetTextAction()).performTextReplacement("ya voy")
+        pantalla.onNodeWithContentDescription("Enviar").performClick()
+        pantalla.waitUntil(5_000) { pausado != null }
+        pantalla.onNodeWithContentDescription("Volver").performClick()
+        pantalla.esperarTexto("Beto Entrenador")
+        pantalla.runOnIdle { pausado!!.resumeWithException(IOException("sin red")) }
+
+        pantalla.esperarTexto("Beto Entrenador").performClick()
+        pantalla.esperarTexto("ya voy")
     }
 
     @Test

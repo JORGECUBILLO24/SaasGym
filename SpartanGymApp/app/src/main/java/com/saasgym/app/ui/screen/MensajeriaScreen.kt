@@ -12,6 +12,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -21,7 +22,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.saasgym.app.network.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 private const val CADA_CUANTO_MS = 10_000L
@@ -55,6 +58,35 @@ fun MensajeriaScreen(
     var seleccionada by remember { mutableStateOf<ConversacionResponse?>(null) }
     var cargando by remember { mutableStateOf(true) }
     var mensajeEstado by remember { mutableStateOf<String?>(null) }
+    // Lo escrito en cada chat vive aquí, y se borra solo cuando el mensaje salió: volver a la lista
+    // mientras se envía, o que falle, no lo pierde.
+    var borradores by rememberSaveable { mutableStateOf(emptyMap<String, String>()) }
+    var enviando by remember { mutableStateOf(emptySet<String>()) }
+    val scope = rememberCoroutineScope()
+
+    fun enviar(chatId: String, alEnviarse: (MensajeConversacionResponse) -> Unit) {
+        val texto = borradores[chatId].orEmpty().trim()
+        if (texto.isEmpty() || chatId in enviando) return
+        enviando = enviando + chatId
+        scope.launch {
+            try {
+                val response = api.enviarMensaje(chatId, EnviarMensajeRequest(texto))
+                if (response.isSuccessful) {
+                    borradores = borradores - chatId
+                    mensajeEstado = null
+                    response.body()?.let(alEnviarse)
+                } else {
+                    mensajeEstado = if (response.code() in 500..599) "Conectando…" else detalleDeError(response.errorBody()?.string()) ?: "Falló el envío"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                mensajeEstado = "Conectando…"
+            } finally {
+                enviando = enviando - chatId
+            }
+        }
+    }
 
     suspend fun cargarLista() {
         try {
@@ -75,6 +107,8 @@ fun MensajeriaScreen(
                     mensajeEstado = detalleDeError(abierta.errorBody()?.string()) ?: "No se pudo abrir la conversación"
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             mensajeEstado = "Conectando…"
         } finally {
@@ -117,7 +151,17 @@ fun MensajeriaScreen(
             }
         } else {
             val conversacion = seleccionada!!
-            key(conversacion.id) { Chat(conversacion, esEntrenador, api, onEstado = { mensajeEstado = it }, onLeidos = onLeidos) }
+            key(conversacion.id) {
+                Chat(
+                    conversacion, esEntrenador, api,
+                    texto = borradores[conversacion.id].orEmpty(),
+                    enviando = conversacion.id in enviando,
+                    onTexto = { borradores = borradores + (conversacion.id to it) },
+                    onEnviar = { alEnviarse -> enviar(conversacion.id, alEnviarse) },
+                    onEstado = { mensajeEstado = it },
+                    onLeidos = onLeidos
+                )
+            }
         }
     }
 }
@@ -127,6 +171,10 @@ private fun ColumnScope.Chat(
     conversacion: ConversacionResponse,
     esEntrenador: Boolean,
     api: SaasGymApi,
+    texto: String,
+    enviando: Boolean,
+    onTexto: (String) -> Unit,
+    onEnviar: (alEnviarse: (MensajeConversacionResponse) -> Unit) -> Unit,
     onEstado: (String?) -> Unit,
     onLeidos: (Int) -> Unit
 ) {
@@ -135,16 +183,20 @@ private fun ColumnScope.Chat(
     // Falso hasta quedar donde empieza a leerse: lo que se dibuja antes nadie lo vio.
     var ubicado by remember { mutableStateOf(false) }
     var seguirAlFinal by remember { mutableStateOf(false) }
-    var texto by remember { mutableStateOf("") }
     val lista = rememberLazyListState()
     val ciclo = LocalLifecycleOwner.current.lifecycle
-    val scope = rememberCoroutineScope()
 
     fun faltaVer(m: MensajeConversacionResponse) = !m.esPropio(esEntrenador) && m.leidoEn == null && m.id !in marcados
 
     fun recienVistos(): List<String> {
         if (!ubicado) return emptyList()
-        val enPantalla = lista.layoutInfo.visibleItemsInfo.map { it.key }.toSet()
+        // Entero, o tan largo que llena la lista: uno que apenas asoma todavía no se leyó.
+        val vista = lista.layoutInfo
+        val enPantalla = vista.visibleItemsInfo.filter {
+            val fin = it.offset + it.size
+            (it.offset >= vista.viewportStartOffset && fin <= vista.viewportEndOffset) ||
+                (it.offset <= vista.viewportStartOffset && fin >= vista.viewportEndOffset)
+        }.map { it.key }.toSet()
         return mensajes.filter { faltaVer(it) && it.id in enPantalla }.map { it.id }
     }
 
@@ -192,7 +244,11 @@ private fun ColumnScope.Chat(
     // Se abre por el primero sin leer. Después solo se mueve si ya se estaba al final.
     LaunchedEffect(mensajes.size) {
         if (mensajes.isEmpty() || (ubicado && !seguirAlFinal)) return@LaunchedEffect
-        lista.scrollToItem(mensajes.indexOfFirst(::faltaVer).takeIf { it >= 0 } ?: mensajes.lastIndex)
+        try {
+            lista.scrollToItem(mensajes.indexOfFirst(::faltaVer).takeIf { it >= 0 } ?: mensajes.lastIndex)
+        } catch (_: CancellationException) {
+            currentCoroutineContext().ensureActive() // Si no se salió del chat, ganó el dedo: manda lo que esté mirando.
+        }
         ubicado = true
     }
 
@@ -224,31 +280,18 @@ private fun ColumnScope.Chat(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         OutlinedTextField(
             value = texto,
-            onValueChange = { if (it.length <= 1000) texto = it },
+            onValueChange = { if (it.length <= 1000) onTexto(it) },
+            readOnly = enviando,
             modifier = Modifier.weight(1f),
             placeholder = { Text("Mensaje") }
         )
-        IconButton(enabled = texto.trim().isNotEmpty(), onClick = {
-            val textoEnviar = texto.trim()
-            texto = ""
-            scope.launch {
-                try {
-                    val response = api.enviarMensaje(conversacion.id, EnviarMensajeRequest(textoEnviar))
-                    if (response.isSuccessful) {
-                        onEstado(null)
-                        seguirAlFinal = true
-                        response.body()?.let { mensajes = unirMensajes(mensajes, listOf(it)) }
-                    } else {
-                        onEstado(if (response.code() in 500..599) "Conectando…" else detalleDeError(response.errorBody()?.string()) ?: "Falló el envío")
-                        texto = textoEnviar
-                    }
-                } catch (_: Exception) {
-                    onEstado("Conectando…")
-                    texto = textoEnviar
-                }
+        IconButton(enabled = texto.isNotBlank() && !enviando, onClick = {
+            onEnviar { enviado ->
+                seguirAlFinal = true
+                mensajes = unirMensajes(mensajes, listOf(enviado))
             }
         }) {
-            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Enviar")
+            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = if (enviando) "Enviando" else "Enviar")
         }
     }
 }
