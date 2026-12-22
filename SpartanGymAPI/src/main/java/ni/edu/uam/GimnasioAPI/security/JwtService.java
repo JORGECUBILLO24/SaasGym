@@ -103,14 +103,17 @@ public class JwtService {
 
     // Al cambiar o restablecer la contraseña sube la versión del usuario y los tokens emitidos
     // antes dejan de valer: quien robó una sesión la pierde en cuanto el dueño cambia la clave.
-    // Un token sin el claim (emitido antes de este cambio) vale como versión 0.
     private boolean versionVigente(String token, UserDetails userDetails) {
         if (!(userDetails instanceof UserDetailsImpl detalles) || detalles.getUsuario() == null) {
             return true;
         }
-        Number enToken = extractClaim(token, claims -> claims.get(CLAIM_VERSION, Number.class));
-        int version = enToken == null ? 0 : enToken.intValue();
-        return version == versionDe(detalles);
+        return extractVersion(token) == versionDe(detalles);
+    }
+
+    /** La versión de credenciales con la que se emitió; un token anterior a ese claim vale como 0. */
+    public int extractVersion(String token) {
+        Number version = extractClaim(token, claims -> claims.get(CLAIM_VERSION, Number.class));
+        return version == null ? 0 : version.intValue();
     }
 
     private static int versionDe(UserDetailsImpl detalles) {

@@ -7,6 +7,7 @@ import { configuracionApi } from '../../../services/api';
 // Con el almacenamiento real: aquí lo que importa es qué marca queda en el navegador y cuál se envía.
 vi.mock('../../../services/api', () => ({
   imagenApi: (nombre) => `/imagenes/${nombre}`,
+  authStorage: { getGymSlugConocido: () => 'iron-norte' },
   configuracionApi: { obtener: vi.fn(), obtenerDelGimnasio: vi.fn(), guardar: vi.fn() },
 }));
 

@@ -15,28 +15,36 @@ import ni.edu.uam.GimnasioAPI.models.Rol;
 import ni.edu.uam.GimnasioAPI.models.Socio;
 import ni.edu.uam.GimnasioAPI.models.Sucursal;
 import ni.edu.uam.GimnasioAPI.models.Usuario;
+import ni.edu.uam.GimnasioAPI.repositories.MovimientoFinancieroRepository;
 import ni.edu.uam.GimnasioAPI.repositories.ProductoInventarioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.PersonalRepository;
 import ni.edu.uam.GimnasioAPI.repositories.RolRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SocioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SucursalRepository;
 import ni.edu.uam.GimnasioAPI.repositories.UsuarioRepository;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
+import ni.edu.uam.GimnasioAPI.util.TramoMes;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 /**
  * Pedido del socio desde la app: aparta el stock y queda pendiente con un código; recepción lo
@@ -54,6 +62,7 @@ class PedidoProductoIntegrationTest extends IntegracionPostgresBase {
     @Autowired private UsuarioRepository usuarioRepository;
     @Autowired private SocioRepository socioRepository;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private MovimientoFinancieroRepository movimientoRepository;
 
     private Sucursal sucursal;
     private UUID socioId;
@@ -295,6 +304,61 @@ class PedidoProductoIntegrationTest extends IntegracionPostgresBase {
         ventaService.cancelarPedido(creado.getCodigoPedido(), recepcion);
 
         assertThat(stock(leche)).isEqualTo(700);
+    }
+
+    // El pedido se hizo hace 40 días (otro mes del gimnasio) y sigue vigente.
+    private VentaProductoResponse pedidoDeHaceCuarentaDias(String metodo) {
+        VentaProductoResponse creado = ventaService.crearPedidoSocio(pedido(metodo, agua, 1), socio);
+        jdbc.update("UPDATE ventas_productos SET fecha_creacion = ?, fecha_expiracion = ? WHERE id = ?",
+                LocalDateTime.now().minusDays(40), LocalDateTime.now().plusDays(1), creado.getId());
+        return creado;
+    }
+
+    private LocalDateTime fechaDelIngreso() {
+        return jdbc.queryForObject("SELECT fecha_transaccion FROM movimientos_financieros WHERE sucursal_id = ?",
+                LocalDateTime.class, sucursal.getId());
+    }
+
+    private BigDecimal ingresosDelMesDelGimnasio() {
+        TramoMes mes = TramoMes.hasta(FechaNegocio.hoy());
+        return movimientoRepository.sumMontoPorTipoEntre("ingreso", mes.desdeEnServidor(), mes.hastaEnServidor(),
+                sucursal.getId());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Efectivo", "Transferencia"})
+    void elPedidoEntraACajaConLaFechaEnQueSePaga_noConLaDeSuCreacion(String metodo) {
+        VentaProductoResponse creado = pedidoDeHaceCuarentaDias(metodo);
+        assertThat(ingresosDelMesDelGimnasio()).isEqualByComparingTo(BigDecimal.ZERO);
+        // PostgreSQL guarda microsegundos: el margen evita fallar por el redondeo.
+        LocalDateTime antes = LocalDateTime.now().minusSeconds(1);
+
+        VentaProductoResponse confirmado = ventaService.confirmarPedido(creado.getCodigoPedido(), null, recepcion);
+
+        assertThat(fechaDelIngreso())
+                .isBetween(antes, LocalDateTime.now().plusSeconds(1))
+                .isCloseTo(confirmado.getFechaValidacion(), within(1, ChronoUnit.MILLIS));
+        assertThat(ingresosDelMesDelGimnasio()).isEqualByComparingTo(confirmado.getTotal());
+    }
+
+    @Test
+    void laVentaEnMostradorSePagaAlCrearla_yEntraACajaConEsaFecha() {
+        VentaProductoDetalleRequest detalle = new VentaProductoDetalleRequest();
+        detalle.setProductoId(agua.getId());
+        detalle.setCantidad(1);
+        VentaProductoRequest venta = new VentaProductoRequest();
+        venta.setClienteEventual(true);
+        venta.setClienteNombre("Cliente de mostrador");
+        venta.setSucursalId(sucursal.getId());
+        venta.setMetodoPago("Tarjeta");
+        venta.setDetalles(List.of(detalle));
+        Authentication vendedor = new UsernamePasswordAuthenticationToken(
+                recepcionista(sucursal.getId(), true).getEmail(), null, List.of());
+        LocalDateTime antes = LocalDateTime.now().minusSeconds(1);
+
+        ventaService.vender(venta, vendedor);
+
+        assertThat(fechaDelIngreso()).isBetween(antes, LocalDateTime.now().plusSeconds(1));
     }
 
     @Test

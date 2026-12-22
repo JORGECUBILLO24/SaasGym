@@ -7,6 +7,7 @@ import {
   PanelLeftClose, PanelLeftOpen, IdCard, QrCode,
 } from 'lucide-react';
 
+import AvisoSuscripcion from '../../components/AvisoSuscripcion';
 import ControlSesion from '../../components/ControlSesion';
 import Avatar from '../../components/Avatar';
 import SelectorSucursal from '../../components/SelectorSucursal';
@@ -97,7 +98,7 @@ const AdminLayout = () => {
       case '/admin': return 'Inicio';
       case '/admin/usuarios': return 'Personal';
       case '/admin/check-in': return 'Entrada QR';
-      case '/admin/finanzas': return 'Reportes Financieros';
+      case '/admin/finanzas': return 'Finanzas';
       case '/admin/tienda/inventario': return 'Tienda · Inventario';
       case '/admin/tienda/ventas': return 'Tienda · Ventas';
       case '/admin/tienda/pedidos': return 'Tienda · Pedidos';
@@ -198,6 +199,7 @@ const AdminLayout = () => {
             <MenuCuenta cuenta={cuentaActual} onCerrarSesion={cerrarSesion} />
           </div>
         </header>
+        <AvisoSuscripcion />
 
         <main id="contenido-admin" tabIndex={-1} className="admin-main min-w-0 flex-1 overflow-y-auto bg-[#050505]">
           <PaginaAbierta ruta={ubicacionActual.pathname} />

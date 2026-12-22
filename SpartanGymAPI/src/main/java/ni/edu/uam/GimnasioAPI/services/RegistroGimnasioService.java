@@ -44,6 +44,7 @@ public class RegistroGimnasioService {
     private final PasswordEncoder passwordEncoder;
     private final ObjectMapper objectMapper;
     private final PasswordResetService passwordResetService;
+    private final SuscripcionService suscripcionService;
 
     /** Lo que quedó creado, para armar la respuesta. */
     private record Alta(Gimnasio gimnasio, Usuario administrador, Personal ficha, Sucursal sucursal) {}
@@ -51,12 +52,14 @@ public class RegistroGimnasioService {
     /**
      * El administrador nace con una contraseña que nadie conoce y elige la suya con el enlace. Si el
      * enlace no se puede generar, no se crea nada: quedaría un gimnasio al que nadie puede entrar.
+     * Empieza con 30 días de prueba; la fecha se cambia después desde la plataforma.
      */
     @Transactional
     public RegistroGimnasioResponse registrar(RegistroGimnasioRequest request, Usuario autor) {
         byte[] azar = new byte[32];
         new SecureRandom().nextBytes(azar);
         Alta alta = crear(request, Base64.getEncoder().encodeToString(azar));
+        suscripcionService.iniciarPrueba(alta.gimnasio().getId(), autor);
         return respuesta(alta, passwordResetService.emitirEnlaceAcceso(alta.administrador().getId(), autor));
     }
 

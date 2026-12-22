@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({ rol: 'ROLE_ADMIN' }));
 vi.mock('../../services/api', () => ({
   authStorage: { getUser: () => ({ rol: mocks.rol }) },
   cerrarSesionServidor: vi.fn(),
+  suscripcionApi: { aviso: () => Promise.resolve({ avisar: true, estado: 'POR_VENCER', enPrueba: false, venceEl: '2027-03-15', diasRestantes: 5, seSuspendeEl: '2027-03-19' }) },
   operacionApi: { perfil: () => Promise.resolve({ fotoUrl: '' }) },
   sucursalesApi: { listar: () => Promise.resolve([{ id: 's1', nombre: 'Centro' }, { id: 's2', nombre: 'Norte' }]) },
 }));
@@ -33,6 +34,7 @@ const renderizar = (ruta = '/admin') => render(
         <Route path="socios" element={<p>Página de socios</p>} />
         <Route path="socios/registrar" element={<p>Registro</p>} />
         <Route path="perfil" element={<p>Página de perfil</p>} />
+        <Route path="*" element={<p>Otra página</p>} />
       </Route>
     </Routes>
   </MemoryRouter>,
@@ -54,6 +56,20 @@ describe('navegación del panel de administración', () => {
       'Personal', 'Tienda', 'Reportes', 'Mensajes', 'Configuración',
     ]);
     expect(new Set(enlaces.map((enlace) => enlace.getAttribute('href'))).size).toBe(10);
+  });
+
+  it('avisa al dueño que su suscripción está por vencer', async () => {
+    renderizar();
+    expect(await screen.findByText(/Tu suscripción vence el 15 mar 2027/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['/admin/membresias/planes', 'Membresías'], ['/admin/membresias/renovaciones', 'Membresías'], ['/admin/membresias/transferencias', 'Membresías'],
+    ['/admin/tienda/inventario', 'Tienda'], ['/admin/tienda/pedidos', 'Tienda'], ['/admin/configuracion/rachas', 'Configuración'],
+  ])('en %s queda marcado «%s»', (ruta, nombre) => {
+    renderizar(ruta);
+    const marcados = within(screen.getByRole('navigation', { name: 'Principal' })).getAllByRole('link', { current: 'page' });
+    expect(marcados.map((enlace) => enlace.textContent.trim())).toEqual([nombre]);
   });
 
   it('al registrar a un socio sigue marcada la opción Socios', () => {

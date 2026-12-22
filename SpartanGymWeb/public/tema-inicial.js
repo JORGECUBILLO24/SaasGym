@@ -14,8 +14,11 @@
     const configuracion = JSON.parse(window.localStorage.getItem(clave) || '{}');
     const nombreGimnasio = typeof configuracion.gymName === 'string' && configuracion.gymName.trim()
       ? configuracion.gymName.trim()
-      : 'SaasGym';
-    document.title = nombreGimnasio;
+      : '';
+    // La portada del producto, sus páginas legales y las de /g/… no son del gimnasio guardado: ahí
+    // quedan el título y el icono de index.html.
+    const sinMarcaGuardada = /^\/(privacidad|terminos|cookies|g\/.*)?\/?$/.test(window.location.pathname);
+    if (nombreGimnasio && !sinMarcaGuardada) document.title = nombreGimnasio;
     const favicon = document.querySelector('link[rel="icon"]');
     const iniciales = nombreGimnasio
       .normalize('NFD')
@@ -27,7 +30,7 @@
       .join('')
       .replace(/[^a-z0-9]/gi, '')
       .toUpperCase() || 'GY';
-    if (favicon) {
+    if (favicon && nombreGimnasio && !sinMarcaGuardada) {
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#090909"/><path d="M8 32h8m32 0h8M16 25v14m32-14v14M21 32h22" stroke="#e50914" stroke-width="5" stroke-linecap="round"/><text x="32" y="57" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" font-weight="800" fill="#fff">${iniciales}</text></svg>`;
       favicon.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
     }

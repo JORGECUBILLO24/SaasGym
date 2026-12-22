@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RegistrarGimnasio, { slugDesdeNombre } from './RegistrarGimnasio';
 
@@ -25,7 +26,7 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
   });
 
   it('no pide ninguna contraseña', () => {
-    const { container } = render(<RegistrarGimnasio />);
+    const { container } = render(<RegistrarGimnasio />, { wrapper: MemoryRouter });
     expect(container.textContent).not.toMatch(/clave|contraseña/i);
     expect(container.querySelector('[type="password"], [autocomplete="new-password"]')).toBeNull();
   });
@@ -41,7 +42,7 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
       enlaceAcceso: 'https://web.ejemplo.com/r?token=abc',
       enlaceVence: '2026-12-22T02:30:00Z',
     });
-    render(<RegistrarGimnasio />);
+    render(<RegistrarGimnasio />, { wrapper: MemoryRouter });
 
     escribir('Nombre comercial', 'Gym Prueba Norte');
     expect(screen.getByLabelText('Slug (identificador para iniciar sesión)')).toHaveValue('gym-prueba-norte');
@@ -93,6 +94,7 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
     expect(aviso).toHaveTextContent('gym-prueba-norte');
     expect(aviso).toHaveTextContent('admin@ejemplo.com');
     expect(screen.getByLabelText('Enlace de acceso')).toHaveValue('https://web.ejemplo.com/r?token=abc');
+    expect(screen.getByRole('link', { name: 'Ver el gimnasio' })).toHaveAttribute('href', '/plataforma/gimnasios/g2');
     // El enlace no se repite: el formulario no vuelve hasta que se pida registrar otro.
     expect(screen.queryByLabelText('Nombre comercial')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Registrar otro gimnasio' }));
@@ -101,7 +103,7 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
   });
 
   it('no deja registrar una sucursal sin días de atención', async () => {
-    render(<RegistrarGimnasio />);
+    render(<RegistrarGimnasio />, { wrapper: MemoryRouter });
     ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
       .forEach((dia) => fireEvent.click(screen.getByRole('button', { name: dia })));
 
@@ -113,7 +115,7 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
 
   it('muestra el error de la API (por ejemplo, slug repetido)', async () => {
     mocks.registrar.mockRejectedValue(new Error('Ya existe un gimnasio con ese slug.'));
-    render(<RegistrarGimnasio />);
+    render(<RegistrarGimnasio />, { wrapper: MemoryRouter });
 
     escribir('Nombre comercial', 'Spartan Gym');
     escribir('Correo del gimnasio', 'otro@ejemplo.com');
