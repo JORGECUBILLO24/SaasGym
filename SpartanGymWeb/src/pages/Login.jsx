@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { guardarCuentaActual } from '../utils/cuentaActual';
+import { guardarCuentaActual, mensajeDelUltimoCierre } from '../utils/cuentaActual';
 import { authApi, authStorage } from '../services/api';
 import { errorDeCorreo } from '../utils/claves';
 import { useMarcaAcceso } from '../utils/marcaAcceso';
@@ -34,7 +34,7 @@ const Login = () => {
   const marca = useMarcaAcceso(slugMarca);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(mensajeDelUltimoCierre);
   const [errores, setErrores] = useState({});
   const [recoveryMessage, setRecoveryMessage] = useState('');
   const [recoveryError, setRecoveryError] = useState('');

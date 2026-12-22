@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiRequest, authApi, authStorage, configuracionApi, personalApi, plataformaApi } from './api';
-import { CLAVE_CUENTA_ACTUAL, CLAVE_ULTIMO_CIERRE } from '../utils/cuentaActual';
+import { CLAVE_CUENTA_ACTUAL, CLAVE_ULTIMO_CIERRE, mensajeDelUltimoCierre } from '../utils/cuentaActual';
 
 const fetchMock = vi.fn();
 
@@ -186,6 +186,24 @@ describe('apiRequest: 401 y sesión vencida', () => {
     expect(localStorage.getItem(CLAVE_CUENTA_ACTUAL)).toBeNull();
     expect(JSON.parse(localStorage.getItem(CLAVE_ULTIMO_CIERRE) ?? '{}')).toMatchObject({ motivo: 'sesion-expirada' });
     expect(window.location.href).toBe('/login');
+  });
+
+  it.each(['SUSCRIPCION_VENCIDA', 'GIMNASIO_NO_DISPONIBLE'])('con %s el inicio de sesión recibe el motivo que manda la API', async (codigo) => {
+    fetchMock.mockResolvedValue(problema('Motivo de la API.', 401, codigo));
+
+    await expect(apiRequest('/socios')).rejects.toMatchObject({ status: 401, codigo, message: 'Motivo de la API.' });
+
+    expect(localStorage.getItem('saasgym_user')).toBeNull();
+    expect(mensajeDelUltimoCierre()).toBe('Motivo de la API.');
+    expect(window.location.href).toBe('/login');
+  });
+
+  it('una sesión que solo venció no deja ningún mensaje', async () => {
+    fetchMock.mockResolvedValue(problema('Tu sesión expiró', 401, 'NO_AUTENTICADO'));
+
+    await expect(apiRequest('/socios')).rejects.toMatchObject({ status: 401 });
+
+    expect(mensajeDelUltimoCierre()).toBe('');
   });
 
   it('con sesión de plataforma manda a la puerta de la plataforma', async () => {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AlertCircle, Building2, CheckCircle2, Save, ShieldCheck } from 'lucide-react';
 import { plataformaApi } from '../../services/api';
 import { SelectorDias } from '../../components/SelectorHorario';
@@ -101,44 +102,39 @@ const RegistrarGimnasio = () => {
   // El enlace no se puede volver a ver: ocupa la página hasta que se pida registrar otro.
   if (registrado) {
     return (
-      <div className="workspace-page text-white">
-        <section className="space-y-5 rounded-2xl border border-white/10 bg-[#090909] p-4 shadow-2xl sm:p-6">
+      <div className="pf-pila">
+        <section className="pf-panel pf-pila">
           <div role="status">
-            <p className="flex items-center gap-2 text-lg font-black text-white">
-              <CheckCircle2 size={20} className="shrink-0 text-green-500" /> {registrado.nombreComercial} ya está registrado
+            <p className="pf-h2 flex items-center gap-2">
+              <CheckCircle2 size={20} className="pf-ok shrink-0" /> {registrado.nombreComercial} ya está registrado
             </p>
-            <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+            <dl className="pf-datos mt-4">
               <Dato etiqueta="Identificador para iniciar sesión" valor={registrado.slug} />
               <Dato etiqueta="Correo del administrador" valor={registrado.correoAdministrador} />
             </dl>
           </div>
-          <p className="text-sm text-gray-300">
-            Envíale este enlace al administrador para que elija su contraseña y entre.
-          </p>
+          <p>Envíale este enlace al administrador para que elija su contraseña y entre. El gimnasio empieza con 30 días de prueba.</p>
           <EnlaceAcceso enlace={registrado.enlaceAcceso} vence={registrado.enlaceVence} />
-          <button
-            type="button"
-            onClick={() => setRegistrado(null)}
-            className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-bold text-gray-300 transition-colors hover:bg-white/10"
-          >
-            Registrar otro gimnasio
-          </button>
+          <div className="pf-acciones">
+            <Link to={`/plataforma/gimnasios/${registrado.gimnasioId}`} className="pf-boton">Ver el gimnasio</Link>
+            <button type="button" onClick={() => setRegistrado(null)} className="pf-boton">Registrar otro gimnasio</button>
+          </div>
         </section>
       </div>
     );
   }
 
   return (
-    <div className="workspace-page text-white">
-      <h1 className="text-xl font-black tracking-tight text-white">Registrar gimnasio</h1>
+    <div className="pf-pila">
+      <h1 className="pf-h1">Registrar gimnasio</h1>
       {error && (
-        <div role="alert" className="flex items-center gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs font-bold text-error">
+        <div role="alert" className="pf-error flex items-center gap-2">
           <AlertCircle size={15} />
           {error}
         </div>
       )}
 
-      <form onSubmit={registrar} className="space-y-6 rounded-2xl border border-white/10 bg-[#090909] p-4 shadow-2xl sm:p-6">
+      <form onSubmit={registrar} className="pf-panel space-y-8">
         <Seccion icono={<Building2 size={16} />} titulo="Gimnasio">
           <Campo etiqueta="Nombre comercial" name="nombreComercial" value={formulario.nombreComercial} onChange={cambiar} required maxLength={150} />
           <Campo etiqueta="Correo del gimnasio" name="correo" type="email" value={formulario.correo} onChange={cambiar} required maxLength={100} />
@@ -181,9 +177,9 @@ const RegistrarGimnasio = () => {
           <button
             type="submit"
             disabled={guardando}
-            className="flex items-center gap-2 rounded-xl bg-red-600 px-8 py-3 text-sm font-bold text-white shadow-lg shadow-red-900/20 transition-all hover:bg-red-700 disabled:cursor-wait disabled:opacity-70"
+            className="pf-boton pf-boton-principal"
           >
-            <Save size={18} /> {guardando ? 'Registrando...' : 'Registrar gimnasio'}
+            <Save size={18} /> {guardando ? 'Registrando…' : 'Registrar gimnasio'}
           </button>
         </div>
       </form>
@@ -193,28 +189,28 @@ const RegistrarGimnasio = () => {
 
 const Seccion = ({ icono, titulo, children }) => (
   <fieldset className="space-y-4">
-    <legend className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-widest text-red-500">{icono} {titulo}</legend>
+    <legend className="pf-h2 mb-3 flex items-center gap-2">{icono} {titulo}</legend>
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{children}</div>
   </fieldset>
 );
 
 const Campo = ({ etiqueta, name, ...props }) => (
   <div>
-    <label htmlFor={name} className="mb-2 block text-xs font-bold uppercase text-gray-500">{etiqueta}</label>
+    <label htmlFor={name} className="mb-1 block text-sm font-semibold">{etiqueta}</label>
     <input
       id={name}
       name={name}
       type="text"
       {...props}
-      className="w-full rounded-xl border border-white/5 bg-[#111] px-4 py-3 text-white outline-none transition-all focus:border-red-600"
+      className="pf-entrada"
     />
   </div>
 );
 
 const Dato = ({ etiqueta, valor }) => (
-  <div className="rounded-xl border border-white/5 bg-black/20 p-3">
-    <dt className="text-xs font-black uppercase tracking-widest text-gray-500">{etiqueta}</dt>
-    <dd className="mt-1 break-all font-mono font-bold text-white">{valor}</dd>
+  <div>
+    <dt>{etiqueta}</dt>
+    <dd>{valor}</dd>
   </div>
 );
 

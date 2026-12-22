@@ -7,6 +7,7 @@ import {
   PanelLeftClose, PanelLeftOpen, IdCard, QrCode, Flame, CalendarClock,
 } from 'lucide-react';
 
+import AvisoSuscripcion from '../../components/AvisoSuscripcion';
 import ControlSesion from '../../components/ControlSesion';
 import Avatar from '../../components/Avatar';
 import {
@@ -67,7 +68,7 @@ const AdminLayout = () => {
       case '/admin': return 'Panel de administrador';
       case '/admin/usuarios': return 'Personal';
       case '/admin/check-in': return 'Validación QR';
-      case '/admin/finanzas': return 'Reportes Financieros';
+      case '/admin/finanzas': return 'Finanzas';
       case '/admin/inventario': return 'Tienda';
       case '/admin/tienda/inventario': return 'Tienda · Inventario';
       case '/admin/tienda/ventas': return 'Tienda · Ventas';
@@ -140,7 +141,7 @@ const AdminLayout = () => {
           <GrupoNavegacion compacto={menuCompacto} titulo="Socios" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/registrar-socio" icono={<UserPlus size={18} />} etiqueta="Registrar socio" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/socios" icono={<IdCard size={18} />} etiqueta="Fichas de socios" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/membresias/planes" icono={<CreditCard size={18} />} etiqueta="Membresías" />
+          <ElementoNavegacion compacto={menuCompacto} to="/admin/membresias" icono={<CreditCard size={18} />} etiqueta="Membresías" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/rachas" icono={<Flame size={18} />} etiqueta="Rachas" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/check-in" icono={<QrCode size={18} />} etiqueta="Validación QR" />
 
@@ -151,7 +152,7 @@ const AdminLayout = () => {
           <ElementoNavegacion compacto={menuCompacto} to="/admin/horario" icono={<CalendarClock size={18} />} etiqueta="Horario" />
 
           <GrupoNavegacion compacto={menuCompacto} titulo="Tienda" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/tienda/inventario" icono={<ShoppingCart size={18} />} etiqueta="Tienda" />
+          <ElementoNavegacion compacto={menuCompacto} to="/admin/tienda" icono={<ShoppingCart size={18} />} etiqueta="Tienda" />
 
           <GrupoNavegacion compacto={menuCompacto} titulo="Dinero" />
           <ElementoNavegacion compacto={menuCompacto} to="/admin/finanzas" icono={<DollarSign size={18} />} etiqueta="Finanzas" />
@@ -189,6 +190,7 @@ const AdminLayout = () => {
             <MenuCuenta cuenta={cuentaActual} onCerrarSesion={cerrarSesion} />
           </div>
         </header>
+        <AvisoSuscripcion />
 
         <main id="contenido-admin" tabIndex={-1} className="admin-main min-w-0 flex-1 overflow-y-auto bg-[#050505]">
           <div key={ubicacionActual.pathname} className="page-transition-shell sp-workspace-content">

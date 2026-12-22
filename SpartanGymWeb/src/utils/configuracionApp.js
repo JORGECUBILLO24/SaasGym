@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { guardarDatoLocal, leerDatoLocal } from './almacenamientoLocal';
 import { aplicarPreferenciaTema, CLAVE_CONFIGURACION } from './tema';
 import { authStorage, configuracionApi } from '../services/api';
+import { NOMBRE_PRODUCTO } from './marcaProducto';
 
 export const EVENTO_CONFIGURACION = 'saasGym.settingsChanged';
 
@@ -17,7 +18,7 @@ export const MONEDAS_DISPONIBLES = [
 ];
 
 export const CONFIGURACION_DEFECTO = {
-  gymName: 'SaasGym',
+  gymName: NOMBRE_PRODUCTO,
   email: '',
   phone: '',
   currency: 'NIO',
@@ -147,11 +148,14 @@ export const formatearMoneda = (valor, codigoMoneda) => {
   const codigo = String(codigoMoneda || obtenerMonedaActual().codigo).toUpperCase() === 'USD' ? 'USD' : 'NIO';
   const moneda = MONEDAS_DISPONIBLES.find((item) => item.codigo === codigo) || MONEDAS_DISPONIBLES[0];
   const numero = Number(valor);
+  const seguro = Number.isFinite(numero) ? numero : 0;
   const miles = new Intl.NumberFormat('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(Number.isFinite(numero) ? numero : 0);
-  return `${moneda.simbolo} ${miles}`;
+  }).format(Math.abs(seguro));
+  // «- US$ 165.00»: el signo va delante del símbolo. Lo que redondea a cero no lo lleva.
+  const signo = seguro < 0 && /[1-9]/.test(miles) ? '- ' : '';
+  return `${signo}${moneda.simbolo} ${miles}`;
 };
 
 export const obtenerMontoNumerico = (monto) => {
@@ -204,11 +208,12 @@ export const aplicarApariencia = (configuracion = leerConfiguracionApp()) => {
   return paleta;
 };
 
-export const sincronizarConfiguracionRemota = async () => {
+/** Trae la marca del gimnasio guardado en este navegador, o la del `slug` que se pida. */
+export const sincronizarConfiguracionRemota = async (slug = '') => {
   // Sin gimnasio conocido no hay marca que pedir: se queda la del producto.
-  if (!authStorage.getGymSlugConocido() && !authStorage.haySesion()) return leerConfiguracionApp();
+  if (!slug && !authStorage.getGymSlugConocido() && !authStorage.haySesion()) return leerConfiguracionApp();
   try {
-    const configuracionRemota = await configuracionApi.obtener();
+    const configuracionRemota = await (slug ? configuracionApi.obtenerDe(slug) : configuracionApi.obtener());
 
     if (!configuracionRemota || typeof configuracionRemota !== 'object') {
       return leerConfiguracionApp();
