@@ -9,8 +9,8 @@ Actualizado: 22-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 | Trabajo | Rama | Estado |
 |---|---|---|
 | A. Correcciones del #75, con la V28 | `fix/entregas-correcciones` | PR #77, revisado y listo para mergear |
-| B. Suscripciones de los gimnasios, API, con la V29 | `feat/suscripciones-api` (#76, borrador) | Programado y probado; en revisión. Va **después** de A |
-| C. Panel de plataforma nuevo y aviso al dueño | `feat/suscripciones-web`, sale de B | En curso |
+| B. Suscripciones de los gimnasios, API, con la V29 | `feat/suscripciones-api` (#76, borrador) | Revisado, sin nada grave; corrigiendo los detalles menores. Va **después** de A |
+| C. Panel de plataforma nuevo y aviso al dueño | `feat/suscripciones-web` (#78, borrador), sale de B | Programado y probado; en revisión. Va **después** de B |
 | Entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | En `main` hasta el PR 4 (#70). Falta probarlo en un celular y el PR 6 |
 
 ## Ramas en curso
