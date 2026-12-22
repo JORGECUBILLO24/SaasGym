@@ -4,7 +4,7 @@ Actualizado: 22-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Dónde estamos
 
-`main` está en `f7d088d8`, con los PR hasta el #77: ya incluye la mensajería (V26), la moneda por gimnasio (V27) y su corrección (V28). **Con eso, producción ya se puede sincronizar**, siguiendo «Orden que hay que respetar».
+`main` está en `f7d088d8`, con los PR hasta el #77: ya incluye la mensajería (V26), la moneda por gimnasio (V27) y su corrección (V28). El fork de producción ya está en ese mismo commit; falta confirmar en el log de Render que aplicó hasta la V28.
 
 | Trabajo | Rama | Estado |
 |---|---|---|
@@ -36,7 +36,7 @@ B y C se probaron juntos en local, en navegador, contra la API real y con una ba
 
 ## Orden que hay que respetar
 
-1. La V28 llega a producción antes que la V29, o las dos juntas. Si la V29 llegara sola, Flyway rechazaría la V28 después y la API no arrancaría.
+1. Se mergea en este orden: #76, #78 y #79. Antes de sincronizar el fork, confirmar que producción aplicó la V28 y hacer un respaldo en Neon.
 2. C se mergea después de B, y llega a producción antes de 30 días desde el primer gimnasio que se registre con B: sin C no hay pantalla para cobrarle ni darle más días, y se suspendería al terminar su prueba.
 3. La API tiene que estar en producción antes de repartir la app nueva: el chat y la pantalla «Entrenar» (V25) la necesitan. Confirmar en el log de Render que la V25 ya está.
 
