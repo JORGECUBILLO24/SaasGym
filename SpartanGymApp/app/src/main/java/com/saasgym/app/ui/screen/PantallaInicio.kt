@@ -65,6 +65,8 @@ private enum class AccionHuella { NINGUNA, INICIAR_SESION, GUARDAR_CREDENCIALES 
 fun PantallaInicio(
     appConfig: AppConfigResponse = AppConfigResponse(),
     onLoginSuccess: (String, String, String) -> Unit,
+    /** Null si en el celular no hay rutinas de la última cuenta. */
+    onEntrenarSinConexion: (() -> Unit)? = null,
     loginViewModel: LoginViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -730,6 +732,17 @@ fun PantallaInicio(
                 }
             }
 
+                if (onEntrenarSinConexion != null) {
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = onEntrenarSinConexion,
+                        enabled = !loginViewModel.isLoading,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, PaletaMovil.Texto.copy(alpha = 0.4f)),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = darkCardBg, contentColor = PaletaMovil.Texto)
+                    ) { Text("Entrenar sin conexión", fontWeight = FontWeight.Bold) }
+                }
                 Spacer(modifier = Modifier.height(4.dp))
             }
         }

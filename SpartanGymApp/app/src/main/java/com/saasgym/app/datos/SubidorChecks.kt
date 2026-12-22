@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.saasgym.app.network.SesionGuardada
 import com.saasgym.app.network.codigoDeError
 import com.saasgym.app.network.detalleDeError
+import com.saasgym.app.ui.screen.hoyIso
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -55,6 +56,7 @@ class SubidorChecks(
     private val base: BaseLocal,
     private val sesionActual: () -> SesionGuardada?,
     private val cuentaActiva: () -> Cuenta?,
+    private val hoy: () -> String = ::hoyIso,
     private val enviar: suspend (token: String, check: CheckLocal) -> Response<*>
 ) {
     private val turno = Mutex()
@@ -66,9 +68,14 @@ class SubidorChecks(
         var resultado = ResultadoSubida.LISTO
 
         while (sesionActual()?.token == token) {
-            // Se vuelve a leer en cada vuelta: puede haber checks nuevos o corregidos.
-            val check = base.checks().de(cuenta.gimnasio, cuenta.usuarioId)
-                .firstOrNull { it.estado == CheckLocal.PENDIENTE && it !in intentados } ?: break
+            // Se vuelve a leer en cada vuelta: puede haber checks nuevos o corregidos. Desmarcar un
+            // ejercicio con series sin subir espera a que suban: al recibirlas, la API lo volvería a
+            // marcar. Espera solo hasta que cambie el día, para no quedar retenido si no suben nunca.
+            val esperan = base.conSeriesPendientes(cuenta)
+            val check = base.checks().de(cuenta.gimnasio, cuenta.usuarioId).firstOrNull {
+                it.estado == CheckLocal.PENDIENTE && it !in intentados &&
+                    (it.completado || it.fecha < hoy() || (it.rutinaId to it.ejercicioId) !in esperan)
+            } ?: break
             intentados += check
 
             val respuesta = try {

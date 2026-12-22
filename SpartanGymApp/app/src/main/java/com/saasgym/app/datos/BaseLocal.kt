@@ -65,6 +65,12 @@ data class CheckLocal(
 
         /** Ya subió; se conserva hasta que la rutina se actualice con ese cambio incluido. */
         const val SUBIDO = "SUBIDO"
+
+        /**
+         * No lo tocó el socio: llegó a las series planeadas. Solo se pinta; lo marca la API al recibir
+         * esas series, y entonces pasa a [SUBIDO].
+         */
+        const val AUTOMATICO = "AUTOMATICO"
     }
 }
 
@@ -93,23 +99,33 @@ interface ChecksDao {
     suspend fun revivirDetenidos(gimnasio: String, usuarioId: String)
 
     /** Lo que no ha subido no se toca: queda oculto hasta que vuelva su dueño. */
-    @Query("DELETE FROM checks_locales WHERE estado = 'SUBIDO' AND NOT (gimnasio = :gimnasio AND usuarioId = :usuarioId)")
+    @Query("DELETE FROM checks_locales WHERE estado IN ('SUBIDO', 'AUTOMATICO') AND NOT (gimnasio = :gimnasio AND usuarioId = :usuarioId)")
     suspend fun borrarSubidosAjenos(gimnasio: String, usuarioId: String)
 }
 
 /**
- * Base local de la app. Para agregar tablas (las series, por ejemplo) se sube la versión con una
- * migración. Nunca `fallbackToDestructiveMigration`: borraría lo que el socio aún no ha subido.
+ * Base local de la app. Para cambiar tablas se sube la versión con una migración escrita a mano y
+ * probada (MigracionBaseLocalTest). Nunca `fallbackToDestructiveMigration`: borraría lo que el socio aún no ha subido.
  */
-@Database(entities = [RutinaGuardada::class, CheckLocal::class], version = 1)
+@Database(
+    entities = [
+        RutinaGuardada::class, CheckLocal::class,
+        SesionLocal::class, SerieLocal::class, UltimaSesion::class, UnidadElegida::class
+    ],
+    version = 2
+)
 abstract class BaseLocal : RoomDatabase() {
     abstract fun rutinas(): RutinasDao
     abstract fun checks(): ChecksDao
+    abstract fun series(): SeriesDao
+    abstract fun resumen(): ResumenDao
 
     companion object {
         const val NOMBRE = "saasgym_local.db"
 
         fun abrir(context: Context): BaseLocal =
-            Room.databaseBuilder(context.applicationContext, BaseLocal::class.java, NOMBRE).build()
+            Room.databaseBuilder(context.applicationContext, BaseLocal::class.java, NOMBRE)
+                .addMigrations(MIGRACION_1_2)
+                .build()
     }
 }

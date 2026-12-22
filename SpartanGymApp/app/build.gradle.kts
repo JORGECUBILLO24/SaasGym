@@ -16,8 +16,8 @@ android {
         applicationId = "com.saasgym.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -53,6 +53,8 @@ android {
         compose = true
         buildConfig = true
     }
+    // Las pruebas de pantalla en la JVM necesitan los recursos y el manifiesto de la app.
+    testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
 // El esquema de cada versión de la base local se guarda en el repositorio: con él se prueban las migraciones.
@@ -106,6 +108,8 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.work.testing)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

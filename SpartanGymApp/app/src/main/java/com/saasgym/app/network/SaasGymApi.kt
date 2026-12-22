@@ -221,6 +221,26 @@ interface SaasGymApi {
         @Header("Authorization") autorizacion: String
     ): Response<ResponseBody>
 
+    /** Crea, corrige y borra series. Repetir el mismo envío no duplica nada. */
+    @POST("api/entrenamientos/sincronizar")
+    suspend fun sincronizarSeries(
+        @Body request: SincronizarRequest,
+        /** La sesión dueña de las series, igual que con los checks. */
+        @Header("Authorization") autorizacion: String
+    ): Response<SincronizarResponse>
+
+    @GET("api/entrenamientos/resumen")
+    suspend fun resumenEntrenamientos(@Header("Authorization") autorizacion: String): Response<ResumenEntrenamientosResponse>
+
+    /** Las últimas sesiones con un ejercicio, de días anteriores a [antesDe] («2026-12-21»). */
+    @GET("api/entrenamientos/ejercicios/{ejercicioId}/series")
+    suspend fun sesionesDeEjercicio(
+        @Path("ejercicioId") ejercicioId: Long,
+        @retrofit2.http.Query("antesDe") antesDe: String,
+        @retrofit2.http.Query("limite") limite: Int,
+        @Header("Authorization") autorizacion: String
+    ): Response<List<SesionDeEjercicio>>
+
     @PUT("api/socios/me/contacto")
     suspend fun actualizarMiContacto(
         @Body request: ContactoSocioRequest
