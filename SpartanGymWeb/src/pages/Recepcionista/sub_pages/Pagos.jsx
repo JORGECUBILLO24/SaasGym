@@ -15,7 +15,7 @@ import {
 import { membresiasApi, operacionApi, pagosApi, sociosApi } from '../../../services/api';
 import TransferenciasPendientes from '../../../components/TransferenciasPendientes';
 import { formatearMoneda, useConfiguracionApp } from '../../../utils/configuracionApp';
-import { resumirPagos } from '../../../utils/pagos';
+import { etiquetaEstadoPago, resumirPagos } from '../../../utils/pagos';
 
 const pagoVacio = {
   idSocio: '',
@@ -188,7 +188,8 @@ const Pagos = ({ mostrarTransferencias = true }) => {
                   <th className="pb-3 pr-4 font-medium">Socio</th>
                   <th className="pb-3 pr-4 font-medium">Monto</th>
                   <th className="pb-3 pr-4 font-medium">Fecha y hora</th>
-                  <th className="pb-3 font-medium">Método</th>
+                  <th className="pb-3 pr-4 font-medium">Método</th>
+                  <th className="pb-3 font-medium">Estado</th>
                 </tr>
               </thead>
               <tbody>
@@ -209,12 +210,13 @@ const Pagos = ({ mostrarTransferencias = true }) => {
                         {pago.fechaTransaccion ? new Date(pago.fechaTransaccion).toLocaleString('es-NI') : 'N/A'}
                       </span>
                     </td>
-                    <td className="py-3.5 text-gray-400">{pago.metodoPago}</td>
+                    <td className="py-3.5 pr-4 text-gray-400">{pago.metodoPago}</td>
+                    <td className="py-3.5"><EstadoPago pago={pago} /></td>
                   </tr>
                 ))}
                 {!pagosFiltrados.length && (
                   <tr>
-                    <td colSpan="4" className="py-10 text-center text-sm font-medium text-gray-500">
+                    <td colSpan="5" className="py-10 text-center text-sm font-medium text-gray-500">
                       No hay pagos para esta búsqueda.
                     </td>
                   </tr>
@@ -313,6 +315,20 @@ const Pagos = ({ mostrarTransferencias = true }) => {
         </form>
       </div>
     </div>
+  );
+};
+
+const COLOR_ESTADO = {
+  Confirmado: 'border-green-500/20 bg-green-500/10 text-green-400',
+  Pendiente: 'border-amber-500/20 bg-amber-500/10 text-amber-300',
+};
+
+const EstadoPago = ({ pago }) => {
+  const etiqueta = etiquetaEstadoPago(pago);
+  return (
+    <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-bold ${COLOR_ESTADO[etiqueta] || 'border-white/10 text-gray-400'}`}>
+      {etiqueta}
+    </span>
   );
 };
 

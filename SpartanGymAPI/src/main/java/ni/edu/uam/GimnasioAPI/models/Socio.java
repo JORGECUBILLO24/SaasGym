@@ -51,4 +51,9 @@ public class Socio {
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "entrenador_asignado_id")
     private Personal entrenadorAsignado;
+
+    /** El asignado, si sigue siendo entrenador: para el socio, cualquier otro es no tener. */
+    public Personal entrenadorVigente() {
+        return entrenadorAsignado != null && entrenadorAsignado.esEntrenador() ? entrenadorAsignado : null;
+    }
 }

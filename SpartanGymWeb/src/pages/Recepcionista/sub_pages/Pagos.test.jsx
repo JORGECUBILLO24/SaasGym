@@ -89,6 +89,19 @@ describe('pagos de recepción', () => {
     expect(await screen.findByText(/Se aplicó el descuento por racha: cobrado C\$ 18 en vez de C\$ 20/)).toBeInTheDocument();
   });
 
+  it('cada pago del historial dice si está confirmado o pendiente', async () => {
+    mocks.pagos.mockResolvedValue([
+      { id: 'a', socio: 'Socio a', monto: 10, estado: 'Confirmado', metodoPago: 'Efectivo' },
+      { id: 'b', socio: 'Socio b', monto: 20, estado: 'pendiente', metodoPago: 'Transferencia' },
+    ]);
+    render(<Pagos />);
+
+    const fila = async (socio) => within((await screen.findByText(socio)).closest('tr'));
+    expect(screen.getByRole('columnheader', { name: 'Estado' })).toBeInTheDocument();
+    expect((await fila('Socio a')).getByText('Confirmado')).toBeInTheDocument();
+    expect((await fila('Socio b')).getByText('Pendiente')).toBeInTheDocument();
+  });
+
   describe('total recaudado', () => {
     const pago = (id, monto, estado) => ({ id, socio: `Socio ${id}`, monto, estado, metodoPago: 'Efectivo' });
     const tarjeta = async (titulo) => within((await screen.findByText(titulo)).parentElement);
