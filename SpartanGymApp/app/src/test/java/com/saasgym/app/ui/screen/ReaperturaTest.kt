@@ -16,9 +16,25 @@ class ReaperturaTest {
 
     @Test
     fun conLaSesionVencidaNoSeQuedaEnLaPantallaRestaurada() {
-        assertTrue(quedoSinSesion(haySesion = false, pantalla = "usuario"))
-        assertTrue(quedoSinSesion(haySesion = false, pantalla = "entrenador"))
-        assertFalse(quedoSinSesion(haySesion = false, pantalla = "inicio"))
-        assertFalse(quedoSinSesion(haySesion = true, pantalla = "usuario"))
+        assertTrue(quedoSinSesion(haySesion = false, hayCuenta = true, pantalla = "usuario"))
+        assertTrue(quedoSinSesion(haySesion = false, hayCuenta = true, pantalla = "entrenador"))
+        assertFalse(quedoSinSesion(haySesion = false, hayCuenta = true, pantalla = "inicio"))
+        assertFalse(quedoSinSesion(haySesion = true, hayCuenta = true, pantalla = "usuario"))
+    }
+
+    @Test
+    fun siVenceMientrasEntrenaNoLoSacaDeLaPantalla() {
+        assertFalse(quedoSinSesion(haySesion = false, hayCuenta = true, pantalla = "entrenar"))
+        assertFalse(quedoSinSesion(haySesion = false, hayCuenta = true, pantalla = "sin_conexion"))
+        // Cerró sesión: ya no hay datos con los que entrenar.
+        assertTrue(quedoSinSesion(haySesion = false, hayCuenta = false, pantalla = "entrenar"))
+        assertTrue(quedoSinSesion(haySesion = false, hayCuenta = false, pantalla = "sin_conexion"))
+    }
+
+    @Test
+    fun alTerminarVuelveDeDondeVino() {
+        assertEquals("usuario", alSalirDeEntrenar(haySesion = true, sinConexion = false))
+        assertEquals("inicio", alSalirDeEntrenar(haySesion = false, sinConexion = false)) // venció: a iniciar sesión
+        assertEquals("sin_conexion", alSalirDeEntrenar(haySesion = false, sinConexion = true))
     }
 }

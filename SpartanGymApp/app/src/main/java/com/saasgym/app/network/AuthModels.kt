@@ -309,6 +309,8 @@ data class EjercicioRutinaResponse(
     val grupoMuscularId: Int? = null,
     val gifUrl: String? = null,
     val instrucciones: List<String>? = null,
+    /** «Mancuerna», «Peso corporal», «Barra»… Null si la rutina se guardó con una versión anterior. */
+    val equipo: String? = null,
     val tipoEjercicio: String? = null,
     val diaProgramado: String? = null,
     val diaSemana: Int? = null,
