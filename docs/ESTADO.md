@@ -4,29 +4,29 @@ Actualizado: 21-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Dónde estamos
 
-`main` está en `0289681a`. Los PR #61 a #67 están mergeados. Las ramas en curso están abajo.
+`main` está en `f254f298`. Los PR #61 a #71 están mergeados. #68 y #69 ya están en producción, confirmado por el dueño. Las ramas en curso están abajo.
 
 | Trabajo | Plan | Estado |
 |---|---|---|
-| Separar el superadmin de plataforma del administrador | `docs/plan-superadmin-plataforma.md` | PR 1 y 2 mergeados. PR 3 (#68) y 4 (#69) revisados, listos para mergear en ese orden |
-| Registro de entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | PR 1 a 3 mergeados. PR 4 (#70) revisado, falta probarlo en un celular. Falta el PR 6 |
+| Separar el superadmin de plataforma del administrador | `docs/plan-superadmin-plataforma.md` | Terminado: los 4 PR están en `main` y en producción |
+| Registro de entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | PR 1 a 4 mergeados. **Falta probar la app (#70) en un celular.** Falta el PR 6 |
+| Web sin datos falsos, legible y con pie completo | Encargo del 21-dic-2026, tres PR | #71 mergeado. #72 y #73 abiertos |
 
 ## Ramas en curso
 
-### `feat/superadmin-fuera-del-gimnasio` (roles, PR 3, #68)
+### `fix/ux-web` (web, #72)
 
-Tareas 6 y 7 programadas: 735 pruebas, 0 fallos y 18 omitidas. La revisión independiente no encontró defectos. **Al mergearlo no se sincroniza el fork:** se espera al PR 4.
+- Configuración pierde «Borrar Historial de Asistencias» y «Cierre automático», que no hacían nada.
+- Los botones respetan su tamaño de letra: `font:inherit` estaba fuera de las capas de Tailwind. Los campos siguen en 16 px en pantallas táctiles por el zoom del iPhone.
+- Diálogo propio (`DialogoConfirmar`) en vez de las ventanas del navegador, tildes, estados con su color, mínimo de 12 px y etiquetas en los campos.
+- 248 pruebas sin fallos. Revisado con datos simulados; falta un iPhone real.
+- **Espera una decisión:** la descripción del PR lista los controles sin efecto y las cifras que la API no envía. No se quitaron.
 
-- Se comprobó además con la API arrancada de verdad: sin superadmin, creando la cuenta y en un segundo arranque. El SQL de `docs/DEVELOPMENT.md` se ejecutó en una base de prueba.
-- Se agregó el resultado `INACTIVA`, que el plan describe pero no nombra.
-- `/api/gimnasios` ya no existe: hasta el PR 4 la web no puede registrar gimnasios.
+### `feat/pie-publico` (web, #73)
 
-### `feat/plataforma-web` (roles, PR 4, #69)
+Pie de la portada con descripción, enlaces a sus secciones, acceso para gimnasios y copyright. El contacto sale de Configuración y no aparece si falta o es el de ejemplo. 221 pruebas sin fallos. Unido en local con #72, las 266 pruebas pasan.
 
-Tareas 8 y 9 programadas: 203 pruebas de la web, lint, tipos y compilación sin fallos. Sale de la rama del PR 3 y va **después** de él. La revisión independiente no encontró nada grave; lo menor está en «Pendiente».
-
-- Revisado en pantalla con datos simulados: tema claro y oscuro, 1280 y 360 px. No se probó contra la API real con una cuenta de plataforma.
-- `/admin/gimnasios` ya no existe. El panel está en `/plataforma` y su entrada en `/plataforma/acceso`.
+## En `main`, sin probar en un celular
 
 ### `feat/app-entrenar` (entrenamiento, PR 4, #70)
 
@@ -44,12 +44,13 @@ Puntos débiles conocidos:
 
 ## Orden que hay que respetar
 
-1. `feat/plataforma-api` (V24) se mergea y llega a producción **antes** que `feat/api-registro-series` (V25), o junto con ella. Si V25 corre primero, Flyway rechaza V24 y la API no arranca.
-2. Los PR 3 y 4 de roles llegan **juntos** a producción: no sincronizar el fork hasta tener los dos mergeados.
-3. La API de series tiene que estar en producción antes de repartir la app con la pantalla de entrenamiento (PR 4 de ese plan).
+1. La API de series (#66, V25) tiene que estar en producción antes de repartir la app con la pantalla de entrenamiento (#70). Está en `main`; confirmar que también llegó a producción.
+2. #72 y #73 son independientes: se pueden mergear en cualquier orden.
 
 ## Hecho
 
+- Web, Mi perfil del administrador (#71): muestra solo datos reales.
+- Roles, PR 3 y 4 (#68 y #69): el superadmin queda fuera de los gimnasios y tiene su panel en `/plataforma`, con entrada en `/plataforma/acceso`.
 - Roles, PR 1 (#64): el administrador edita la marca de su gimnasio; el último administrador activo no se puede quitar.
 - Entrenamiento, PR 1 (#62): editar una rutina ya no borra los ejercicios completados.
 - Seguridad (#61): la API no arranca sin secretos propios fuera del perfil `local`; cambiar el correo propio pide la contraseña.
@@ -57,10 +58,18 @@ Puntos débiles conocidos:
 
 ## Pendiente
 
-- Roles: mergear los PR 3 y 4.
-- Entrenamiento: probar en un celular el PR 4, y programar el PR 6 `feat/app-record-historial`. El PR 5 (descanso en segundo plano) quedó fuera de alcance.
-- Antes de desplegar los PR 3 y 4 de roles: variable `PLATAFORMA_ADMIN_EMAIL` en Render y los pasos de la sección 7 de su plan.
+- Web: revisar y mergear #72 y #73, y decidir qué hacer con la lista de controles sin efecto de #72.
+- Entrenamiento: probar #70 en un celular, y programar el PR 6 `feat/app-record-historial`. El PR 5 (descanso en segundo plano) quedó fuera de alcance.
+- Roles: confirmar que se completaron los pasos de la sección 7 de su plan, incluida la variable `PLATAFORMA_ADMIN_EMAIL` en Render.
 - El soporte abierto de Spring Boot 4.0.x termina el 31-dic-2026: planear el paso a 4.1.x.
+
+### Detalles menores que quedaron de los PR de la web
+
+- Con un color de gimnasio muy claro, la letra blanca de los botones no se lee. Ya pasaba antes.
+- Los diálogos de contraseña de Personal y de Socios, y los de Horario, no usan el control de foco nuevo.
+- La API redacta algunos mensajes sin tildes, como «La cuenta del socio esta desactivada». Se corrigen en la API.
+- La factura imprime el teléfono de ejemplo si el gimnasio no configuró el suyo.
+- `configuracionApp.js` conserva cinco claves que nadie usa: `emailAlerts`, `smsAlerts`, `dailyReports`, `twoFactor` y `sessionTimeout`.
 
 ### Detalles menores que quedaron del PR 1 de roles
 
@@ -84,12 +93,10 @@ Puntos débiles conocidos:
 
 **Fallo anterior, sin corregir:** desmarcar un ejercicio que se marcó otro día y ya subió no lo quita, porque la API borra solo el check de esa fecha.
 
-Los avisos para los PR 3 y 4 de roles están dentro de su plan, en las tareas 6, 7 y 8.
-
 ## Siguiente paso
 
-1. Producción: sección 7 de `docs/plan-superadmin-plataforma.md`, que incluye mergear #68 y después #69.
-2. Probar el PR #70 en un celular con los pasos que trae.
+1. Revisar y mergear #72 y #73.
+2. Probar la app en un celular con los pasos que trae #70.
 3. Entrenamiento, PR 6.
 
 ## Cómo se trabaja
