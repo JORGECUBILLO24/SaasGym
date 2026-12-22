@@ -107,6 +107,8 @@ interface ProblemaRespuesta {
   codigo?: string | null;
 }
 
+const CODIGOS_SIN_SERVICIO = ['SUSCRIPCION_VENCIDA', 'GIMNASIO_NO_DISPONIBLE'];
+
 export async function apiRequest<T = unknown>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const token = options.skipAuth ? null : authStorage.getToken();
   const gymSlug = authStorage.getGymSlug();
@@ -137,9 +139,16 @@ export async function apiRequest<T = unknown>(path: string, options: ApiRequestO
     if (response.status === 401 && !skipAuth) {
       // La sesión vive en dos lugares (token/usuario y la cuenta actual): se limpian ambos.
       const acceso = rutaAcceso(authStorage.getUser()?.rol);
-      cerrarSesionActual('sesion-expirada');
+      const problema = (await response.json().catch(() => null)) as ProblemaRespuesta | null;
+      // El gimnasio se quedó sin servicio: decir que la sesión expiró haría que lo intente en vano.
+      const motivo = CODIGOS_SIN_SERVICIO.includes(problema?.codigo ?? '') ? problema?.detail : undefined;
+      cerrarSesionActual('sesion-expirada', motivo);
       window.location.href = acceso;
-      throw new ApiError('Sesión expirada. Por favor, inicia sesión de nuevo.', 401, 'NO_AUTENTICADO');
+      throw new ApiError(
+        motivo || 'Sesión expirada. Por favor, inicia sesión de nuevo.',
+        401,
+        (motivo && problema?.codigo) || 'NO_AUTENTICADO',
+      );
     }
     const tipoError = response.headers.get('content-type') || '';
     if (tipoError.includes('application/problem+json')) {
