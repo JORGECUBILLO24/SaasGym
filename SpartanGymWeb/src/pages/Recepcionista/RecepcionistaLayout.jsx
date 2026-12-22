@@ -56,9 +56,14 @@ const RecepcionistaLayout = () => {
       case '/recepcion/check-in': return 'Check-in de Socios';
       case '/recepcion/registrar-socio': return 'Registrar Nuevo Socio';
       case '/recepcion/socios': return 'Ficha del socio';
-      case '/recepcion/pagos': return 'Gestión de Pagos';
-      case '/recepcion/ventas': return 'Venta de Productos';
-      case '/recepcion/membresias': return 'Gestión de Membresías';
+      case '/recepcion/pagos': return 'Membresías · Renovaciones';
+      case '/recepcion/ventas': return 'Tienda · Ventas';
+      case '/recepcion/tienda/ventas': return 'Tienda · Ventas';
+      case '/recepcion/tienda/pedidos': return 'Tienda · Pedidos';
+      case '/recepcion/membresias': return 'Membresías';
+      case '/recepcion/membresias/planes': return 'Membresías · Planes';
+      case '/recepcion/membresias/renovaciones': return 'Membresías · Renovaciones';
+      case '/recepcion/membresias/transferencias': return 'Membresías · Transferencias';
       case '/recepcion/asistencias': return 'Control de Asistencias';
       case '/recepcion/notificaciones': return 'Notificaciones';
       case '/recepcion/perfil': return 'Mi Perfil';
@@ -102,9 +107,8 @@ const RecepcionistaLayout = () => {
           <ElementoNavegacion to="/recepcion/check-in" icono={<QrCode size={18} />} etiqueta="Check-in" />
           <ElementoNavegacion to="/recepcion/registrar-socio" icono={<UserPlus size={18} />} etiqueta="Registrar socio" />
           <ElementoNavegacion to="/recepcion/socios" icono={<IdCard size={18} />} etiqueta="Fichas de socios" />
-          <ElementoNavegacion to="/recepcion/pagos" icono={<DollarSign size={18} />} etiqueta="Pagos" />
-          <ElementoNavegacion to="/recepcion/ventas" icono={<ShoppingCart size={18} />} etiqueta="Ventas" />
-          <ElementoNavegacion to="/recepcion/membresias" icono={<CreditCard size={18} />} etiqueta="Membresías" />
+          <ElementoNavegacion to="/recepcion/membresias/planes" icono={<CreditCard size={18} />} etiqueta="Membresías" />
+          <ElementoNavegacion to="/recepcion/tienda/ventas" icono={<ShoppingCart size={18} />} etiqueta="Tienda" />
           <ElementoNavegacion to="/recepcion/asistencias" icono={<ClipboardList size={18} />} etiqueta="Asistencias" />
           <ElementoNavegacion
             to="/recepcion/notificaciones"
