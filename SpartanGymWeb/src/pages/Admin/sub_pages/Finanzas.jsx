@@ -15,6 +15,7 @@ import {
   useConfiguracionApp,
 } from '../../../utils/configuracionApp';
 import { finanzasApi } from '../../../services/api';
+import { resumirFinanzas, tipoDeMovimiento } from '../../../utils/finanzas';
 import CuentasBancarias from '../../../components/CuentasBancarias';
 
 const categoriasFinancieras = ['Membresía', 'Suplemento', 'Servicios', 'Mantenimiento'];
@@ -34,13 +35,10 @@ const Finanzas = () => {
   const [actualizando, setActualizando] = useState(false);
   const [errorApi, setErrorApi] = useState('');
 
-  const ingresos = transacciones
-    .filter((transaccion) => transaccion.tipo === 'ingreso')
-    .reduce((total, transaccion) => total + Number(transaccion.monto || 0), 0);
-  const egresos = transacciones
-    .filter((transaccion) => transaccion.tipo === 'gasto')
-    .reduce((total, transaccion) => total + Number(transaccion.monto || 0), 0);
-  const ingresosCount = transacciones.filter((transaccion) => transaccion.tipo === 'ingreso').length;
+  const { ingresos, egresos, balance, ingresosCount, porCategoria } = useMemo(
+    () => resumirFinanzas(transacciones, categoriasFinancieras),
+    [transacciones],
+  );
 
   const cargarTransacciones = async () => {
     setTransacciones(await finanzasApi.listar());
@@ -64,19 +62,8 @@ const Finanzas = () => {
   };
 
   const transaccionesFiltradas = transacciones.filter((transaccion) =>
-    filtro === 'todos' || transaccion.tipo === filtro
+    filtro === 'todos' || tipoDeMovimiento(transaccion) === filtro
   );
-
-  const resumenCategorias = useMemo(() => categoriasFinancieras.map((categoria) => {
-    const movimientosCategoria = transacciones.filter((transaccion) => transaccion.categoria === categoria);
-    const entradas = movimientosCategoria
-      .filter((transaccion) => transaccion.tipo === 'ingreso')
-      .reduce((total, transaccion) => total + Number(transaccion.monto || 0), 0);
-    const salidas = movimientosCategoria
-      .filter((transaccion) => transaccion.tipo === 'gasto')
-      .reduce((total, transaccion) => total + Number(transaccion.monto || 0), 0);
-    return { categoria, balance: entradas - salidas, movimientos: movimientosCategoria.length };
-  }), [transacciones]);
 
   const handleMovimientoChange = (evento) => {
     const { name, value } = evento.target;
@@ -128,7 +115,7 @@ const Finanzas = () => {
       <section className="finance-summary" aria-label="Resumen financiero">
         <div className="finance-summary-item finance-summary-balance">
           <span>Balance neto</span>
-          <strong>{formatearMonto(ingresos - egresos)}</strong>
+          <strong>{formatearMonto(balance)}</strong>
           <small>Ingresos menos egresos</small>
         </div>
         <div className="finance-summary-item">
@@ -153,7 +140,7 @@ const Finanzas = () => {
       <section className="finance-categories" aria-labelledby="finance-category-title">
         <h2 id="finance-category-title">Balance por categoría</h2>
         <dl className="finance-category-grid">
-          {resumenCategorias.map((item) => (
+          {porCategoria.map((item) => (
             <div key={item.categoria} className="finance-category-item">
               <dt>{item.categoria}</dt>
               <dd className={item.balance > 0 ? 'text-ok' : item.balance < 0 ? 'text-error' : 'text-gray-200'}>
@@ -290,8 +277,8 @@ const Finanzas = () => {
             {transaccionesFiltradas.map((transaccion) => (
               <li key={transaccion.id} className="finance-transaction-row">
                 <div className="finance-transaction-description">
-                  <span className={`finance-transaction-icon ${transaccion.tipo === 'ingreso' ? 'is-income' : 'is-expense'}`} aria-hidden="true">
-                    {transaccion.tipo === 'ingreso' ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}
+                  <span className={`finance-transaction-icon ${tipoDeMovimiento(transaccion) === 'ingreso' ? 'is-income' : 'is-expense'}`} aria-hidden="true">
+                    {tipoDeMovimiento(transaccion) === 'ingreso' ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}
                   </span>
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-white">{transaccion.concepto || 'Movimiento'}</p>
@@ -302,8 +289,8 @@ const Finanzas = () => {
                     </p>
                   </div>
                 </div>
-                <strong className={`finance-transaction-amount ${transaccion.tipo === 'ingreso' ? 'is-income' : 'is-expense'}`}>
-                  {transaccion.tipo === 'ingreso' ? '+' : '−'} {formatearMonto(transaccion.monto)}
+                <strong className={`finance-transaction-amount ${tipoDeMovimiento(transaccion) === 'ingreso' ? 'is-income' : 'is-expense'}`}>
+                  {tipoDeMovimiento(transaccion) === 'ingreso' ? '+' : '−'} {formatearMonto(transaccion.monto)}
                 </strong>
               </li>
             ))}

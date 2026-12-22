@@ -57,3 +57,69 @@ describe('pantalla de Finanzas', () => {
     expect(mocks.tipos).not.toHaveBeenCalled();
   });
 });
+
+// Lo que se lee en pantalla, pasado a centavos.
+const centavos = (nodo) => Math.round(Number(nodo.textContent.replace(/[^0-9.-]/g, '')) * 100);
+
+const leerCategorias = () => {
+  const seccion = screen.getByRole('region', { name: 'Balance por categoría' });
+  return Object.fromEntries([...seccion.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.parentElement]));
+};
+
+const balanceNeto = () => centavos(
+  within(screen.getByRole('region', { name: 'Resumen financiero' })).getByText('Balance neto').parentElement.querySelector('strong'),
+);
+
+const sumaDeCategorias = () => Object.values(leerCategorias())
+  .reduce((total, item) => total + centavos(item.querySelector('dd')), 0);
+
+describe('balance por categoría', () => {
+  const revueltos = [
+    movimiento('a', 'ingreso', 0.1, 'Membresía'),
+    movimiento('b', 'ingreso', 0.2, 'Membresía '),
+    movimiento('c', 'gasto', 0.3, 'membresía'),
+    movimiento('d', 'ingreso', 172.5, 'Venta de productos'),
+    movimiento('e', 'ingreso', 19.99, 'venta de productos'),
+    movimiento('f', 'gasto', 900.45, 'Alquiler'),
+    movimiento('g', 'ingreso', 33.33, ''),
+    movimiento('h', 'gasto', 0.01, '   '),
+    movimiento('i', 'ingreso', 66.67, null),
+    movimiento('j', 'Ingreso', 10.05, undefined),
+    movimiento('k', 'gasto', 45.1, 'Mantenimiento'),
+  ];
+
+  it('incluye todas las categorías de los movimientos, también Venta de productos', async () => {
+    mocks.listar.mockResolvedValue(revueltos);
+    render(<Finanzas />);
+    await screen.findByText('Concepto a');
+
+    const categorias = leerCategorias();
+    expect(Object.keys(categorias)).toEqual([
+      'Membresía', 'Suplemento', 'Servicios', 'Mantenimiento', 'Alquiler', 'Venta de productos', 'Sin categoría',
+    ]);
+    expect(categorias['Venta de productos']).toHaveTextContent('192.49');
+    expect(categorias['Venta de productos']).toHaveTextContent('2 movimientos');
+    expect(categorias['Sin categoría']).toHaveTextContent('110.04');
+    expect(categorias['Sin categoría']).toHaveTextContent('4 movimientos');
+    expect(categorias['Membresía']).toHaveTextContent('3 movimientos');
+  });
+
+  it('la suma de las categorías es siempre igual al balance neto', async () => {
+    mocks.listar.mockResolvedValue(revueltos);
+    render(<Finanzas />);
+    await screen.findByText('Concepto a');
+
+    expect(sumaDeCategorias()).toBe(balanceNeto());
+    expect(balanceNeto()).toBe(-64302);
+  });
+
+  it('lo que queda en cero no se pinta como ganancia ni como pérdida', async () => {
+    mocks.listar.mockResolvedValue(revueltos);
+    render(<Finanzas />);
+    await screen.findByText('Concepto a');
+
+    const dd = leerCategorias()['Membresía'].querySelector('dd');
+    expect(dd).toHaveTextContent('US$ 0.00');
+    expect(dd).toHaveClass('text-gray-200');
+  });
+});
