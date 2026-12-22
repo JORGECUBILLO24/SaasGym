@@ -101,14 +101,14 @@ describe('Login: mensajes de error', () => {
     expect(screen.queryByRole('option', { name: 'Superadmin' })).not.toBeInTheDocument();
   });
 
-  it('una cuenta superadmin entra eligiendo "Administrador"', async () => {
+  it('la cuenta de plataforma no entra por aquí', async () => {
     fetchMock.mockResolvedValue(json({ id: '9', token: 'tok', email: 'super@saasgym.com', rol: 'ROLE_SUPERADMIN' }));
 
     renderizar();
-    await completarYEnviar('ROLE_ADMIN');
+    await completarYEnviar();
 
-    expect(await screen.findByText('Panel de administración')).toBeInTheDocument();
-    expect(localStorage.getItem('saasgym_token')).toBe('tok');
+    expect(await screen.findByText('Tu rol no tiene acceso al panel web administrativo.')).toBeInTheDocument();
+    expect(localStorage.getItem('saasgym_token')).toBeNull();
   });
 
   it('un rol sin acceso al panel web (socio) se rechaza', async () => {

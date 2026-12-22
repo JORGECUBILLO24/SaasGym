@@ -22,6 +22,9 @@ const RestablecerContrasena = () => {
     }
   }, [searchParams]);
 
+  // Con su gimnasio ya puesto, el dueño no tiene que adivinar el identificador para entrar.
+  const rutaLogin = gimnasioSlug ? `/login?gimnasio=${encodeURIComponent(gimnasioSlug)}` : '/login';
+
   const [password, setPassword] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
   const [mensaje, setMensaje] = useState('');
@@ -54,7 +57,7 @@ const RestablecerContrasena = () => {
     try {
       const response = await authApi.restablecerPassword({ token, password, gimnasioSlug });
       setMensaje(response?.mensaje || 'Contraseña actualizada correctamente.');
-      setTimeout(() => navigate('/login', { replace: true }), 1600);
+      setTimeout(() => navigate(rutaLogin, { replace: true }), 1600);
     } catch (errorApi) {
       setError(errorApi.message || 'No se pudo actualizar la contraseña.');
     } finally {
@@ -108,7 +111,7 @@ const RestablecerContrasena = () => {
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 {error}{' '}
-                <Link to="/login" className="font-bold text-white underline underline-offset-2">
+                <Link to={rutaLogin} className="font-bold text-white underline underline-offset-2">
                   Pedir un enlace nuevo
                 </Link>
               </span>

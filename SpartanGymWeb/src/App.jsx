@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Home from './pages/Home.jsx';
 import { authStorage } from './services/api';
+import { ROL_PLATAFORMA, rutaInicio } from './utils/rutasPorRol';
 import { obtenerNombreGimnasio, sincronizarConfiguracionRemota, useConfiguracionApp } from './utils/configuracionApp';
 
 const Login = lazy(() => import('./pages/Login.jsx'));
@@ -23,10 +24,14 @@ const MembresiasAdmin = lazy(() => import('./pages/Admin/sub_pages/Membresias.js
 const RachasAdmin = lazy(() => import('./pages/Admin/sub_pages/Rachas.jsx'));
 const HorarioAdmin = lazy(() => import('./pages/Admin/sub_pages/Horario.jsx'));
 const Configuracion = lazy(() => import('./pages/Admin/sub_pages/Configuracion.jsx'));
-const Gimnasios = lazy(() => import('./pages/Admin/sub_pages/Gimnasios.jsx'));
 const SocioAdm = lazy(() => import('./pages/Admin/sub_pages/Socioadm.jsx'));
 const MensajesGlobales = lazy(() => import('./pages/Admin/sub_pages/MensajesGlobales.jsx'));
 const PerfilAdmin = lazy(() => import('./pages/Admin/sub_pages/PerfilAdmin.jsx'));
+
+const PlataformaLayout = lazy(() => import('./pages/Plataforma/PlataformaLayout.jsx'));
+const AccesoPlataforma = lazy(() => import('./pages/Plataforma/AccesoPlataforma.jsx'));
+const GimnasiosPlataforma = lazy(() => import('./pages/Plataforma/GimnasiosPlataforma.jsx'));
+const RegistrarGimnasio = lazy(() => import('./pages/Plataforma/RegistrarGimnasio.jsx'));
 
 const RecepcionistaLayout = lazy(() => import('./pages/Recepcionista/RecepcionistaLayout.jsx'));
 const InicioRecepcion = lazy(() => import('./pages/Recepcionista/sub_pages/Inicio.jsx'));
@@ -41,9 +46,15 @@ const Perfil = lazy(() => import('./pages/Recepcionista/sub_pages/Perfil.jsx'));
 const FichaSocios = lazy(() => import('./components/FichaSocios.jsx'));
 const PantallaAsistencia = lazy(() => import('./pages/PantallaAsistencia/PantallaAsistencia.jsx'));
 
+const NOMBRE_PLATAFORMA = 'Plataforma SaasGym';
+
+/** La plataforma no es de ningún gimnasio: ahí no se carga ni se muestra la marca de uno. */
+const useEnPlataforma = () => /^\/plataforma(\/|$)/.test(useLocation().pathname);
+
 const PantallaCarga = () => {
   const configuracion = useConfiguracionApp();
-  const nombreGimnasio = obtenerNombreGimnasio(configuracion);
+  const enPlataforma = useEnPlataforma();
+  const nombreGimnasio = enPlataforma ? NOMBRE_PLATAFORMA : obtenerNombreGimnasio(configuracion);
 
   return (
     <div role="status" aria-live="polite" className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-[#050505] px-4 text-center text-gray-300">
@@ -58,7 +69,7 @@ const roleMatches = (actualRole, allowedRoles) => {
   return allowedRoles.includes(actualRole);
 };
 
-const ProtectedRoute = ({ children, allowedRoles }) => {
+const ProtectedRoute = ({ children, allowedRoles, acceso = '/login' }) => {
   const location = useLocation();
   // La sesión real está en la cookie HttpOnly; si venció, la primera llamada devuelve 401 y
   // apiRequest manda al login. Aquí basta con saber quién inició sesión.
@@ -66,21 +77,15 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   const role = user?.rol?.toUpperCase();
 
   if (!user) {
-    return <Navigate to="/login" replace state={{ from: location }} />;
+    return <Navigate to={acceso} replace state={{ from: location }} />;
   }
 
   if (!roleMatches(role, allowedRoles)) {
-    return <Navigate to="/login" replace />;
+    // Con sesión, cada quien a su panel: el superadmin a la plataforma, el resto al de su gimnasio.
+    return <Navigate to={rutaInicio(role)} replace />;
   }
 
   return children;
-};
-
-// Dentro del panel de administración: lo que es solo del superadministrador. Un administrador
-// que llegue por URL vuelve al inicio del panel (la API igual le respondería 403).
-const SoloSuperadmin = ({ children }) => {
-  const role = authStorage.getUser()?.rol?.toUpperCase();
-  return role === 'ROLE_SUPERADMIN' ? children : <Navigate to="/admin" replace />;
 };
 
 function RestablecerScroll() {
@@ -91,21 +96,28 @@ function RestablecerScroll() {
   return null;
 }
 
-function App() {
+/** El nombre de la pestaña y la marca del gimnasio, salvo en la plataforma. */
+function MarcaDeLaPagina() {
   const configuracion = useConfiguracionApp();
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
 
-  useEffect(() => {
-    void sincronizarConfiguracionRemota();
-  }, []);
+  const enPlataforma = useEnPlataforma();
 
   useEffect(() => {
-    document.title = nombreGimnasio;
-  }, [nombreGimnasio]);
+    if (!enPlataforma) void sincronizarConfiguracionRemota();
+  }, [enPlataforma]);
 
+  useEffect(() => {
+    document.title = enPlataforma ? NOMBRE_PLATAFORMA : nombreGimnasio;
+  }, [enPlataforma, nombreGimnasio]);
+  return null;
+}
+
+function App() {
   return (
     <Router>
       <RestablecerScroll />
+      <MarcaDeLaPagina />
       <div className="app-theme min-h-screen bg-[#050505] font-sans text-white transition-colors duration-300">
         <Suspense fallback={<PantallaCarga />}>
           <Routes>
@@ -119,7 +131,7 @@ function App() {
             <Route
               path="/admin"
               element={(
-                <ProtectedRoute allowedRoles={['ROLE_SUPERADMIN', 'ROLE_ADMIN']}>
+                <ProtectedRoute allowedRoles={['ROLE_ADMIN']}>
                   <AdminLayout />
                 </ProtectedRoute>
               )}
@@ -136,7 +148,6 @@ function App() {
               <Route path="rachas" element={<RachasAdmin />} />
               <Route path="horario" element={<HorarioAdmin />} />
               <Route path="configuracion" element={<Configuracion />} />
-              <Route path="gimnasios" element={<SoloSuperadmin><Gimnasios /></SoloSuperadmin>} />
               <Route path="registrar-socio" element={<SocioAdm />} />
               <Route path="socios" element={<FichaSocios />} />
               <Route path="check-in" element={<CheckIn />} />
@@ -147,7 +158,7 @@ function App() {
             <Route
               path="/recepcion"
               element={(
-                <ProtectedRoute allowedRoles={['ROLE_SUPERADMIN', 'ROLE_ADMIN', 'ROLE_RECEPCIONISTA']}>
+                <ProtectedRoute allowedRoles={['ROLE_ADMIN', 'ROLE_RECEPCIONISTA']}>
                   <RecepcionistaLayout />
                 </ProtectedRoute>
               )}
@@ -164,11 +175,24 @@ function App() {
               <Route path="perfil" element={<Perfil />} />
             </Route>
 
+            <Route path="/plataforma/acceso" element={<AccesoPlataforma />} />
+            <Route
+              path="/plataforma"
+              element={(
+                <ProtectedRoute allowedRoles={[ROL_PLATAFORMA]} acceso="/plataforma/acceso">
+                  <PlataformaLayout />
+                </ProtectedRoute>
+              )}
+            >
+              <Route index element={<GimnasiosPlataforma />} />
+              <Route path="registrar" element={<RegistrarGimnasio />} />
+            </Route>
+
             {/* Segundo monitor de recepción, mirando a la entrada (sin menú) */}
             <Route
               path="/pantalla-asistencia"
               element={(
-                <ProtectedRoute allowedRoles={['ROLE_SUPERADMIN', 'ROLE_ADMIN', 'ROLE_RECEPCIONISTA']}>
+                <ProtectedRoute allowedRoles={['ROLE_ADMIN', 'ROLE_RECEPCIONISTA']}>
                   <PantallaAsistencia />
                 </ProtectedRoute>
               )}

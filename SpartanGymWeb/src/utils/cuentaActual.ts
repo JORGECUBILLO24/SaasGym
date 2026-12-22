@@ -10,7 +10,7 @@ export interface CuentaActual {
   username?: string;
   email?: string;
   name?: string;
-  /** Etiqueta legible del rol ("Superadmin"), o el valor crudo de la API ("ROLE_ADMIN"). */
+  /** Etiqueta legible del rol ("Administrador"), o el valor crudo de la API ("ROLE_ADMIN"). */
   role?: string;
   loggedAt?: string;
 }

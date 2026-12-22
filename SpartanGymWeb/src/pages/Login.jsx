@@ -13,6 +13,7 @@ import { guardarCuentaActual } from '../utils/cuentaActual';
 import { useLogosApp } from '../utils/logosApp';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuracionApp';
 import { authApi, authStorage, imagenApi } from '../services/api';
+import { rutaInicio } from '../utils/rutasPorRol';
 import AccesoGoogle from '../components/AccesoGoogle';
 import VerificarCorreo from '../components/VerificarCorreo';
 import { MENSAJE_ACTIVANDO, esErrorDeArranque, useDespertarApi } from '../utils/despertarApi';
@@ -20,14 +21,8 @@ import { MENSAJE_ACTIVANDO, esErrorDeArranque, useDespertarApi } from '../utils/
 const showcaseImage = imagenApi('gym-youngla-physique.webp');
 const clienteGoogle = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
 
-const roleRoutes = {
-  ROLE_SUPERADMIN: '/admin',
-  ROLE_ADMIN: '/admin',
-  ROLE_RECEPCIONISTA: '/recepcion',
-};
-
+// Los roles que entran por aquí. La cuenta de plataforma tiene su propia puerta.
 const roleLabels = {
-  ROLE_SUPERADMIN: 'Superadmin',
   ROLE_ADMIN: 'Administrador',
   ROLE_RECEPCIONISTA: 'Recepcionista',
 };
@@ -81,27 +76,23 @@ const Login = () => {
   const completarSesion = (session) => {
     const apiRole = session.rol?.toUpperCase();
     const selectedRole = role?.toUpperCase();
-    // El superadmin no aparece en el selector: entra eligiendo "Administrador" o la detección automática.
-    const coincideRol = apiRole === selectedRole
-      || (selectedRole === 'ROLE_ADMIN' && apiRole === 'ROLE_SUPERADMIN');
-
-    if (selectedRole && !coincideRol) {
+    if (selectedRole && apiRole !== selectedRole) {
       setError('El rol seleccionado no coincide con el usuario autenticado.');
       authStorage.clear();
       return;
     }
 
-    const destination = roleRoutes[apiRole];
-    if (!destination) {
+    if (!roleLabels[apiRole]) {
       setError('Tu rol no tiene acceso al panel web administrativo.');
       authStorage.clear();
       return;
     }
 
+    const destination = rutaInicio(apiRole);
     authStorage.setSession(session);
     guardarCuentaActual({
       username: session.email || email,
-      role: roleLabels[apiRole] || apiRole,
+      role: roleLabels[apiRole],
       loggedAt: new Date().toISOString(),
     });
     // Contraseña temporal (la puso administración): primero hay que cambiarla.

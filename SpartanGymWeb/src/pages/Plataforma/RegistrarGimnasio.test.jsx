@@ -1,14 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import Gimnasios, { slugDesdeNombre } from './Gimnasios';
+import RegistrarGimnasio, { slugDesdeNombre } from './RegistrarGimnasio';
 
 const mocks = vi.hoisted(() => ({
-  listar: vi.fn(),
   registrar: vi.fn(),
 }));
 
-vi.mock('../../../services/api', () => ({
-  gimnasiosApi: { listar: mocks.listar, registrar: mocks.registrar },
+vi.mock('../../services/api', () => ({
+  plataformaApi: { registrar: mocks.registrar },
 }));
 
 const escribir = (etiqueta, valor) => {
@@ -18,9 +17,6 @@ const escribir = (etiqueta, valor) => {
 describe('HU-01: registro de gimnasio por el superadministrador', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.listar.mockResolvedValue([
-      { id: 'g1', nombreComercial: 'Spartan Gym', correo: 'contacto@ejemplo.com', slug: 'spartan-gym', activo: true },
-    ]);
   });
 
   it('arma el slug desde el nombre comercial', () => {
@@ -28,13 +24,13 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
     expect(slugDesdeNombre('---')).toBe('');
   });
 
-  it('lista los gimnasios existentes', async () => {
-    render(<Gimnasios />);
-    expect(await screen.findByText('Spartan Gym')).toBeInTheDocument();
-    expect(screen.getByText('spartan-gym')).toBeInTheDocument();
+  it('no pide ninguna contraseña', () => {
+    const { container } = render(<RegistrarGimnasio />);
+    expect(container.textContent).not.toMatch(/clave|contraseña/i);
+    expect(container.querySelector('[type="password"], [autocomplete="new-password"]')).toBeNull();
   });
 
-  it('envía gimnasio, administrador y sucursal principal, y muestra los datos de acceso', async () => {
+  it('envía gimnasio, administrador y sucursal principal, y muestra el enlace de acceso', async () => {
     mocks.registrar.mockResolvedValue({
       gimnasioId: 'g2',
       nombreComercial: 'Gym Prueba Norte',
@@ -42,9 +38,10 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
       correoAdministrador: 'admin@ejemplo.com',
       administradorId: 'u1',
       sucursalPrincipalId: 's1',
+      enlaceAcceso: 'https://web.ejemplo.com/r?token=abc',
+      enlaceVence: '2026-12-22T02:30:00Z',
     });
-    render(<Gimnasios />);
-    await screen.findByText('Spartan Gym');
+    render(<RegistrarGimnasio />);
 
     escribir('Nombre comercial', 'Gym Prueba Norte');
     expect(screen.getByLabelText('Slug (identificador para iniciar sesión)')).toHaveValue('gym-prueba-norte');
@@ -53,7 +50,6 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
     escribir('Nombres', 'Ana');
     escribir('Apellidos', 'Pérez');
     escribir('Correo (usuario)', 'admin@ejemplo.com');
-    escribir('Clave temporal', 'Temporal123!');
     escribir('Ubicación', 'Managua');
     escribir('Capacidad (aforo)', '120');
     // Horario elegido con selectores, sin escribir: abre de lunes a sábado de 5:30 AM a 9:00 PM.
@@ -81,7 +77,6 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
         nombres: 'Ana',
         apellidos: 'Pérez',
         correo: 'admin@ejemplo.com',
-        password: 'Temporal123!',
         telefono: undefined,
       },
       sucursalPrincipal: {
@@ -97,13 +92,16 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
     const aviso = await screen.findByRole('status');
     expect(aviso).toHaveTextContent('gym-prueba-norte');
     expect(aviso).toHaveTextContent('admin@ejemplo.com');
-    expect(aviso).toHaveTextContent('Temporal123!');
-    expect(mocks.listar).toHaveBeenCalledTimes(2);
+    expect(screen.getByLabelText('Enlace de acceso')).toHaveValue('https://web.ejemplo.com/r?token=abc');
+    // El enlace no se repite: el formulario no vuelve hasta que se pida registrar otro.
+    expect(screen.queryByLabelText('Nombre comercial')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar otro gimnasio' }));
+    expect(screen.getByLabelText('Nombre comercial')).toHaveValue('');
+    expect(screen.queryByLabelText('Enlace de acceso')).not.toBeInTheDocument();
   });
 
   it('no deja registrar una sucursal sin días de atención', async () => {
-    render(<Gimnasios />);
-    await screen.findByText('Spartan Gym');
+    render(<RegistrarGimnasio />);
     ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
       .forEach((dia) => fireEvent.click(screen.getByRole('button', { name: dia })));
 
@@ -115,8 +113,7 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
 
   it('muestra el error de la API (por ejemplo, slug repetido)', async () => {
     mocks.registrar.mockRejectedValue(new Error('Ya existe un gimnasio con ese slug.'));
-    render(<Gimnasios />);
-    await screen.findByText('Spartan Gym');
+    render(<RegistrarGimnasio />);
 
     escribir('Nombre comercial', 'Spartan Gym');
     escribir('Correo del gimnasio', 'otro@ejemplo.com');
@@ -124,7 +121,6 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
     escribir('Nombres', 'Ana');
     escribir('Apellidos', 'Pérez');
     escribir('Correo (usuario)', 'admin2@ejemplo.com');
-    escribir('Clave temporal', 'Temporal123!');
     escribir('Ubicación', 'Managua');
     escribir('Capacidad (aforo)', '50');
     fireEvent.click(screen.getByRole('button', { name: /Registrar gimnasio/ }));
