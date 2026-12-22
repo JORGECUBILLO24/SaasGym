@@ -1,7 +1,7 @@
 import { imagenApi } from '../services/api';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, ArrowUpRight, Check, Menu, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, Check, Menu, X } from 'lucide-react';
 import videoTecnica from '../assets/gym-training-loop.mp4';
 import VideoGimnasio from './VideoGimnasio';
 import BarraEnsamblada from './BarraEnsamblada';
@@ -22,6 +22,19 @@ const secciones = [
   ['fuerza', 'Ingeniería'],
   ['membresias', 'Membresía'],
 ];
+
+// Los datos de ejemplo con que nace un gimnasio no son un contacto: si no los cambió, no se muestran.
+const CORREOS_DE_EJEMPLO = ['admin@saasgym.com', 'admin@spartangym.com'];
+
+const obtenerContacto = ({ email, phone }) => {
+  const correo = String(email || '').trim();
+  const telefono = String(phone || '').trim();
+  const digitos = telefono.replace(/\D/g, '');
+  return {
+    correo: correo.includes('@') && !CORREOS_DE_EJEMPLO.includes(correo.toLowerCase()) ? correo : '',
+    telefono: digitos.length >= 7 && !/0{7}$/.test(digitos) ? telefono : '',
+  };
+};
 
 const escenas = [
   {
@@ -49,7 +62,7 @@ function Marca({ src, footer = false, nombreGimnasio, mostrarLogo }) {
     <a
       href="#inicio"
       className="sp-brand"
-      aria-label={footer ? 'Volver al inicio' : `${nombreGimnasio}, inicio`}
+      aria-label={footer ? `${nombreGimnasio}, volver al inicio` : `${nombreGimnasio}, inicio`}
     >
       {mostrarImagen ? (
         <img
@@ -60,7 +73,7 @@ function Marca({ src, footer = false, nombreGimnasio, mostrarLogo }) {
           loading={footer ? 'lazy' : 'eager'}
           onError={() => setLogoFallido(src)}
         />
-      ) : <span className="max-w-[18rem] text-xl font-black uppercase tracking-wide text-white">{nombreGimnasio}</span>}
+      ) : <span className="sp-brand-name">{nombreGimnasio}</span>}
     </a>
   );
 }
@@ -70,6 +83,7 @@ export default function Home() {
   const configuracion = useConfiguracionApp();
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
   const mostrarLogo = Boolean(logos.principal);
+  const { correo, telefono } = obtenerContacto(configuracion);
   const [menuAbierto, setMenuAbierto] = useState(false);
   const botonMenu = useRef(null);
 
@@ -313,15 +327,48 @@ export default function Home() {
 
       <footer className="sp-wrap sp-footer-modern">
         <div className="sp-footer-inner">
-          <Marca src={logos.principal} footer nombreGimnasio={nombreGimnasio} mostrarLogo={mostrarLogo} />
-          <p className="sp-footer-tagline">Entrena con constancia.</p>
-          <a className="sp-footer-back-top" href="#inicio">
-            <span>Volver arriba</span>
-            <ArrowUpRight size={15} aria-hidden="true" />
-          </a>
+          <div className="sp-footer-about">
+            <Marca src={logos.principal} footer nombreGimnasio={nombreGimnasio} mostrarLogo={mostrarLogo} />
+            <p className="sp-footer-tagline">
+              Peso libre, máquinas de fuerza y entrenadores en sala. Tus rutinas y tu membresía, en la app.
+            </p>
+          </div>
+
+          <nav className="sp-footer-column" aria-labelledby="sp-pie-secciones">
+            <h2 id="sp-pie-secciones" className="sp-footer-title">Explora</h2>
+            <ul>
+              {secciones.map(([id, nombre]) => (
+                <li key={id}><a className="sp-footer-link" href={'#' + id}>{nombre}</a></li>
+              ))}
+            </ul>
+          </nav>
+
+          <nav className="sp-footer-column" aria-labelledby="sp-pie-accesos">
+            <h2 id="sp-pie-accesos" className="sp-footer-title">Accesos</h2>
+            <ul>
+              <li><Link className="sp-footer-link" to="/registro">Crear cuenta de socio</Link></li>
+              <li><Link className="sp-footer-link" to="/login">Acceso para gimnasios</Link></li>
+            </ul>
+          </nav>
+
+          {(correo || telefono) && (
+            <div className="sp-footer-column sp-footer-contact">
+              <h2 className="sp-footer-title">Contacto</h2>
+              <ul>
+                {telefono && (
+                  <li><a className="sp-footer-link" href={'tel:' + telefono.replace(/[^\d+]/g, '')}>{telefono}</a></li>
+                )}
+                {correo && <li><a className="sp-footer-link" href={'mailto:' + correo}>{correo}</a></li>}
+              </ul>
+            </div>
+          )}
         </div>
         <div className="sp-footer-bottom">
           <p>© {new Date().getFullYear()} {nombreGimnasio}. Todos los derechos reservados.</p>
+          <a className="sp-footer-back-top" href="#inicio">
+            <span>Volver arriba</span>
+            <ArrowUp size={15} aria-hidden="true" />
+          </a>
         </div>
       </footer>
     </div>
