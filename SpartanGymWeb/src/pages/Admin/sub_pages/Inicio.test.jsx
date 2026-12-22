@@ -203,8 +203,8 @@ describe('inicio del administrador', () => {
       <MemoryRouter initialEntries={['/admin']}>
         <Routes>
           <Route path="/admin" element={<Inicio />} />
-          <Route path="/admin/finanzas" element={<p>Pantalla de finanzas</p>} />
-          <Route path="/admin/ventas" element={<p>Pantalla de ventas</p>} />
+          <Route path="/admin/membresias/transferencias" element={<p>Transferencias por validar</p>} />
+          <Route path="/admin/tienda/pedidos" element={<p>Pedidos de la app</p>} />
         </Routes>
       </MemoryRouter>,
     );
@@ -216,7 +216,7 @@ describe('inicio del administrador', () => {
     expect(pedidos).toHaveTextContent('Todo al día');
 
     await userEvent.click(transferencias);
-    expect(await screen.findByText('Pantalla de finanzas')).toBeInTheDocument();
+    expect(await screen.findByText('Transferencias por validar')).toBeInTheDocument();
   });
 
   it('el botón de pedidos lleva a ventas', async () => {
@@ -224,14 +224,14 @@ describe('inicio del administrador', () => {
       <MemoryRouter initialEntries={['/admin']}>
         <Routes>
           <Route path="/admin" element={<Inicio />} />
-          <Route path="/admin/ventas" element={<p>Pantalla de ventas</p>} />
+          <Route path="/admin/tienda/pedidos" element={<p>Pedidos de la app</p>} />
         </Routes>
       </MemoryRouter>,
     );
 
     const pendientes = await screen.findByRole('region', { name: 'Pendientes' });
     await userEvent.click(await within(pendientes).findByRole('button', { name: /Pedidos de la app por retirar/ }));
-    expect(await screen.findByText('Pantalla de ventas')).toBeInTheDocument();
+    expect(await screen.findByText('Pedidos de la app')).toBeInTheDocument();
   });
 
   it('si falla el inicio del mes, Ingresos, Rendimiento y Pendientes dicen "No se pudo cargar" y no un 0', async () => {

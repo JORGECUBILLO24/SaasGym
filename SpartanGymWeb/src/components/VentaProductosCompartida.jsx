@@ -54,6 +54,7 @@ const VentaProductosCompartida = ({
   subtitulo = 'Ventas',
   titulo = 'Vender productos',
   descripcion = 'Registra productos vendidos, descuenta stock y genera una factura sincronizada con caja.',
+  mostrarPedidos = true,
 }) => {
   const configuracion = useConfiguracionApp();
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
@@ -278,7 +279,9 @@ const VentaProductosCompartida = ({
         </button>
       </header>
 
-      <ValidarPedido formatearMonto={formatearMonto} onCambio={() => cargarDatos().catch(() => {})} />
+      {mostrarPedidos && (
+        <ValidarPedido formatearMonto={formatearMonto} onCambio={() => cargarDatos().catch(() => {})} />
+      )}
 
       <section className="sales-summary" aria-label="Resumen de ventas">
         <div className="sales-summary-item">
@@ -450,6 +453,10 @@ const VentaProductosCompartida = ({
                 {metodosPago.map((metodo) => <option key={metodo} value={metodo}>{metodo}</option>)}
               </CampoSelect>
             </div>
+
+            <CampoSelect etiqueta="Promoción" name="promocion" value="" onChange={() => {}} disabled>
+              <option value="">Sin promociones disponibles</option>
+            </CampoSelect>
 
             {formulario.clienteEventual ? (
               <div className="sales-field-pair">

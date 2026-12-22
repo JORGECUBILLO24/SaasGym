@@ -37,9 +37,10 @@ describe('navegación del panel de administración', () => {
     renderizar();
     const menu = screen.getByRole('navigation');
 
-    ['Socios', 'Equipo', 'Tienda', 'Dinero', 'Comunicación'].forEach((grupo) => {
+    ['Socios', 'Equipo', 'Dinero', 'Comunicación'].forEach((grupo) => {
       expect(within(menu).getByText(grupo)).toBeInTheDocument();
     });
+    expect(within(menu).getAllByText('Tienda').length).toBeGreaterThanOrEqual(2);
     expect(within(menu).queryByText('Accesos rápidos')).not.toBeInTheDocument();
     const enlaces = within(menu).getAllByRole('link').map((enlace) => enlace.getAttribute('href'));
     expect(new Set(enlaces).size).toBe(enlaces.length);

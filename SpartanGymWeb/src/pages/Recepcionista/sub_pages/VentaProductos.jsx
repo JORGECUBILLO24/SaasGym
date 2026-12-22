@@ -5,6 +5,7 @@ const VentaProductos = () => (
     subtitulo="Recepción"
     titulo="Venta de productos"
     descripcion="Vende suplementos, bebidas o accesorios desde recepción y genera factura con cliente eventual o socio registrado."
+    mostrarPedidos={false}
   />
 );
 
