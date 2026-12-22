@@ -1,14 +1,14 @@
 import { imagenApi } from '../services/api';
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { ArrowDown, ArrowUp, ArrowUpRight, Check, Menu, X } from 'lucide-react';
 import videoTecnica from '../assets/gym-training-loop.mp4';
 import VideoGimnasio from './VideoGimnasio';
 import BarraEnsamblada from './BarraEnsamblada';
 import GaleriaGimnasio from './GaleriaGimnasio';
 import { beneficiosInicio } from '../data/homeBenefits';
-import { useLogosApp } from '../utils/logosApp';
-import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuracionApp';
+import { obtenerLogosApp } from '../utils/logosApp';
+import { obtenerNombreGimnasio } from '../utils/configuracionApp';
 import { obtenerContacto } from '../utils/contacto';
 import './Home.css';
 
@@ -66,9 +66,12 @@ function Marca({ src, footer = false, nombreGimnasio, mostrarLogo }) {
   );
 }
 
+/** Portada de un gimnasio. PaginaGimnasio trae su marca según el slug de la dirección. */
 export default function Home() {
-  const logos = useLogosApp();
-  const configuracion = useConfiguracionApp();
+  const { slug, configuracion } = useOutletContext();
+  const logos = obtenerLogosApp(configuracion);
+  const registro = `/registro?gimnasio=${encodeURIComponent(slug)}`;
+  const acceso = `/login?gimnasio=${encodeURIComponent(slug)}`;
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
   const mostrarLogo = Boolean(logos.principal);
   const { correo, telefono } = obtenerContacto(configuracion);
@@ -115,7 +118,7 @@ export default function Home() {
           </nav>
 
           <div className="sp-header-actions">
-            <Link className="sp-access-btn" to="/login">
+            <Link className="sp-access-btn" to={acceso}>
               <span>Iniciar sesión</span>
               <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
@@ -166,7 +169,7 @@ export default function Home() {
               </p>
 
               <div className="sp-hero-cta-group">
-                <Link className="sp-ios-btn-primary" to="/registro">
+                <Link className="sp-ios-btn-primary" to={registro}>
                   <span>Crear cuenta</span>
                   <ArrowUpRight size={18} aria-hidden="true" />
                 </Link>
@@ -214,7 +217,7 @@ export default function Home() {
                 return (
                   <Link
                     key={beneficio.ruta}
-                    to={'/beneficios/' + beneficio.ruta}
+                    to={`/g/${slug}/beneficios/${beneficio.ruta}`}
                     className={`sp-bento-card ${esPrincipal ? 'sp-bento-card-featured' : ''}`}
                     aria-label={`Conoce más sobre ${beneficio.titulo}`}
                   >
@@ -301,7 +304,7 @@ export default function Home() {
             </div>
 
             <div className="sp-membership-action">
-              <Link className="sp-ios-btn-primary sp-btn-large" to="/registro">
+              <Link className="sp-ios-btn-primary sp-btn-large" to={registro}>
                 <span>Crear mi cuenta</span>
                 <ArrowUpRight size={20} aria-hidden="true" />
               </Link>
@@ -334,8 +337,8 @@ export default function Home() {
           <nav className="sp-footer-column" aria-labelledby="sp-pie-accesos">
             <h2 id="sp-pie-accesos" className="sp-footer-title">Accesos</h2>
             <ul>
-              <li><Link className="sp-footer-link" to="/registro">Crear cuenta de socio</Link></li>
-              <li><Link className="sp-footer-link" to="/login">Acceso para gimnasios</Link></li>
+              <li><Link className="sp-footer-link" to={registro}>Crear cuenta de socio</Link></li>
+              <li><Link className="sp-footer-link" to={acceso}>Acceso para gimnasios</Link></li>
             </ul>
           </nav>
 

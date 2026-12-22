@@ -589,7 +589,10 @@ type SucursalPeticion = Partial<Omit<Sucursal, 'diasAtencion'>> & { diasAtencion
 export const sucursalesApi = {
   listar: () => apiRequest<Sucursal[]>('/sucursales'),
   /** Público (sin sesión): solo id y nombre, para el formulario de registro. */
-  listarDisponibles: () => apiRequest<SucursalDisponible[]>('/sucursales/disponibles', { skipAuth: true }),
+  listarDisponibles: (slug = authStorage.getGymSlug()) => apiRequest<SucursalDisponible[]>('/sucursales/disponibles', {
+    skipAuth: true,
+    headers: { 'X-Gimnasio-Slug': slug },
+  }),
   crear: (sucursal: SucursalPeticion) => apiRequest<Sucursal>('/sucursales', {
     method: 'POST',
     body: JSON.stringify(sucursal),
@@ -719,6 +722,8 @@ export const operacionApi = {
 export const configuracionApi = {
   /** La marca pública del gimnasio elegido en este navegador (sirve sin sesión). */
   obtener: () => apiRequest('/configuracion'),
+  /** La marca pública de un gimnasio por su slug, sin cambiar el que recuerda el navegador. */
+  obtenerDe: (slug: string) => apiRequest('/configuracion', { skipAuth: true, headers: { 'X-Gimnasio-Slug': slug } }),
   /** La del gimnasio de la sesión: es la que se edita, aunque el navegador recuerde el slug de otro. */
   obtenerDelGimnasio: () => apiRequest('/configuracion', { headers: { 'X-Gimnasio-Slug': '' } }),
   guardar: (configuracion: Record<string, unknown>) => apiRequest('/configuracion', {

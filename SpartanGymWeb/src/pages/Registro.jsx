@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   BadgeCheck,
@@ -21,6 +21,12 @@ import { MENSAJE_ACTIVANDO, useDespertarApi } from '../utils/despertarApi';
 const showcaseImage = imagenApi('gym-youngla-athlete.webp');
 const Registro = () => {
   const navigate = useNavigate();
+  // El enlace de la página de un gimnasio (/registro?gimnasio=…) dice dónde se crea la cuenta; sin él,
+  // el gimnasio que ya recuerda este navegador.
+  const [parametros] = useSearchParams();
+  const slugDelEnlace = (parametros.get('gimnasio') || '').trim().toLowerCase();
+  const consulta = slugDelEnlace ? `?gimnasio=${encodeURIComponent(slugDelEnlace)}` : '';
+  const inicio = slugDelEnlace ? `/g/${encodeURIComponent(slugDelEnlace)}` : '/';
   // Despierta la API al abrir la página; mientras no responda, el botón queda en espera.
   const { activando } = useDespertarApi();
   const logos = useLogosApp();
@@ -46,7 +52,7 @@ const Registro = () => {
 
   useEffect(() => {
     sucursalesApi
-      .listarDisponibles()
+      .listarDisponibles(slugDelEnlace || undefined)
       .then((resultado) => {
         const datos = Array.isArray(resultado) ? resultado : [];
         setSucursales(datos);
@@ -62,7 +68,7 @@ const Registro = () => {
       })
       .catch(() => setSucursalesError('No se pudieron cargar las sucursales desde la API.'))
       .finally(() => setCargandoSucursales(false));
-  }, []);
+  }, [slugDelEnlace]);
 
   const handleChange = (event) => {
     setFormData({ ...formData, [event.target.name]: event.target.value });
@@ -76,13 +82,14 @@ const Registro = () => {
     setIsSubmitting(true);
 
     try {
+      if (slugDelEnlace) authStorage.setGymSlug(slugDelEnlace);
       const respuesta = await authApi.registerSocio(formData);
       authStorage.clear();
       if (respuesta?.verificacionPendiente) {
         setPaso('codigo');
         return;
       }
-      navigate('/login');
+      navigate(`/login${consulta}`);
     } catch (err) {
       setError(err?.status && err.message
         ? err.message
@@ -109,7 +116,7 @@ const Registro = () => {
       <div className="w-full flex flex-col justify-between p-6 sm:p-8 lg:p-10 xl:p-12 min-h-screen z-10">
         <header className="flex items-center justify-between gap-4">
           <Link
-            to="/"
+            to={inicio}
             className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-400 hover:text-white transition-colors px-3 py-1.5 rounded-full border border-white/10 hover:border-white/25 bg-white/[0.03]"
             aria-label="Volver al inicio"
           >
@@ -123,7 +130,7 @@ const Registro = () => {
 
         <div className="w-full max-w-lg mx-auto my-auto py-3">
           <div className="flex flex-col items-center text-center mb-4">
-            <Link to="/" className="group inline-block" aria-label={nombreGimnasio}>
+            <Link to={inicio} className="group inline-block" aria-label={nombreGimnasio}>
               <div className="relative inline-flex items-center justify-center">
                 {mostrarLogoMarca ? (
                   <img src={logoMarca} alt={nombreGimnasio} width="180" height="90" className="relative h-20 sm:h-24 w-auto object-contain" />
@@ -141,7 +148,7 @@ const Registro = () => {
 
           <div className="flex p-1 rounded-full bg-white/[0.06] border border-white/10 mb-4">
             <Link
-              to="/login"
+              to={`/login${consulta}`}
               className="flex-1 text-center py-2 text-xs font-semibold rounded-full text-neutral-400 hover:text-white transition-colors"
             >
               Iniciar sesión
@@ -167,7 +174,7 @@ const Registro = () => {
               <p className="text-sm text-neutral-400">
                 Tu correo quedó confirmado. Ya puedes iniciar sesión con tu correo y contraseña en la app de {nombreGimnasio}.
               </p>
-              <Link to="/login" className="mt-1 text-xs font-bold text-white hover:underline">Ir a iniciar sesión</Link>
+              <Link to={`/login${consulta}`} className="mt-1 text-xs font-bold text-white hover:underline">Ir a iniciar sesión</Link>
             </div>
           )}
 
@@ -311,7 +318,7 @@ const Registro = () => {
 
           <div className="mt-4 text-center text-xs text-neutral-500">
             ¿Ya tienes una cuenta registrada?{' '}
-            <Link to="/login" className="font-bold text-white hover:underline ml-1">
+            <Link to={`/login${consulta}`} className="font-bold text-white hover:underline ml-1">
               Inicia sesión aquí
             </Link>
           </div>
