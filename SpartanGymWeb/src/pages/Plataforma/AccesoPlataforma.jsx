@@ -6,8 +6,7 @@ import { guardarCuentaActual } from '../../utils/cuentaActual';
 import { MENSAJE_ACTIVANDO, esErrorDeArranque, useDespertarApi } from '../../utils/despertarApi';
 import { rutaInicio } from '../../utils/rutasPorRol';
 import { COLORES_PLATAFORMA } from './coloresPlataforma';
-
-const CLASE_CAMPO = 'mt-2 w-full rounded-xl border border-white/10 bg-[#111] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-red-600';
+import './plataforma.css';
 
 /** La puerta de la plataforma. No pide gimnasio: esta cuenta no pertenece a ninguno. */
 const AccesoPlataforma = () => {
@@ -43,37 +42,37 @@ const AccesoPlataforma = () => {
   };
 
   return (
-    <main style={COLORES_PLATAFORMA} className="admin-theme flex min-h-dvh flex-col items-center justify-center bg-[#050505] p-4 text-white">
-      <form onSubmit={entrar} aria-busy={entrando} className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#090909] p-6 sm:p-8">
-        <h1 className="text-2xl font-black tracking-tight text-white">Plataforma SaasGym</h1>
-        <p className="mt-2 text-sm text-gray-400">Entra para administrar los gimnasios.</p>
+    <main style={COLORES_PLATAFORMA} className="plataforma admin-theme items-center justify-center p-4">
+      <form onSubmit={entrar} aria-busy={entrando} className="pf-panel w-full max-w-sm">
+        <h1 className="pf-h1">Plataforma SaasGym</h1>
+        <p className="pf-suave mt-1">Entra para administrar los gimnasios.</p>
 
         <div className="mt-6 space-y-4">
           <div>
-            <label htmlFor="plataforma-correo" className="text-sm font-medium text-gray-300">Correo electrónico</label>
+            <label htmlFor="plataforma-correo" className="mb-1 block text-sm font-semibold">Correo electrónico</label>
             <input id="plataforma-correo" type="email" autoComplete="username" required value={email}
-              onChange={(evento) => setEmail(evento.target.value)} className={CLASE_CAMPO} />
+              onChange={(evento) => setEmail(evento.target.value)} className="pf-entrada" />
           </div>
           <div>
-            <label htmlFor="plataforma-password" className="text-sm font-medium text-gray-300">Contraseña</label>
+            <label htmlFor="plataforma-password" className="mb-1 block text-sm font-semibold">Contraseña</label>
             <input id="plataforma-password" type="password" autoComplete="current-password" required value={password}
-              onChange={(evento) => setPassword(evento.target.value)} className={CLASE_CAMPO} />
+              onChange={(evento) => setPassword(evento.target.value)} className="pf-entrada" />
           </div>
 
           {error && (
-            <p role="alert" className="flex items-start gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-sm text-error">
+            <p role="alert" className="pf-error flex items-start gap-2">
               <AlertCircle size={16} className="mt-0.5 shrink-0" /> <span>{error}</span>
             </p>
           )}
-          {activando && <p role="status" className="text-xs leading-5 text-gray-400">{MENSAJE_ACTIVANDO}</p>}
+          {activando && <p role="status" className="pf-nota">{MENSAJE_ACTIVANDO}</p>}
 
           <button type="submit" disabled={entrando || activando}
-            className="w-full rounded-xl bg-red-600 py-3 text-sm font-bold text-white transition-colors hover:bg-red-700 disabled:cursor-wait disabled:opacity-60">
+            className="pf-boton pf-boton-principal w-full">
             {entrando ? 'Entrando…' : 'Entrar'}
           </button>
         </div>
       </form>
-      <Link to="/login" className="mt-6 text-sm text-gray-400 underline underline-offset-4 hover:text-white">
+      <Link to="/login" className="pf-enlace mt-6 text-sm">
         ¿Trabajas en un gimnasio? Entra por aquí
       </Link>
     </main>

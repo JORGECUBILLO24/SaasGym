@@ -10,6 +10,8 @@ import ni.edu.uam.GimnasioAPI.dto.EnlaceAcceso;
 import ni.edu.uam.GimnasioAPI.dto.GimnasioPlataformaResponse;
 import ni.edu.uam.GimnasioAPI.dto.RegistroGimnasioRequest;
 import ni.edu.uam.GimnasioAPI.dto.RegistroGimnasioResponse;
+import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.DetalleGimnasioResponse;
+import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.ResumenPlataformaResponse;
 import ni.edu.uam.GimnasioAPI.security.UserDetailsImpl;
 import ni.edu.uam.GimnasioAPI.services.PlataformaService;
 import org.springframework.http.HttpStatus;
@@ -30,7 +32,7 @@ import java.util.UUID;
 
 /** Administración de gimnasios. Solo SUPERADMIN: lo exige SecurityConfig para toda la ruta. */
 @RestController
-@RequestMapping("/api/plataforma/gimnasios")
+@RequestMapping("/api/plataforma")
 @RequiredArgsConstructor
 public class PlataformaController {
 
@@ -48,37 +50,48 @@ public class PlataformaController {
 
     public record MonedaResponse(UUID id, String moneda) {}
 
-    @GetMapping
+    /** La franja de arriba: cuántos hay, cuánto se espera cobrar y a quién le toca. */
+    @GetMapping("/resumen")
+    public ResumenPlataformaResponse resumen() {
+        return plataformaService.resumen();
+    }
+
+    @GetMapping("/gimnasios/{id}")
+    public DetalleGimnasioResponse detalle(@PathVariable UUID id) {
+        return plataformaService.detalle(id);
+    }
+
+    @GetMapping("/gimnasios")
     public List<GimnasioPlataformaResponse> listar() {
         return plataformaService.listarGimnasios();
     }
 
-    @PatchMapping("/{id}/estado")
+    @PatchMapping("/gimnasios/{id}/estado")
     public EstadoResponse cambiarEstado(@PathVariable UUID id, @Valid @RequestBody EstadoRequest request,
                                         @AuthenticationPrincipal UserDetailsImpl sesion) {
         return new EstadoResponse(id, plataformaService.cambiarEstado(id, request.activo(), sesion.getUsuario()));
     }
 
-    @PutMapping("/{id}/moneda")
+    @PutMapping("/gimnasios/{id}/moneda")
     public MonedaResponse cambiarMoneda(@PathVariable UUID id, @Valid @RequestBody MonedaRequest request,
                                         Authentication auth) {
         return new MonedaResponse(id, plataformaService.cambiarMoneda(id, request.moneda(), auth));
     }
 
     /** Da de alta un gimnasio con su primer administrador y devuelve el enlace para que entre. */
-    @PostMapping
+    @PostMapping("/gimnasios")
     @ResponseStatus(HttpStatus.CREATED)
     public RegistroGimnasioResponse registrar(@Valid @RequestBody RegistroGimnasioRequest request,
                                               @AuthenticationPrincipal UserDetailsImpl sesion) {
         return plataformaService.registrar(request, sesion.getUsuario());
     }
 
-    @GetMapping("/{id}/administradores")
+    @GetMapping("/gimnasios/{id}/administradores")
     public List<AdministradorGimnasioResponse> administradores(@PathVariable UUID id) {
         return plataformaService.administradores(id);
     }
 
-    @PostMapping("/{id}/administradores/{usuarioId}/enlace-acceso")
+    @PostMapping("/gimnasios/{id}/administradores/{usuarioId}/enlace-acceso")
     public EnlaceAcceso generarEnlaceAcceso(@PathVariable UUID id, @PathVariable UUID usuarioId,
                                             @AuthenticationPrincipal UserDetailsImpl sesion) {
         return plataformaService.generarEnlaceAcceso(id, usuarioId, sesion.getUsuario());

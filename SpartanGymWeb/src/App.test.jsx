@@ -1,11 +1,12 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 
 const fetchMock = vi.fn();
 
 // Cada página se cambia por su nombre: aquí solo importa a cuál se llega.
-vi.mock('./pages/Home.jsx', () => ({ default: () => <p>Inicio público</p> }));
+vi.mock('./pages/Gimnasio/PortadaGimnasio.jsx', () => ({ default: () => <p>Portada del gimnasio</p> }));
+vi.mock('./pages/Registro.jsx', () => ({ default: () => <p>Registro de socios</p> }));
 vi.mock('./pages/Login.jsx', () => ({ default: () => <p>Login de gimnasios</p> }));
 vi.mock('./pages/Admin/AdminLayout.jsx', () => ({ default: () => <p>Panel de administración</p> }));
 vi.mock('./pages/Recepcionista/RecepcionistaLayout.jsx', () => ({ default: () => <p>Panel de recepción</p> }));
@@ -18,6 +19,10 @@ const abrir = (ruta, rol) => {
   window.history.replaceState(null, '', ruta);
   render(<App />);
 };
+
+const slugsPedidos = () => fetchMock.mock.calls
+  .filter(([url]) => String(url).includes('/configuracion'))
+  .map(([, opciones]) => opciones.headers['X-Gimnasio-Slug']);
 
 const configuracionPedida = () => fetchMock.mock.calls.some(([url]) => String(url).includes('/configuracion'));
 
@@ -95,5 +100,65 @@ describe('la plataforma no lleva la marca de ningún gimnasio', () => {
     await screen.findByText('Login de gimnasios');
     await waitFor(() => expect(document.title).toBe('SaasGym'));
     expect(configuracionPedida()).toBe(false);
+  });
+});
+
+describe('la portada es la del producto y cada gimnasio tiene la suya', () => {
+  it.each(['/', '/privacidad', '/terminos', '/cookies'])('%s no usa la marca del último gimnasio', async (ruta) => {
+    localStorage.setItem('saasGym.settings', JSON.stringify({ gymName: 'Iron Norte' }));
+    abrir(ruta);
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(document.title).toBe('SaasGym');
+    expect(screen.queryByText(/Iron Norte/)).not.toBeInTheDocument();
+    expect(configuracionPedida()).toBe(false);
+  });
+
+  it('/g/:slug trae la marca de ese gimnasio y no cambia la guardada', async () => {
+    localStorage.setItem('saasgym_gym_slug', 'otro');
+    localStorage.setItem('saasGym.settings', JSON.stringify({ gymName: 'Otro' }));
+    abrir('/g/iron-norte');
+    expect(await screen.findByText('Portada del gimnasio')).toBeInTheDocument();
+    expect(document.title).toBe('Iron Norte');
+    expect(slugsPedidos()).toEqual(['iron-norte']);
+    expect(localStorage.getItem('saasgym_gym_slug')).toBe('otro');
+    expect(JSON.parse(localStorage.getItem('saasGym.settings')).gymName).toBe('Otro');
+  });
+
+  it('un slug que no existe lo dice y deja volver', async () => {
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ codigo: 'GIMNASIO_NO_ENCONTRADO', detail: 'No existe' }), {
+      status: 404, headers: { 'Content-Type': 'application/problem+json' },
+    }));
+    abrir('/g/no-existe');
+    expect(await screen.findByRole('heading', { name: 'No encontramos ese gimnasio' })).toBeInTheDocument();
+    expect(screen.getByText(/«no-existe»/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir a SaasGym' })).toHaveAttribute('href', '/');
+  });
+
+  it('si la consulta falla, se puede reintentar', async () => {
+    fetchMock.mockImplementationOnce(async () => new Response('', { status: 500 }));
+    abrir('/g/iron-norte');
+    fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText('Portada del gimnasio')).toBeInTheDocument();
+  });
+
+  it('mientras el servidor arranca lo avisa en vez de dar un error', async () => {
+    fetchMock.mockImplementation(async () => new Response('', { status: 503 }));
+    abrir('/g/iron-norte');
+    expect(await screen.findByText(/se está activando/)).toBeInTheDocument();
+  });
+
+  it.each(['/beneficios/comunidad', '/g/iron-norte/beneficios/comunidad'])('%s, que ya no existe, lleva a la página del gimnasio', async (ruta) => {
+    localStorage.setItem('saasgym_gym_slug', 'iron-norte');
+    abrir(ruta);
+    expect(await screen.findByText('Portada del gimnasio')).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/g/iron-norte');
+  });
+
+  it.each(['/login', '/registro'])('%s?gimnasio= muestra la marca de ese gimnasio', async (ruta) => {
+    localStorage.setItem('saasgym_gym_slug', 'otro');
+    abrir(`${ruta}?gimnasio=iron-norte`);
+    await waitFor(() => expect(document.title).toBe('Iron Norte'));
+    expect(slugsPedidos()).toEqual(['iron-norte']);
+    expect(localStorage.getItem('saasgym_gym_slug')).toBe('otro');
   });
 });

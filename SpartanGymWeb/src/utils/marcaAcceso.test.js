@@ -1,6 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { textoSobre, useMarcaAcceso } from './marcaAcceso';
+import { useMarcaAcceso } from './marcaAcceso';
+import { textoSobre } from './marcaGimnasio';
 
 const fetchMock = vi.fn();
 const responder = (cuerpo, status = 200) => fetchMock.mockImplementation(async () => new Response(JSON.stringify(cuerpo), {
@@ -24,7 +25,7 @@ describe('marca de las pantallas de acceso', () => {
     responder({ gymName: 'Iron Norte', accentColor: '#facc15' });
     const { result } = renderHook(() => useMarcaAcceso('iron-norte'));
     await waitFor(() => expect(result.current.nombre).toBe('Iron Norte'));
-    expect(result.current.estilo['--acceso-sobre-acento']).toBe('#000000');
+    expect(result.current.estilo['--accent-sobre']).toBe('#000000');
     expect(localStorage.getItem('saasgym_gym_slug')).toBeNull();
   });
 

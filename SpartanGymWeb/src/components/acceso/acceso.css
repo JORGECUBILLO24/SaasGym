@@ -85,7 +85,7 @@
 	border:1px solid color-mix(in srgb,var(--sp-texto) 30%,transparent);
 	border-radius:.5rem;
 	background:var(--accent-color);
-	color:var(--acceso-sobre-acento);
+	color:var(--accent-sobre);
 	font-weight:700;
 }
 .acceso-boton:not(:disabled):hover{ text-decoration:underline; text-underline-offset:.25em; }

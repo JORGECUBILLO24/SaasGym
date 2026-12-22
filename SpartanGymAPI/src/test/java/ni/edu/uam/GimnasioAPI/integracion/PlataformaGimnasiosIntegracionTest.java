@@ -132,7 +132,11 @@ class PlataformaGimnasiosIntegracionTest extends IntegracionPostgresBase {
         String cuerpo = lista();
 
         assertThat(deLaLista(gimnasio).propertyNames()).containsExactlyInAnyOrder("id", "nombre", "slug", "moneda", "activo",
-                "fechaAlta", "sucursales", "sociosRegistrados", "sociosConAccesoHoy", "ultimaActividad");
+                "fechaAlta", "sucursales", "sociosRegistrados", "sociosConAccesoHoy", "ultimaActividad",
+                "suspendidoManual", "suscripcion");
+        // De la suscripción, solo lo que se cobra al gimnasio.
+        assertThat(deLaLista(gimnasio).get("suscripcion").propertyNames()).containsExactlyInAnyOrder("estado", "enPrueba",
+                "proximoCobro", "diasRestantes", "total", "monedaCobro", "porDarDeBaja");
         assertThat(cuerpo).doesNotContain(marca, "88887777", admin.correo(), Gimnasio.PLATAFORMA_ID.toString());
     }
 

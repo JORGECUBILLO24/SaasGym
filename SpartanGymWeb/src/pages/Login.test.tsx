@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Login from './Login';
-import { CLAVE_CUENTA_ACTUAL } from '../utils/cuentaActual';
+import { CLAVE_CUENTA_ACTUAL, cerrarSesionActual } from '../utils/cuentaActual';
 import { INTERVALO_REINTENTO_MS, reiniciarEstadoDespertar } from '../utils/despertarApi';
 
 // La marca pide la configuración del gimnasio por red; en estas pruebas
@@ -51,6 +51,14 @@ afterEach(() => {
 });
 
 describe('Login: mensajes de error', () => {
+  it('si a la persona la sacó la API, al llegar dice por qué', () => {
+    cerrarSesionActual('sesion-expirada', 'El gimnasio no está disponible.');
+
+    renderizar();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('El gimnasio no está disponible.');
+  });
+
   it('credenciales inválidas: muestra el detalle REAL que manda la API', async () => {
     fetchMock.mockResolvedValue(problema('Correo o contraseña incorrectos.', 400, 'CREDENCIALES_INVALIDAS'));
 
