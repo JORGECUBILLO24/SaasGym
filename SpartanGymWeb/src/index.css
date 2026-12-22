@@ -1861,7 +1861,6 @@ input,select,textarea{
   font-weight: 750;
 }
 .finance-history-heading p { margin-top: .12rem; color: var(--sp-suave); font-size: .75rem; }
-.finance-operation-tabs,
 .finance-kind-toggle {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1871,7 +1870,6 @@ input,select,textarea{
   background: var(--sp-campo);
   padding: .2rem;
 }
-.finance-operation-tabs button,
 .finance-kind-toggle button,
 .finance-payment-options button,
 .finance-history-filters button {
@@ -1887,11 +1885,6 @@ input,select,textarea{
   font-size: .75rem;
   font-weight: 650;
   transition: color 140ms ease-out, background-color 140ms ease-out, box-shadow 140ms ease-out;
-}
-.finance-operation-tabs button[aria-pressed="true"] {
-  background: var(--sp-campo-activo);
-  color: var(--sp-texto);
-  box-shadow: 0 1px 3px rgb(0 0 0 / .35);
 }
 .finance-kind-toggle button[aria-pressed="true"].is-income { background: rgb(16 110 66 / .16); color: var(--sp-verde); }
 .finance-kind-toggle button[aria-pressed="true"].is-expense { background: rgb(153 27 27 / .28); color: var(--sp-rojo); }
@@ -2273,7 +2266,6 @@ input,select,textarea{
 :root[data-theme="light"] .exercise-picker-thumb { box-shadow: inset 0 0 0 1px rgb(15 23 42 / .08); }
 .exercise-picker-thumb.is-icon { background: rgb(255 255 255 / .06); color: #a1a1aa; }
 :root[data-theme="light"] .exercise-picker-thumb.is-icon { background: rgb(15 23 42 / .06); color: #52525b; }
-.finance-picker-label { display: block; margin-bottom: .35rem; color: var(--sp-suave); font-size: .75rem; font-weight: 700; }
 
 /* Validación de pedidos de la app en recepción. */
 .order-check { display: grid; gap: .75rem; border: 1px solid var(--sp-linea); border-radius: .9rem; background: var(--sp-panel); padding: 1rem; }

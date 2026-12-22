@@ -5,54 +5,34 @@ import {
   ArrowUpRight,
   CheckCircle2,
   CreditCard,
-  FileText,
   RefreshCw,
   Save,
   Wallet,
 } from 'lucide-react';
 import {
-  FacturaMembresiaModal,
-  FacturaMembresiaResumen,
-  descargarFacturaMembresiaPdf,
-  imprimirFacturaMembresia,
-} from '../../../components/FacturaMembresia';
-import {
   formatearMoneda,
   MONEDAS_DISPONIBLES,
   useConfiguracionApp,
 } from '../../../utils/configuracionApp';
-import { finanzasApi, membresiasApi, pagosApi, sociosApi } from '../../../services/api';
-import TransferenciasPendientes from '../../../components/TransferenciasPendientes';
+import { finanzasApi } from '../../../services/api';
 import CuentasBancarias from '../../../components/CuentasBancarias';
-import BuscadorSocio from '../../../components/BuscadorSocio';
 
-const renovacionInicial = { idSocio: '', idTipoMembresia: '', metodoPago: 'Efectivo' };
-const metodosPagoMembresia = ['Efectivo', 'Tarjeta', 'Transferencia'];
 const categoriasFinancieras = ['Membresía', 'Suplemento', 'Servicios', 'Mantenimiento'];
 const movimientoInicial = {
   concepto: '', monto: '', tipo: 'ingreso', metodo: 'Efectivo', categoria: 'Membresía',
 };
 
-const Finanzas = ({ mostrarTransferencias = true }) => {
+const Finanzas = () => {
   const configuracion = useConfiguracionApp();
   const monedaActual = MONEDAS_DISPONIBLES.find((moneda) => moneda.codigo === configuracion.currency) || MONEDAS_DISPONIBLES[1];
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
   const [nuevoMovimiento, setNuevoMovimiento] = useState(movimientoInicial);
-  const [renovacion, setRenovacion] = useState(renovacionInicial);
   const [transacciones, setTransacciones] = useState([]);
-  const [socios, setSocios] = useState([]);
-  const [tiposMembresia, setTiposMembresia] = useState([]);
-  const [operacionActiva, setOperacionActiva] = useState('movimiento');
   const [filtro, setFiltro] = useState('todos');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
-  const [renovando, setRenovando] = useState(false);
   const [actualizando, setActualizando] = useState(false);
   const [errorApi, setErrorApi] = useState('');
-  const [mensajeRenovacion, setMensajeRenovacion] = useState(null);
-  const [facturaMembresia, setFacturaMembresia] = useState(null);
-  const [facturaModalAbierta, setFacturaModalAbierta] = useState(false);
-  const [descargandoFactura, setDescargandoFactura] = useState(false);
 
   const ingresos = transacciones
     .filter((transaccion) => transaccion.tipo === 'ingreso')
@@ -66,29 +46,19 @@ const Finanzas = ({ mostrarTransferencias = true }) => {
     setTransacciones(await finanzasApi.listar());
   };
 
-  const cargarDatosRenovacion = async () => {
-    const [sociosData, tipos] = await Promise.all([sociosApi.listar(), membresiasApi.tipos()]);
-    setSocios(sociosData);
-    setTiposMembresia(tipos);
-  };
-
   useEffect(() => {
     Promise.resolve()
       .then(cargarTransacciones)
       .catch(() => setErrorApi('No se pudieron cargar los movimientos. Intenta actualizar.'));
-    Promise.resolve()
-      .then(cargarDatosRenovacion)
-      .catch(() => setMensajeRenovacion({ tipo: 'error', texto: 'No se pudieron cargar socios o membresías. Intenta actualizar.' }));
   }, []);
 
   const actualizarDatos = async () => {
     setActualizando(true);
     setErrorApi('');
-    setMensajeRenovacion(null);
-    const resultados = await Promise.allSettled([cargarTransacciones(), cargarDatosRenovacion()]);
-    if (resultados.some((resultado) => resultado.status === 'rejected')) {
-      if (resultados[0].status === 'rejected') setErrorApi('No se pudieron actualizar los movimientos.');
-      if (resultados[1].status === 'rejected') setMensajeRenovacion({ tipo: 'error', texto: 'No se pudieron actualizar socios o membresías.' });
+    try {
+      await cargarTransacciones();
+    } catch {
+      setErrorApi('No se pudieron actualizar los movimientos.');
     }
     setActualizando(false);
   };
@@ -107,31 +77,6 @@ const Finanzas = ({ mostrarTransferencias = true }) => {
       .reduce((total, transaccion) => total + Number(transaccion.monto || 0), 0);
     return { categoria, balance: entradas - salidas, movimientos: movimientosCategoria.length };
   }), [transacciones]);
-
-  const renovarMembresia = async (evento) => {
-    evento.preventDefault();
-    setRenovando(true);
-    setMensajeRenovacion(null);
-    try {
-      const factura = await pagosApi.renovar({
-        idSocio: renovacion.idSocio,
-        idTipoMembresia: Number(renovacion.idTipoMembresia),
-        metodoPago: renovacion.metodoPago,
-      });
-      setFacturaMembresia(factura);
-      setFacturaModalAbierta(true);
-      setRenovacion(renovacionInicial);
-      const conDescuento = factura?.descuento != null && Number(factura.descuento) > 0
-        ? ` Se aplicó el descuento por racha de ${factura.descuentoPorcentaje} %.`
-        : '';
-      setMensajeRenovacion({ tipo: 'exito', texto: `Membresía renovada. Factura ${factura.numeroFactura} generada.${conDescuento}` });
-      await cargarTransacciones();
-    } catch (error) {
-      setMensajeRenovacion({ tipo: 'error', texto: error.message || 'No se pudo renovar la membresía.' });
-    } finally {
-      setRenovando(false);
-    }
-  };
 
   const handleMovimientoChange = (evento) => {
     const { name, value } = evento.target;
@@ -180,8 +125,6 @@ const Finanzas = ({ mostrarTransferencias = true }) => {
         </button>
       </header>
 
-      {mostrarTransferencias && <TransferenciasPendientes onAprobada={actualizarDatos} />}
-
       <section className="finance-summary" aria-label="Resumen financiero">
         <div className="finance-summary-item finance-summary-balance">
           <span>Balance neto</span>
@@ -227,179 +170,96 @@ const Finanzas = ({ mostrarTransferencias = true }) => {
           <div className="finance-panel-heading">
             <div className="flex items-center gap-2.5">
               <Wallet size={17} className="text-red-400" />
-              <h2 id="finance-operations-title">Operaciones</h2>
-            </div>
-            <div className="finance-operation-tabs" role="group" aria-label="Tipo de operación">
-              <button
-                type="button"
-                onClick={() => setOperacionActiva('movimiento')}
-                aria-pressed={operacionActiva === 'movimiento'}
-              >
-                Movimiento
-              </button>
-              <button
-                type="button"
-                onClick={() => setOperacionActiva('renovacion')}
-                aria-pressed={operacionActiva === 'renovacion'}
-              >
-                Renovar plan
-              </button>
+              <h2 id="finance-operations-title">Registrar movimiento</h2>
             </div>
           </div>
 
-          {mensajeRenovacion && (mensajeRenovacion.tipo === 'error' || operacionActiva === 'renovacion') && (
-            <Aviso tipo={mensajeRenovacion.tipo} texto={mensajeRenovacion.texto} />
-          )}
-
-          {operacionActiva === 'movimiento' ? (
-            <form key="movimiento" onSubmit={guardarMovimiento} className="finance-operation-form">
-              <div className="finance-kind-toggle" role="group" aria-label="Tipo de movimiento">
-                <button
-                  type="button"
-                  onClick={() => setNuevoMovimiento((actual) => ({ ...actual, tipo: 'ingreso' }))}
-                  aria-pressed={nuevoMovimiento.tipo === 'ingreso'}
-                  className={nuevoMovimiento.tipo === 'ingreso' ? 'is-income' : ''}
-                >
-                  <ArrowDownLeft size={15} /> Ingreso
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setNuevoMovimiento((actual) => ({ ...actual, tipo: 'gasto' }))}
-                  aria-pressed={nuevoMovimiento.tipo === 'gasto'}
-                  className={nuevoMovimiento.tipo === 'gasto' ? 'is-expense' : ''}
-                >
-                  <ArrowUpRight size={15} /> Gasto
-                </button>
-              </div>
-
-              <label className="finance-field-wrap">
-                <span>Concepto</span>
-                <input
-                  type="text"
-                  name="concepto"
-                  required
-                  maxLength={120}
-                  value={nuevoMovimiento.concepto}
-                  onChange={handleMovimientoChange}
-                  placeholder="Ej. Pago de luz"
-                  className="finance-field"
-                />
-              </label>
-
-              <div className="finance-field-row">
-                <label className="finance-field-wrap">
-                  <span>Monto · {monedaActual.simbolo}</span>
-                  <input
-                    type="number"
-                    name="monto"
-                    min="0.01"
-                    step="0.01"
-                    required
-                    value={nuevoMovimiento.monto}
-                    onChange={handleMovimientoChange}
-                    placeholder="0.00"
-                    className="finance-field"
-                  />
-                </label>
-                <label className="finance-field-wrap">
-                  <span>Categoría</span>
-                  <select name="categoria" value={nuevoMovimiento.categoria} onChange={handleMovimientoChange} className="finance-field">
-                    {categoriasFinancieras.map((categoria) => <option key={categoria} value={categoria}>{categoria}</option>)}
-                  </select>
-                </label>
-              </div>
-
-              <fieldset className="finance-payment-fieldset">
-                <legend>Método de pago</legend>
-                <div className="finance-payment-options">
-                  {['Efectivo', 'Tarjeta', 'Transferencia'].map((metodo) => (
-                    <button
-                      key={metodo}
-                      type="button"
-                      onClick={() => setNuevoMovimiento((actual) => ({ ...actual, metodo }))}
-                      aria-pressed={nuevoMovimiento.metodo === metodo}
-                      className={nuevoMovimiento.metodo === metodo ? 'is-selected' : ''}
-                    >
-                      {metodo === 'Transferencia' ? 'Transfer.' : metodo}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-
-              <label className="finance-field-wrap">
-                <span>Promoción</span>
-                <select disabled value="" className="finance-field text-gray-500">
-                  <option value="">Sin promociones disponibles</option>
-                </select>
-              </label>
-
-              <button type="submit" disabled={isSubmitting} className="finance-submit-button">
-                {isSaved ? <CheckCircle2 size={16} /> : isSubmitting ? <RefreshCw size={15} className="animate-spin" /> : <Save size={16} />}
-                {isSubmitting ? 'Guardando…' : isSaved ? 'Movimiento guardado' : 'Guardar movimiento'}
-              </button>
-            </form>
-          ) : (
-            <form key="renovacion" onSubmit={renovarMembresia} className="finance-operation-form">
-              <div className="finance-field-wrap">
-                <BuscadorSocio
-                  socios={socios}
-                  valorId={renovacion.idSocio}
-                  onSeleccionar={(socio) => setRenovacion((actual) => ({ ...actual, idSocio: socio ? String(socio.id) : '' }))}
-                  claseEtiqueta="finance-picker-label"
-                  claseCampo="finance-field"
-                />
-              </div>
-
-              <label className="finance-field-wrap">
-                <span>Plan de membresía</span>
-                <select
-                  required
-                  value={renovacion.idTipoMembresia}
-                  onChange={(evento) => setRenovacion((actual) => ({ ...actual, idTipoMembresia: evento.target.value }))}
-                  className="finance-field"
-                >
-                  <option value="">Selecciona un plan</option>
-                  {tiposMembresia.map((tipo) => (
-                    <option key={tipo.id} value={tipo.id}>{tipo.nombre} · {formatearMonto(tipo.precio)}</option>
-                  ))}
-                </select>
-              </label>
-
-              <fieldset className="finance-payment-fieldset">
-                <legend>Método de pago</legend>
-                <div className="finance-payment-options">
-                  {metodosPagoMembresia.map((metodo) => (
-                    <button
-                      key={metodo}
-                      type="button"
-                      onClick={() => setRenovacion((actual) => ({ ...actual, metodoPago: metodo }))}
-                      aria-pressed={renovacion.metodoPago === metodo}
-                      className={renovacion.metodoPago === metodo ? 'is-selected' : ''}
-                    >
-                      {metodo === 'Transferencia' ? 'Transfer.' : metodo}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-
+          <form onSubmit={guardarMovimiento} className="finance-operation-form">
+            <div className="finance-kind-toggle" role="group" aria-label="Tipo de movimiento">
               <button
-                type="submit"
-                disabled={renovando || !renovacion.idSocio || !renovacion.idTipoMembresia}
-                className="finance-submit-button"
+                type="button"
+                onClick={() => setNuevoMovimiento((actual) => ({ ...actual, tipo: 'ingreso' }))}
+                aria-pressed={nuevoMovimiento.tipo === 'ingreso'}
+                className={nuevoMovimiento.tipo === 'ingreso' ? 'is-income' : ''}
               >
-                {renovando ? <RefreshCw size={15} className="animate-spin" /> : <FileText size={16} />}
-                {renovando ? 'Procesando…' : 'Renovar y facturar'}
+                <ArrowDownLeft size={15} /> Ingreso
               </button>
+              <button
+                type="button"
+                onClick={() => setNuevoMovimiento((actual) => ({ ...actual, tipo: 'gasto' }))}
+                aria-pressed={nuevoMovimiento.tipo === 'gasto'}
+                className={nuevoMovimiento.tipo === 'gasto' ? 'is-expense' : ''}
+              >
+                <ArrowUpRight size={15} /> Gasto
+              </button>
+            </div>
 
-              {facturaMembresia && (
-                <FacturaMembresiaResumen
-                  factura={facturaMembresia}
-                  formatearMonto={formatearMonto}
-                  onAbrir={() => setFacturaModalAbierta(true)}
+            <label className="finance-field-wrap">
+              <span>Concepto</span>
+              <input
+                type="text"
+                name="concepto"
+                required
+                maxLength={120}
+                value={nuevoMovimiento.concepto}
+                onChange={handleMovimientoChange}
+                placeholder="Ej. Pago de luz"
+                className="finance-field"
+              />
+            </label>
+
+            <div className="finance-field-row">
+              <label className="finance-field-wrap">
+                <span>Monto · {monedaActual.simbolo}</span>
+                <input
+                  type="number"
+                  name="monto"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  value={nuevoMovimiento.monto}
+                  onChange={handleMovimientoChange}
+                  placeholder="0.00"
+                  className="finance-field"
                 />
-              )}
-            </form>
-          )}
+              </label>
+              <label className="finance-field-wrap">
+                <span>Categoría</span>
+                <select name="categoria" value={nuevoMovimiento.categoria} onChange={handleMovimientoChange} className="finance-field">
+                  {categoriasFinancieras.map((categoria) => <option key={categoria} value={categoria}>{categoria}</option>)}
+                </select>
+              </label>
+            </div>
+
+            <fieldset className="finance-payment-fieldset">
+              <legend>Método de pago</legend>
+              <div className="finance-payment-options">
+                {['Efectivo', 'Tarjeta', 'Transferencia'].map((metodo) => (
+                  <button
+                    key={metodo}
+                    type="button"
+                    onClick={() => setNuevoMovimiento((actual) => ({ ...actual, metodo }))}
+                    aria-pressed={nuevoMovimiento.metodo === metodo}
+                    className={nuevoMovimiento.metodo === metodo ? 'is-selected' : ''}
+                  >
+                    {metodo === 'Transferencia' ? 'Transfer.' : metodo}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <label className="finance-field-wrap">
+              <span>Promoción</span>
+              <select disabled value="" className="finance-field text-gray-500">
+                <option value="">Sin promociones disponibles</option>
+              </select>
+            </label>
+
+            <button type="submit" disabled={isSubmitting} className="finance-submit-button">
+              {isSaved ? <CheckCircle2 size={16} /> : isSubmitting ? <RefreshCw size={15} className="animate-spin" /> : <Save size={16} />}
+              {isSubmitting ? 'Guardando…' : isSaved ? 'Movimiento guardado' : 'Guardar movimiento'}
+            </button>
+          </form>
         </section>
 
         <section className="finance-history" aria-labelledby="finance-history-title">
@@ -457,24 +317,6 @@ const Finanzas = ({ mostrarTransferencias = true }) => {
         </section>
       </div>
 
-      {facturaMembresia && facturaModalAbierta && (
-        <FacturaMembresiaModal
-          factura={facturaMembresia}
-          configuracion={configuracion}
-          formatearMonto={formatearMonto}
-          descargando={descargandoFactura}
-          onClose={() => setFacturaModalAbierta(false)}
-          onPrint={() => imprimirFacturaMembresia(facturaMembresia, configuracion, formatearMonto)}
-          onDownload={async () => {
-            setDescargandoFactura(true);
-            try {
-              await descargarFacturaMembresiaPdf(facturaMembresia, configuracion, formatearMonto);
-            } finally {
-              setDescargandoFactura(false);
-            }
-          }}
-        />
-      )}
       <CuentasBancarias />
     </div>
   );

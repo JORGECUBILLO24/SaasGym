@@ -145,7 +145,7 @@ function App() {
               <Route index element={<InicioAdmin />} />
               <Route path="usuarios" element={<Usuarios />} />
               <Route path="rutinas" element={<Rutinas />} />
-              <Route path="finanzas" element={<Navigate to="/admin/membresias/renovaciones" replace />} />
+              <Route path="finanzas" element={<Finanzas />} />
               <Route path="inventario" element={<Navigate to="/admin/tienda/inventario" replace />} />
               <Route path="ventas" element={<Navigate to="/admin/tienda/ventas" replace />} />
               <Route path="reportes" element={<Reportes />} />
@@ -153,7 +153,7 @@ function App() {
               <Route path="membresias" element={<MembresiasUnificadasAdmin />}>
                 <Route index element={<Navigate to="planes" replace />} />
                 <Route path="planes" element={<MembresiasAdmin />} />
-                <Route path="renovaciones" element={<Finanzas mostrarTransferencias={false} />} />
+                <Route path="renovaciones" element={<Pagos mostrarTransferencias={false} conBuscador conFactura />} />
                 <Route path="transferencias" element={<TransferenciasPendientes />} />
               </Route>
               <Route path="tienda" element={<TiendaUnificadaAdmin />}>

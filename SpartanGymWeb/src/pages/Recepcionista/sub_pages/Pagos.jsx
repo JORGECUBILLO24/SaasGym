@@ -14,6 +14,13 @@ import {
 } from 'lucide-react';
 import { membresiasApi, operacionApi, pagosApi, sociosApi } from '../../../services/api';
 import TransferenciasPendientes from '../../../components/TransferenciasPendientes';
+import BuscadorSocio from '../../../components/BuscadorSocio';
+import {
+  FacturaMembresiaModal,
+  FacturaMembresiaResumen,
+  descargarFacturaMembresiaPdf,
+  imprimirFacturaMembresia,
+} from '../../../components/FacturaMembresia';
 import { formatearMoneda, useConfiguracionApp } from '../../../utils/configuracionApp';
 import { etiquetaEstadoPago, resumirPagos } from '../../../utils/pagos';
 
@@ -35,7 +42,11 @@ const precioConDescuento = (precio, porcentaje) => {
   return Math.round((lista - (lista * porcentaje) / 100) * 100) / 100;
 };
 
-const Pagos = ({ mostrarTransferencias = true }) => {
+/**
+ * Renovar planes y ver los pagos de membresía. Administración la usa con buscador de socios y
+ * factura (lo que antes hacía desde Finanzas).
+ */
+const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura = false }) => {
   const [historialPagos, setHistorialPagos] = useState([]);
   const [socios, setSocios] = useState([]);
   const [tiposMembresia, setTiposMembresia] = useState([]);
@@ -44,6 +55,9 @@ const Pagos = ({ mostrarTransferencias = true }) => {
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
   const [descuento, setDescuento] = useState(null);
+  const [factura, setFactura] = useState(null);
+  const [facturaAbierta, setFacturaAbierta] = useState(false);
+  const [descargandoFactura, setDescargandoFactura] = useState(false);
   const configuracion = useConfiguracionApp();
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
 
@@ -76,23 +90,37 @@ const Pagos = ({ mostrarTransferencias = true }) => {
     return () => { vigente = false; };
   }, [datosPago.idSocio]);
 
+  // Al elegir socio se propone el plan que pidió, si todavía existe.
+  const elegirSocio = (idSocio) => {
+    const socio = socios.find((item) => String(item.id) === idSocio);
+    const planSiguienteId = socio?.tipoMembresiaSiguienteId;
+    const planDisponible = tiposMembresia.some((tipo) => String(tipo.id) === String(planSiguienteId));
+    setDatosPago({ ...datosPago, idSocio, idTipoMembresia: planDisponible ? String(planSiguienteId) : '' });
+  };
+
   const registrarPago = async (evento) => {
     evento.preventDefault();
     setGuardando(true);
     setMensaje(null);
 
     try {
-      const factura = await pagosApi.renovar({
+      const cobro = await pagosApi.renovar({
         idSocio: datosPago.idSocio,
         idTipoMembresia: Number(datosPago.idTipoMembresia),
         metodoPago: datosPago.metodoPago,
       });
       setDatosPago(pagoVacio);
       setDescuento(null);
-      const conDescuento = factura?.descuento != null && Number(factura.descuento) > 0
-        ? ` Se aplicó el descuento por racha: cobrado ${formatearMonto(factura.total)} en vez de ${formatearMonto(factura.precioLista)}.`
+      const conDescuento = cobro?.descuento != null && Number(cobro.descuento) > 0
+        ? ` Se aplicó el descuento por racha: cobrado ${formatearMonto(cobro.total)} en vez de ${formatearMonto(cobro.precioLista)}.`
         : '';
-      setMensaje({ tipo: 'exito', texto: `Pago y membresía guardados en la base de datos.${conDescuento}` });
+      let conNumero = '';
+      if (conFactura && cobro?.numeroFactura) {
+        setFactura(cobro);
+        setFacturaAbierta(true);
+        conNumero = ` Factura ${cobro.numeroFactura} generada.`;
+      }
+      setMensaje({ tipo: 'exito', texto: `Pago y membresía guardados en la base de datos.${conNumero}${conDescuento}` });
       await cargarDatos();
     } catch (error) {
       setMensaje({ tipo: 'error', texto: error.message || 'No se pudo registrar el pago.' });
@@ -116,8 +144,8 @@ const Pagos = ({ mostrarTransferencias = true }) => {
     <div className="workspace-page">
       <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-white/5 bg-[#111111] p-4 sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-xl font-bold text-white">Flujo de Caja</h2>
-          <p className="text-sm text-gray-400">Registra pagos reales y renovaciones de membresía.</p>
+          <h2 className="text-xl font-bold text-white">Renovaciones</h2>
+          <p className="text-sm text-gray-400">Renueva planes y revisa los pagos de membresía.</p>
         </div>
         <button
           type="button"
@@ -166,7 +194,7 @@ const Pagos = ({ mostrarTransferencias = true }) => {
           <div className="mb-6 flex flex-col items-stretch justify-between gap-4 md:flex-row md:items-center">
             <div className="flex items-center gap-3 text-white">
               <DollarSign className="text-red-500" size={20} />
-              <h3 className="font-bold">Historial de Transacciones</h3>
+              <h3 className="font-bold">Pagos de membresía</h3>
             </div>
 
             <div className="relative flex-1 md:max-w-xs">
@@ -233,29 +261,29 @@ const Pagos = ({ mostrarTransferencias = true }) => {
           </div>
 
           <div className="space-y-4">
-            <label className="block">
-              <span className="mb-2 block text-xs font-bold uppercase text-gray-500">Socio</span>
-              <select
-                required
-                value={datosPago.idSocio}
-                onChange={(evento) => {
-                  const socio = socios.find((item) => String(item.id) === evento.target.value);
-                  const planSiguienteId = socio?.tipoMembresiaSiguienteId;
-                  const planDisponible = tiposMembresia.some((tipo) => String(tipo.id) === String(planSiguienteId));
-                  setDatosPago({
-                    ...datosPago,
-                    idSocio: evento.target.value,
-                    idTipoMembresia: planDisponible ? String(planSiguienteId) : '',
-                  });
-                }}
-                className="w-full rounded-xl border border-white/10 bg-[#050505] px-4 py-3 text-sm text-white outline-none focus:border-red-600"
-              >
-                <option value="">Selecciona socio</option>
-                {socios.map((socio) => (
-                  <option key={socio.id} value={socio.id}>{socio.nombres} {socio.apellidos}</option>
-                ))}
-              </select>
-            </label>
+            {conBuscador ? (
+              <BuscadorSocio
+                socios={socios}
+                valorId={datosPago.idSocio}
+                onSeleccionar={(socio) => elegirSocio(socio ? String(socio.id) : '')}
+                claseEtiqueta="mb-2 block text-xs font-bold uppercase text-gray-500"
+              />
+            ) : (
+              <label className="block">
+                <span className="mb-2 block text-xs font-bold uppercase text-gray-500">Socio</span>
+                <select
+                  required
+                  value={datosPago.idSocio}
+                  onChange={(evento) => elegirSocio(evento.target.value)}
+                  className="w-full rounded-xl border border-white/10 bg-[#050505] px-4 py-3 text-sm text-white outline-none focus:border-red-600"
+                >
+                  <option value="">Selecciona socio</option>
+                  {socios.map((socio) => (
+                    <option key={socio.id} value={socio.id}>{socio.nombres} {socio.apellidos}</option>
+                  ))}
+                </select>
+              </label>
+            )}
 
             {nombrePlanSiguiente && (
               <p role="status" className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-300">
@@ -306,14 +334,42 @@ const Pagos = ({ mostrarTransferencias = true }) => {
 
           <button
             type="submit"
-            disabled={guardando}
+            // El buscador deja escribir sin elegir a nadie: sin socio no hay a quién cobrar.
+            disabled={guardando || (conBuscador && !datosPago.idSocio)}
             className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 py-3 text-sm font-black uppercase tracking-wide text-white transition-all hover:bg-red-700 disabled:cursor-wait disabled:opacity-60"
           >
             <Save size={18} />
             {guardando ? 'Guardando...' : 'Guardar pago'}
           </button>
+
+          {factura && (
+            <FacturaMembresiaResumen
+              factura={factura}
+              formatearMonto={formatearMonto}
+              onAbrir={() => setFacturaAbierta(true)}
+            />
+          )}
         </form>
       </div>
+
+      {factura && facturaAbierta && (
+        <FacturaMembresiaModal
+          factura={factura}
+          configuracion={configuracion}
+          formatearMonto={formatearMonto}
+          descargando={descargandoFactura}
+          onClose={() => setFacturaAbierta(false)}
+          onPrint={() => imprimirFacturaMembresia(factura, configuracion, formatearMonto)}
+          onDownload={async () => {
+            setDescargandoFactura(true);
+            try {
+              await descargarFacturaMembresiaPdf(factura, configuracion, formatearMonto);
+            } finally {
+              setDescargandoFactura(false);
+            }
+          }}
+        />
+      )}
     </div>
   );
 };
