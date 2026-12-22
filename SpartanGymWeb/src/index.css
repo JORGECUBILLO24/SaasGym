@@ -1821,23 +1821,25 @@ input,select,textarea{
   border-block: 1px solid rgb(255 255 255 / .09);
 }
 .finance-category-item {
-  display: grid;
+  display: flex;
   min-width: 0;
-  grid-template-columns: minmax(0, 1fr) auto;
+  flex-wrap: wrap;
+  align-content: start;
   align-items: baseline;
+  justify-content: space-between;
   gap: .15rem .5rem;
   padding: .65rem .2rem;
 }
 .finance-category-item:nth-child(even) { padding-left: .75rem; border-left: 1px solid var(--sp-linea); }
 .finance-category-item:nth-child(n + 3) { border-top: 1px solid var(--sp-linea); }
-.finance-category-item dt { min-width: 0; overflow-wrap: anywhere; }
+.finance-category-item dt { min-width: 0; max-width: 100%; overflow-wrap: break-word; }
 .finance-category-item dd {
   font-size: .78rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.finance-category-item small { grid-column: 1 / -1; }
+.finance-category-item small { flex-basis: 100%; }
 .finance-workspace { grid-template-columns: minmax(0, 1fr); }
 .finance-operations,
 .finance-history {
