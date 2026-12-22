@@ -37,6 +37,7 @@ const PerfilAdmin = lazy(() => import('./pages/Admin/sub_pages/PerfilAdmin.jsx')
 const PlataformaLayout = lazy(() => import('./pages/Plataforma/PlataformaLayout.jsx'));
 const AccesoPlataforma = lazy(() => import('./pages/Plataforma/AccesoPlataforma.jsx'));
 const GimnasiosPlataforma = lazy(() => import('./pages/Plataforma/GimnasiosPlataforma.jsx'));
+const DetalleGimnasio = lazy(() => import('./pages/Plataforma/DetalleGimnasio.jsx'));
 const RegistrarGimnasio = lazy(() => import('./pages/Plataforma/RegistrarGimnasio.jsx'));
 
 const RecepcionistaLayout = lazy(() => import('./pages/Recepcionista/RecepcionistaLayout.jsx'));
@@ -180,7 +181,7 @@ function App() {
               <Route index element={<InicioAdmin />} />
               <Route path="usuarios" element={<Usuarios />} />
               <Route path="rutinas" element={<Rutinas />} />
-              <Route path="finanzas" element={<Navigate to="/admin/membresias/renovaciones" replace />} />
+              <Route path="finanzas" element={<Finanzas />} />
               <Route path="inventario" element={<Navigate to="/admin/tienda/inventario" replace />} />
               <Route path="ventas" element={<Navigate to="/admin/tienda/ventas" replace />} />
               <Route path="reportes" element={<Reportes />} />
@@ -188,7 +189,7 @@ function App() {
               <Route path="membresias" element={<MembresiasUnificadasAdmin />}>
                 <Route index element={<Navigate to="planes" replace />} />
                 <Route path="planes" element={<MembresiasAdmin />} />
-                <Route path="renovaciones" element={<Finanzas mostrarTransferencias={false} />} />
+                <Route path="renovaciones" element={<Pagos mostrarTransferencias={false} conBuscador conFactura />} />
                 <Route path="transferencias" element={<TransferenciasPendientes />} />
               </Route>
               <Route path="tienda" element={<TiendaUnificadaAdmin />}>
@@ -247,6 +248,7 @@ function App() {
               )}
             >
               <Route index element={<GimnasiosPlataforma />} />
+              <Route path="gimnasios/:id" element={<DetalleGimnasio />} />
               <Route path="registrar" element={<RegistrarGimnasio />} />
             </Route>
 

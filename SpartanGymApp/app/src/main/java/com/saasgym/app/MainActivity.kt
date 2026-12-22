@@ -177,14 +177,14 @@ fun SaasGymNavigation(
     }
 
     // Antes de dibujar nada: la pantalla restaurada no llega a verse.
-    val sinSesion = remember { quedoSinSesion(sesionGuardada != null, SessionStore.ultimaCuenta(context) != null, pantallaActual).also { if (it) volverAlInicio() } }
+    val sinSesion = remember { quedoSinSesion(sesionGuardada != null, SessionStore.cuentaSinConexion(context) != null, pantallaActual).also { if (it) volverAlInicio() } }
 
     fun cerrarSesion() {
         DatosLocales.de(context).cerrarSesion()
         volverAlInicio()
     }
 
-    fun avisarSesionExpirada() = Toast.makeText(context, "Tu sesión expiró. Vuelve a iniciar sesión.", Toast.LENGTH_LONG).show()
+    fun avisarSesionExpirada() = Toast.makeText(context, RetrofitClient.avisoDeCierre, Toast.LENGTH_LONG).show()
 
     LaunchedEffect(sinSesion) { if (sinSesion) avisarSesionExpirada() }
 
@@ -198,7 +198,7 @@ fun SaasGymNavigation(
             if (DatosLocales.de(context).cerrando) {
                 // Venció a mitad de «Subir y cerrar»: ya no se puede subir más, pero el socio pidió cerrar.
                 cerrarSesion()
-            } else if (quedoSinSesion(haySesion = false, SessionStore.ultimaCuenta(context) != null, pantallaActual)) {
+            } else if (quedoSinSesion(haySesion = false, SessionStore.cuentaSinConexion(context) != null, pantallaActual)) {
                 // Vencer no es cerrar sesión: lo guardado en el celular se queda.
                 volverAlInicio()
                 avisarSesionExpirada()
@@ -269,12 +269,15 @@ fun SaasGymNavigation(
     }
 }
 
-/** Las rutinas de la última cuenta que siguen en el celular; vacía mientras se leen o si no hay. */
+/** Las rutinas de la última cuenta que siguen en el celular; vacía mientras se leen, si no hay o sin servicio. */
 @Composable
 private fun rutinasGuardadas(): List<RutinaResumenResponse> {
     val context = LocalContext.current
-    val rutinas by produceState(emptyList<RutinaResumenResponse>()) {
-        val cuenta = SessionStore.ultimaCuenta(context) ?: return@produceState
+    // Se vuelve a mirar si al intentar entrar resulta que el gimnasio se quedó sin servicio.
+    val rechazos by RetrofitClient.sesionExpirada.collectAsState()
+    val rutinas by produceState(emptyList<RutinaResumenResponse>(), rechazos) {
+        val cuenta = SessionStore.cuentaSinConexion(context)
+        if (cuenta == null) { value = emptyList(); return@produceState }
         DatosLocales.de(context).repositorio.observar(cuenta).catch { }.collect { datos ->
             value = datos.rutinas.filter { !it.id.isNullOrBlank() && !it.ejercicios.isNullOrEmpty() }
         }

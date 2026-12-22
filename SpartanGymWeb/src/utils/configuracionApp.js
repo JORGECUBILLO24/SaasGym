@@ -148,11 +148,14 @@ export const formatearMoneda = (valor, codigoMoneda) => {
   const codigo = String(codigoMoneda || obtenerMonedaActual().codigo).toUpperCase() === 'USD' ? 'USD' : 'NIO';
   const moneda = MONEDAS_DISPONIBLES.find((item) => item.codigo === codigo) || MONEDAS_DISPONIBLES[0];
   const numero = Number(valor);
+  const seguro = Number.isFinite(numero) ? numero : 0;
   const miles = new Intl.NumberFormat('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(Number.isFinite(numero) ? numero : 0);
-  return `${moneda.simbolo} ${miles}`;
+  }).format(Math.abs(seguro));
+  // «- US$ 165.00»: el signo va delante del símbolo. Lo que redondea a cero no lo lleva.
+  const signo = seguro < 0 && /[1-9]/.test(miles) ? '- ' : '';
+  return `${signo}${moneda.simbolo} ${miles}`;
 };
 
 export const obtenerMontoNumerico = (monto) => {
