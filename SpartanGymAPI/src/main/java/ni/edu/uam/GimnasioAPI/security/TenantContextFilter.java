@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import ni.edu.uam.GimnasioAPI.exceptions.GimnasioSuspendidoException;
 import ni.edu.uam.GimnasioAPI.exceptions.RespuestaError;
 import ni.edu.uam.GimnasioAPI.models.Gimnasio;
 import ni.edu.uam.GimnasioAPI.services.TenantLookupService;
@@ -99,8 +100,7 @@ public class TenantContextFilter extends OncePerRequestFilter {
             try {
                 UUID gimnasioId = jwtService.extractGimnasioId(token);
                 if (!tenantLookupService.gimnasioActivo(gimnasioId)) {
-                    respuestaError.escribir(response, HttpStatus.UNAUTHORIZED,
-                            "GIMNASIO_NO_DISPONIBLE", "El gimnasio de la sesión no está disponible.", request);
+                    cortarSesion(gimnasioId, token, request, response);
                     return null;
                 }
                 TenantContext.setTenant(gimnasioId);
@@ -131,12 +131,44 @@ public class TenantContextFilter extends OncePerRequestFilter {
         }
         UUID gimnasioId = tenantLookupService.buscarGimnasioActivoPorSlug(slug).orElse(null);
         if (gimnasioId == null) {
+            gimnasioId = tenantLookupService.buscarSuspendidoPorPagoPorSlug(slug).orElse(null);
+            if (gimnasioId != null && !sigueConElGimnasioSuspendido(request)) {
+                respuestaError.escribir(response, HttpStatus.FORBIDDEN, GimnasioSuspendidoException.CODIGO_GENERAL,
+                        GimnasioSuspendidoException.MENSAJE_GENERAL, request);
+                return null;
+            }
+        }
+        if (gimnasioId == null) {
             respuestaError.escribir(response, HttpStatus.NOT_FOUND,
                     "GIMNASIO_NO_ENCONTRADO", "No se encontró un gimnasio activo con ese slug.", request);
             return null;
         }
         TenantContext.setTenant(gimnasioId);
         return scopedRequest;
+    }
+
+    /**
+     * Las sesiones abiertas se cortan en cada petición, con un 401 que la web y la app ya saben manejar.
+     * Que es por falta de pago se le dice solo a quien ahora mismo es dueño.
+     */
+    private void cortarSesion(UUID gimnasioId, String token, HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        boolean esDueno = tenantLookupService.suspendidoPorPago(gimnasioId)
+                && tenantLookupService.esSesionDeDueno(gimnasioId, jwtService.extractUsername(token), jwtService.extractVersion(token));
+        respuestaError.escribir(response, HttpStatus.UNAUTHORIZED,
+                esDueno ? GimnasioSuspendidoException.CODIGO_DUENO : GimnasioSuspendidoException.CODIGO_GENERAL,
+                esDueno ? GimnasioSuspendidoException.MENSAJE_DUENO : GimnasioSuspendidoException.MENSAJE_GENERAL, request);
+    }
+
+    /**
+     * Lo único que atiende un gimnasio suspendido por pago: la marca, para pintar el inicio de sesión, y
+     * el intento de entrar. Ese pasa para poder responder según quién es, después de comprobarlo; la
+     * sesión la niega AuthService.iniciarSesion.
+     */
+    private static boolean sigueConElGimnasioSuspendido(HttpServletRequest request) {
+        return esLogin(request)
+                || (HttpMethod.POST.matches(request.getMethod()) && "/api/auth/google".equals(request.getRequestURI()))
+                || (HttpMethod.GET.matches(request.getMethod()) && "/api/configuracion".equals(request.getRequestURI()));
     }
 
     private String tokenDe(HttpServletRequest request) {
