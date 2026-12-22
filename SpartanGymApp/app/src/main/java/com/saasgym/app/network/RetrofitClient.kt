@@ -39,6 +39,8 @@ object RetrofitClient {
         authToken = token
     }
 
+    fun haySesion(): Boolean = !authToken.isNullOrBlank()
+
     /** [recordar] solo tras un inicio de sesión correcto: un código mal escrito no se guarda. */
     fun setGimnasioSlug(slug: String, recordar: Boolean = false) {
         val limpio = slug.trim().lowercase()

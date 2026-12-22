@@ -27,6 +27,17 @@ internal val SIN_RED = Proxy.newProxyInstance(SaasGymApi::class.java.classLoader
     if (metodo.name == "toString") "sin red" else throw IOException("sin red")
 } as SaasGymApi
 
+/** Una API que responde lo que diga la prueba según el nombre del método. */
+internal fun apiFalsa(responder: (metodo: String, args: Array<out Any?>) -> Any?): SaasGymApi =
+    Proxy.newProxyInstance(SaasGymApi::class.java.classLoader, arrayOf(SaasGymApi::class.java)) { yo, metodo, args ->
+        when (metodo.name) {
+            "toString" -> "api falsa"
+            "hashCode" -> System.identityHashCode(yo)
+            "equals" -> yo === args[0]
+            else -> responder(metodo.name, args.orEmpty())
+        }
+    } as SaasGymApi
+
 /** Fuerza con barra (3 series), mancuernas y caminadora. */
 internal val RUTINA_DE_PRUEBA = RutinaResumenResponse(
     id = "r1", nombre = "Tren superior", ejercicios = listOf(
