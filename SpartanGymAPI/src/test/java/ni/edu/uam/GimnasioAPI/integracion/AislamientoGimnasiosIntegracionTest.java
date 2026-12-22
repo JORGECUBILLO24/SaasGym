@@ -108,7 +108,7 @@ class AislamientoGimnasiosIntegracionTest extends IntegracionPostgresBase {
         ));
     }
 
-    /** Personal de la plataforma (gimnasio de pruebas) con su token, como lo emite el login. */
+    /** Personal del gimnasio de pruebas con su token, como lo emite el login. */
     private String tokenDe(String rolNombre) {
         UUID id = UUID.randomUUID();
         String email = rolNombre.toLowerCase().replace("role_", "") + "-" + id + "@integracion.test";
@@ -145,7 +145,6 @@ class AislamientoGimnasiosIntegracionTest extends IntegracionPostgresBase {
                     "nombres": "Admin",
                     "apellidos": "Integracion",
                     "correo": "%s",
-                    "password": "ClaveSegura123",
                     "telefono": "88880001"
                   },
                   "sucursalPrincipal": {
@@ -161,18 +160,18 @@ class AislamientoGimnasiosIntegracionTest extends IntegracionPostgresBase {
         MockMvc mockMvc = webAppContextSetup(applicationContext).apply(springSecurity()).build();
 
         // HU-01: solo el superadministrador da de alta gimnasios.
-        mockMvc.perform(post("/api/gimnasios/registro")
+        mockMvc.perform(post("/api/plataforma/gimnasios")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isUnauthorized());
-        mockMvc.perform(post("/api/gimnasios/registro")
+        mockMvc.perform(post("/api/plataforma/gimnasios")
                         .header("Authorization", tokenDe("ROLE_ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isForbidden());
-        String superadmin = tokenDe("ROLE_SUPERADMIN");
+        String superadmin = tokenPlataforma();
 
-        MvcResult resultado = mockMvc.perform(post("/api/gimnasios/registro")
+        MvcResult resultado = mockMvc.perform(post("/api/plataforma/gimnasios")
                         .header("Authorization", superadmin)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
@@ -188,17 +187,6 @@ class AislamientoGimnasiosIntegracionTest extends IntegracionPostgresBase {
                 "SELECT COUNT(*) FROM usuarios WHERE gimnasio_id = ? AND email = ?",
                 Integer.class, gimnasioId, correoAdmin
         ));
-        // El dueño recibe sus credenciales con el slug de SU gimnasio, no el del superadmin.
-        org.mockito.Mockito.verify(notificacionService).enviarCorreoCredenciales(
-                org.mockito.ArgumentMatchers.eq(gimnasioId), org.mockito.ArgumentMatchers.eq(correoAdmin),
-                org.mockito.ArgumentMatchers.eq("Admin"), org.mockito.ArgumentMatchers.eq("administración"),
-                org.mockito.ArgumentMatchers.eq(slug), org.mockito.ArgumentMatchers.eq("ClaveSegura123"),
-                org.mockito.ArgumentMatchers.anyString());
-        // La clave la eligió el superadministrador: el dueño la cambia en su primer inicio.
-        org.junit.jupiter.api.Assertions.assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
-                "SELECT debe_cambiar_password FROM usuarios WHERE gimnasio_id = ? AND email = ?",
-                Boolean.class, gimnasioId, correoAdmin
-        ));
         org.junit.jupiter.api.Assertions.assertEquals(1, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM sucursales WHERE gimnasio_id = ? AND principal", Integer.class, gimnasioId
         ));
@@ -210,12 +198,7 @@ class AislamientoGimnasiosIntegracionTest extends IntegracionPostgresBase {
                 "SELECT horario_apertura || '|' || horario_cierre || '|' || dias_atencion FROM sucursales WHERE gimnasio_id = ?",
                 String.class, gimnasioId
         ));
-        // Ya hay varios gimnasios con su configuración: el superadmin (acceso raíz) sigue leyendo
-        // solo la de su gimnasio, en vez de fallar por encontrar una fila por cada gimnasio.
-        mockMvc.perform(get("/api/configuracion").header("Authorization", superadmin))
-                .andExpect(status().isOk());
-
-        mockMvc.perform(post("/api/gimnasios/registro")
+        mockMvc.perform(post("/api/plataforma/gimnasios")
                         .header("Authorization", superadmin)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body.replace(correoAdmin, "otro-" + correoAdmin)))

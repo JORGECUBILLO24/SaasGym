@@ -34,14 +34,14 @@ public class SocioController {
     private final ConfirmacionCambioCorreo confirmacionCambioCorreo;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA', 'ENTRENADOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA', 'ENTRENADOR')")
     public ResponseEntity<List<SocioResponse>> listar(Authentication auth) {
         return ResponseEntity.ok(socioService.listarSocios(auth));
     }
 
     // HU-08: recepción solo edita a los socios de su sucursal; administración, a todos.
     @PutMapping("/{socioId}")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA') "
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA') "
             + "and @alcanceSucursal.puedeAtenderSocio(authentication, #socioId)")
     public ResponseEntity<SocioResponse> actualizar(@PathVariable UUID socioId,
                                                     @RequestBody ActualizarSocioRequest request,
@@ -74,14 +74,14 @@ public class SocioController {
 
     // HU-07: datos, membresía y últimas asistencias. Recepción solo ve socios de su sucursal.
     @GetMapping("/{socioId}/ficha")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA') "
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA') "
             + "and @alcanceSucursal.puedeAtenderSocio(authentication, #socioId)")
     public ResponseEntity<FichaSocioResponse> ficha(@PathVariable UUID socioId) {
         return ResponseEntity.ok(fichaSocioService.ficha(socioId));
     }
 
     @GetMapping("/{socioId}/cambios")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA') "
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA') "
             + "and @alcanceSucursal.puedeAtenderSocio(authentication, #socioId)")
     public ResponseEntity<List<SocioCambioResponse>> cambios(@PathVariable UUID socioId) {
         return ResponseEntity.ok(edicionSocioService.historial(socioId));
@@ -90,7 +90,7 @@ public class SocioController {
     // Mismo criterio que el resto de endpoints con socioId: el personal ve a cualquier socio,
     // un socio solo se ve a si mismo.
     @GetMapping("/estado/{socioId}")
-    @PreAuthorize("(hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA', 'ENTRENADOR') "
+    @PreAuthorize("(hasAnyRole('ADMIN', 'RECEPCIONISTA', 'ENTRENADOR') "
             + "and @alcanceSucursal.puedeAtenderSocio(authentication, #socioId)) "
             + "or @accesoSocio.esElMismo(authentication, #socioId)")
     public ResponseEntity<EstadoSocioResponse> consultarEstado(@PathVariable UUID socioId) {

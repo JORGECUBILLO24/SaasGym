@@ -89,7 +89,7 @@ public class OperacionController {
     }
 
     @GetMapping("/recepcion/inicio")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
     @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> inicioRecepcion(Authentication auth) {
         Usuario actor = usuarioAutenticado(auth);
@@ -110,7 +110,7 @@ public class OperacionController {
     }
 
     @GetMapping("/asistencias/recientes")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
     @Transactional(readOnly = true)
     public ResponseEntity<List<Map<String, Object>>> asistenciasRecientes(Authentication auth) {
         Usuario actor = usuarioAutenticado(auth);
@@ -123,7 +123,7 @@ public class OperacionController {
     }
 
     @GetMapping("/pagos")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
     @Transactional(readOnly = true)
     public ResponseEntity<List<PagoOperacionResponse>> pagos(Authentication auth) {
         Usuario actor = usuarioAutenticado(auth);
@@ -133,7 +133,7 @@ public class OperacionController {
 
     // Historial de pagos de un socio: el personal ve el de cualquiera, el socio solo el suyo.
     @GetMapping("/pagos/socio/{socioId}")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA') "
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA') "
             + "or @accesoSocio.esElMismo(authentication, #socioId)")
     @Transactional(readOnly = true)
     public ResponseEntity<List<PagoOperacionResponse>> pagosSocio(@PathVariable UUID socioId, Authentication auth) {
@@ -143,7 +143,7 @@ public class OperacionController {
     }
 
     @GetMapping("/membresias")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
     @Transactional(readOnly = true)
     public ResponseEntity<List<MembresiaOperacionResponse>> membresias(Authentication auth) {
         Usuario actor = usuarioAutenticado(auth);
@@ -188,7 +188,7 @@ public class OperacionController {
 
     // El entrenador solo consulta rutinas de socios de su sucursal.
     @GetMapping("/socio/{socioId}/rutinas")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA') "
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA') "
             + "or @accesoSocio.esElMismo(authentication, #socioId) "
             + "or @accesoSocio.entrenadorDeSucursal(authentication, #socioId)")
     @Transactional(readOnly = true)
@@ -198,7 +198,7 @@ public class OperacionController {
     }
 
     @GetMapping("/entrenador/perfil")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'ENTRENADOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ENTRENADOR')")
     @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> perfilEntrenador(Authentication auth) {
         Usuario usuario = usuarioAutenticado(auth);
@@ -216,7 +216,7 @@ public class OperacionController {
     }
 
     @GetMapping("/entrenador/dashboard")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'ENTRENADOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ENTRENADOR')")
     @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> dashboardEntrenador(Authentication auth) {
         Usuario usuario = usuarioAutenticado(auth);
@@ -232,7 +232,7 @@ public class OperacionController {
     }
 
     @GetMapping("/entrenador/clientes")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'ENTRENADOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ENTRENADOR')")
     @Transactional(readOnly = true)
     public ResponseEntity<List<Map<String, Object>>> clientesEntrenador(Authentication auth) {
         Usuario usuario = usuarioAutenticado(auth);
@@ -242,7 +242,7 @@ public class OperacionController {
     }
 
     // Un entrenador solo ve/atiende socios de su misma sucursal.
-    // Admin y superadmin (o entrenador sin sucursal asignada) ven a todos los socios.
+    // El admin (o un entrenador sin sucursal asignada) ve a todos los socios.
     private UUID sucursalDelEntrenador(Usuario usuario) {
         if (!"ROLE_ENTRENADOR".equals(usuario.getRol().getNombre())) {
             return null;

@@ -1,11 +1,8 @@
 package ni.edu.uam.GimnasioAPI.dto;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-
 import java.time.Instant;
 import java.util.UUID;
 
-@JsonInclude(JsonInclude.Include.NON_NULL)
 public record RegistroGimnasioResponse(
         UUID gimnasioId,
         String nombreComercial,

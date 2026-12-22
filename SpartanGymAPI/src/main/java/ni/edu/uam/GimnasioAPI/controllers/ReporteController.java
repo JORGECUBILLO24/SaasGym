@@ -22,7 +22,7 @@ public class ReporteController {
     private final ReporteService reporteService;
 
     @GetMapping("/resumen")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ReporteResumenResponse> obtenerResumen(
             @RequestHeader(value = "X-Sucursal-Id", required = false) String sucursalId) {
         return ResponseEntity.ok(reporteService.obtenerResumen(sucursalId));
@@ -30,14 +30,14 @@ public class ReporteController {
 
     /** Inicio del administrador: el mes en curso, rendimiento y pendientes. */
     @GetMapping("/inicio")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<InicioAdminResponse> obtenerInicio(
             @RequestHeader(value = "X-Sucursal-Id", required = false) String sucursalId) {
         return ResponseEntity.ok(reporteService.obtenerInicio(sucursalId));
     }
 
     @PostMapping("/generar")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ReporteGeneradoResponse> generar(
             @RequestBody GenerarReporteRequest request,
             @RequestHeader(value = "X-Sucursal-Id", required = false) String sucursalId) {

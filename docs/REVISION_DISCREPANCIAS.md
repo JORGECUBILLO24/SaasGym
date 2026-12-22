@@ -18,7 +18,7 @@ capturas originales ni presentar resultados históricos como pruebas nuevas.
 | --- | --- | --- |
 | Registrar un Socio | `POST /api/auth/register` y los cinco campos mostrados siguen vigentes. `AuthResponse` ahora incluye también `id`. El correo debe ser único. | Documentar `id` en la respuesta y usar un correo nuevo por ejecución. Un duplicado responde 409. |
 | Login | `POST /api/auth/login` sigue vigente; el token debe obtenerse de esta ejecución, no copiarse de la imagen. La respuesta actual incluye `id`, `token`, `email` y `rol`. | Guardar el token como variable de entorno Postman y documentar 400 ante credenciales incorrectas. |
-| Registrar entrenador | La captura usa `/api/auth/register-personal`, que no existe en `AuthController`. La ruta actual es `POST /api/personal/registrar`, protegida para ADMIN o SUPERADMIN en `PersonalController`. | Iniciar sesión con administrador y enviar su Bearer token; usar la ruta actual. `rol: ROLE_ENTRENADOR` puede declararse explícitamente (el servicio también lo adopta por defecto). |
+| Registrar entrenador | La captura usa `/api/auth/register-personal`, que no existe en `AuthController`. La ruta actual es `POST /api/personal/registrar`, protegida para ADMIN en `PersonalController`. | Iniciar sesión con administrador y enviar su Bearer token; usar la ruta actual. `rol: ROLE_ENTRENADOR` puede declararse explícitamente (el servicio también lo adopta por defecto). |
 | Crear Grupo Muscular | La captura crea `Pecho`. El esquema raíz ya siembra ese nombre y `grupos_musculares.nombre` es UNIQUE. En una base preparada siguiendo README, repetir la captura produce conflicto. | Usar un nombre de prueba único o consultar el grupo existente; distinguir creación 200 de duplicado 409. |
 | Listar grupos musculares | `GET /api/catalogo/grupos-musculares` sigue vigente. La imagen presenta un solo grupo; el esquema actual siembra nueve. | Validar campos y presencia del grupo objetivo; no esperar exactamente un elemento ni fijar un ID sin consultarlo. |
 | Crear ejercicio | Ruta y forma `{nombre, grupoMuscular: {id}}` siguen vigentes. La referencia debe existir. Ya hay un `Press banca` sembrado; no hay restricción UNIQUE por nombre para ejercicios. | Obtener el ID de grupo del GET anterior y usar un nombre de prueba distinto. No asumir rechazo de nombres duplicados. |
@@ -34,7 +34,7 @@ El socio usa `POST /api/pagos/mi-membresia` con su token y este cuerpo:
 {"tipoMembresiaId": 1, "metodoPago": "Efectivo"}
 ```
 
-El personal con rol SUPERADMIN, ADMIN o RECEPCIONISTA usa
+El personal con rol ADMIN o RECEPCIONISTA usa
 `POST /api/pagos/renovar`. Su cuerpo usa nombres diferentes:
 
 ```json

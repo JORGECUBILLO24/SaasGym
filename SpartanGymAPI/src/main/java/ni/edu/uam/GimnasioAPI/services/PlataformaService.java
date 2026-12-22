@@ -53,9 +53,6 @@ public class PlataformaService {
         if (gimnasio.getActivo() == activo) {
             return activo;
         }
-        if (!activo && gimnasioId.equals(autor.getGimnasioId())) {
-            throw new ConflictoException("No puedes suspender el gimnasio con el que iniciaste sesión.");
-        }
         gimnasio.setActivo(activo);
         gimnasioRepository.save(gimnasio);
         // También al reactivar: un login que ya había pasado el filtro cuando se suspendió termina
@@ -84,7 +81,7 @@ public class PlataformaService {
     public RegistroGimnasioResponse registrar(RegistroGimnasioRequest request, Usuario autor) {
         try {
             return TenantContext.ejecutarEn(UUID.randomUUID(),
-                    () -> registroGimnasioService.registrarConEnlace(request, autor));
+                    () -> registroGimnasioService.registrar(request, autor));
         } catch (DataIntegrityViolationException e) {
             // Dos altas a la vez: pasaron la comprobación previa y la base rechazó la segunda.
             String detalle = String.valueOf(e.getMostSpecificCause().getMessage());

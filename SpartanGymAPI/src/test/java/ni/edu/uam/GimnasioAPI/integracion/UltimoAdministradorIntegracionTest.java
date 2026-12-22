@@ -88,7 +88,7 @@ class UltimoAdministradorIntegracionTest extends IntegracionPostgresBase {
         cuenta(nuevoGimnasio(), "ROLE_ADMIN", true);
 
         assertThat(desactivar(admin, admin)).isEqualTo(409);
-        // Al superadmin Hibernate no le filtra por gimnasio: la cuenta no puede depender de eso.
+        // Un superadmin que todavía no pasó a administrador tampoco puede dejar el gimnasio sin ninguno.
         assertThat(desactivar(cuenta(gimnasio, "ROLE_SUPERADMIN", true), admin)).isEqualTo(409);
     }
 
