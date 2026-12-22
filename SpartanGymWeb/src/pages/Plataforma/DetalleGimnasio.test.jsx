@@ -214,7 +214,7 @@ describe('detalle de un gimnasio', () => {
     fireEvent.click(await dialogo().findByRole('radio', { name: /Luis Mora/ }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Solo afecta a Luis Mora');
     pulsar('Generar enlace', dialogo());
-    expect(await dialogo().findByLabelText('Enlace de acceso')).toHaveValue('https://web.ejemplo.test/r?token=abc');
+    expect(await screen.findByLabelText('Enlace de acceso')).toHaveValue('https://web.ejemplo.test/r?token=abc');
     expect(mocks.enlaceAcceso).toHaveBeenCalledExactlyOnceWith('g1', 'u2');
     // Se muestra una sola vez: Escape no puede perderlo.
     fireEvent.keyDown(window, { key: 'Escape' });
