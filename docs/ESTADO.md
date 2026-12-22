@@ -1,50 +1,49 @@
 # Estado del trabajo
 
-Actualizado: 21-dic-2026. Resumen para retomar el trabajo desde cero. El detalle está en cada plan.
+Actualizado: 22-dic-2026. Resumen para retomar el trabajo desde cero. El detalle está en cada plan.
 
 ## Dónde estamos
 
-`main` está en `a00941ed`. Los PR #61 a #73 están mergeados. #68 y #69 ya están en producción, confirmado por el dueño. La rama en curso está abajo.
+`main` está en `5ef0bac8`, con los PR hasta el #75. **Producción no se sincroniza hasta que entre `fix/entregas-correcciones`:** el #75 trae V26 (mensajería) y V27 (moneda), y V27 sola deja a todos los gimnasios en córdobas.
 
-| Trabajo | Plan | Estado |
+| Trabajo | Rama | Estado |
 |---|---|---|
-| Separar el superadmin de plataforma del administrador | `docs/plan-superadmin-plataforma.md` | Terminado: los 4 PR están en `main` y en producción |
-| Registro de entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | PR 1 a 4 mergeados. **Falta probar la app (#70) en un celular.** Falta el PR 6 |
-| Web sin datos falsos, legible y con pie completo | Encargo del 21-dic-2026, cuatro PR | #71, #72 y #73 mergeados. Falta `fix/web-datos-reales` |
+| A. Correcciones del #75, con la V28 | `fix/entregas-correcciones` | PR #77, revisado y listo para mergear |
+| B. Suscripciones de los gimnasios, API, con la V29 | `feat/suscripciones-api` (#76, borrador) | En curso. Va **después** de A |
+| C. Panel de plataforma nuevo y aviso al dueño | `feat/suscripciones-web`, sale de B | Sin empezar: espera a B |
+| Entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | En `main` hasta el PR 4 (#70). Falta probarlo en un celular y el PR 6 |
 
-## Rama en curso
+## Ramas en curso
 
-### `fix/web-datos-reales` (web, #74)
+### `fix/entregas-correcciones` (A)
 
-- Recepción: «Total recaudado» y «Últimos 8 pagos» suman solo pagos confirmados. Los pendientes salen aparte en Pagos, con su monto.
-- Asistencias filtra por Permitido y Denegado sin dejar registros fuera; cada fila conserva el motivo real.
-- Las facturas no imprimen el correo ni el teléfono que falte o sea de ejemplo (`utils/contacto.js`, el mismo filtro del pie de la portada).
-- Fuera las cifras y los textos fijos de la lista que traía #72: 23 filas.
-- La web ya no trae `emailAlerts`, `smsAlerts`, `dailyReports`, `twoFactor` ni `sessionTimeout`. Si están en la base, se reenvían iguales al guardar.
-- 357 pruebas sin fallos. Revisado con datos simulados, no contra la API real.
+- **Moneda:** la V28 copia a `gimnasios.moneda` la que cada gimnasio tenía en su configuración. Sin moneda guardada, o con una que ya no se ofrece, queda NIO.
+- **Chat:** la app pide lo nuevo desde el último mensaje de la otra persona; la API devuelve siempre los que siguen sin leer, y `POST /api/conversaciones/{id}/leido` exige la lista de mensajes que se mostraron en pantalla.
+- **Entrenador:** solo se asigna a quien tiene el rol. Si alguien dejó de tenerlo, el socio ve que no tiene entrenador, y la próxima rutina de un entrenador real lo reemplaza.
+- **No leídos:** el socio cuenta solo la conversación activa; la app consulta solo con sesión de socio o entrenador y empieza de cero en cada cuenta.
+- **Web:** estado de cada pago en Recepción, y PDF de Reportes sin contacto de ejemplo.
 
-## En `main`, sin probar en un celular
+De paso se corrigió que, al cambiar de entrenador por esa vía, abrir el chat daba un error 409.
 
-### `feat/app-entrenar` (entrenamiento, PR 4, #70)
+### `feat/suscripciones-api` (B)
 
-Pantalla «Entrenar» completa: series, kg/lb, descanso, entrenar sin conexión y «Subir y cerrar». El PR dice qué se probó y trae los pasos para el celular. 276 pruebas sin fallos. **No repartir la app antes de probarla en un celular ni antes de que la API de series esté en producción.**
+Las reglas y el contrato quedan en `docs/plan-suscripciones.md` de esa rama. Los gimnasios que ya existen quedan sin cobro: ninguno puede suspenderse al desplegar.
 
-Desvíos del plan: pesos con punto («42.5 kg»), vibración del sistema sin permiso nuevo, y con `ID_NO_DISPONIBLE` la sesión estrena id solo si la API no la había confirmado.
+### `feat/suscripciones-web` (C)
 
-Puntos débiles conocidos:
-
-- La migración de Room 1→2 se probó en la computadora, no actualizando un APK real.
-- Con dos sesiones el mismo día, «la vez pasada» puede no ser la primera de ese día: la API la excluye.
-- Si las series suben un día después de desmarcar un ejercicio, la API podría volver a marcarlo.
-- Con la sesión vencida, «Entrenar sin conexión» muestra las rutinas a quien tenga el celular. Se quita cerrando sesión.
-- `assembleDebugAndroidTest` no compila: `AvisosScreenInstrumentedTest.kt:71` usa `BarraNavegacion`, que no existe. Según el informe de esa rama, ya fallaba en `main`.
+Rehace `/plataforma` con identidad propia (neutro, un acento que no es rojo), lista en tabla, detalle en su propia ruta y aviso al dueño 7 días antes de vencer.
 
 ## Orden que hay que respetar
 
-1. La API de series (#66, V25) tiene que estar en producción antes de repartir la app con la pantalla de entrenamiento (#70). Está en `main`; confirmar que también llegó a producción.
+1. A (V28) se mergea antes que B (V29), y C después de B. Si la V29 llegara a producción sin la V28, Flyway rechazaría la V28 después y la API no arrancaría.
+2. No sincronizar el fork con A sin mergear.
+3. La API tiene que estar en producción antes de repartir la app nueva: el chat y la pantalla «Entrenar» (V25) la necesitan. Confirmar en el log de Render que la V25 ya está.
 
 ## Hecho
 
+- #75: mensajería socio–entrenador (V26), moneda por gimnasio (V27) y pestañas en Membresías y Tienda. Se corrige en A.
+- Web, datos reales (#74): cifras, facturas y administración sin datos fijos; la pantalla de Configuración ya no trae ajustes que nadie usa.
+- Entrenamiento, PR 4 (#70): pantalla «Entrenar». El PR trae los pasos para probarla en un celular; no repartirla antes.
 - Web, pie de la portada (#73): descripción, secciones, acceso para gimnasios y contacto real.
 - Web, legibilidad (#72): diálogo propio, tildes, estados con su color, etiquetas, contraste y borde de los campos. Falta verla en un iPhone real.
 - Web, Mi perfil del administrador (#71): muestra solo datos reales.
@@ -56,7 +55,6 @@ Puntos débiles conocidos:
 
 ## Pendiente
 
-- Web: revisar y mergear #74.
 - Entrenamiento: probar #70 en un celular, y programar el PR 6 `feat/app-record-historial`. El PR 5 (descanso en segundo plano) quedó fuera de alcance.
 - Roles: confirmar que se completaron los pasos de la sección 7 de su plan, incluida la variable `PLATAFORMA_ADMIN_EMAIL` en Render.
 - El soporte abierto de Spring Boot 4.0.x termina el 31-dic-2026: planear el paso a 4.1.x.
@@ -67,11 +65,15 @@ Puntos débiles conocidos:
 - Los diálogos de contraseña de Personal y de Socios, y los de Horario, no usan el control de foco nuevo.
 - La API no dice qué campo falló al guardar, así que esos errores salen como mensaje general.
 - La API redacta algunos mensajes sin tildes, como «La cuenta del socio esta desactivada». Se corrigen en la API.
-- El PDF de Reportes imprime el correo de la configuración aunque sea el de ejemplo.
 - En el inicio de recepción, la columna «Membresía» de los pagos siempre dice «Pago registrado» y «Vencimientos» no pasa de 8: es lo que manda la API.
-- El historial de Pagos no dice qué pago está pendiente.
 - Un teléfono real que termine en siete ceros se toma por uno de ejemplo y no se muestra.
 - En el inicio del administrador, a 820 px se corta un monto de cuatro cifras en «Ingresos mes».
+
+### Detalles menores que quedaron del chat (#75 y #77)
+
+- Si se abre el primer chat de un socio dos veces a la vez, una de las dos puede dar un error 409; al reintentar funciona.
+- Al crear una rutina, un entrenador desactivado que conserva el rol todavía puede quedar asignado.
+- En un celular, mirar que la barra de estado y el teclado no tapen el encabezado ni el campo de texto del chat.
 
 ### Detalles menores que quedaron del PR 1 de roles
 
@@ -89,6 +91,14 @@ Puntos débiles conocidos:
 - Si se toca «Actualizar» y enseguida se suspende un gimnasio, una respuesta atrasada podría mostrarlo activo hasta volver a actualizar.
 - En el primer cambio de contraseña de la plataforma, el título y los colores son los del último gimnasio.
 
+### Puntos débiles conocidos de la app «Entrenar» (#70)
+
+- La migración de Room 1→2 se probó en la computadora, no actualizando un APK real.
+- Con dos sesiones el mismo día, «la vez pasada» puede no ser la primera de ese día: la API la excluye.
+- Si las series suben un día después de desmarcar un ejercicio, la API podría volver a marcarlo.
+- Con la sesión vencida, «Entrenar sin conexión» muestra las rutinas a quien tenga el celular. Se quita cerrando sesión.
+- `assembleDebugAndroidTest` no compila: `AvisosScreenInstrumentedTest.kt:71` usa `BarraNavegacion`, que no existe.
+
 ### Avisos para los próximos PR de entrenamiento
 
 **PR 6, `feat/app-record-historial`:** al paginar el historial, pedir desde el día siguiente a la última fecha y descartar repetidas.
@@ -97,9 +107,10 @@ Puntos débiles conocidos:
 
 ## Siguiente paso
 
-1. Revisar y mergear #74.
-2. Probar la app en un celular con los pasos que trae #70.
-3. Entrenamiento, PR 6.
+1. Mergear A y sincronizar producción.
+2. Terminar B, después C, y mergearlos en ese orden.
+3. Probar en un celular la app: «Entrenar» (#70) y el chat.
+4. Entrenamiento, PR 6.
 
 ## Cómo se trabaja
 
