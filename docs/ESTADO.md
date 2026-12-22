@@ -9,7 +9,7 @@ Actualizado: 21-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 | Trabajo | Plan | Estado |
 |---|---|---|
 | Separar el superadmin de plataforma del administrador | `docs/plan-superadmin-plataforma.md` | PR 1 y 2 mergeados. PR 3 (#68) y 4 (#69) revisados, listos para mergear en ese orden |
-| Registro de entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | PR 1 a 3 mergeados. PR 4 abierto (#70). Falta el PR 6 |
+| Registro de entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | PR 1 a 3 mergeados. PR 4 (#70) revisado, falta probarlo en un celular. Falta el PR 6 |
 
 ## Ramas en curso
 
@@ -30,7 +30,7 @@ Tareas 8 y 9 programadas: 203 pruebas de la web, lint, tipos y compilación sin 
 
 ### `feat/app-entrenar` (entrenamiento, PR 4, #70)
 
-Pantalla «Entrenar» completa: series, kg/lb, descanso, entrenar sin conexión y «Subir y cerrar». El PR dice qué se probó y trae los pasos para el celular. **No mergear mientras siga en borrador, ni repartir la app antes de probarla en un celular.**
+Pantalla «Entrenar» completa: series, kg/lb, descanso, entrenar sin conexión y «Subir y cerrar». El PR dice qué se probó y trae los pasos para el celular. 276 pruebas sin fallos. **No repartir la app antes de probarla en un celular ni antes de que la API de series esté en producción.**
 
 Desvíos del plan: pesos con punto («42.5 kg»), vibración del sistema sin permiso nuevo, y con `ID_NO_DISPONIBLE` la sesión estrena id solo si la API no la había confirmado.
 
@@ -89,7 +89,7 @@ Los avisos para los PR 3 y 4 de roles están dentro de su plan, en las tareas 6,
 ## Siguiente paso
 
 1. Producción: sección 7 de `docs/plan-superadmin-plataforma.md`, que incluye mergear #68 y después #69.
-2. Terminar el PR #70 y probarlo en un celular con los pasos que trae.
+2. Probar el PR #70 en un celular con los pasos que trae.
 3. Entrenamiento, PR 6.
 
 ## Cómo se trabaja
