@@ -24,7 +24,8 @@ const useSucursales = (slug) => {
       } catch (error) {
         if (!vigente) return;
         const arrancando = esErrorDeArranque(error) && Date.now() < limite;
-        setResultado({ slug, estado: error?.status === 404 ? 'no-existe' : arrancando ? 'activando' : 'error', lista: [] });
+        const estado = { 403: 'no-disponible', 404: 'no-existe' }[error?.status] || (arrancando ? 'activando' : 'error');
+        setResultado({ slug, estado, lista: [], detalle: error?.message });
         if (arrancando) espera = window.setTimeout(pedir, INTERVALO_REINTENTO_MS);
       }
     };
@@ -277,6 +278,8 @@ const Registro = () => {
         {sinSucursales && pasoVisible !== 'gimnasio' && (
           <AvisoError>Este gimnasio todavía no recibe registros por la web. Pide tu cuenta en recepción.</AvisoError>
         )}
+        {/* Un gimnasio suspendido: la API explica el motivo y reintentar no cambiaría nada. */}
+        {sucursales.estado === 'no-disponible' && pasoVisible !== 'gimnasio' && <AvisoError>{sucursales.detalle}</AvisoError>}
         {sucursales.estado === 'error' && pasoVisible !== 'gimnasio' && (
           <AvisoError>
             <p>No pudimos cargar las sucursales.</p>
