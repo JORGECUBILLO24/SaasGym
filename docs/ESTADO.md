@@ -10,7 +10,7 @@ Todo lo que sigue está listo para mergear, **en este orden**. Cada rama ya trae
 
 | Orden | PR | Rama | Qué trae |
 |---|---|---|---|
-| 1 | el de esta rama | `fix/finanzas-membresias` | Finanzas suma los pagos de membresía; fechas con la hora del gimnasio |
+| 1 | #87 | `fix/finanzas-membresias` | Finanzas suma los pagos de membresía; fechas con la hora del gimnasio |
 | 2 | #80 | `feat/portada-saasgym` | Portada de SaasGym, pie y legales; la de cada gimnasio pasa a `/g/:slug` |
 | 3 | #85 | `feat/pagina-gimnasio` | Página pública de cada gimnasio |
 | 4 | #81 | `feat/diseno-acceso` | Diseño de inicio de sesión, registro y contraseña |
@@ -19,7 +19,7 @@ Todo lo que sigue está listo para mergear, **en este orden**. Cada rama ya trae
 | 7 | #82 | `feat/menu-admin` | Menú de diez opciones, con «Finanzas y reportes» |
 | Aparte | #86 | `feat/datos-demo` | Comando para cargar un «Gimnasio Demo». Guía: `docs/datos-demo.md` de esa rama |
 
-El #82 va después del 1: el selector de sucursal de su pantalla de Finanzas necesita la API de esta rama.
+El #82 va después del #87: el selector de sucursal de su pantalla de Finanzas necesita esa API.
 
 ### `fix/finanzas-membresias`
 
