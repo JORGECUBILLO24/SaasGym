@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, RefreshCw } from 'lucide-react';
 import { plataformaApi } from '../../services/api';
 import { formatearMoneda } from '../../utils/configuracionApp';
@@ -117,17 +117,32 @@ const Atencion = ({ gimnasios }) => {
 const Lista = ({ gimnasios }) => {
   // En la dirección, para volver del detalle a la misma lista.
   const [parametros, setParametros] = useSearchParams();
-  const busqueda = parametros.get('buscar') || '';
+  const { key } = useLocation();
+  const tipo = useNavigationType();
+  // Lo que se escribe vive aquí: la dirección se actualiza después, y el campo perdería letras.
+  const [busqueda, setBusqueda] = useState(parametros.get('buscar') || '');
+  const [paginaVista, setPaginaVista] = useState(key);
+  if (key !== paginaVista) {
+    setPaginaVista(key);
+    // REPLACE es esta misma lista escribiendo; lo demás es el menú o el botón Atrás.
+    if (tipo !== 'REPLACE') setBusqueda(parametros.get('buscar') || '');
+  }
   const filtro = parametros.get('mostrar') || '';
   const orden = parametros.get('orden') || 'nombre';
   const descendente = orden.startsWith('-');
   const campo = orden.replace(/^-/, '');
+  const Flecha = descendente ? ArrowDown : ArrowUp;
 
   const poner = (cambios) => setParametros((actuales) => {
     const siguientes = new URLSearchParams(actuales);
-    Object.entries(cambios).forEach(([clave, valor]) => (valor ? siguientes.set(clave, valor) : siguientes.delete(clave)));
+    Object.entries({ buscar: busqueda, ...cambios }).forEach(([clave, valor]) => (valor ? siguientes.set(clave, valor) : siguientes.delete(clave)));
     return siguientes;
   }, { replace: true });
+
+  const buscar = (texto, cambios) => {
+    setBusqueda(texto);
+    poner({ buscar: texto, ...cambios });
+  };
 
   const ordenarPor = (columna) => {
     const alReves = columna.campo === campo ? !descendente : Boolean(columna.mayorPrimero);
@@ -144,7 +159,7 @@ const Lista = ({ gimnasios }) => {
       <div className="pf-herramientas">
         <label className="pf-campo">
           <span>Buscar gimnasio</span>
-          <input type="search" value={busqueda} onChange={(evento) => poner({ buscar: evento.target.value })} className="pf-entrada" />
+          <input type="search" value={busqueda} onChange={(evento) => buscar(evento.target.value)} className="pf-entrada" />
         </label>
         <label className="pf-campo">
           <span>Mostrar</span>
@@ -152,19 +167,24 @@ const Lista = ({ gimnasios }) => {
             {FILTROS.map(({ valor, etiqueta }) => <option key={valor} value={valor}>{etiqueta}</option>)}
           </select>
         </label>
-        <label className="pf-campo pf-solo-angosto">
-          <span>Ordenar por</span>
-          <select value={campo} onChange={(evento) => ordenarPor(COLUMNAS.find((columna) => columna.campo === evento.target.value))} className="pf-entrada">
-            {COLUMNAS.map((columna) => <option key={columna.campo} value={columna.campo}>{columna.etiqueta}</option>)}
-          </select>
-        </label>
+        <div className="pf-solo-angosto">
+          <label className="pf-campo">
+            <span>Ordenar por</span>
+            <select value={campo} onChange={(evento) => ordenarPor(COLUMNAS.find((columna) => columna.campo === evento.target.value))} className="pf-entrada">
+              {COLUMNAS.map((columna) => <option key={columna.campo} value={columna.campo}>{columna.etiqueta}</option>)}
+            </select>
+          </label>
+          <button type="button" aria-label="Invertir el orden" onClick={() => poner({ orden: `${descendente ? '' : '-'}${campo}` })} className="pf-boton">
+            <Flecha size={16} aria-hidden="true" />
+          </button>
+        </div>
         <p aria-live="polite" className="pf-nota pf-cifra">{visibles.length} de {gimnasios.length}</p>
       </div>
 
       {visibles.length === 0 ? (
         <p className="pf-panel">
           Ningún gimnasio coincide.{' '}
-          <button type="button" onClick={() => poner({ buscar: '', mostrar: '' })} className="pf-enlace">Quitar filtros</button>
+          <button type="button" onClick={() => buscar('', { mostrar: '' })} className="pf-enlace">Quitar filtros</button>
         </p>
       ) : (
         <div className="pf-panel pf-tabla-marco">
@@ -174,7 +194,6 @@ const Lista = ({ gimnasios }) => {
               <tr role="row">
                 {COLUMNAS.map((columna) => {
                   const elegida = columna.campo === campo;
-                  const Flecha = descendente ? ArrowDown : ArrowUp;
                   return (
                     <th key={columna.campo} role="columnheader" scope="col" className={columna.numero ? 'pf-numero' : undefined}
                       aria-sort={elegida ? (descendente ? 'descending' : 'ascending') : undefined}>

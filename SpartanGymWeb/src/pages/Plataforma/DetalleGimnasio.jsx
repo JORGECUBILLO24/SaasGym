@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { plataformaApi } from '../../services/api';
 import { formatearMoneda } from '../../utils/configuracionApp';
@@ -24,21 +24,55 @@ const Detalle = ({ id }) => {
   const [aviso, setAviso] = useState('');
   const [abierto, setAbierto] = useState(null);
 
-  const pedir = useCallback(() => plataformaApi.detalle(id)
-    .then((datos) => { setGimnasio(datos); setError(''); })
-    .catch((errorApi) => setError(errorApi.message || 'No se pudo cargar el gimnasio.')), [id]);
+  // Un envío que falló pudo haberse guardado: no se registra otro hasta ver los datos de ahora.
+  const [porComprobar, setPorComprobar] = useState(false);
+  const ultima = useRef(0);
+  const avisoRef = useRef(null);
+  const enfocarAviso = useRef(false);
+
+  const pedir = useCallback(() => {
+    ultima.current += 1;
+    const esta = ultima.current;
+    const siEsLaUltima = (hacer) => (valor) => { if (esta === ultima.current) hacer(valor); };
+    return plataformaApi.detalle(id).then(
+      siEsLaUltima((datos) => { setGimnasio(datos); setError(''); setPorComprobar(false); }),
+      siEsLaUltima((errorApi) => setError(errorApi instanceof TypeError ? 'Revisa tu conexión.' : errorApi.message || 'No se pudo cargar el gimnasio.')),
+    );
+  }, [id]);
+  const pedirAdministradores = useCallback(
+    () => plataformaApi.administradores(id).then(setAdministradores).catch(() => setAdministradores(false)), [id],
+  );
 
   useEffect(() => {
     void pedir();
-    plataformaApi.administradores(id).then(setAdministradores).catch(() => setAdministradores(false));
-  }, [id, pedir]);
+    void pedirAdministradores();
+  }, [pedir, pedirAdministradores]);
 
-  const cerrar = () => setAbierto(null);
+  // El botón que abrió el diálogo puede ya no existir: el foco pasa a lo que se hizo.
+  useEffect(() => {
+    if (aviso && enfocarAviso.current) avisoRef.current?.focus();
+    enfocarAviso.current = false;
+  }, [aviso]);
+
+  const reintentar = () => {
+    void pedir();
+    if (!administradores) void pedirAdministradores();
+  };
+  const cerrar = (revisar) => {
+    setAbierto(null);
+    if (!revisar) return;
+    setPorComprobar(true);
+    void pedir();
+  };
   const abrir = (nombre, pago) => { setAviso(''); setAbierto({ nombre, pago }); };
-  const alTerminar = (mensaje) => {
-    cerrar();
+  const avisar = (mensaje) => {
     setAviso(mensaje);
     void pedir();
+  };
+  const alTerminar = (mensaje) => {
+    setAbierto(null);
+    enfocarAviso.current = true;
+    avisar(mensaje);
   };
   const Formulario = abierto && DIALOGOS[abierto.nombre];
 
@@ -48,27 +82,27 @@ const Detalle = ({ id }) => {
       {error && (
         <div className="pf-titular">
           <p role="alert" className="pf-error">{gimnasio ? `No se pudo actualizar la página. ${error}` : error}</p>
-          <button type="button" onClick={pedir} className="pf-boton">Reintentar</button>
+          <button type="button" onClick={reintentar} className="pf-boton">Reintentar</button>
         </div>
       )}
       {!gimnasio && !error && <p role="status" className="pf-suave">Cargando gimnasio…</p>}
       {gimnasio && (
         <>
           <Encabezado gimnasio={gimnasio} />
-          {aviso && <p role="status" className="pf-aviso">{aviso}</p>}
+          {aviso && <p ref={avisoRef} tabIndex={-1} role="status" className="pf-aviso">{aviso}</p>}
           <div className="pf-detalle">
             <div className="pf-pila">
-              <Suscripcion suscripcion={gimnasio.suscripcion} abrir={abrir} />
+              <Suscripcion suscripcion={gimnasio.suscripcion} abrir={abrir} porComprobar={porComprobar} />
               <Pagos pagos={gimnasio.pagos} onAnular={(pago) => abrir('anular', pago)} />
               <Historial eventos={gimnasio.historial} />
             </div>
             <div className="pf-pila">
-              <Contacto gimnasio={gimnasio} administradores={administradores} />
+              <Contacto gimnasio={gimnasio} administradores={administradores} onReintentar={pedirAdministradores} />
               <section aria-labelledby="titulo-socios" className="pf-panel pf-pila">
                 <h2 id="titulo-socios" className="pf-h2">Socios nuevos por mes</h2>
                 <SociosPorMes meses={gimnasio.sociosNuevosPorMes} />
               </section>
-              <Moneda key={gimnasio.moneda} gimnasio={gimnasio} onHecho={alTerminar} />
+              <Moneda key={gimnasio.moneda} gimnasio={gimnasio} onHecho={avisar} />
               <Acceso gimnasio={gimnasio} abrir={abrir} puedeRestaurar={Array.isArray(administradores)} />
             </div>
           </div>
@@ -97,7 +131,7 @@ const Encabezado = ({ gimnasio }) => (
   </header>
 );
 
-const Suscripcion = ({ suscripcion, abrir }) => {
+const Suscripcion = ({ suscripcion, abrir, porComprobar }) => {
   const { precioBase, extras, total, monedaCobro, modalidad } = suscripcion;
   const sinCobro = modalidad === 'SIN_COBRO';
   return (
@@ -115,9 +149,10 @@ const Suscripcion = ({ suscripcion, abrir }) => {
           )}
         </div>
       )}
+      {porComprobar && <p className="pf-nota">Hay que revisar si lo último se guardó antes de registrar otro pago o dar días.</p>}
       <div className="pf-acciones">
-        <button type="button" onClick={() => abrir('pago')} className="pf-boton pf-boton-principal">Registrar pago</button>
-        {!sinCobro && <button type="button" onClick={() => abrir('dias')} className="pf-boton">Dar días</button>}
+        <button type="button" onClick={() => abrir('pago')} disabled={porComprobar} className="pf-boton pf-boton-principal">Registrar pago</button>
+        {!sinCobro && <button type="button" onClick={() => abrir('dias')} disabled={porComprobar} className="pf-boton">Dar días</button>}
         <button type="button" onClick={() => abrir('precio')} className="pf-boton">Cambiar precio</button>
         <button type="button" onClick={() => abrir('vigencia')} className="pf-boton">Cambiar cobro o fecha</button>
       </div>
@@ -186,7 +221,7 @@ const Historial = ({ eventos }) => {
   );
 };
 
-const Contacto = ({ gimnasio: { correo, telefono }, administradores }) => (
+const Contacto = ({ gimnasio: { correo, telefono }, administradores, onReintentar }) => (
   <section aria-labelledby="titulo-contacto" className="pf-panel pf-pila">
     <h2 id="titulo-contacto" className="pf-h2">Contacto</h2>
     <dl className="pf-pila">
@@ -195,7 +230,7 @@ const Contacto = ({ gimnasio: { correo, telefono }, administradores }) => (
       <div>
         <dt className="pf-nota">Administradores</dt>
         {administradores === null && <dd className="pf-suave">Cargando…</dd>}
-        {administradores === false && <dd className="pf-peligro">No se pudieron cargar.</dd>}
+        {administradores === false && <dd><span className="pf-peligro">No se pudieron cargar.</span>{' '}<button type="button" onClick={onReintentar} className="pf-enlace">Reintentar</button></dd>}
         {administradores?.length === 0 && <dd>Ninguno activo</dd>}
         {administradores && administradores.map(({ id, nombre, correo: correoAdmin }) => (
           <dd key={id} className="mt-1"><strong>{nombre}</strong><span className="pf-nota block break-all">{correoAdmin}</span></dd>
@@ -218,7 +253,7 @@ const Moneda = ({ gimnasio, onHecho }) => {
       await plataformaApi.cambiarMoneda(gimnasio.id, moneda);
       onHecho('Moneda actualizada. Los montos guardados no se convirtieron.');
     } catch (errorApi) {
-      setError(errorApi.message || 'No se pudo cambiar la moneda.');
+      setError(errorApi instanceof TypeError ? 'No sabemos si se guardó. Revisa tu conexión y vuelve a guardar.' : errorApi.message || 'No se pudo cambiar la moneda.');
     } finally {
       setGuardando(false);
     }
@@ -262,7 +297,7 @@ const Suspender = ({ gimnasio, onHecho, onCerrar }) => {
     <Dialogo titulo={`¿Suspender ${gimnasio.nombre}?`} textoEnviar="Sí, suspender" textoEnviando="Suspendiendo…" peligro onEnviar={enviar} onCerrar={onCerrar}>
       <p>
         Nadie de este gimnasio podrá entrar, ni en la web ni en la app: administradores, recepción, entrenadores
-        y {gimnasio.sociosConAccesoHoy} socios con acceso, en {gimnasio.sucursales} {gimnasio.sucursales === 1 ? 'sucursal' : 'sucursales'}.
+        y {gimnasio.sociosConAccesoHoy} {gimnasio.sociosConAccesoHoy === 1 ? 'socio' : 'socios'} con acceso, en {gimnasio.sucursales} {gimnasio.sucursales === 1 ? 'sucursal' : 'sucursales'}.
       </p>
       <p>Se cierran todas sus sesiones ahora mismo. No se borra nada, y puedes reactivarlo cuando quieras.</p>
     </Dialogo>

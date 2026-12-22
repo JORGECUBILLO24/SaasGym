@@ -137,7 +137,7 @@ export const CambiarPrecio = ({ gimnasio, onHecho, onCerrar }) => {
 };
 
 const MODALIDADES = [
-  ['COBRO', 'Con cobro', 'Paga cada mes. Si no paga, se suspende 3 días después de vencer.'],
+  ['COBRO', 'Con cobro', 'Paga cada mes. Al vencer tiene 3 días de margen; al cuarto se suspende.'],
   ['PRUEBA', 'En prueba', 'No paga hasta la fecha que elijas.'],
   ['SIN_COBRO', 'Sin cobro', 'No vence ni se suspende por falta de pago.'],
 ];

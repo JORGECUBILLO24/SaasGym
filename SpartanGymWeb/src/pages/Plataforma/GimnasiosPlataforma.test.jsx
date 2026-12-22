@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+import { BrowserRouter, Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import GimnasiosPlataforma from './GimnasiosPlataforma';
 import Volver from './Volver';
@@ -65,7 +66,8 @@ describe('gimnasios de la plataforma', () => {
     abrir();
     const este = await fila('Atlas Este');
     expect(within(este).getByRole('link')).toHaveAttribute('href', '/plataforma/gimnasios/este');
-    ['Activo', 'Por vencer', '20 mar 2027', 'en 5 días', '75', '2', 'ayer'].forEach((texto) => expect(este).toHaveTextContent(texto));
+    expect(within(este).getAllByRole('cell').map((celda) => celda.textContent))
+      .toEqual(['Atlas Esteeste', 'Activo', 'Por vencer', '20 mar 2027en 5 días', '75', '2', 'ayer']);
     const sur = await fila('Titan Sur');
     ['Suspendido', 'Sin cobro', 'Sin actividad'].forEach((texto) => expect(sur).toHaveTextContent(texto));
   });
@@ -123,6 +125,35 @@ describe('gimnasios de la plataforma', () => {
   it('abre con lo que diga la dirección', async () => {
     abrir('/plataforma?mostrar=por-vencer');
     expect(await nombres()).toEqual(['Atlas Este']);
+  });
+
+  it('al escribir en medio de la búsqueda el cursor no salta', async () => {
+    window.history.replaceState(null, '', '/plataforma?buscar=gimsio');
+    render(<BrowserRouter><GimnasiosPlataforma /></BrowserRouter>);
+    const campo = await screen.findByLabelText('Buscar gimnasio');
+    await userEvent.type(campo, 'na', { initialSelectionStart: 3, initialSelectionEnd: 3 });
+    expect(campo).toHaveValue('gimnasio');
+    await waitFor(() => expect(window.location.search).toBe('?buscar=gimnasio'));
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('«Gimnasios» del menú quita la búsqueda', async () => {
+    render(
+      <MemoryRouter initialEntries={['/plataforma?buscar=iron']}>
+        <Link to="/plataforma">Menú</Link><GimnasiosPlataforma />
+      </MemoryRouter>,
+    );
+    expect(await nombres()).toEqual(['Iron Norte']);
+    fireEvent.click(screen.getByRole('link', { name: 'Menú' }));
+    expect(await nombres()).toHaveLength(3);
+    expect(screen.getByLabelText('Buscar gimnasio')).toHaveValue('');
+  });
+
+  it('en celular también se invierte el orden', async () => {
+    abrir();
+    await tabla();
+    fireEvent.click(screen.getByRole('button', { name: 'Invertir el orden' }));
+    expect(await nombres()).toEqual(['Titan Sur', 'Iron Norte', 'Atlas Este']);
   });
 
   it('en celular el orden se elige en una lista', async () => {
