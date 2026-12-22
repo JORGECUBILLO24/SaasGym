@@ -11,6 +11,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -63,7 +66,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/imagenes/**").permitAll()
                         // Toda la ruta, para que un endpoint nuevo quede cerrado sin tener que acordarse.
                         .requestMatchers("/api/plataforma/**").hasRole("SUPERADMIN")
-                        .anyRequest().authenticated()
+                        // Y a la inversa: quien administra la plataforma no entra a nada de un gimnasio.
+                        .anyRequest().access(AuthorizationManagers.allOf(
+                                AuthenticatedAuthorizationManager.authenticated(),
+                                AuthorizationManagers.not(AuthorityAuthorizationManager.hasRole("SUPERADMIN"))))
                 )
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)

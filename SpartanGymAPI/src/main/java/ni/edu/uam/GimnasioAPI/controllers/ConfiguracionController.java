@@ -35,7 +35,7 @@ public class ConfiguracionController {
     }
 
     @PutMapping
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Map<String, Object>> guardar(
             @RequestBody Map<String, Object> configuracion
     ) {

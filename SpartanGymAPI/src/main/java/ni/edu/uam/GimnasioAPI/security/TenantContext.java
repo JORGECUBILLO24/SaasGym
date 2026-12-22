@@ -7,7 +7,7 @@ import java.util.function.Supplier;
 
 public final class TenantContext {
 
-    private static final ThreadLocal<Context> CURRENT = new ThreadLocal<>();
+    private static final ThreadLocal<UUID> CURRENT = new ThreadLocal<>();
 
     private TenantContext() {}
 
@@ -15,7 +15,7 @@ public final class TenantContext {
         if (gimnasioId == null) {
             throw new IllegalArgumentException("El gimnasio activo es obligatorio.");
         }
-        CURRENT.set(new Context(gimnasioId, false));
+        CURRENT.set(gimnasioId);
     }
 
     /**
@@ -29,7 +29,7 @@ public final class TenantContext {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("No se puede cambiar de gimnasio dentro de una transacción.");
         }
-        Context anterior = CURRENT.get();
+        UUID anterior = CURRENT.get();
         setTenant(gimnasioId);
         try {
             return accion.get();
@@ -42,43 +42,28 @@ public final class TenantContext {
         }
     }
 
-    public static void allowRootAccess() {
-        Context context = CURRENT.get();
-        if (context == null) {
-            throw new IllegalStateException("No se puede habilitar acceso raíz sin un gimnasio autenticado.");
-        }
-        CURRENT.set(new Context(context.gimnasioId(), true));
-    }
-
     public static UUID requireTenantId() {
-        Context context = CURRENT.get();
-        if (context == null) {
+        UUID gimnasioId = CURRENT.get();
+        if (gimnasioId == null) {
             throw new IllegalStateException("No se resolvió el gimnasio para esta solicitud.");
         }
-        return context.gimnasioId();
+        return gimnasioId;
     }
 
     /**
      * El gimnasio de esta solicitud, o el UUID cero si no hay sesión (no coincide con ningún gimnasio).
-     * Sirve para filtrar a mano cuando el acceso raíz del superadmin apaga el filtro de Hibernate.
+     * Sirve para las consultas que nombran su gimnasio, como las de SQL directo.
      */
     public static UUID gimnasioActual() {
         return tenantIdForHibernate();
     }
 
     static UUID tenantIdForHibernate() {
-        Context context = CURRENT.get();
-        return context == null ? new UUID(0L, 0L) : context.gimnasioId();
-    }
-
-    public static boolean isRoot() {
-        Context context = CURRENT.get();
-        return context != null && context.root();
+        UUID gimnasioId = CURRENT.get();
+        return gimnasioId == null ? new UUID(0L, 0L) : gimnasioId;
     }
 
     public static void clear() {
         CURRENT.remove();
     }
-
-    private record Context(UUID gimnasioId, boolean root) {}
 }

@@ -9,8 +9,7 @@ import java.util.UUID;
 public interface ConfiguracionAppRepository extends JpaRepository<ConfiguracionApp, Integer> {
 
     /**
-     * La configuración de un gimnasio. Se filtra por gimnasio a mano: para el superadmin (acceso
-     * raíz) Hibernate no filtra, y con varios gimnasios findById encontraría una fila por cada uno.
+     * La configuración de un gimnasio, siempre con el gimnasio: todas las filas tienen id = 1.
      */
     Optional<ConfiguracionApp> findByGimnasioIdAndId(UUID gimnasioId, Integer id);
 

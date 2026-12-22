@@ -22,7 +22,7 @@ public class FinanzaController {
     private final SucursalRepository sucursalRepository;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<MovimientoFinanciero>> listar() {
         List<MovimientoFinanciero> movimientos = repository.findAll().stream()
                 .sorted(Comparator.comparing(MovimientoFinanciero::getFechaTransaccion).reversed())
@@ -31,7 +31,7 @@ public class FinanzaController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<MovimientoFinanciero> crear(@RequestBody MovimientoFinancieroRequest request, Authentication auth) {
         MovimientoFinanciero movimiento = new MovimientoFinanciero();
         movimiento.setConcepto(request.getConcepto());

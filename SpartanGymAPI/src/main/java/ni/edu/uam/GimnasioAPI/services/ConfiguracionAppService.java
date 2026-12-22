@@ -64,7 +64,6 @@ public class ConfiguracionAppService {
         gimnasioRepository.saveAndFlush(gimnasio);
     }
 
-    // Siempre la del gimnasio de la sesión, también para el superadmin (que ve todos los gimnasios).
     private java.util.Optional<ConfiguracionApp> delGimnasioActual() {
         return repository.findByGimnasioIdAndId(TenantContext.gimnasioActual(), CONFIG_ID);
     }

@@ -217,17 +217,11 @@ class PlataformaGimnasiosIntegracionTest extends IntegracionPostgresBase {
     }
 
     @Test
-    void nadieSuspendeLaPlataformaNiElGimnasioDeSuPropiaSesion() throws Exception {
-        // Hasta que la cuenta de plataforma exista, el superadmin todavía vive en un gimnasio.
-        UUID suGimnasio = crearGimnasio();
-        String superadminDeGimnasio = crearCuenta(suGimnasio, "ROLE_SUPERADMIN").token();
-
+    void nadieSuspendeLaPlataforma() throws Exception {
         cambiarEstado(plataforma, Gimnasio.PLATAFORMA_ID, "false").andExpect(status().isNotFound());
-        cambiarEstado(superadminDeGimnasio, suGimnasio, "false").andExpect(status().isConflict());
         cambiarEstado(plataforma, UUID.randomUUID(), "false").andExpect(status().isNotFound());
 
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM gimnasios WHERE activo AND id IN (?, ?)",
-                Integer.class, suGimnasio, Gimnasio.PLATAFORMA_ID)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT activo FROM gimnasios WHERE id = ?", Boolean.class, Gimnasio.PLATAFORMA_ID)).isTrue();
     }
 
     @Test

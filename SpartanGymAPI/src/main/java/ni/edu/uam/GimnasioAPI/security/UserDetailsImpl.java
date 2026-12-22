@@ -2,6 +2,7 @@ package ni.edu.uam.GimnasioAPI.security;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import ni.edu.uam.GimnasioAPI.models.Gimnasio;
 import ni.edu.uam.GimnasioAPI.models.Usuario;
 import jakarta.annotation.Nonnull;
 import org.springframework.security.core.GrantedAuthority;
@@ -50,8 +51,14 @@ public class UserDetailsImpl implements UserDetails {
         return true;
     }
 
+    /**
+     * En la plataforma solo sirven las cuentas superadmin. Cualquier otra que apareciera ahí no puede
+     * iniciar sesión ni seguir con una abierta: el login y el filtro del token miran esto.
+     */
     @Override
     public boolean isEnabled() {
-        return usuario.getActivo();
+        boolean ajenaALaPlataforma = Gimnasio.PLATAFORMA_ID.equals(usuario.getGimnasioId())
+                && !"ROLE_SUPERADMIN".equals(usuario.nombreRol());
+        return Boolean.TRUE.equals(usuario.getActivo()) && !ajenaALaPlataforma;
     }
 }

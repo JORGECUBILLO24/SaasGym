@@ -20,7 +20,7 @@ public class DashboardController {
     // UUID y ver el inicio de cualquier otro. La app siempre manda el suyo, así que
     // esta regla no cambia su comportamiento.
     @GetMapping("/inicio/{socioId}")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA', 'ENTRENADOR') "
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA', 'ENTRENADOR') "
             + "or @accesoSocio.esElMismo(authentication, #socioId)")
     public ResponseEntity<DashboardResponse> obtenerInicio(@PathVariable UUID socioId) {
         return ResponseEntity.ok(dashboardService.obtenerDashboardInicio(socioId));

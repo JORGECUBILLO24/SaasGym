@@ -17,8 +17,6 @@ import org.springframework.web.context.WebApplicationContext;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -105,14 +103,6 @@ class LoginPlataformaIntegracionTest extends IntegracionPostgresBase {
         assertThat(tenantLookupService.listarGimnasiosActivos())
                 .contains(gimnasioPruebasId)
                 .doesNotContain(Gimnasio.PLATAFORMA_ID);
-    }
-
-    @Test
-    void noSaleEnElListadoDeGimnasiosDeHoy() throws Exception {
-        mvc.perform(get("/api/gimnasios").header("Authorization", tokenPlataforma()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].id", hasItem(gimnasioPruebasId.toString())))
-                .andExpect(jsonPath("$[*].id", not(hasItem(Gimnasio.PLATAFORMA_ID.toString()))));
     }
 
     private ResultActions entrarEnPlataforma(String correo, String password) throws Exception {

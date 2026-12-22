@@ -8,6 +8,6 @@ import java.util.UUID;
 
 public interface HorarioGeneralRepository extends JpaRepository<HorarioGeneral, UUID> {
 
-    /** Se filtra por gimnasio a mano: con el acceso raíz del superadmin Hibernate no filtra. */
+    /** Nombra su gimnasio, además del filtro de Hibernate. */
     Optional<HorarioGeneral> findByGimnasioId(UUID gimnasioId);
 }

@@ -17,9 +17,4 @@ public class TenantIdentifierResolver implements CurrentTenantIdentifierResolver
     public boolean validateExistingCurrentSessions() {
         return true;
     }
-
-    @Override
-    public boolean isRoot(UUID tenantId) {
-        return TenantContext.isRoot();
-    }
 }

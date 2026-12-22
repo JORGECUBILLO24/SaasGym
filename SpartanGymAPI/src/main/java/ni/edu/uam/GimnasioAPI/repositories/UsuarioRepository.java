@@ -16,6 +16,6 @@ public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
 
     List<Usuario> findByActivoTrue();
 
-    /** Cuentas activas con ese rol en un gimnasio, sin contar una. El gimnasio va explícito: el superadmin no lo filtra. */
+    /** Cuentas activas con ese rol en un gimnasio, sin contar una. El gimnasio va explícito. */
     long countByGimnasioIdAndRol_NombreAndActivoTrueAndIdNot(UUID gimnasioId, String rol, UUID id);
 }
