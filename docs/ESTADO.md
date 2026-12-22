@@ -19,12 +19,13 @@ Actualizado: 21-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 - Configuración pierde «Borrar Historial de Asistencias» y «Cierre automático», que no hacían nada.
 - Los botones respetan su tamaño de letra: `font:inherit` estaba fuera de las capas de Tailwind. Los campos siguen en 16 px en pantallas táctiles por el zoom del iPhone.
 - Diálogo propio (`DialogoConfirmar`) en vez de las ventanas del navegador, tildes, estados con su color, mínimo de 12 px y etiquetas en los campos.
-- 248 pruebas sin fallos. Revisado con datos simulados; falta un iPhone real.
+- Borde de los campos: neutro en reposo, color del gimnasio al enfocar y rojo solo con error (`aria-invalid`). Las tarjetas que no se presionan ya no cambian con el mouse.
+- Ya tiene `main` unido. 277 pruebas sin fallos. Revisado con datos simulados; falta un iPhone real.
 - **Espera una decisión:** la descripción del PR lista los controles sin efecto y las cifras que la API no envía. No se quitaron.
 
 ### `feat/pie-publico` (web, #73)
 
-Pie de la portada con descripción, enlaces a sus secciones, acceso para gimnasios y copyright. El contacto sale de Configuración y no aparece si falta o es el de ejemplo. 221 pruebas sin fallos. Unido en local con #72, las 266 pruebas pasan.
+Pie de la portada con descripción, enlaces a sus secciones, acceso para gimnasios y copyright. El contacto sale de Configuración y no aparece si falta o es el de ejemplo. 221 pruebas sin fallos. Unido en local con #72, las 284 pruebas pasan.
 
 ## En `main`, sin probar en un celular
 
@@ -67,6 +68,8 @@ Puntos débiles conocidos:
 
 - Con un color de gimnasio muy claro, la letra blanca de los botones no se lee. Ya pasaba antes.
 - Los diálogos de contraseña de Personal y de Socios, y los de Horario, no usan el control de foco nuevo.
+- En Mi perfil del administrador, «Las contraseñas nuevas no coinciden» no marca el campo.
+- La API no dice qué campo falló al guardar, así que esos errores salen como mensaje general.
 - La API redacta algunos mensajes sin tildes, como «La cuenta del socio esta desactivada». Se corrigen en la API.
 - La factura imprime el teléfono de ejemplo si el gimnasio no configuró el suyo.
 - `configuracionApp.js` conserva cinco claves que nadie usa: `emailAlerts`, `smsAlerts`, `dailyReports`, `twoFactor` y `sessionTimeout`.
