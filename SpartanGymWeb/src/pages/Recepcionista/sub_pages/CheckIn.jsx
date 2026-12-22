@@ -13,7 +13,6 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
-  Smartphone,
   User,
   XCircle,
 } from 'lucide-react';
@@ -433,9 +432,7 @@ const CheckIn = () => {
 
                 <div className="space-y-3">
                   <EstadoQr estadoQr={estadoQr} segundosRestantes={segundosRestantes} />
-                  <DatoQr icono={Smartphone} etiqueta="Flujo" valor="Web muestra QR, socio escanea y valida en Android" />
                   <DatoQr icono={Clock} etiqueta="Expira" valor={expiraMs ? formatearFecha(expiraMs) : 'N/A'} />
-                  <DatoQr icono={QrCode} etiqueta="Sesión" valor={qrSesion?.sessionId || 'Pendiente'} />
                 </div>
               </div>
 
