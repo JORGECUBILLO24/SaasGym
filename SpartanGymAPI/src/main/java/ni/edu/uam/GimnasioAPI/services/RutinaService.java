@@ -258,7 +258,7 @@ public class RutinaService {
     }
 
     // Un entrenador solo puede asignar rutinas a socios de su misma sucursal.
-    // Admin y superadmin no tienen esta restriccion.
+    // El admin no tiene esta restriccion.
     private void validarMismaSucursal(Personal entrenador, Socio socio) {
         if (!esEntrenador(entrenador)) {
             return;

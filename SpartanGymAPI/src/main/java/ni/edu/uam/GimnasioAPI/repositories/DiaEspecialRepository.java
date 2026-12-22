@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Todas filtran por gimnasio a mano: con el acceso raíz del superadmin Hibernate no filtra. */
+/** Todas nombran su gimnasio, además del filtro de Hibernate. */
 public interface DiaEspecialRepository extends JpaRepository<DiaEspecial, UUID> {
 
     List<DiaEspecial> findByGimnasioIdAndFechaBetweenOrderByFechaAsc(UUID gimnasioId, LocalDate desde, LocalDate hasta);

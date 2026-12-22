@@ -23,7 +23,7 @@ public class AsistenciaController {
     private final AsistenciaService asistenciaService;
 
     @PostMapping("/check-in")
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPERADMIN', 'ROLE_ADMIN', 'ROLE_RECEPCIONISTA')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_RECEPCIONISTA')")
     public ResponseEntity<AsistenciaResponse> registrarCheckIn(@RequestBody AsistenciaRequest request) {
         return ResponseEntity.ok(asistenciaService.registrarEntradaConDecision(request));
     }
@@ -35,13 +35,13 @@ public class AsistenciaController {
     }
 
     @GetMapping("/qr-validacion")
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPERADMIN', 'ROLE_ADMIN', 'ROLE_RECEPCIONISTA')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_RECEPCIONISTA')")
     public ResponseEntity<AsistenciaQrTokenResponse> obtenerQrValidacion(Principal principal) {
         return ResponseEntity.ok(asistenciaService.generarQrValidacionWeb(principal.getName()));
     }
 
     @PostMapping("/check-in-qr")
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPERADMIN', 'ROLE_ADMIN', 'ROLE_RECEPCIONISTA')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_RECEPCIONISTA')")
     public ResponseEntity<AsistenciaQrValidationResponse> registrarCheckInQr(
             @RequestBody AsistenciaQrRequest request,
             Principal principal
@@ -61,14 +61,14 @@ public class AsistenciaController {
     // Solo el personal que muestra el QR en recepcion consulta su estado: la respuesta trae
     // nombre, membresia y estado de acceso del socio que lo escaneo.
     @PostMapping("/qr-validacion/estado")
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPERADMIN', 'ROLE_ADMIN', 'ROLE_RECEPCIONISTA')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_RECEPCIONISTA')")
     public ResponseEntity<AsistenciaQrValidationResponse> consultarEstadoQrValidacion(
             @RequestBody AsistenciaQrRequest request, Principal principal) {
         return ResponseEntity.ok(asistenciaService.consultarEstadoQrValidacion(request, principal.getName()));
     }
 
     @GetMapping("/estado/{sessionId}")
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPERADMIN', 'ROLE_ADMIN', 'ROLE_RECEPCIONISTA')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_RECEPCIONISTA')")
     public ResponseEntity<AsistenciaQrValidationResponse> consultarEstadoQrValidacion(
             @PathVariable UUID sessionId, Principal principal) {
         return ResponseEntity.ok(asistenciaService.consultarEstadoQrValidacion(sessionId, principal.getName()));
@@ -76,7 +76,7 @@ public class AsistenciaController {
 
     // Recepción y el entrenador solo consultan socios de su propia sucursal (HU-07 CA2).
     @GetMapping("/socio/{socioId}")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN') "
+    @PreAuthorize("hasRole('ADMIN') "
             + "or (hasRole('RECEPCIONISTA') and @alcanceSucursal.puedeAtenderSocio(authentication, #socioId)) "
             + "or @accesoSocio.esElMismo(authentication, #socioId) "
             + "or @accesoSocio.entrenadorDeSucursal(authentication, #socioId)")

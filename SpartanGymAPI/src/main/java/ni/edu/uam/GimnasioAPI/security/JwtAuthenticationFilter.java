@@ -69,10 +69,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     );
                     authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authToken);
-                    if (userDetails.getAuthorities().stream()
-                            .anyMatch(authority -> "ROLE_SUPERADMIN".equals(authority.getAuthority()))) {
-                        TenantContext.allowRootAccess();
-                    }
                 }
             }
         } catch (Exception e) {

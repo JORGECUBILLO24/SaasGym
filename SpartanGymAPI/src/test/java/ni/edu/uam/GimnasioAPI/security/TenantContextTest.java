@@ -21,18 +21,13 @@ class TenantContextTest {
     }
 
     @Test
-    void ejecutaEnElOtroGimnasioSinAccesoRaizYVuelveAlSuyo() {
+    void ejecutaEnElOtroGimnasioYVuelveAlSuyo() {
         TenantContext.setTenant(propio);
-        TenantContext.allowRootAccess();
 
-        UUID usado = TenantContext.ejecutarEn(otro, () -> {
-            assertThat(TenantContext.isRoot()).isFalse();
-            return TenantContext.requireTenantId();
-        });
+        UUID usado = TenantContext.ejecutarEn(otro, TenantContext::requireTenantId);
 
         assertThat(usado).isEqualTo(otro);
         assertThat(TenantContext.requireTenantId()).isEqualTo(propio);
-        assertThat(TenantContext.isRoot()).isTrue();
     }
 
     @Test

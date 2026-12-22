@@ -85,9 +85,8 @@ public class PasswordResetService {
                 .ifPresentOrElse(
                         this::crearYEnviarToken,
                         // Solo va al log del servidor: la respuesta al cliente sigue siendo la misma
-                        // exista o no el correo. Sirve para responder "no me llegó" (correo mal escrito).
-                        () -> log.info("Solicitud de restablecimiento para un correo no registrado o inactivo: {}",
-                                emailNormalizado)
+                        // exista o no el correo. Sin decir cuál: podría ser el de la cuenta de plataforma.
+                        () -> log.info("Solicitud de restablecimiento para un correo no registrado o inactivo")
                 );
     }
 
@@ -294,12 +293,10 @@ public class PasswordResetService {
     }
 
     private void validarPermisoGestion(Usuario actor, Usuario objetivo) {
-        String rolActor = actor.getRol().getNombre();
+        String rolActor = actor.nombreRol();
+        // El rol real: a un superadmin no le cambia la contraseña ningún administrador de su gimnasio.
         String rolObjetivo = objetivo.getRol().getNombre();
 
-        if ("ROLE_SUPERADMIN".equals(rolActor)) {
-            return;
-        }
         if ("ROLE_ADMIN".equals(rolActor) && !"ROLE_SUPERADMIN".equals(rolObjetivo)) {
             return;
         }

@@ -265,7 +265,7 @@ public class PersonalService {
                 .apellidos(personal.getApellidos())
                 .email(usuario.getEmail())
                 .telefono(personal.getTelefono())
-                .rol(usuario.getRol().getNombre())
+                .rol(usuario.nombreRol())
                 .especialidad(personal.getEspecialidad())
                 .sucursalId(personal.getSucursal() != null ? personal.getSucursal().getId() : null)
                 .sucursal(personal.getSucursal() != null ? personal.getSucursal().getNombre() : null)

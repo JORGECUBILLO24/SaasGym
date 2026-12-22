@@ -27,7 +27,7 @@ public class PagoController {
     // Cobro hecho en mostrador a nombre de un socio: lo registra el personal, no el socio.
     // Recepción solo cobra a socios de su sucursal.
     @PostMapping("/renovar")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA') "
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA') "
             + "and @alcanceSucursal.puedeAtenderSocio(authentication, #request.idSocio)")
     public ResponseEntity<FacturaMembresiaResponse> registrarPago(@RequestBody PagoRequest request) {
         return ResponseEntity.ok(pagoService.registrarPagoYMembresia(request));
@@ -50,27 +50,27 @@ public class PagoController {
 
     // Confirma un pago que quedó pendiente (pagos creados con el flujo anterior de la app).
     @PostMapping("/{idPago}/confirmar")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
     public ResponseEntity<Void> confirmarPago(@PathVariable UUID idPago, Authentication auth) {
         pagoService.confirmarPago(idPago, auth);
         return ResponseEntity.ok().build();
     }
 
     @GetMapping("/solicitudes")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
     public ResponseEntity<List<SolicitudPagoResponse>> solicitudes(@RequestParam(required = false) String estado,
                                                                    Authentication auth) {
         return ResponseEntity.ok(transferenciaService.listarParaPersonal(auth, estado));
     }
 
     @PostMapping("/solicitudes/{id}/aprobar")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
     public ResponseEntity<FacturaMembresiaResponse> aprobar(@PathVariable UUID id, Authentication auth) {
         return ResponseEntity.ok(transferenciaService.aprobar(id, auth));
     }
 
     @PostMapping("/solicitudes/{id}/rechazar")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'RECEPCIONISTA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
     public ResponseEntity<SolicitudPagoResponse> rechazar(@PathVariable UUID id,
                                                           @RequestBody RechazoSolicitudRequest request,
                                                           Authentication auth) {

@@ -19,7 +19,7 @@ public class CatalogoController {
 
     // Leer el catalogo es libre para cualquier sesion; modificarlo, solo para quien arma rutinas.
     @PostMapping("/grupos-musculares")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'ENTRENADOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ENTRENADOR')")
     public ResponseEntity<GrupoMuscular> crearGrupo(@RequestBody GrupoMuscular grupo) {
         return ResponseEntity.ok(catalogoService.crearGrupoMuscular(grupo));
     }
@@ -30,7 +30,7 @@ public class CatalogoController {
     }
 
     @PostMapping("/ejercicios")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN', 'ENTRENADOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ENTRENADOR')")
     public ResponseEntity<Ejercicio> crearEjercicio(@RequestBody Ejercicio ejercicio) {
         return ResponseEntity.ok(catalogoService.crearEjercicio(ejercicio));
     }

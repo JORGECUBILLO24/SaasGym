@@ -19,7 +19,7 @@ import java.util.UUID;
  * Hasta dónde llega el personal de una sucursal.
  *
  * Regla de la casa (la misma que ya usaban los pedidos y el listado del entrenador):
- * superadmin y admin trabajan con todas las sucursales; recepción y entrenadores, solo con la
+ * el admin trabaja con todas las sucursales; recepción y entrenadores, solo con la
  * suya. Un miembro del personal sin sucursal asignada conserva el comportamiento anterior (ve
  * todo), para no dejar sin trabajo a nadie mientras administración termina de asignarlas.
  *

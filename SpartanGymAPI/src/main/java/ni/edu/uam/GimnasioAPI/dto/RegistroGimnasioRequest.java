@@ -23,8 +23,6 @@ public record RegistroGimnasioRequest(
             @NotBlank @Size(max = 100) String nombres,
             @NotBlank @Size(max = 100) String apellidos,
             @NotBlank @Email @Size(max = 100) String correo,
-            /** Solo para /api/gimnasios/registro, que desaparece: la plataforma entrega un enlace. */
-            @Size(min = 8, max = 72) String password,
             @Size(max = 20) String telefono
     ) {}
 

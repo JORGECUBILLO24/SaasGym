@@ -26,24 +26,24 @@ public class CuentaBancariaController {
     public ResponseEntity<List<CuentaBancariaResponse>> listar(@RequestParam(defaultValue = "false") boolean todas,
                                                                Authentication auth) {
         boolean esAdmin = auth != null && auth.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()) || "ROLE_SUPERADMIN".equals(a.getAuthority()));
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
         return ResponseEntity.ok(service.listar(todas && esAdmin));
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<CuentaBancariaResponse> crear(@RequestBody CuentaBancariaRequest request) {
         return ResponseEntity.ok(service.crear(request));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<CuentaBancariaResponse> actualizar(@PathVariable UUID id, @RequestBody CuentaBancariaRequest request) {
         return ResponseEntity.ok(service.actualizar(id, request));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> desactivar(@PathVariable UUID id) {
         service.desactivar(id);
         return ResponseEntity.noContent().build();
