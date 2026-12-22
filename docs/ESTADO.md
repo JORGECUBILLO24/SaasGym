@@ -8,9 +8,9 @@ Actualizado: 22-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 | Trabajo | Rama | Estado |
 |---|---|---|
-| B. Suscripciones de los gimnasios, API, con la V29 | `feat/suscripciones-api` (#76, borrador) | Revisado y corregido. Es el siguiente en mergearse |
-| C. Panel de plataforma nuevo y aviso al dueño | `feat/suscripciones-web` (#78, borrador), sale de B | Revisado; corregidos 3 fallos graves y los menores. Va **después** de B |
-| D. Finanzas | `fix/finanzas`, desde `main` | En curso |
+| B. Suscripciones de los gimnasios, API, con la V29 | `feat/suscripciones-api` (#76) | Listo para mergear, primero. Está en borrador: hay que marcarlo como listo |
+| C. Panel de plataforma nuevo y aviso al dueño | `feat/suscripciones-web` (#78), sale de B | Listo para mergear, después de B. También en borrador |
+| D. Finanzas | `fix/finanzas` (#79) | Listo para mergear, después de C |
 | Entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | En `main` hasta el PR 4 (#70). Falta probarlo en un celular y el PR 6 |
 
 ## Ramas en curso
@@ -23,14 +23,16 @@ Las reglas y el contrato quedan en `docs/plan-suscripciones.md` de esa rama. Los
 
 Rehace `/plataforma` con identidad propia (neutro, un acento que no es rojo), lista en tabla, detalle en su propia ruta y aviso al dueño 7 días antes de vencer.
 
+B y C se probaron juntos en local, en navegador, contra la API real y con una base PostgreSQL temporal: alta, precio, pago, anulación, días, margen, suspensión, pago y vuelta. Falta probarlo en un celular.
+
 ### `fix/finanzas` (D, desde `main`)
 
-Encargo del 22-dic-2026. Lo hace un subagente (sonnet, esfuerzo high), con revisión independiente y PR.
+1. `/admin/finanzas` es otra vez su propia pantalla: balance, movimientos y cuentas para transferencias. Membresías > Renovaciones solo renueva y enseña esos pagos.
+2. «Balance por categoría» incluye todas las categorías, y su suma siempre es el balance neto.
+3. Un pedido de la app entra como ingreso con la fecha en que se paga. Los movimientos viejos no cambian.
+4. Los negativos se ven «- US$ 165.00».
 
-1. `/admin/finanzas` vuelve a ser su propia pantalla: balance, movimientos y cuentas para transferencias. Membresías > Renovaciones queda solo para renovar planes y ver esos pagos. Se conservan las pestañas del #75, y ningún enlace lleva al lugar equivocado.
-2. «Balance por categoría» incluye todas las categorías que existan en los movimientos, también Venta de productos. Con una prueba: la suma de las categorías siempre es igual al balance neto.
-3. Un pedido de la app entra como ingreso con la fecha en que se paga, no en la que se creó. Los movimientos viejos no se cambian.
-4. Los negativos se ven «- US$ 165.00», no «US$ -165.00».
+**Por decidir:** Finanzas suma solo los movimientos de caja, no los pagos de membresía; Reportes suma los dos, así que sus balances no coinciden. Ya era así antes.
 
 ## Orden que hay que respetar
 
@@ -68,6 +70,10 @@ Encargo del 22-dic-2026. Lo hace un subagente (sonnet, esfuerzo high), con revis
 - En el inicio de recepción, la columna «Membresía» de los pagos siempre dice «Pago registrado» y «Vencimientos» no pasa de 8: es lo que manda la API.
 - Un teléfono real que termine en siete ceros se toma por uno de ejemplo y no se muestra.
 - En el inicio del administrador, a 820 px se corta un monto de cuatro cifras en «Ingresos mes».
+
+### Detalles menores que quedaron de finanzas (#79)
+
+- **Hora corrida:** la API manda muchas fechas sin zona y en la hora del servidor (UTC). Lo que pasa desde las 6 de la tarde se ve con la fecha del día siguiente en Renovaciones, facturas, transferencias, asistencias, notificaciones y mensajes, y en los pagos de la app. En Finanzas ya está corregido, y las sumas por mes están bien. Se arregla igual en el resto: mandar un instante con zona.
 
 ### Detalles menores que quedaron del chat (#75 y #77)
 
