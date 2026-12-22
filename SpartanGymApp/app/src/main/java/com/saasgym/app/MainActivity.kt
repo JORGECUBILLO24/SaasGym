@@ -162,7 +162,7 @@ fun SaasGymNavigation(
     }
 
     // Antes de dibujar nada: la pantalla restaurada no llega a verse.
-    val sinSesion = remember { quedoSinSesion(sesionGuardada != null, pantallaActual).also { if (it) volverAlInicio() } }
+    val sinSesion = remember { quedoSinSesion(sesionGuardada != null, SessionStore.ultimaCuenta(context) != null, pantallaActual).also { if (it) volverAlInicio() } }
 
     fun cerrarSesion() {
         DatosLocales.de(context).cerrarSesion()

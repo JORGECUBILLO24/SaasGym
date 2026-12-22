@@ -50,6 +50,7 @@ class EntrenarViewModel @JvmOverloads constructor(
         private set
 
     private var cuenta: Cuenta? = null
+    private var sesionVista: String? = null
     private var rutinaId = ""
 
     /** La rutina como estaba al abrir la pantalla: si la cambian mientras tanto, se termina con esta. */
@@ -69,14 +70,16 @@ class EntrenarViewModel @JvmOverloads constructor(
         if (this.cuenta != cuenta || this.rutinaId != rutinaId) {
             olvidarLoAMedias()
             datos = null
+            sesionVista = null
             this.cuenta = cuenta
             this.rutinaId = rutinaId
         }
         falloAlLeer = false
         datosLocales.registro.observar(cuenta, rutinaId).catch { falloAlLeer = true }.collect { nuevos ->
-            val antes = datos?.sesionId
+            val antes = sesionVista
             // Se terminó, o pasaron más de 4 horas: lo que estaba a medias era de la otra sesión.
             if (antes != null && nuevos.sesionId != antes) olvidarLoAMedias()
+            sesionVista = nuevos.sesionId
             datos = nuevos
             if (planAbierto == null) planAbierto = nuevos.plan
         }
@@ -141,7 +144,7 @@ class EntrenarViewModel @JvmOverloads constructor(
     }
 
     /** Al salir de la pantalla: la próxima vez se abre con la rutina que haya entonces. */
-    fun alSalir() { planAbierto = null; deshacer = null }
+    fun alSalir() { datos = null; planAbierto = null; deshacer = null }
 
     /** Pasaron los segundos para deshacer [cual]. */
     fun olvidarDeshacer(cual: Deshacer) { if (deshacer == cual) deshacer = null }
