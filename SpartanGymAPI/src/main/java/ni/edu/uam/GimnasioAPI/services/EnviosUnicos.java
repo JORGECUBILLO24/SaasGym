@@ -25,6 +25,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -42,6 +43,8 @@ import java.util.regex.Pattern;
 public class EnviosUnicos {
 
     public static final String CABECERA = "Idempotency-Key";
+    /** Marca la respuesta que ya estaba guardada: quien envía no puede decir que acaba de crearlo. */
+    public static final String CABECERA_REPETIDO = "Idempotency-Replayed";
     private static final Pattern CLAVE_VALIDA = Pattern.compile("[A-Za-z0-9_-]{8,80}");
     private static final int DIAS_QUE_SE_GUARDAN = 7;
 
@@ -68,6 +71,7 @@ public class EnviosUnicos {
         String huella = huella(peticion.getMethod() + " " + peticion.getRequestURI() + "\n"
                 + objectMapper.writeValueAsString(datos));
 
+        AtomicBoolean repetido = new AtomicBoolean();
         String respuesta = new TransactionTemplate(transacciones).execute(estado -> {
             int anotada = jdbc.update("INSERT INTO envios_procesados (gimnasio_id, usuario_id, clave, huella) "
                     + "VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", gimnasio, usuario, clave, huella);
@@ -77,6 +81,7 @@ public class EnviosUnicos {
                 if (!huella.equals(anterior.get("huella"))) {
                     throw new EnvioRepetidoDistintoException();
                 }
+                repetido.set(true);
                 return (String) anterior.get("respuesta");
             }
             String nueva = objectMapper.writeValueAsString(accion.get());
@@ -84,8 +89,11 @@ public class EnviosUnicos {
                     nueva, gimnasio, usuario, clave);
             return nueva;
         });
-        return ResponseEntity.ok().contentType(new MediaType(MediaType.APPLICATION_JSON, StandardCharsets.UTF_8))
-                .body(respuesta);
+        var guardada = ResponseEntity.ok().contentType(new MediaType(MediaType.APPLICATION_JSON, StandardCharsets.UTF_8));
+        if (repetido.get()) {
+            guardada.header(CABECERA_REPETIDO, "true");
+        }
+        return guardada.body(respuesta);
     }
 
     /** Un reintento llega a los segundos o minutos: pasados unos días la clave ya no hace falta. */

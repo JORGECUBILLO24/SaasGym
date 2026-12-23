@@ -1,9 +1,32 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { crearEnvios } from './envios';
 
 const fallo = (extra = {}) => Object.assign(new Error('sin respuesta'), extra);
 
 describe('la clave de un envío', () => {
+  beforeEach(() => sessionStorage.clear());
+
+  it('sigue siendo la misma si la pantalla se vuelve a abrir, y es de esa pantalla', async () => {
+    const llamada = vi.fn().mockRejectedValue(fallo());
+
+    await expect(crearEnvios('pagos')('socio-1', llamada)).rejects.toThrow();
+    await expect(crearEnvios('pagos')('socio-1', llamada)).rejects.toThrow();
+    await expect(crearEnvios('rutinas')('socio-1', llamada)).rejects.toThrow();
+
+    const [primera, alVolver, otraPantalla] = llamada.mock.calls.map(([clave]) => clave);
+    expect(alVolver).toBe(primera);
+    expect(otraPantalla).not.toBe(primera);
+  });
+
+  it('una vez guardado, volver a abrir la pantalla empieza otra', async () => {
+    const llamada = vi.fn().mockResolvedValue('ok');
+
+    await crearEnvios('pagos')('socio-1', llamada);
+    await crearEnvios('pagos')('socio-1', llamada);
+
+    expect(llamada.mock.calls[1][0]).not.toBe(llamada.mock.calls[0][0]);
+  });
+
   it('es la misma mientras se reintenta y cambia cuando ya se guardó', async () => {
     const enviar = crearEnvios();
     const llamada = vi.fn().mockRejectedValueOnce(fallo()).mockResolvedValue('ok');

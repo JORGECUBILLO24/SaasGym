@@ -49,7 +49,7 @@ const precioConDescuento = (precio, porcentaje) => {
  */
 const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura = false }) => {
   const [historialPagos, setHistorialPagos] = useState([]);
-  const enviar = useEnvios();
+  const enviar = useEnvios('cobros');
   const [socios, setSocios] = useState([]);
   const [tiposMembresia, setTiposMembresia] = useState([]);
   const [datosPago, setDatosPago] = useState(pagoVacio);
@@ -130,7 +130,9 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
         setFacturaAbierta(true);
         conNumero = ` Factura ${cobro.numeroFactura} generada.`;
       }
-      const hecho = `Pago registrado y membresía renovada.${conNumero}${conDescuento}`;
+      const hecho = cobro?.repetido
+        ? 'Ese cobro ya estaba guardado: no se cobró otra vez. Si es un cobro nuevo, regístralo de nuevo.'
+        : `Pago registrado y membresía renovada.${conNumero}${conDescuento}`;
       setMensaje({ tipo: 'exito', texto: hecho });
       // El cobro ya entró: si la lista no carga, no puede parecer que falló, o se cobraría otra vez.
       await cargarDatos().catch(() => setMensaje({

@@ -5,6 +5,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 
@@ -29,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class EnviosRepetidosIntegracionTest extends SuscripcionesPostgresBase {
 
     @Autowired EnviosUnicos enviosUnicos;
+    @Autowired @Qualifier("corsConfigurationSource") CorsConfigurationSource corsConfigurationSource;
 
     UUID gimnasio;
     UUID sucursal;
@@ -59,6 +64,21 @@ class EnviosRepetidosIntegracionTest extends SuscripcionesPostgresBase {
     }
 
     // ─── Respuesta perdida y reintento ─────────────────────────────────────
+
+    @Test
+    void laRespuestaRepetidaVaMarcadaYElPanelPuedeLeerLaMarca() throws Exception {
+        String cuerpo = "{\"idSocio\":\"%s\",\"idTipoMembresia\":%d,\"metodoPago\":\"Efectivo\"}".formatted(socio, plan);
+
+        MvcResult primera = mandar("/api/pagos/renovar", cuerpo, "cobro-marca-1", admin);
+        MvcResult reintento = mandar("/api/pagos/renovar", cuerpo, "cobro-marca-1", admin);
+
+        assertThat(primera.getResponse().getHeader("Idempotency-Replayed")).isNull();
+        assertThat(reintento.getResponse().getHeader("Idempotency-Replayed")).isEqualTo("true");
+        // La web está en otro dominio: sin exponerla, el navegador se la esconde.
+        CorsConfiguration cors = corsConfigurationSource.getCorsConfiguration(
+                new MockHttpServletRequest("POST", "/api/pagos/renovar"));
+        assertThat(cors.getExposedHeaders()).contains("Idempotency-Replayed");
+    }
 
     @Test
     void reintentarUnaRutinaNoLaAsignaDosVeces() throws Exception {

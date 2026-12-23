@@ -16,7 +16,7 @@ const COLOR_ESTADO = {
  */
 const ValidarPedido = ({ formatearMonto, onCambio }) => {
   const [codigo, setCodigo] = useState('');
-  const enviar = useEnvios();
+  const enviar = useEnvios('pedidos');
   const [pedido, setPedido] = useState(null);
   const [recibido, setRecibido] = useState('');
   const [referencia, setReferencia] = useState('');

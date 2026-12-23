@@ -210,10 +210,20 @@ export async function apiRequest<T = unknown>(path: string, options: ApiRequestO
   if (response.status === 204) return null as T;
 
   const contentType = response.headers.get('content-type') || '';
-  // Cualquier variante JSON (application/json, application/*+json) se parsea como JSON.
-  if (!contentType.includes('json')) return (await response.text()) as T;
+  try {
+    // Cualquier variante JSON (application/json, application/*+json) se parsea como JSON.
+    if (!contentType.includes('json')) return (await response.text()) as T;
 
-  return (await response.json()) as T;
+    const cuerpo = await response.json();
+    // La API avisa que esa clave ya estaba guardada: la pantalla no puede decir que acaba de crearlo.
+    const repetido = response.headers.get('Idempotency-Replayed') === 'true'
+      && cuerpo !== null && typeof cuerpo === 'object' && !Array.isArray(cuerpo);
+    return (repetido ? { ...cuerpo, repetido } : cuerpo) as T;
+  } catch (error) {
+    // La conexión se cortó mientras llegaba la respuesta.
+    if (error instanceof TypeError) throw new SinRespuestaError(sinRespuesta());
+    throw error;
+  }
 }
 
 // ---------------------------------------------------------------------------------------
