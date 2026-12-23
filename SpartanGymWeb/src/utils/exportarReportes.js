@@ -1,6 +1,7 @@
 import { convertirTextoMoneda, crearPaletaApariencia, leerConfiguracionApp, obtenerNombreGimnasio } from './configuracionApp';
 import { obtenerContacto } from './contacto';
 import { obtenerEtiquetaCuentaActual } from './cuentaActual';
+import { hoyLocal } from './fechaLocal';
 
 export { leerCuentaActual, obtenerEtiquetaCuentaActual } from './cuentaActual';
 
@@ -71,7 +72,7 @@ const descargarBlob = (blob, nombreArchivo) => {
 };
 
 const construirNombreArchivo = (reporte, extension) => {
-  const fecha = normalizarFecha(reporte.createdAt).toISOString().slice(0, 10);
+  const fecha = hoyLocal(normalizarFecha(reporte.createdAt));
 
   return `${crearSlug(reporte.titulo)}-${fecha}.${extension}`;
 };
