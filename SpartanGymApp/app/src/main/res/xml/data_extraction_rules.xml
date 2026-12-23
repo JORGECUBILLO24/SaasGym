@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
    Respaldo en la nube y transferencia entre equipos (Android 12+). Igual que backup_rules.xml:
-   las credenciales del acceso con huella, la sesión y la base local nunca salen del teléfono.
+   las credenciales del acceso con huella, la sesión, la marca guardada del gimnasio y la base local nunca salen del teléfono.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="sharedpref" path="." />
         <exclude domain="sharedpref" path="acceso_biometrico.xml" />
         <exclude domain="sharedpref" path="gym_session.xml" />
+        <exclude domain="sharedpref" path="gym_branding.xml" />
     </cloud-backup>
     <device-transfer>
         <include domain="sharedpref" path="." />
         <exclude domain="sharedpref" path="acceso_biometrico.xml" />
         <exclude domain="sharedpref" path="gym_session.xml" />
+        <exclude domain="sharedpref" path="gym_branding.xml" />
     </device-transfer>
 </data-extraction-rules>

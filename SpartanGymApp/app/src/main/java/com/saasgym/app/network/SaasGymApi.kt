@@ -40,6 +40,10 @@ interface SaasGymApi {
     @POST("api/auth/google")
     suspend fun loginGoogle(@Body request: GoogleLoginRequest): Response<AuthResponse>
 
+    /** Para saber si la API ya despertó; no pide sesión ni gimnasio. */
+    @GET("api/salud")
+    suspend fun salud(): Response<okhttp3.ResponseBody>
+
     @POST("api/auth/login")
     suspend fun login(
         @Body request: LoginRequest
