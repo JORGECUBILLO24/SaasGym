@@ -174,6 +174,8 @@ public class AsistenciaService {
             throw new ReglaNegocioException("QR inválido: sesión no coincide con el token.");
         }
 
+        exigirMismoGimnasio(sesion);
+
         if (asistenciaRepository.existsByQrTokenHash(payload.tokenHash())) {
             throw new ConflictoException("QR ya utilizado. Solicita a recepción que genere uno nuevo.");
         }
@@ -227,6 +229,13 @@ public class AsistenciaService {
                 .estado("Expirado")
                 .mensaje("QR expirado o sesión no encontrada. Genera uno nuevo.")
                 .build();
+    }
+
+    /** Los usuarios se buscan dentro del gimnasio de la sesión: si quien generó el QR no aparece, es de otro. */
+    private void exigirMismoGimnasio(QrWebSessionStore.Session sesion) {
+        if (sesion.creador() != null && !usuarioRepository.existsById(UUID.fromString(sesion.creador()))) {
+            throw new ReglaNegocioException("QR inválido para este gimnasio.");
+        }
     }
 
     /**

@@ -75,6 +75,7 @@ class AsistenciaQrConRedisIntegrationTest {
         socio.setEstadoAcceso("Activo");
 
         when(usuarios.findByEmailIgnoreCase("recepcion@ejemplo.com")).thenReturn(Optional.of(recepcion));
+        when(usuarios.existsById(any())).thenReturn(true);
         when(usuarios.findByEmailIgnoreCase("socio@ejemplo.com")).thenReturn(Optional.of(usuarioSocio));
         when(socios.findById(ID_SOCIO)).thenReturn(Optional.of(socio));
         ni.edu.uam.GimnasioAPI.models.TipoMembresia tipo = new ni.edu.uam.GimnasioAPI.models.TipoMembresia();
