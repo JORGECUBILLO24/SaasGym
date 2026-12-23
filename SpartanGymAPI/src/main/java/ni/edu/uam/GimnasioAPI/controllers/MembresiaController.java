@@ -21,6 +21,7 @@ public class MembresiaController {
 
     private final MembresiaService membresiaService;
     private final TransferenciaService transferenciaService;
+    private final ni.edu.uam.GimnasioAPI.services.EnviosUnicos enviosUnicos;
 
     @GetMapping("/tipos")
     public ResponseEntity<List<TipoMembresia>> listarTipos() {
@@ -60,10 +61,10 @@ public class MembresiaController {
     // de confirmación. Antes este endpoint activaba la membresía sin ningún cobro.
     @PostMapping("/comprar")
     @PreAuthorize("hasAuthority('ROLE_SOCIO')")
-    public ResponseEntity<SolicitudPagoResponse> comprarMembresia(
+    public ResponseEntity<Object> comprarMembresia(
             @RequestBody SolicitudTransferenciaRequest request,
             Authentication authentication
     ) {
-        return ResponseEntity.ok(transferenciaService.solicitar(authentication.getName(), request));
+        return enviosUnicos.unaVez(request, () -> transferenciaService.solicitar(authentication.getName(), request));
     }
 }
