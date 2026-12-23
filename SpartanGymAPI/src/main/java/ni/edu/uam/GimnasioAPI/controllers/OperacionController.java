@@ -194,7 +194,8 @@ public class OperacionController {
     @Transactional(readOnly = true)
     public ResponseEntity<List<Map<String, Object>>> rutinasSocio(@PathVariable UUID socioId, Authentication auth) {
         exigirSocioVisible(usuarioAutenticado(auth), socioId);
-        return ResponseEntity.ok(rutinaRepository.findBySocioUsuarioIdOrderByFechaAsignacionDesc(socioId).stream().map(this::rutinaMap).toList());
+        return ResponseEntity.ok(Rutina.vigentesPrimero(rutinaRepository.findBySocioUsuarioIdOrderByFechaAsignacionDesc(socioId))
+                .stream().map(this::rutinaMap).toList());
     }
 
     @GetMapping("/entrenador/perfil")

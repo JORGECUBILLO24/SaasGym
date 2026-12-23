@@ -6,9 +6,15 @@ const imagen = (contenedor) => contenedor.querySelector('img');
 const icono = (contenedor) => contenedor.querySelector('.is-icon svg');
 
 describe('MiniaturaEjercicio', () => {
-  it('muestra la animación que sirve la API', () => {
+  it('en las listas usa la imagen quieta, que pesa mucho menos que la animación', () => {
     const { container } = render(<MiniaturaEjercicio ejercicio={{ gifUrl: '/animaciones/0025.webp' }} />);
-    expect(imagen(container).getAttribute('src')).toMatch(/\/animaciones\/0025\.webp$/);
+    expect(imagen(container).getAttribute('src')).toMatch(/\/animaciones\/fijas\/0025\.webp$/);
+  });
+
+  it('mientras carga muestra un icono, y la imagen solo cuando llegó', () => {
+    const { container } = render(<MiniaturaEjercicio ejercicio={{ gifUrl: '/animaciones/0025.webp' }} />);
+    expect(icono(container)).not.toBeNull();
+    fireEvent.load(imagen(container));
     expect(icono(container)).toBeNull();
   });
 
@@ -19,6 +25,7 @@ describe('MiniaturaEjercicio', () => {
 
     rerender(<MiniaturaEjercicio ejercicio={{ gifUrl: '/animaciones/0001.webp' }} />);
     fireEvent.error(imagen(container));
+    expect(imagen(container)).toBeNull();
     expect(icono(container)).not.toBeNull();
   });
 });

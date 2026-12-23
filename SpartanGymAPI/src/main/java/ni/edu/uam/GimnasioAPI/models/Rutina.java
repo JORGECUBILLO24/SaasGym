@@ -57,6 +57,20 @@ public class Rutina {
     @Column(columnDefinition = "TEXT")
     private String notas;
 
+    /** Con fecha, la rutina se quitó: no se muestra, pero su historial sigue. */
+    @Column(name = "quitada_en")
+    private java.time.Instant quitadaEn;
+
     @OneToMany(mappedBy = "rutina", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<RutinaDetalle> detalles = new ArrayList<>();
+
+    /** Las vigentes primero, de la más reciente a la más antigua; las vencidas al final. */
+    public static List<Rutina> vigentesPrimero(List<Rutina> rutinas) {
+        LocalDate hoy = ni.edu.uam.GimnasioAPI.util.FechaNegocio.hoy();
+        return rutinas.stream()
+                .sorted(java.util.Comparator
+                        .comparing((Rutina r) -> r.fechaFin != null && r.fechaFin.isBefore(hoy))
+                        .thenComparing(r -> r.fechaAsignacion, java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())))
+                .toList();
+    }
 }

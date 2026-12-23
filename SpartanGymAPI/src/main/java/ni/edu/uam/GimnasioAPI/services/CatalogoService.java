@@ -97,11 +97,10 @@ public class CatalogoService {
                         || dificultadBuscada.equals(BusquedaTexto.normalizar(e.getDificultad())))
                 .map(e -> new Resultado(e, puntuar(e, terminos)))
                 .filter(r -> terminos.isEmpty() || r.puntos() > 0)
-                // En empate va primero el que tiene animación (se puede mostrar al socio) y luego el nombre más
-                // corto, que suele ser la variante base ("Press de banca con barra" antes que
-                // "... con agarre amplio en máquina Smith").
-                .sorted(Comparator.comparingInt(Resultado::puntos).reversed()
-                        .thenComparing(r -> r.ejercicio().getGifUrl() == null || r.ejercicio().getGifUrl().isBlank())
+                // Los que no tienen imagen van después. En empate, el nombre más corto, que suele ser la variante
+                // base ("Press de banca con barra" antes que "... con agarre amplio en máquina Smith").
+                .sorted(Comparator.comparing((Resultado r) -> r.ejercicio().getGifUrl() == null || r.ejercicio().getGifUrl().isBlank())
+                        .thenComparing(Comparator.comparingInt(Resultado::puntos).reversed())
                         .thenComparingInt(r -> r.ejercicio().getNombre().length())
                         .thenComparing(r -> r.ejercicio().getNombre(), String.CASE_INSENSITIVE_ORDER))
                 .limit(tope)
