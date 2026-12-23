@@ -13,7 +13,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** La biblioteca es común a todos los gimnasios: el GIF de un ejercicio nuevo solo sale de la API. */
+/** La biblioteca es común a todos los gimnasios: la animación de un ejercicio nuevo solo sale de la API. */
 class CatalogoCrearEjercicioTest {
 
     private final GrupoMuscularRepository grupos = mock(GrupoMuscularRepository.class);
@@ -33,13 +33,13 @@ class CatalogoCrearEjercicioTest {
     }
 
     @Test
-    void unGifDeOtroSitioSeDescarta() {
+    void unaAnimacionDeOtroSitioSeDescarta() {
         assertThat(nuevo("https://rastreo.example.com/pixel.gif").getGifUrl()).isNull();
-        assertThat(nuevo("/gifs/../application.properties").getGifUrl()).isNull();
+        assertThat(nuevo("/animaciones/../application.properties").getGifUrl()).isNull();
     }
 
     @Test
-    void unGifDeLaApiSeConserva() {
-        assertThat(nuevo("/gifs/0025.gif").getGifUrl()).isEqualTo("/gifs/0025.gif");
+    void unaAnimacionDeLaApiSeConserva() {
+        assertThat(nuevo("/animaciones/0025.webp").getGifUrl()).isEqualTo("/animaciones/0025.webp");
     }
 }

@@ -34,8 +34,8 @@
       "destination": "https://spartangym-api.onrender.com/api/:path*"
     },
     {
-      "source": "/gifs/:path*",
-      "destination": "https://spartangym-api.onrender.com/gifs/:path*"
+      "source": "/animaciones/:path*",
+      "destination": "https://spartangym-api.onrender.com/animaciones/:path*"
     },
     {
       "source": "/imagenes/:path*",

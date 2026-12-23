@@ -13,13 +13,13 @@ class BusquedaEjerciciosTest {
 
     private val biblioteca = listOf(
         EjercicioCatalogoResponse(1, "Aperturas con mancuernas", pecho, equipo = "Mancuerna",
-            musculoPrincipal = "Pectorales", alias = listOf("pec fly", "dumbbell fly"), gifUrl = "/gifs/1.gif"),
+            musculoPrincipal = "Pectorales", alias = listOf("pec fly", "dumbbell fly"), gifUrl = "/animaciones/1.webp"),
         EjercicioCatalogoResponse(2, "Press de banca con barra", pecho, equipo = "Barra",
-            musculoPrincipal = "Pectorales", alias = listOf("press plano", "barbell bench press"), gifUrl = "/gifs/2.gif"),
+            musculoPrincipal = "Pectorales", alias = listOf("press plano", "barbell bench press"), gifUrl = "/animaciones/2.webp"),
         EjercicioCatalogoResponse(3, "Curl de bíceps con mancuerna", biceps, equipo = "Mancuerna",
-            musculoPrincipal = "Bíceps", alias = listOf("curl alterno", "dumbbell biceps curl"), gifUrl = "/gifs/3.gif"),
+            musculoPrincipal = "Bíceps", alias = listOf("curl alterno", "dumbbell biceps curl"), gifUrl = "/animaciones/3.webp"),
         EjercicioCatalogoResponse(4, "Press de banca inclinado con mancuernas", pecho, equipo = "Mancuerna",
-            musculoPrincipal = "Pectorales", alias = listOf("dumbbell incline bench press"), gifUrl = "/gifs/4.gif"),
+            musculoPrincipal = "Pectorales", alias = listOf("dumbbell incline bench press"), gifUrl = "/animaciones/4.webp"),
         EjercicioCatalogoResponse(5, "Remo con barra", null)
     )
 

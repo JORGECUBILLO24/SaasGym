@@ -1,12 +1,12 @@
 import { useId, useMemo, useRef, useState } from 'react';
-import { Dumbbell, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { buscarEjercicios } from '../utils/busquedaEjercicios';
-import { urlArchivoApi } from '../services/api';
+import MiniaturaEjercicio from './MiniaturaEjercicio';
 
 const MAXIMO_VISIBLE = 40;
 
 /**
- * Buscador de la biblioteca de ejercicios con vista previa del GIF. Busca sin tildes, en
+ * Buscador de la biblioteca de ejercicios con vista previa de su animación. Busca sin tildes, en
  * cualquier orden y por sinónimo o nombre en inglés; el grupo muscular solo acota si se elige.
  */
 const SelectorEjercicio = ({ ejercicios, grupoMuscularId, seleccionado, onSeleccionar, onQuitar, etiqueta = 'Ejercicio' }) => {
@@ -50,17 +50,13 @@ const SelectorEjercicio = ({ ejercicios, grupoMuscularId, seleccionado, onSelecc
     }
   };
 
-  const gifSeleccionado = urlArchivoApi(seleccionado?.gifUrl);
-
   return (
     <div className="exercise-picker">
       <span className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">{etiqueta}</span>
 
       {seleccionado && !abierto ? (
         <div className="exercise-picker-chosen border border-white/10 bg-[#111]">
-          <span className="exercise-picker-thumb">
-            {gifSeleccionado ? <img src={gifSeleccionado} alt="" /> : <Dumbbell size={16} aria-hidden="true" />}
-          </span>
+          <MiniaturaEjercicio ejercicio={seleccionado} />
           <span className="min-w-0 flex-1">
             <strong className="block truncate text-sm text-white" title={seleccionado.nombre}>{seleccionado.nombre}</strong>
             <small className="block truncate text-xs text-gray-500">{detalleDe(seleccionado)}</small>
@@ -102,28 +98,23 @@ const SelectorEjercicio = ({ ejercicios, grupoMuscularId, seleccionado, onSelecc
             // mousedown evita que el blur del campo cierre la lista antes del clic.
             <div className="exercise-picker-panel border border-white/10 bg-[#111]" onMouseDown={(evento) => evento.preventDefault()}>
               <ul id={listaId} role="listbox" aria-label="Ejercicios encontrados">
-                {visibles.map((ejercicio, indice) => {
-                  const gif = urlArchivoApi(ejercicio.gifUrl);
-                  return (
-                    <li
-                      key={ejercicio.id}
-                      id={`${id}-op-${indice}`}
-                      role="option"
-                      aria-selected={indice === activo}
-                      onMouseEnter={() => setActivo(indice)}
-                      onClick={() => elegir(ejercicio)}
-                      className="exercise-picker-option"
-                    >
-                      <span className="exercise-picker-thumb">
-                        {gif ? <img src={gif} alt="" loading="lazy" /> : <Dumbbell size={16} aria-hidden="true" />}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold text-white">{ejercicio.nombre}</span>
-                        <span className="block truncate text-xs text-gray-500">{detalleDe(ejercicio)}</span>
-                      </span>
-                    </li>
-                  );
-                })}
+                {visibles.map((ejercicio, indice) => (
+                  <li
+                    key={ejercicio.id}
+                    id={`${id}-op-${indice}`}
+                    role="option"
+                    aria-selected={indice === activo}
+                    onMouseEnter={() => setActivo(indice)}
+                    onClick={() => elegir(ejercicio)}
+                    className="exercise-picker-option"
+                  >
+                    <MiniaturaEjercicio ejercicio={ejercicio} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-white">{ejercicio.nombre}</span>
+                      <span className="block truncate text-xs text-gray-500">{detalleDe(ejercicio)}</span>
+                    </span>
+                  </li>
+                ))}
               </ul>
               <p className="exercise-picker-foot text-gray-500">
                 {!resultados.length

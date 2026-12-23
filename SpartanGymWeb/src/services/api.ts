@@ -29,7 +29,7 @@ const normalizeApiBaseUrl = (rawValue: unknown): string => {
 
 const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
 
-// Archivos estáticos de la API (GIF de ejercicios): viven en la raíz del servidor, fuera de /api.
+// Archivos estáticos de la API (animaciones de ejercicios): viven en la raíz del servidor, fuera de /api.
 export const urlArchivoApi = (ruta: string | null | undefined): string | null => {
   const valor = String(ruta ?? '').trim();
   if (!valor) return null;
