@@ -18,6 +18,7 @@ import {
 import { formatearMoneda, obtenerNombreGimnasio, useConfiguracionApp } from '../../../utils/configuracionApp';
 import { existenciaDe, productosEnAlerta } from '../../../utils/alertaStock';
 import { inventarioApi, operacionApi, personalApi, reportesApi, sucursalesApi } from '../../../services/api';
+import { plural } from '../../../utils/textos';
 
 // La API devuelve hasta 8 vencimientos de los próximos 15 días.
 const MAXIMO_VENCIMIENTOS = 8;
@@ -38,7 +39,7 @@ const diasRestantes = (fecha) => {
   hoy.setHours(0, 0, 0, 0);
   const dias = Math.ceil((fechaLocal(fecha).getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24));
   if (dias <= 0) return 'Vence hoy';
-  return dias === 1 ? 'Mañana' : `En ${dias} días`;
+  return dias === 1 ? 'Mañana' : `En ${plural(dias, 'día', 'días')}`;
 };
 
 // "vs 1–21 nov.": el mismo tramo del mes anterior con el que se compara.

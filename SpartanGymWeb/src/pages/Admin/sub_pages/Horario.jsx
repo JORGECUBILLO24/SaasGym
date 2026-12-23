@@ -12,6 +12,7 @@ import {
 } from '../../../utils/horario';
 import { useCarga } from '../../../utils/useCarga';
 import './horario.css';
+import { plural } from '../../../utils/textos';
 
 // Horario del gimnasio: el calendario del mes ya armado, donde se toca un día para ponerle una nota,
 // otro horario o marcarlo cerrado, y un formulario con el horario general (días, horas y meses).
@@ -19,7 +20,7 @@ import './horario.css';
 
 const mesClave = (anio, mes) => `${anio}-${String(mes + 1).padStart(2, '0')}`;
 const hoy = new Date();
-const textoMeses = (total) => (total === 1 ? '1 mes' : `${total} meses`);
+const textoMeses = (total) => plural(total, 'mes', 'meses');
 const HORARIO_INICIAL = { diasSemana: ['LU', 'MA', 'MI', 'JU', 'VI', 'SA'], apertura: '06:00', cierre: '21:00', meses: [] };
 
 const Horario = () => {

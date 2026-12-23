@@ -1,6 +1,7 @@
 package ni.edu.uam.GimnasioAPI.dto;
 
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -74,7 +75,7 @@ public final class ObjetivoFisicoDtos {
             UUID socioId,
             ObjetivoFisicoResponse objetivo,
             boolean rutinaAsignada,
-            LocalDateTime fechaUltimaRutina
+            OffsetDateTime fechaUltimaRutina
     ) {
     }
 }

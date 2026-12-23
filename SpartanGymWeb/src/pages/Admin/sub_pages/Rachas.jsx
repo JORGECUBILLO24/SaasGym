@@ -9,6 +9,7 @@ import { Lista } from '../../../components/pantalla/Estados';
 import { rachasApi } from '../../../services/api';
 import { useCarga } from '../../../utils/useCarga';
 import './rachas.css';
+import { plural } from '../../../utils/textos';
 
 const TIPOS = [
   { valor: 'DESCUENTO', etiqueta: 'Descuento', icono: Percent, ayuda: 'Un porcentaje menos en la mensualidad u otro cobro.' },
@@ -90,7 +91,7 @@ const Rachas = () => {
       titulo: 'Racha',
       ancho: '16%',
       silueta: 'doble',
-      celda: (r) => <><span className="racha-dias"><Flame size={18} aria-hidden="true" /> {r.dias} días</span><small>Llama {nivelDe(r.dias)}</small></>,
+      celda: (r) => <><span className="racha-dias"><Flame size={18} aria-hidden="true" /> {plural(r.dias, 'día', 'días')}</span><small>Llama {nivelDe(r.dias)}</small></>,
     },
     { id: 'tipo', titulo: 'Tipo', ancho: '18%', celda: (r) => `${tipoDe(r.tipo).etiqueta}${r.tipo === 'DESCUENTO' ? ` del ${r.porcentaje} %` : ''}` },
     { id: 'estado', titulo: 'Estado', ancho: '12%', silueta: 'etiqueta', celda: (r) => <Estado>{r.activa ? 'Activa' : 'Inactiva'}</Estado> },
@@ -100,8 +101,8 @@ const Rachas = () => {
       silueta: 'boton',
       celda: (r) => (
         <div className="pantalla-acciones">
-          <Boton icono={Pencil} aria-label={`Editar recompensa de ${r.dias} días`} onClick={() => abrir(r)}>Editar</Boton>
-          <Boton icono={Trash2} className="pantalla-boton--icono" aria-label={`Eliminar recompensa de ${r.dias} días`} onClick={() => { setMensaje(null); setPorEliminar(r); }} />
+          <Boton icono={Pencil} aria-label={`Editar recompensa de ${plural(r.dias, 'día', 'días')}`} onClick={() => abrir(r)}>Editar</Boton>
+          <Boton icono={Trash2} className="pantalla-boton--icono" aria-label={`Eliminar recompensa de ${plural(r.dias, 'día', 'días')}`} onClick={() => { setMensaje(null); setPorEliminar(r); }} />
         </div>
       ),
     },
@@ -146,11 +147,11 @@ const Rachas = () => {
       {porEliminar && (
         <DialogoConfirmar
           titulo="¿Eliminar la recompensa?"
-          mensaje={`«${porEliminar.titulo}» (${porEliminar.dias} días) dejará de verse en la app. Si solo quieres pausarla, mejor desactívala.`}
+          mensaje={`«${porEliminar.titulo}» (${plural(porEliminar.dias, 'día', 'días')}) dejará de verse en la app. Si solo quieres pausarla, mejor desactívala.`}
           textoConfirmar="Eliminar"
           onConfirmar={async () => {
             await rachasApi.eliminar(porEliminar.id);
-            setMensaje({ tipo: 'exito', texto: `Recompensa de ${porEliminar.dias} días eliminada.` });
+            setMensaje({ tipo: 'exito', texto: `Recompensa de ${plural(porEliminar.dias, 'día', 'días')} eliminada.` });
             await carga.recargar();
             setPorEliminar(null);
           }}

@@ -39,6 +39,13 @@ const PaginaGimnasio = () => {
       </Aviso>
     );
   }
+  if (estado === 'no-disponible') {
+    return (
+      <Aviso titulo="Este gimnasio no está disponible por ahora" texto="Habla con tu gimnasio para saber cuándo vuelve.">
+        <Link to="/" className={CLASE_ACCION}>Ir a {NOMBRE_PRODUCTO}</Link>
+      </Aviso>
+    );
+  }
   if (estado === 'error') {
     return (
       <Aviso titulo="No se pudo abrir la página" texto="El servidor no respondió. Prueba de nuevo en un momento.">

@@ -72,6 +72,14 @@ const mezclarColor = (color, destino, pesoDestino) => {
   });
 };
 
+/** Blanco si se lee sobre el color (4.5:1); si no, negro. */
+export const textoSobre = (hex) => {
+  const [r, g, b] = [1, 3, 5]
+    .map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 4.5 ? '#ffffff' : '#000000';
+};
+
 export const crearPaletaApariencia = (configuracion = {}) => {
   const accentColor = normalizarHex(configuracion.accentColor);
   const accentHoverColor = normalizarHex(
@@ -204,6 +212,8 @@ export const aplicarApariencia = (configuracion = leerConfiguracionApp()) => {
   raiz.style.setProperty('--accent-hover-color', paleta.accentHoverColor);
   raiz.style.setProperty('--accent-soft-color', paleta.accentSoftColor);
   raiz.style.setProperty('--accent-rgb', paleta.accentRgb);
+  raiz.style.setProperty('--accent-sobre', textoSobre(paleta.accentColor));
+  raiz.style.setProperty('--accent-sobre-hover', textoSobre(paleta.accentHoverColor));
 
   return paleta;
 };

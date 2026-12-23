@@ -4,25 +4,11 @@ Actualizado: 23-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Dónde estamos
 
-`main` tiene los PR hasta el #92. Falta confirmar en el log de Render hasta qué migración aplicó producción.
+`main` tiene los PR hasta el #97. Falta confirmar en el log de Render hasta qué migración aplicó producción.
 
-En camino, uno sale del otro y se mergean en este orden:
+En camino: #98, `fix/detalles-v1`, la última tanda antes de la 1.0. No trae migraciones ni cambia la app, así que el APK actual sigue sirviendo. La próxima migración libre es la V32.
 
-1. #93, `fix/barra-app`: barra de abajo flotante con el QR en un botón que sobresale.
-2. #94, `fix/animaciones-ejercicios`: animaciones con licencia CC0 en lugar de los GIF. **Migración V30.**
-3. #95, `feat/mi-pagina`: el dueño edita la página pública de su gimnasio, con 3 estilos. **Migración V31.**
-4. #96, `fix/prueba-final`: errores encontrados al probar el sistema completo.
-5. #97, `docs/readme-v1`: README nuevo y este archivo al día.
-
-La próxima migración libre es la V32.
-
-Privacidad, Términos y Cookies están sin publicar: en los pies se ven sin enlace y sus direcciones llevan al inicio. Cuando los revise un abogado se activan con `LEGALES_ACTIVAS = true` en `SpartanGymWeb/src/utils/marcaProducto.js`.
-
-### `fix/finanzas-membresias`
-
-1. Finanzas suma los pagos de membresía confirmados, en la categoría Membresía. Para el mismo periodo y sucursal da el mismo total que Reportes, y hay una prueba que lo exige. Los pagos se leen al consultar: no se copian a movimientos.
-2. El formulario manual ya no ofrece «Membresía»: se cobra en Renovaciones y se contaría dos veces.
-3. Las fechas salen con la hora del gimnasio y su desfase (`2026-12-20T20:15:00-06:00`) en Renovaciones, facturas, transferencias, asistencias, notificaciones y pagos de la app. La app instalada lee los mismos dígitos, así que muestra la hora correcta sin actualizarse.
+Antes de la 1.0: mergear el #98, respaldar Neon y sincronizar producción.
 
 ## Orden que hay que respetar
 
@@ -31,6 +17,9 @@ Privacidad, Términos y Cookies están sin publicar: en los pies se ven sin enla
 
 ## Hecho
 
+- #98, detalles para la 1.0: fecha del peso y de las rutinas con la hora del gimnasio; letra oscura sobre colores claros; aviso propio de gimnasio no disponible; mensajes de recepción, de entrada sin socio y al borrar algo que no existe; gimnasio en prueba sin «C$ 0.00», plurales y tildes; `docs/ARCHITECTURE.md` al día.
+- #97: README para la 1.0. #96: errores de la prueba completa del 23-dic. #95: el dueño edita la página pública de su gimnasio (V31). #94: animaciones de ejercicios con licencia CC0 (V30). #93: barra de abajo de la app con el QR que sobresale.
+- Finanzas suma los pagos de membresía confirmados y las fechas salen con la hora del gimnasio.
 - #90 a #92: los 10 fallos de la app vistos en el emulador, un solo logo y detalles del diseño anterior en la portada y el acceso.
 - #80 a #89: endurecimiento de la API, finanzas con membresías, datos de demostración, pies y portada con fotos, videos y la app real.
 - #79, Finanzas: pantalla propia, balance por categoría que cuadra y fecha de pago real en los pedidos de la app.
@@ -48,35 +37,30 @@ Privacidad, Términos y Cookies están sin publicar: en los pies se ven sin enla
 - Seguridad (#61): la API no arranca sin secretos propios fuera del perfil `local`; cambiar el correo propio pide la contraseña.
 - Spring Boot 4.0.11 (#63).
 
-## Pendiente
+## Para enero
 
-- Suscripciones: falta probarlas en un celular.
-- Textos legales: son un borrador. Falta la revisión de un abogado y activarlos.
-- Entrenamiento: probar #70 en un celular, y programar el PR 6 `feat/app-record-historial`. El PR 5 (descanso en segundo plano) quedó fuera de alcance.
+### Función nueva
+
+- Cerrar caja: hay balance y movimientos, pero no un cierre.
+
+### Pendiente
+
+- Probar en un celular: «Entrenar» (#70), el chat, las suscripciones y el mensaje de suspensión.
+- Textos legales (Privacidad, Términos y Cookies): son un borrador sin publicar; en los pies se ven sin enlace y sus direcciones llevan al inicio. Cuando los revise un abogado se activan con `LEGALES_ACTIVAS = true` en `SpartanGymWeb/src/utils/marcaProducto.js`.
+- Ver la web en un iPhone real (#72).
+- Entrenamiento: programar el PR 6 `feat/app-record-historial`. El PR 5 (descanso en segundo plano) quedó fuera de alcance.
 - Roles: confirmar que se completaron los pasos de la sección 7 de su plan, incluida la variable `PLATAFORMA_ADMIN_EMAIL` en Render.
-- El soporte abierto de Spring Boot 4.0.x termina el 31-dic-2026: planear el paso a 4.1.x.
-
-### Prueba completa del 23-dic-2026 (#96)
-
-Se recorrió todo en local, con dos gimnasios y cuentas inventadas, y las migraciones desde la V29 con datos. Lo corregido está en el PR. Quedó anotado, sin tocar:
-
-- No existe «cerrar caja»: hay balance y movimientos, pero no un cierre.
-- El horario de una sucursal nueva no llena el horario general del gimnasio; se define en Configuración → Horario.
-- Un gimnasio suspendido dice que no existe, en vez de que está suspendido.
-- Si recepción repite un correo, el aviso está escrito para el socio.
-- Borrar un plan o producto de otro gimnasio responde 204 aunque no borra nada.
-- Una entrada sin `idSocio` responde 500 en vez de 400.
-- Un gimnasio en prueba muestra «C$ 0.00 al mes», y hay plurales como «1 planes».
+- Spring Boot: el soporte abierto de 4.0.x termina el 31-dic-2026, así que en enero ya estará vencido. Planear el paso a 4.1.x.
 - `lintDebug` de la app marca 2 errores: `AvisosUi.kt` y `RutinaPorDiasTest.kt`. El CI no lo ejecuta.
-- `docs/ARCHITECTURE.md` todavía describe la separación por gimnasio como propuesta, y ya está hecha.
+- El horario de una sucursal nueva no llena el horario general del gimnasio; se define en Configuración → Horario.
+- La biblioteca de ejercicios es común: lo que agrega el administrador o un entrenador de un gimnasio lo ven todos.
+- «Sin membresia» sigue sin tilde en la API porque la web compara ese texto (`utils/textos.js` lo corrige al mostrarlo). Los mensajes del log de la API tampoco se tocaron.
 
-No se pudo probar: producción, Redis en local, Google, correo por Brevo ni un teléfono físico.
+### Sin probar
 
-### App, recorrida en un emulador el 22-dic-2026
+En la prueba completa del 23-dic no se pudo probar: producción, Redis en local, Google, correo por Brevo ni un teléfono físico.
 
-Se probó con Android 36 contra la API local y cuentas inventadas, en claro y oscuro, con y sin conexión. Los 10 fallos que salieron están corregidos en `fix/app-emulador`: rutina por días en la hora del gimnasio, teclado y «atrás» del chat, avance con cada serie, barra de abajo, saludo sin conexión, contraste de los filtros, hora del teléfono sobre fotos y código del gimnasio.
-
-Límites que quedan a propósito:
+### Límites de la app que quedan a propósito
 
 - El avance a medias de un ejercicio cuenta las series guardadas en ese celular. La web y la API siguen contando ejercicios completos.
 - La app no manda notificaciones del teléfono. Los avisos se abren con la campana de Inicio.
@@ -85,10 +69,8 @@ Límites que quedan a propósito:
 
 ### Detalles menores que quedaron de los PR de la web
 
-- Con un color de gimnasio muy claro, la letra blanca de los botones no se lee. Ya pasaba antes.
 - Los diálogos de contraseña de Personal y de Socios, y los de Horario, no usan el control de foco nuevo.
 - La API no dice qué campo falló al guardar, así que esos errores salen como mensaje general.
-- La API redacta algunos mensajes sin tildes, como «La cuenta del socio esta desactivada». Se corrigen en la API.
 - En el inicio de recepción, la columna «Membresía» de los pagos siempre dice «Pago registrado» y «Vencimientos» no pasa de 8: es lo que manda la API.
 - Un teléfono real que termine en siete ceros se toma por uno de ejemplo y no se muestra.
 - En el inicio del administrador, a 820 px se corta un monto de cuatro cifras en «Ingresos mes».
@@ -97,7 +79,6 @@ Límites que quedan a propósito:
 
 - Si alguien anotó a mano una «Membresía» que también se cobró en Renovaciones, ahora se cuenta dos veces en Finanzas; en Reportes ya pasaba. No se cambiaron datos viejos.
 - Los movimientos anotados a mano antes de esta rama no tienen sucursal: al elegir una, no salen, igual que en Reportes.
-- El peso que el socio registra en Progreso (`ControlBiometricoResponse`) y la fecha de asignación de una rutina siguen en hora del servidor: después de las 6 de la tarde se ven con el día siguiente.
 - Si se borra la sucursal elegida, Finanzas sale en cero hasta elegir otra; el selector avisa que ya no está en la lista.
 
 ### Detalles menores que quedaron del chat (#75 y #77)
@@ -133,12 +114,6 @@ Límites que quedan a propósito:
 **PR 6, `feat/app-record-historial`:** al paginar el historial, pedir desde el día siguiente a la última fecha y descartar repetidas.
 
 **Fallo anterior, sin corregir:** desmarcar un ejercicio que se marcó otro día y ya subió no lo quita, porque la API borra solo el check de esa fecha.
-
-## Siguiente paso
-
-1. Mergear los PR de arriba en orden, respaldar Neon y sincronizar producción.
-2. Probar en un celular la app: «Entrenar» (#70), el chat y el mensaje de suspensión.
-3. Entrenamiento, PR 6.
 
 ## Cómo se trabaja
 

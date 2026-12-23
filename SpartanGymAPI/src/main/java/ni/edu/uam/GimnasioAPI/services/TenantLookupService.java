@@ -33,7 +33,12 @@ public class TenantLookupService {
         return porSlug(slug).filter(Servicio::funciona).map(Servicio::id);
     }
 
-    /** Solo si lo único que lo detiene es el pago. Suspendido a mano es como si no existiera. */
+    /** El que la plataforma suspendió a mano: existe, pero no atiende nada. */
+    public boolean suspendidoAMano(String slug) {
+        return porSlug(slug).map(gimnasio -> !gimnasio.activo()).orElse(false);
+    }
+
+    /** Solo si lo único que lo detiene es el pago. */
     public Optional<UUID> buscarSuspendidoPorPagoPorSlug(String slug) {
         return porSlug(slug).filter(gimnasio -> gimnasio.activo() && gimnasio.suspendidoPorPago()).map(Servicio::id);
     }
