@@ -1,18 +1,20 @@
 # Estado del trabajo
 
-Actualizado: 22-dic-2026. Resumen para retomar el trabajo desde cero. El detalle está en cada plan.
+Actualizado: 23-dic-2026. Resumen para retomar el trabajo desde cero. El detalle está en cada plan.
 
 ## Dónde estamos
 
-`main` está en `a426443c`, con los PR hasta el #89. Falta confirmar en el log de Render que producción aplicó hasta la V29.
+`main` tiene los PR hasta el #92. Falta confirmar en el log de Render hasta qué migración aplicó producción.
 
 En camino, uno sale del otro y se mergean en este orden:
 
-1. #90, `fix/app-emulador`: los 10 fallos de la app y la barra de abajo nueva.
-2. #91, `chore/marca-unica`: un solo logo, barra flotante en la portada y captura nueva del teléfono.
-3. `feat/detalles-publicos`: detalles del diseño anterior en la portada, el login, el registro y la contraseña.
+1. #93, `fix/barra-app`: barra de abajo flotante con el QR en un botón que sobresale.
+2. #94, `fix/animaciones-ejercicios`: animaciones con licencia CC0 en lugar de los GIF. **Migración V30.**
+3. #95, `feat/mi-pagina`: el dueño edita la página pública de su gimnasio, con 3 estilos. **Migración V31.**
+4. #96, `fix/prueba-final`: errores encontrados al probar el sistema completo.
+5. `docs/readme-v1`: README nuevo y este archivo al día.
 
-Después viene `feat/mi-pagina` (el dueño edita la página pública de su gimnasio). Espera el visto bueno de los 3 estilos antes de programarse.
+La próxima migración libre es la V32.
 
 Privacidad, Términos y Cookies están sin publicar: en los pies se ven sin enlace y sus direcciones llevan al inicio. Cuando los revise un abogado se activan con `LEGALES_ACTIVAS = true` en `SpartanGymWeb/src/utils/marcaProducto.js`.
 
@@ -29,6 +31,7 @@ Privacidad, Términos y Cookies están sin publicar: en los pies se ven sin enla
 
 ## Hecho
 
+- #90 a #92: los 10 fallos de la app vistos en el emulador, un solo logo y detalles del diseño anterior en la portada y el acceso.
 - #80 a #89: endurecimiento de la API, finanzas con membresías, datos de demostración, pies y portada con fotos, videos y la app real.
 - #79, Finanzas: pantalla propia, balance por categoría que cuadra y fecha de pago real en los pedidos de la app.
 - #76 y #78: suscripciones de los gimnasios (V29), panel de plataforma nuevo y aviso al dueño. Los gimnasios que ya existían quedan sin cobro. Reglas en `docs/plan-suscripciones.md`.
@@ -53,6 +56,22 @@ Privacidad, Términos y Cookies están sin publicar: en los pies se ven sin enla
 - Roles: confirmar que se completaron los pasos de la sección 7 de su plan, incluida la variable `PLATAFORMA_ADMIN_EMAIL` en Render.
 - El soporte abierto de Spring Boot 4.0.x termina el 31-dic-2026: planear el paso a 4.1.x.
 
+### Prueba completa del 23-dic-2026 (#96)
+
+Se recorrió todo en local, con dos gimnasios y cuentas inventadas, y las migraciones desde la V29 con datos. Lo corregido está en el PR. Quedó anotado, sin tocar:
+
+- No existe «cerrar caja»: hay balance y movimientos, pero no un cierre.
+- El horario de una sucursal nueva no llena el horario general del gimnasio; se define en Configuración → Horario.
+- Un gimnasio suspendido dice que no existe, en vez de que está suspendido.
+- Si recepción repite un correo, el aviso está escrito para el socio.
+- Borrar un plan o producto de otro gimnasio responde 204 aunque no borra nada.
+- Una entrada sin `idSocio` responde 500 en vez de 400.
+- Un gimnasio en prueba muestra «C$ 0.00 al mes», y hay plurales como «1 planes».
+- `lintDebug` de la app marca 2 errores: `AvisosUi.kt` y `RutinaPorDiasTest.kt`. El CI no lo ejecuta.
+- `docs/ARCHITECTURE.md` todavía describe la separación por gimnasio como propuesta, y ya está hecha.
+
+No se pudo probar: producción, Redis en local, Google, correo por Brevo ni un teléfono físico.
+
 ### App, recorrida en un emulador el 22-dic-2026
 
 Se probó con Android 36 contra la API local y cuentas inventadas, en claro y oscuro, con y sin conexión. Los 10 fallos que salieron están corregidos en `fix/app-emulador`: rutina por días en la hora del gimnasio, teclado y «atrás» del chat, avance con cada serie, barra de abajo, saludo sin conexión, contraste de los filtros, hora del teléfono sobre fotos y código del gimnasio.
@@ -73,7 +92,6 @@ Límites que quedan a propósito:
 - En el inicio de recepción, la columna «Membresía» de los pagos siempre dice «Pago registrado» y «Vencimientos» no pasa de 8: es lo que manda la API.
 - Un teléfono real que termine en siete ceros se toma por uno de ejemplo y no se muestra.
 - En el inicio del administrador, a 820 px se corta un monto de cuatro cifras en «Ingresos mes».
-- En Inventario, a 390 px, un «Valor del Inventario» de cinco cifras se parte en varias líneas.
 
 ### Detalles menores que quedaron de finanzas
 
@@ -118,7 +136,7 @@ Límites que quedan a propósito:
 
 ## Siguiente paso
 
-1. Mergear los tres PR de arriba en orden y sincronizar producción.
+1. Mergear los PR de arriba en orden, respaldar Neon y sincronizar producción.
 2. Probar en un celular la app: «Entrenar» (#70), el chat y el mensaje de suspensión.
 3. Entrenamiento, PR 6.
 
