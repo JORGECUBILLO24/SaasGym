@@ -8,6 +8,7 @@ import { useMarcaAcceso } from '../utils/marcaAcceso';
 import { rutaInicio } from '../utils/rutasPorRol';
 import AccesoGoogle from '../components/AccesoGoogle';
 import VerificarCorreo from '../components/VerificarCorreo';
+import { Building2, Mail } from 'lucide-react';
 import { AvisoError, AvisoServidor, BotonAcceso, CampoClave, CampoSelector, CampoTexto, MarcoAcceso } from '../components/acceso/Acceso';
 import { esErrorDeArranque, useDespertarApi } from '../utils/despertarApi';
 
@@ -210,6 +211,7 @@ const Login = () => {
     <CampoTexto
       id="login-gimnasio"
       etiqueta="Código del gimnasio"
+      icono={Building2}
       autoComplete="organization"
       autoCapitalize="none"
       spellCheck={false}
@@ -231,6 +233,7 @@ const Login = () => {
     <CampoTexto
       id="login-email"
       etiqueta="Correo electrónico"
+      icono={Mail}
       autoComplete="username"
       type="email"
       value={email}
@@ -240,11 +243,11 @@ const Login = () => {
     />
   );
 
-  const comun = { marca, volver: inicio, frase: 'Tu gimnasio, en un solo lugar.' };
+  const comun = { marca, volver: inicio, frase: 'Tu gimnasio, en un solo lugar' };
 
   if (verificandoCorreo) {
     return (
-      <MarcoAcceso {...comun} paso="codigo" titulo="Confirma tu correo">
+      <MarcoAcceso {...comun} paso="codigo" apoyo="Así sabemos que el correo es tuyo." titulo="Confirma tu correo">
         <VerificarCorreo
           email={email.trim()}
           gimnasioSlug={gimnasioSlug}
@@ -263,6 +266,7 @@ const Login = () => {
       <MarcoAcceso
         {...comun}
         paso="recuperar"
+        apoyo="Pide aquí el enlace para volver a entrar."
         titulo="¿Olvidaste tu contraseña?"
         descripcion="Escribe tu correo y te enviamos un enlace para crear otra."
       >
@@ -282,7 +286,7 @@ const Login = () => {
   }
 
   return (
-    <MarcoAcceso {...comun} paso="entrar" titulo="Iniciar sesión" descripcion="Para administración y recepción. Los socios entran desde la app.">
+    <MarcoAcceso {...comun} paso="entrar" apoyo="Entra para ver tus socios, tus cobros y las entradas del día." titulo="Iniciar sesión" descripcion="Para administración y recepción. Los socios entran desde la app.">
       <form onSubmit={handleLogin} noValidate aria-busy={loading}>
         {campoGimnasio}
         {campoCorreo}

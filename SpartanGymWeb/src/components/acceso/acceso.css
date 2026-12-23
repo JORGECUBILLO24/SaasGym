@@ -38,7 +38,12 @@
 .acceso-foto[data-propia]{ filter:none; mix-blend-mode:normal; }
 /* Sombra detrás del logo y de la frase: el texto blanco se lee con cualquier color y cualquier foto. */
 .acceso-banda::after{ content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg,rgb(9 10 12 / .66),rgb(9 10 12 / .08) 28%,rgb(9 10 12 / .2) 52%,rgb(9 10 12 / .84) 82%); }
-.acceso-banda > p{ max-width:18ch; font-family:var(--font-display); font-size:clamp(2.25rem,3.6vw,3.5rem); font-weight:700; line-height:1.02; text-wrap:balance; }
+/* El color del gimnasio como línea y punto, aclarado: aquí el fondo es oscuro en los dos temas. */
+.acceso-frase{ --acceso-marcado:var(--accent-color); max-width:26rem; padding-left:1.25rem; border-left:4px solid var(--acceso-marcado); }
+.acceso-frase > p:first-child{ font-family:var(--font-display); font-size:clamp(2.5rem,4.2vw,4rem); font-weight:700; line-height:.98; text-transform:uppercase; text-wrap:balance; }
+.acceso-frase > p:first-child span{ color:var(--acceso-marcado); }
+.acceso-frase > p + p{ margin-top:.875rem; color:#e3e6ea; font-size:1.0625rem; text-wrap:pretty; }
+@supports (color:oklch(from red l c h)){ .acceso-frase{ --acceso-marcado:oklch(from var(--accent-color) max(l,.68) c h); } }
 .acceso-marca{ display:inline-flex; align-items:center; gap:.75rem; font-size:1.375rem; font-weight:800; line-height:1.2; overflow-wrap:anywhere; }
 .acceso-marca svg{ flex:none; }
 .acceso-marca img{ width:auto; max-width:min(15rem,100%); height:auto; max-height:6rem; object-fit:contain; object-position:left; }
@@ -76,7 +81,11 @@
 .acceso-campo-error{ display:flex; align-items:flex-start; gap:.375rem; margin-top:.375rem; color:var(--sp-rojo); font-size:.875rem; font-weight:600; }
 .acceso-campo-error svg{ flex:none; margin-top:.15rem; }
 .acceso-ayuda{ margin-top:.375rem; color:var(--sp-texto-2); font-size:.875rem; }
-.acceso-clave{ position:relative; }
+.acceso-control{ position:relative; }
+.acceso-control > svg{ position:absolute; top:50%; left:.875rem; translate:0 -50%; color:var(--sp-texto-2); pointer-events:none; }
+.acceso .acceso-campo .acceso-control input{ padding-left:2.625rem; }
+/* El código va centrado: el mismo aire a los dos lados para que siga en el centro. */
+.acceso .acceso-campo .acceso-control .acceso-codigo{ padding-right:2.625rem; }
 .acceso .acceso-campo .acceso-clave input{ padding-right:3.25rem; }
 .acceso-clave button{ position:absolute; inset:0 0 0 auto; display:grid; place-items:center; width:3rem; color:var(--sp-texto-2); }
 .acceso-requisitos{ display:grid; gap:.25rem; margin-top:.5rem; }
@@ -125,7 +134,7 @@
 	.acceso{ grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr; }
 	.acceso-banda{ justify-content:flex-end; min-height:10rem; padding:1rem clamp(1.25rem,3vw,2.5rem); }
 	.acceso-foto:not([data-propia]){ object-position:var(--encuadre-banda); }
-	.acceso-banda > p{ display:none; }
+	.acceso-frase{ display:none; }
 	.acceso-marca img{ max-height:3.5rem; }
 	.acceso-cuerpo{ margin-block:0 auto; }
 }

@@ -48,6 +48,23 @@ describe('portada del producto', () => {
     expect(soporte.queryByRole('link', { name: 'WhatsApp' })).not.toBeInTheDocument();
   });
 
+  it('el inicio lleva a las funciones y a cómo empezar, y la demo pasa a ser lo principal si hay contacto', () => {
+    const botones = () => [...document.querySelectorAll('.pg-acciones a')].map((boton) => [boton.textContent.trim(), boton.classList.contains('pg-boton--borde')]);
+    const { unmount } = mostrar({ correo: '', whatsapp: '' });
+    expect(botones()).toEqual([['Ver funciones', false], ['Cómo empezar', true]]);
+    unmount();
+    mostrar(CONTACTO);
+    expect(botones()).toEqual([['Pedir una demo', false], ['Ver funciones', true], ['Cómo empezar', true]]);
+  });
+
+  it('los títulos grandes cierran con punto, menos los que preguntan', () => {
+    [CONTACTO, { correo: '', whatsapp: '' }].forEach((contacto) => {
+      const { container, unmount } = mostrar(contacto);
+      container.querySelectorAll('h1, main h2').forEach((titulo) => expect(titulo.textContent).toMatch(/^¿.*\?$|^[^¿].*[^.]\.$/));
+      unmount();
+    });
+  });
+
   it('el pie tiene sus cuatro columnas, el año y cómo volver arriba', () => {
     mostrar();
     const pie = within(screen.getByRole('contentinfo'));
