@@ -40,7 +40,7 @@ public class RutinaService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listarRutinas() {
-        return rutinaRepository.findAll().stream()
+        return Rutina.vigentesPrimero(rutinaRepository.findByQuitadaEnIsNull()).stream()
                 .map(this::mapearRutina)
                 .toList();
     }
@@ -67,17 +67,52 @@ public class RutinaService {
         if (sucursalId == null) {
             return List.of();
         }
-        return rutinaRepository.findAll().stream()
+        return Rutina.vigentesPrimero(rutinaRepository.findByQuitadaEnIsNull()).stream()
                 .filter(rutina -> rutina.getSocio().getSucursal() != null
                         && sucursalId.equals(rutina.getSocio().getSucursal().getId()))
                 .map(this::mapearRutina)
                 .toList();
     }
 
+    /** Deja de verse; no se borra, así que lo que el socio entrenó con ella queda. */
     @Transactional
-    public void actualizarImagen(UUID id, String imagenUrl) {
+    public void quitar(UUID id, Authentication auth) {
         Rutina rutina = rutinaRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Rutina no encontrada"));
+        exigirSucursal(rutina, auth);
+        if (rutina.getQuitadaEn() == null) {
+            rutina.setQuitadaEn(java.time.Instant.now());
+        }
+    }
+
+    private Rutina vigente(UUID id) {
+        return rutinaRepository.findById(id)
+                .filter(rutina -> rutina.getQuitadaEn() == null)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Rutina no encontrada"));
+    }
+
+    /** Un entrenador solo toca las rutinas de socios de su sucursal. */
+    private void exigirSucursal(Rutina rutina, Authentication auth) {
+        boolean entrenador = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ENTRENADOR".equals(a.getAuthority()));
+        if (!entrenador) {
+            return;
+        }
+        UUID usuarioId = usuarioRepository.findByEmailIgnoreCase(auth.getName())
+                .orElseThrow(() -> new NoAutenticadoException("Usuario autenticado no encontrado"))
+                .getId();
+        Personal personal = personalRepository.findById(usuarioId)
+                .orElseThrow(() -> new NoAutenticadoException("Entrenador no encontrado"));
+        UUID sucursal = personal.getSucursal() == null ? null : personal.getSucursal().getId();
+        UUID sucursalSocio = rutina.getSocio().getSucursal() == null ? null : rutina.getSocio().getSucursal().getId();
+        if (sucursal == null || !sucursal.equals(sucursalSocio)) {
+            throw new AccesoDenegadoException("La rutina no pertenece a tu sucursal");
+        }
+    }
+
+    @Transactional
+    public void actualizarImagen(UUID id, String imagenUrl) {
+        Rutina rutina = vigente(id);
         rutina.setImagenUrl(ni.edu.uam.GimnasioAPI.util.FotoPerfilValidator.validar(imagenUrl));
         rutinaRepository.save(rutina);
     }
@@ -102,22 +137,8 @@ public class RutinaService {
 
     @Transactional
     public Map<String, Object> actualizarRutina(UUID id, RutinaRequest request, Authentication auth) {
-        Rutina actual = rutinaRepository.findById(id)
-                .orElseThrow(() -> new RecursoNoEncontradoException("Rutina no encontrada"));
-        boolean entrenador = auth != null && auth.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_ENTRENADOR".equals(a.getAuthority()));
-        if (entrenador) {
-            UUID usuarioId = usuarioRepository.findByEmailIgnoreCase(auth.getName())
-                    .orElseThrow(() -> new NoAutenticadoException("Usuario autenticado no encontrado"))
-                    .getId();
-            Personal personal = personalRepository.findById(usuarioId)
-                    .orElseThrow(() -> new NoAutenticadoException("Entrenador no encontrado"));
-            UUID sucursal = personal.getSucursal() == null ? null : personal.getSucursal().getId();
-            UUID sucursalSocio = actual.getSocio().getSucursal() == null ? null : actual.getSocio().getSucursal().getId();
-            if (sucursal == null || !sucursal.equals(sucursalSocio)) {
-                throw new AccesoDenegadoException("La rutina no pertenece a tu sucursal");
-            }
-        }
+        Rutina actual = vigente(id);
+        exigirSucursal(actual, auth);
         // No se permite cambiar el socio ni el entrenador mediante una edición.
         request.setIdSocio(actual.getSocio().getUsuarioId());
         request.setIdEntrenador(actual.getEntrenador().getUsuarioId());

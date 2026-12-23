@@ -465,6 +465,7 @@ export const rutinasApi = {
     method: 'PATCH', body: JSON.stringify({ imagenUrl }),
   }),
   listar: () => apiRequest('/rutinas'),
+  quitar: (id: string) => apiRequest(`/rutinas/${id}`, { method: 'DELETE' }),
   crear: (rutina: Record<string, unknown>, clave?: string) => apiRequest('/rutinas', {
     method: 'POST',
     headers: conClave(clave),

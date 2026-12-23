@@ -48,6 +48,13 @@ public class RutinaController {
         return ResponseEntity.ok(rutinaService.actualizarRutina(rutinaId, request, auth));
     }
 
+    @DeleteMapping("/{rutinaId}")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ENTRENADOR')")
+    public ResponseEntity<Void> quitarRutina(@PathVariable UUID rutinaId, Authentication auth) {
+        rutinaService.quitar(rutinaId, auth);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/global")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ENTRENADOR')")
     public ResponseEntity<Object> crearRutinaGlobal(@RequestBody RutinaRequest request, Authentication auth) {

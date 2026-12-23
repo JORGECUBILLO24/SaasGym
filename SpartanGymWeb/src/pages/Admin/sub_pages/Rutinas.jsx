@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Copy, Dumbbell, ImagePlus, Plus } from 'lucide-react';
+import { Copy, Dumbbell, ImagePlus, Plus, Trash2 } from 'lucide-react';
+import DialogoConfirmar from '../../../components/DialogoConfirmar';
 import { Aviso, Boton, Buscar, Encabezado, Filtros, Opciones, Pantalla } from '../../../components/pantalla/Pantalla';
 import { Lista } from '../../../components/pantalla/Estados';
 import { catalogoApi, personalApi, rutinasApi, sociosApi } from '../../../services/api';
 import { normalizar } from '../../../utils/busquedaEjercicios';
 import { prepararImagen } from '../../../utils/imagen';
-import { textoVisible, plural } from '../../../utils/textos';
+import { claseEstado, textoVisible, plural } from '../../../utils/textos';
 import { useEnvios } from '../../../utils/envios';
 import { useCarga } from '../../../utils/useCarga';
 import EditorRutina from './EditorRutina';
@@ -21,6 +22,9 @@ const fechaCorta = (fecha) => {
   return new Date(Number(partes[1]), Number(partes[2]) - 1, Number(partes[3]))
     .toLocaleDateString('es-NI', { day: 'numeric', month: 'short', year: 'numeric' });
 };
+
+// Las fechas vienen como AAAA-MM-DD: se comparan como texto con el día de hoy.
+const vencida = (rutina) => Boolean(rutina.fechaFin) && String(rutina.fechaFin) < new Date().toLocaleDateString('sv');
 
 const prepararPortada = async (archivo) => {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(archivo.type)) throw new Error('Elige una foto JPG, PNG o WebP.');
@@ -40,6 +44,7 @@ const Rutinas = () => {
   const [consulta, setConsulta] = useState('');
   const [alcance, setAlcance] = useState('todas');
   const [visibles, setVisibles] = useState(POR_PAGINA);
+  const [porQuitar, setPorQuitar] = useState(null);
 
   const cargarDatos = useCallback(async () => {
     const [socios, personal, ejercicios, rutinas] = await Promise.all([
@@ -153,13 +158,28 @@ const Rutinas = () => {
     },
     { id: 'socio', titulo: 'Socio', ancho: '13%', celda: (r) => r.socio },
     { id: 'entrenador', titulo: 'Entrenador', ancho: '13%', celda: (r) => r.entrenador },
-    { id: 'fechas', titulo: 'Vigencia', ancho: '18%', celda: (r) => `${fechaCorta(r.fechaInicio)} al ${fechaCorta(r.fechaFin)}` },
+    {
+      id: 'fechas',
+      titulo: 'Vigencia',
+      ancho: '18%',
+      celda: (r) => (
+        <span>
+          {fechaCorta(r.fechaInicio)} al {fechaCorta(r.fechaFin)}
+          {vencida(r) && <span className={`ml-2 inline-block rounded border px-1.5 py-0.5 text-xs font-bold ${claseEstado('vencida')}`}>Vencida</span>}
+        </span>
+      ),
+    },
     { id: 'avance', titulo: 'Avance semanal', ancho: '12%', celda: (r) => <Avance valor={r.progresoSemana} /> },
     {
       id: 'acciones',
       titulo: 'Acciones',
       silueta: 'boton-ancho',
-      celda: (r) => <Boton icono={Copy} aria-label={`Usar ${r.nombre || 'esta rutina'} de base`} onClick={() => abrir(crearDesdeRutina(r, entrenador))}>Usar de base</Boton>,
+      celda: (r) => (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Boton icono={Copy} aria-label={`Usar ${r.nombre || 'esta rutina'} de base`} onClick={() => abrir(crearDesdeRutina(r, entrenador))}>Usar de base</Boton>
+          <Boton icono={Trash2} aria-label={`Quitar rutina ${r.nombre || ''} de ${r.socio}`} onClick={() => { setMensaje(null); setPorQuitar(r); }}>Quitar</Boton>
+        </div>
+      ),
     },
   ];
 
@@ -201,6 +221,20 @@ const Rutinas = () => {
           </div>
         )}
       </Lista>
+      {porQuitar && (
+        <DialogoConfirmar
+          titulo={`¿Quitar «${porQuitar.nombre || porQuitar.objetivo}» a ${porQuitar.socio}?`}
+          mensaje="Dejará de verla en la app. Lo que ya entrenó con ella no se borra."
+          textoConfirmar="Quitar rutina"
+          onConfirmar={async () => {
+            await rutinasApi.quitar(porQuitar.id);
+            setDatos((actual) => ({ ...actual, rutinas: actual.rutinas.filter((r) => r.id !== porQuitar.id) }));
+            setMensaje({ tipo: 'exito', texto: 'Rutina quitada.' });
+            setPorQuitar(null);
+          }}
+          onCancelar={() => setPorQuitar(null)}
+        />
+      )}
     </Pantalla>
   );
 };

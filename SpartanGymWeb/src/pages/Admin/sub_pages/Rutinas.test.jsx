@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Rutinas from './Rutinas';
 
-const mocks = vi.hoisted(() => ({ listar: vi.fn(), crear: vi.fn(), crearGlobal: vi.fn() }));
+const mocks = vi.hoisted(() => ({ listar: vi.fn(), crear: vi.fn(), crearGlobal: vi.fn(), quitar: vi.fn() }));
 
 vi.mock('../../../services/api', () => ({
   personalApi: {
@@ -17,7 +17,7 @@ vi.mock('../../../services/api', () => ({
     { id: 1, nombre: 'Sentadilla', grupoMuscular: { id: 1, nombre: 'Pierna' } },
     { id: 2, nombre: 'Remo con barra', grupoMuscular: { id: 2, nombre: 'Espalda' } },
   ])) },
-  rutinasApi: { listar: mocks.listar, crear: mocks.crear, crearGlobal: mocks.crearGlobal },
+  rutinasApi: { listar: mocks.listar, crear: mocks.crear, crearGlobal: mocks.crearGlobal, quitar: mocks.quitar },
   urlArchivoApi: (ruta) => ruta,
 }));
 
@@ -159,5 +159,31 @@ describe('rutinas asignadas', () => {
       idSocio: 'c1', nombre: 'Pierna fuerte', tipoRutina: 'Fuerza', generoObjetivo: 'Mujeres',
       detalles: [{ idEjercicio: 1, diaSemana: 3, series: 5, repeticiones: 5, pesoSugeridoKg: 40, tiempoDescansoSegundos: 120, notas: 'Espalda recta' }],
     });
+  });
+});
+
+describe('la lista de rutinas asignadas', () => {
+  it('marca las vencidas', async () => {
+    mocks.listar.mockResolvedValue([{ ...GUARDADA, fechaInicio: '2020-01-01', fechaFin: '2020-02-01' }, { ...GUARDADA, id: 'r2', nombre: 'Sin final', fechaFin: null }]);
+    render(<Rutinas />);
+    const filas = await screen.findAllByRole('row');
+    expect(within(filas[1]).getByText('Vencida')).toBeInTheDocument();
+    expect(within(filas[2]).queryByText('Vencida')).not.toBeInTheDocument();
+  });
+
+  it('quitar una rutina pregunta antes y la saca de la lista', async () => {
+    mocks.listar.mockResolvedValue([GUARDADA]);
+    mocks.quitar.mockResolvedValue(undefined);
+    render(<Rutinas />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Quitar rutina Pierna fuerte de Rosa Demo' }));
+
+    const dialogo = screen.getByRole('dialog');
+    expect(dialogo).toHaveTextContent('Lo que ya entrenó con ella no se borra');
+    expect(mocks.quitar).not.toHaveBeenCalled();
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Quitar rutina' }));
+
+    expect(await screen.findByText('Rutina quitada.')).toBeInTheDocument();
+    expect(mocks.quitar).toHaveBeenCalledWith('r1');
+    expect(screen.queryByText('Pierna fuerte')).not.toBeInTheDocument();
   });
 });
