@@ -1,5 +1,10 @@
 package com.saasgym.app.ui.screen
 
+import kotlinx.coroutines.flow.flowOf
+import com.saasgym.app.network.SessionStore
+import com.saasgym.app.datos.DatosLocales
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.collectAsState
 import com.saasgym.app.entrenamiento.Unidad
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -448,6 +453,15 @@ internal fun BarraAvance(fraccion: Float, color: Color, modifier: Modifier = Mod
     ) {
         Box(Modifier.fillMaxWidth(animada).fillMaxHeight().background(color, CircleShape))
     }
+}
+
+/** La unidad que eligió quien tiene la sesión; kilos si no eligió. */
+@Composable
+internal fun unidadDelSocio(): Unidad {
+    val context = LocalContext.current
+    val cuenta = remember { SessionStore.ultimaCuenta(context) }
+    val flujo = remember(cuenta) { cuenta?.let { DatosLocales.de(context).registro.observarUnidad(it) } ?: flowOf(Unidad.KG) }
+    return flujo.collectAsState(Unidad.KG).value
 }
 
 /** Kilos o libras, a la vista: la elección vale en toda la app (a la API siempre van kilos). */

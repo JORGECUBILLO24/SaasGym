@@ -591,7 +591,7 @@ internal fun tipoParaObjetivo(textoObjetivo: String?): String = when {
 internal fun textoObjetivoRutina(o: ObjetivoFisicoResponse): String = listOfNotNull(
     nombreObjetivo(o.objetivo),
     o.grasaCorporalPct?.let { "grasa ${numeroCorto(it)} %" },
-    o.caloriasObjetivoKcal?.let { "$it kcal/día" }
+    metaVisible(o)?.let { "${kcalAprox(it.kcal)}/día" }
 ).joinToString(" · ")
 
 /**
@@ -630,7 +630,7 @@ private fun ObjetivoFisicoEntrenador(datos: ObjetivoSocioEntrenadorResponse?, ap
                 DatoObjetivo("Brazo", o.brazoCm?.let { "${numeroCorto(it)} cm" } ?: "—")
                 DatoObjetivo("Cintura", o.cinturaCm?.let { "${numeroCorto(it)} cm" } ?: "—")
                 DatoObjetivo("Masa magra", "${numeroCorto(o.masaMagraKg)} kg")
-                DatoObjetivo("Meta", "${o.caloriasObjetivoKcal ?: "—"} kcal")
+                DatoObjetivo("Meta", metaVisible(o)?.let { kcalAprox(it.kcal).conMayuscula() } ?: "—")
             }
             Text("${o.sexo?.let { if (it == "FEMENINO") "Mujer" else "Hombre" } ?: ""}, ${o.edad ?: "—"} años · " +
                 "${ACTIVIDADES.firstOrNull { it.first == o.actividad }?.second ?: ""} · ${o.categoriaImc ?: ""} · grasa ${textoMetodoGrasa(o.metodoGrasa).replace("tu ", "su ")}",

@@ -208,6 +208,10 @@ class RegistroSeries(
             .forEach { base.series().guardar(it.copy(terminada = true, plan = null)) }
     }
 
+    /** La unidad en que esta cuenta ve y escribe el peso, en toda la app. */
+    fun observarUnidad(cuenta: Cuenta): Flow<Unidad> = base.resumen().observarUnidad(cuenta.gimnasio, cuenta.usuarioId)
+        .map { guardada -> Unidad.entries.firstOrNull { it.name == guardada } ?: Unidad.KG }
+
     suspend fun elegirUnidad(cuenta: Cuenta, unidad: Unidad) = base.withTransaction {
         if (cuentaActiva() == cuenta) base.resumen().guardar(UnidadElegida(cuenta.gimnasio, cuenta.usuarioId, unidad.name))
     }

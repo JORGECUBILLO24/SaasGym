@@ -288,6 +288,12 @@ private fun Double?.apiValor(unit: String = "") =
 
 private fun Int?.apiValor() = this?.toString() ?: "—"
 
+/** La API solo manda vencimiento si hay una membresía activa. Sin dashboard no se sabe. */
+private fun DashboardResponse?.sinPlan() = this != null && fechaVencimiento.isNullOrBlank()
+
+/** Quien armó la última rutina; la API manda «N/A» si no hay ninguna. */
+private fun DashboardResponse?.entrenador() = this?.nombreEntrenador?.takeUnless { it.isBlank() || it == "N/A" }
+
 /** Motivo para personas cuando una sección no carga (nada de "Error HTTP 500"). */
 internal fun motivoFallo(codigo: Int?): String = when (codigo) {
     null -> "Sin conexión con el servidor. Revisa tu internet."
@@ -627,6 +633,7 @@ fun PantallaUsuario(
                                 tipoMembresiaSiguiente = actualizado?.tipoMembresia
                             )
                         },
+                        onRenovar = { subPantalla = "renovar_membresia" },
                         onVolver = { subPantalla = "" }
                     )
                     subPantalla == "rutina_detalle" && indiceElegida in rutinas.indices ->
@@ -668,7 +675,8 @@ fun PantallaUsuario(
                     subPantalla == "objetivo" -> ObjetivoFisicoUsuario(
                         onVolver = { subPantalla = "" },
                         // El objetivo también registra el peso: se recarga para el "Peso reciente".
-                        onRegistrado = { refreshKey++ }
+                        onRegistrado = { refreshKey++ },
+                        conEntrenador = dashboard.entrenador() != null
                     )
                     subPantalla == "productos" -> ProductosUsuario(
                         productos = productos,
@@ -785,7 +793,7 @@ fun PantallaUsuario(
                             rol = perfilActual?.rol.apiValor(),
                             estado = (perfilActual?.estadoAcceso ?: dashboard?.estadoAcceso).apiValor(),
                             membresia = (dashboard?.tipoMembresia ?: perfilActual?.tipo).apiValor(),
-                            vencimiento = dashboard?.fechaVencimiento.apiValor(),
+                            vencimiento = if (dashboard.sinPlan()) "" else dashboard?.fechaVencimiento.apiValor(),
                             entrenador = dashboard?.nombreEntrenador.apiValor(),
                             ejercicios = dashboard?.totalEjercicios.apiValor(),
                             sucursal = perfilActual?.sucursal.apiValor(sucursalPrincipalTexto(appConfig)),
@@ -888,12 +896,13 @@ private fun TabInicio(
             AccionRapida("Mi objetivo", Icons.Rounded.Flag, Modifier.weight(1f), onObjetivo)
         }
         TarjetaHorarioHoy(onHorario)
-        ResumenMembresia(dashboard?.tipoMembresia.apiValor(), fechaMovil(dashboard?.fechaVencimiento), dashboard?.nombreEntrenador.apiValor(), onMembresia)
+        ResumenMembresia(dashboard, onMembresia)
     }
 }
 
 @Composable
-private fun ResumenMembresia(tipo: String, vencimiento: String, entrenador: String, onClick: () -> Unit) {
+internal fun ResumenMembresia(dashboard: DashboardResponse?, onClick: () -> Unit) {
+    val sinPlan = dashboard.sinPlan()
     val interaccion = remember { MutableInteractionSource() }
     Surface(
         modifier = Modifier.fillMaxWidth().escalaAlPresionar(interaccion)
@@ -914,11 +923,11 @@ private fun ResumenMembresia(tipo: String, vencimiento: String, entrenador: Stri
             }
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
-                Text(tipo.ifBlank { "Membresía" }, color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (sinPlan) "Sin plan activo" else dashboard?.tipoMembresia.apiValor("Membresía"), color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(
-                        vencimiento.takeIf { it.isNotBlank() && it != "N/A" }?.let { "Vence $it" },
-                        entrenador.takeIf { it.isNotBlank() && it != "N/A" }?.let { "Entrena con $it" }
+                    if (sinPlan) "Renuévalo en Pagos o en recepción" else listOfNotNull(
+                        dashboard?.fechaVencimiento?.takeIf { it.isNotBlank() }?.let { "Vence ${fechaMovil(it)}" },
+                        dashboard.entrenador()?.let { "Entrena con $it" }
                     ).joinToString(" · ").ifBlank { "Consulta los datos de tu plan" },
                     color = GrisTexto,
                     fontSize = 11.sp,
@@ -1108,7 +1117,7 @@ private fun TabPagos(
 
 // ─── Sub-pantallas ─────────────────────────────────────────────────────────
 @Composable
-private fun DetalleMembresiaUsuario(
+internal fun DetalleMembresiaUsuario(
     appConfig: AppConfigResponse,
     dashboard: DashboardResponse?,
     plan: TipoMembresiaResponse?,
@@ -1116,6 +1125,7 @@ private fun DetalleMembresiaUsuario(
     tipoMembresiaSiguienteId: Int?,
     tipoMembresiaSiguiente: String?,
     onPlanSiguienteActualizado: (PlanSiguienteResponse?) -> Unit,
+    onRenovar: () -> Unit,
     onVolver: () -> Unit
 ) {
     val beneficios = plan?.beneficios.orEmpty().lines().map { it.trim() }.filter { it.isNotBlank() }
@@ -1206,13 +1216,26 @@ private fun DetalleMembresiaUsuario(
             }
         }
         Spacer(Modifier.height(16.dp))
-        FilaDato("Entrenador", dashboard?.nombreEntrenador.apiValor())
+        FilaDato("Entrenador", dashboard.entrenador() ?: "Sin asignar")
         FilaDato("Rutina objetivo", dashboard?.objetivoRutina.apiValor())
         Spacer(Modifier.height(20.dp))
+        val sinPlan = dashboard.sinPlan()
+        if (sinPlan) {
+            Text("No tienes un plan activo. Toca «Renovar plan» para pagar por transferencia, o pasa por recepción.",
+                color = PaletaMovil.Texto, fontSize = 14.sp, lineHeight = 20.sp)
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onRenovar, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = RoundedCornerShape(16.dp)) {
+                Text("Renovar plan", fontWeight = FontWeight.SemiBold)
+            }
+            // Sin plan solo queda algo que mostrar abajo si ya había elegido el próximo.
+            if (planSiguienteNombre == null) return@Column
+            Spacer(Modifier.height(20.dp))
+        }
         Text("Plan para el próximo período", color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Text(
-            "Tu plan actual seguirá vigente hasta su vencimiento. El plan elegido se aplicará cuando pagues la próxima membresía.",
+            if (sinPlan) "El plan elegido se aplicará cuando pagues la próxima membresía."
+            else "Tu plan actual seguirá vigente hasta su vencimiento. El plan elegido se aplicará cuando pagues la próxima membresía.",
             color = GrisTexto,
             fontSize = 13.sp,
             lineHeight = 19.sp

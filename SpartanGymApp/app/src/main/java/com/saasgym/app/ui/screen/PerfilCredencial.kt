@@ -1,5 +1,8 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.material3.MaterialTheme
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -142,14 +145,15 @@ internal fun CredencialSistemaCard(
                 }
             }
         }
-        Row(Modifier.padding(top = 4.dp).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CredencialDatoPrincipal(bloqueTitulo, bloqueValor.ifBlank { "Sin asignar" }, Modifier.weight(1f))
-            val fechaVence = vencimiento?.let { fechaMovil(it) }?.takeIf { it != "Sin fecha" }
-            CredencialDatoPrincipal(
-                bloque2?.first ?: if (vencimiento != null) "Vence" else "Sucursal",
-                bloque2?.second ?: if (vencimiento != null) fechaVence ?: "Sin vencimiento" else sucursal.ifBlank { "Sin asignar" },
-                Modifier.weight(1f)
-            )
+        Row(Modifier.padding(top = 4.dp).padding(horizontal = 20.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CredencialDatoPrincipal(bloqueTitulo, bloqueValor.ifBlank { "Sin asignar" }, Modifier.weight(1f).fillMaxHeight())
+            // Vacío: no hay plan. «—»: no se pudo saber.
+            val (titulo2, valor2) = bloque2 ?: when {
+                vencimiento == null -> "Sucursal" to sucursal.ifBlank { "Sin asignar" }
+                vencimiento.isBlank() -> "Para renovar" to "Pagos o recepción"
+                else -> "Vence" to (fechaMovil(vencimiento).takeIf { it != "Sin fecha" } ?: "—")
+            }
+            CredencialDatoPrincipal(titulo2, valor2, Modifier.weight(1f).fillMaxHeight())
         }
         // La lista de datos como antes, sin el título «Tu información» y con filas un poco más
         // bajas: así el perfil se ve completo, sin desplazarse.
@@ -203,7 +207,7 @@ private fun CredencialDatoPrincipal(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.heightIn(min = 76.dp),
+        modifier = modifier.heightIn(min = 76.dp).testTag("dato-principal"),
         shape = RoundedCornerShape(16.dp),
         color = PaletaMovil.Tarjeta,
         border = BorderStroke(1.dp, PaletaMovil.Texto.copy(alpha = 0.08f))
