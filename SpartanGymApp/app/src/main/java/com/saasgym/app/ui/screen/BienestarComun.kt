@@ -86,6 +86,7 @@ import kotlinx.coroutines.delay
 import java.io.File
 import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 
 // Piezas compartidas por "Comidas" y "Mi objetivo". Son dos funciones separadas: aquí solo
 // vive lo visual y la cámara, nada de la lógica de cada una.
@@ -193,7 +194,8 @@ internal fun Pildora(texto: String, seleccionada: Boolean, onClick: () -> Unit) 
         modifier = Modifier.heightIn(min = 40.dp).semantics { role = Role.RadioButton; selected = seleccionada }
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(texto, color = PaletaMovil.Texto, fontSize = 13.sp, fontWeight = if (seleccionada) FontWeight.Bold else FontWeight.Normal,
+            Text(texto, color = if (seleccionada) MaterialTheme.colorScheme.onPrimary else PaletaMovil.Texto,
+                fontSize = 13.sp, fontWeight = if (seleccionada) FontWeight.Bold else FontWeight.Normal,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
         }
     }
@@ -321,7 +323,13 @@ internal fun calendarioDe(iso: String): Calendar = Calendar.getInstance().apply 
     set(partes.first, partes.second - 1, partes.third)
 }
 
-internal fun hoyIso(): String = isoDe(Calendar.getInstance())
+/** La zona con la que la API decide qué día es (`FechaNegocio`): «hoy» es el del gimnasio, no el del teléfono. */
+internal val ZONA_GIMNASIO: TimeZone = TimeZone.getTimeZone("America/Managua")
+
+/** El día del gimnasio en ese instante. */
+internal fun diaDelGimnasio(instante: Long): String = isoDe(Calendar.getInstance(ZONA_GIMNASIO).apply { timeInMillis = instante })
+
+internal fun hoyIso(): String = diaDelGimnasio(System.currentTimeMillis())
 
 internal fun sumarDias(iso: String, dias: Int): String = isoDe(calendarioDe(iso).apply { add(Calendar.DAY_OF_MONTH, dias) })
 

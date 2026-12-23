@@ -170,7 +170,7 @@ class PantallaEntrenarTest {
     @Test
     fun elCardioSoloLlevaCheck() {
         abrir()
-        pantalla.esperarTexto("1 de 3 · Ver todos").performClick()
+        pantalla.esperarTexto("1 de 3 · Ver todos", parte = true).performClick()
         pantalla.esperarTexto("Caminadora").performClick()
         pantalla.esperarTexto("20:00")
         pantalla.esperarTexto("Marcar como hecho").performClick()

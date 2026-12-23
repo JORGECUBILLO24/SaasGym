@@ -63,6 +63,78 @@ class RegistroSeriesTest {
         }))))
     )
 
+    // ─── Avance de la semana ───
+
+    private suspend fun avance() = withTimeout(10_000) { rutinas.observar(ANA).first() }.rutinas.single().progresoSemana!!
+
+    /** 25 pide 3 series y 30 no dice cuántas: cada uno vale la mitad. Todo pasa sin conexión. */
+    @Test
+    fun elProgresoAvanzaConCadaSerieGuardada() = prueba {
+        anotar("s1")
+        assertEquals(1 / 6.0, avance(), 0.0001)
+        anotar("s2")
+        assertEquals(2 / 6.0, avance(), 0.0001)
+        anotar("s3")
+        assertEquals(0.5, avance(), 0.0001)
+        anotar("s4") // una de más no suma
+        assertEquals(0.5, avance(), 0.0001)
+        anotar("t1", ejercicio = 30)
+        assertEquals(1.0, avance(), 0.0001)
+    }
+
+    @Test
+    fun terminarNoBorraElAvanceYBorrarUnaSerieLoBaja() = prueba {
+        anotar("s1")
+        anotar("s2")
+        registro.terminar(ANA, "r1")
+        assertEquals(2 / 6.0, avance(), 0.0001)
+        registro.borrar(ANA, "s2")
+        assertEquals(1 / 6.0, avance(), 0.0001)
+    }
+
+    @Test
+    fun laSemanaNuevaEmpiezaEnCeroYLoDesmarcadoNoSuma() = prueba {
+        repeat(3) { anotar("s$it") }
+        rutinas.marcar(ANA, "r1", 25, false)
+        assertEquals(0.0, avance(), 0.0001)
+        anotar("t1", ejercicio = 30)
+        assertEquals(0.5, avance(), 0.0001)
+        ahora = instante("2026-12-28", 8)
+        assertEquals(0.0, avance(), 0.0001)
+    }
+
+    // ─── El día ───
+
+    @Test
+    fun elDiaEsElDelGimnasioYNoElDelTelefono() {
+        val antes = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Tokyo"))
+            assertEquals("2026-12-21", diaDe(instante("2026-12-21", 1)))
+            assertEquals("2026-12-21", diaDe(instante("2026-12-21", 23)))
+        } finally {
+            java.util.TimeZone.setDefault(antes)
+        }
+    }
+
+    @Test
+    fun siPasaLaMedianocheEntrenandoSigueLaRutinaDelDiaEnQueEmpezo() = runBlocking {
+        val semana = rutinaConSeries("r1", 25L to 3, 30L to 2)
+        plan = semana.copy(ejercicios = semana.ejercicios!!.mapIndexed { i, e -> e.copy(diaSemana = i + 1) }) // lunes y martes
+        rutinas.actualizar(ANA)
+        ahora = instante("2026-12-21", 23) + 58 * 60_000
+        anotar("s1", de = ver().plan!!)
+        ahora += 10 * 60_000
+        assertEquals(1, ver().dia)
+        assertEquals(listOf(25L), ver().plan!!.ejercicios!!.map { it.ejercicioId })
+        registro.terminar(ANA, "r1")
+        assertEquals(2, ver().dia)
+        assertEquals(listOf(30L), ver().plan!!.ejercicios!!.map { it.ejercicioId })
+        ahora = instante("2026-12-23", 8)
+        assertTrue(ver().plan!!.ejercicios!!.isEmpty())
+        assertEquals(1, ver().sigue!!.dia)
+    }
+
     // ─── Guardar ───
 
     @Test
