@@ -12,6 +12,19 @@ export const DESCRIPCION_PRODUCTO = 'Plataforma para gimnasios de Nicaragua: soc
  */
 export const CONTACTO_PRODUCTO = { correo: '', whatsapp: '' };
 
+/**
+ * Privacidad, Términos y Cookies son borradores: hasta que los revise un abogado, los pies los muestran
+ * sin enlace y sus direcciones llevan al inicio. Para publicarlos basta con poner `true` aquí.
+ */
+export const LEGALES_ACTIVAS = false;
+
+/** La columna «Legal» de los pies: [texto, destino], sin destino mientras no estén publicadas. */
+export const enlacesLegales = (activas = LEGALES_ACTIVAS) => [
+  ['Privacidad', activas && '/privacidad'],
+  ['Términos y condiciones', activas && '/terminos'],
+  ['Cookies', activas && '/cookies'],
+];
+
 /** Los medios que sí están puestos, en el orden en que se ofrecen. */
 export const mediosDeContacto = ({ correo = '', whatsapp = '' } = {}) => {
   const digitos = whatsapp.replace(/\D/g, '');

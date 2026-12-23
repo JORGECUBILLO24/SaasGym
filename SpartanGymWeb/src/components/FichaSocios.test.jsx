@@ -73,6 +73,8 @@ describe('HU-07: ficha del socio', () => {
     expect(within(racha).getByText(/16 días/)).toBeInTheDocument();
     expect(within(racha).getByText('Épica')).toBeInTheDocument();
     expect(within(racha).getByText(/10 % en tu mensualidad/)).toBeInTheDocument();
+    // Hereda el color de la recompensa, que sí cambia en modo claro.
+    expect(within(racha).getByText('(15 días)').className).not.toMatch(/text-amber/);
     expect(within(racha).getByText(/Mes gratis, le faltan 14 días/)).toBeInTheDocument();
     expect(within(racha).getByText('No puede faltar más este mes: una falta y pierde la racha.')).toBeInTheDocument();
 

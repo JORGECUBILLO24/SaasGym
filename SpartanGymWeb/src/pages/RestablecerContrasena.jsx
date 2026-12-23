@@ -4,6 +4,7 @@ import { authApi, authStorage } from '../services/api';
 import { AvisoError, AvisoServidor, BotonAcceso, CampoClave, MarcoAcceso } from '../components/acceso/Acceso';
 import { errorDeClave } from '../utils/claves';
 import { esErrorDeArranque, useDespertarApi } from '../utils/despertarApi';
+import { FOTOS } from '../utils/fotosGimnasio';
 import { useMarcaAcceso } from '../utils/marcaAcceso';
 
 const RestablecerContrasena = () => {
@@ -83,6 +84,7 @@ const RestablecerContrasena = () => {
       titulo="Crea otra contraseña"
       descripcion="Al guardarla podrás entrar con ella."
       frase="Tu contraseña es solo tuya."
+      foto={FOTOS.sentadilla}
     >
       <form onSubmit={guardar} noValidate aria-busy={loading}>
         <CampoClave

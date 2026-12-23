@@ -1,8 +1,17 @@
 import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
-import { CONTACTO_PRODUCTO, NOMBRE_PRODUCTO, mediosDeContacto } from '../../utils/marcaProducto';
+import { FOTOS } from '../../utils/fotosGimnasio';
+import { CONTACTO_PRODUCTO, LEMA_PRODUCTO, NOMBRE_PRODUCTO, mediosDeContacto } from '../../utils/marcaProducto';
 import { CAPTURA_INICIO, FUNCIONES, PASOS, PREGUNTAS, PROBLEMAS } from './contenido';
 import Marco, { BotonDemo } from './Marco';
+import BarraPasos from './BarraPasos';
+import FondoVideo from './FondoVideo';
+import videoFranja from '../../assets/gimnasio/franja.mp4';
+import fotoFranja from '../../assets/gimnasio/franja.webp';
+import fotoFranjaCelular from '../../assets/gimnasio/franja-movil.webp';
+import videoInicio from '../../assets/gimnasio/inicio.mp4';
+import fotoInicio from '../../assets/gimnasio/inicio.webp';
+import fotoInicioCelular from '../../assets/gimnasio/inicio-movil.webp';
 
 /** Las dos versiones de cada captura; el CSS deja a la vista solo la del tema en uso. */
 const Captura = ({ captura, prioridad = false }) => ['claro', 'oscuro'].map((tema) => (
@@ -23,22 +32,25 @@ const Portada = ({ contacto = CONTACTO_PRODUCTO }) => {
 
   return (
     <Marco contacto={contacto}>
-      <section className="pg-ancho pg-inicio" aria-labelledby="pg-titulo">
-        <h1 id="pg-titulo">Mira quién entra, quién debe y qué te falta.</h1>
-        <div className="pg-inicio-texto">
-          <p>
-            {NOMBRE_PRODUCTO} es para dueños de gimnasios de Nicaragua que quieren dejar el cuaderno.
-            Socios, cobros, entrada, inventario y rutinas quedan en un mismo lugar.
-          </p>
-          <div className="pg-acciones">
-            <BotonDemo contacto={contacto} />
-            <Link className="pg-boton pg-boton--borde" to="/#funciones">Ver funciones</Link>
+      <section className="pg-inicio" aria-labelledby="pg-titulo">
+        <FondoVideo src={videoInicio} foto={fotoInicio} fotoCelular={fotoInicioCelular} />
+        <div className="pg-ancho">
+          <div className="pg-inicio-texto">
+            <h1 id="pg-titulo">Mira quién entra, quién debe y qué te falta.</h1>
+            <p>
+              {NOMBRE_PRODUCTO} es para dueños de gimnasios de Nicaragua que quieren dejar el cuaderno.
+              Socios, cobros, entrada, inventario y rutinas quedan en un mismo lugar.
+            </p>
+            <div className="pg-acciones">
+              <BotonDemo contacto={contacto} />
+              <Link className="pg-boton" to="/#funciones">Ver funciones</Link>
+            </div>
           </div>
+          <figure>
+            <Captura captura={CAPTURA_INICIO} prioridad />
+            <figcaption>Inicio del administrador, con datos de ejemplo.</figcaption>
+          </figure>
         </div>
-        <figure>
-          <Captura captura={CAPTURA_INICIO} prioridad />
-          <figcaption>Inicio del administrador, con datos de ejemplo.</figcaption>
-        </figure>
       </section>
 
       <section className="pg-banda" aria-labelledby="pg-problemas">
@@ -59,16 +71,24 @@ const Portada = ({ contacto = CONTACTO_PRODUCTO }) => {
         </div>
       </section>
 
+      <div className="pg-franja">
+        <FondoVideo src={videoFranja} foto={fotoFranja} fotoCelular={fotoFranjaCelular} alLlegar />
+        <div className="pg-ancho"><p>{LEMA_PRODUCTO}</p></div>
+      </div>
+
       <section id="funciones" className="pg-ancho pg-funciones" aria-labelledby="pg-funciones">
         <h2 id="pg-funciones">Lo que ya hace</h2>
-        {FUNCIONES.map(({ id, titulo, texto, puntos, captura }) => (
+        {FUNCIONES.map(({ id, titulo, texto, puntos, captura, foto, enTelefono }) => (
           <article key={id} id={id} className="pg-funcion">
             <div>
               <h3>{titulo}</h3>
               <p>{texto}</p>
               <ul>{puntos.map((punto) => <li key={punto}>{punto}</li>)}</ul>
             </div>
-            <figure><Captura captura={captura} /></figure>
+            <figure className="pg-escena">
+              <img className="pg-escena-foto" src={foto} alt="" loading="lazy" decoding="async" />
+              {enTelefono ? <div className="pg-telefono"><Captura captura={captura} /></div> : <Captura captura={captura} />}
+            </figure>
           </article>
         ))}
         <p className="pg-nota">Las capturas son del sistema, con datos de ejemplo.</p>
@@ -77,6 +97,7 @@ const Portada = ({ contacto = CONTACTO_PRODUCTO }) => {
       <section id="como-empezar" className="pg-banda" aria-labelledby="pg-pasos">
         <div className="pg-ancho">
           <h2 id="pg-pasos">Cómo se empieza</h2>
+          <BarraPasos />
           <ol className="pg-pasos">
             {PASOS.map(({ titulo, texto }) => (
               <li key={titulo}>
@@ -101,6 +122,7 @@ const Portada = ({ contacto = CONTACTO_PRODUCTO }) => {
       </section>
 
       <section id={medios.length ? 'contacto' : undefined} className="pg-cierre" aria-labelledby="pg-cierre">
+        <img src={FOTOS.sentadilla.src} alt="" loading="lazy" decoding="async" />
         <div className="pg-ancho">
           {medios.length > 0 ? (
             <>

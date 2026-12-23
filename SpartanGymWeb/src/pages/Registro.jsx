@@ -5,6 +5,7 @@ import VerificarCorreo from '../components/VerificarCorreo';
 import { AvisoError, AvisoServidor, BotonAcceso, CampoClave, CampoTexto, MarcoAcceso } from '../components/acceso/Acceso';
 import { errorDeClave, errorDeCorreo } from '../utils/claves';
 import { ESPERA_MAXIMA_MS, INTERVALO_REINTENTO_MS, esErrorDeArranque, useDespertarApi } from '../utils/despertarApi';
+import { FOTOS } from '../utils/fotosGimnasio';
 import { useMarcaAcceso } from '../utils/marcaAcceso';
 
 /** Las sucursales donde se puede registrar alguien. Si el servidor está arrancando, sigue intentando. */
@@ -66,6 +67,22 @@ const campoDelError = (mensaje) => {
 };
 
 const TITULOS = { gimnasio: '¿En qué gimnasio?', datos: 'Crea tu cuenta', sucursal: 'Elige tu sucursal', cuenta: 'Tu correo y contraseña' };
+
+/** El nombre de cada paso en la barra de avance. */
+const NOMBRES_PASO = { datos: 'Tus datos', sucursal: 'Sucursal', cuenta: 'Tu cuenta' };
+
+const FOTO_PASO = { gimnasio: FOTOS.dominadas, datos: FOTOS.mancuernas, sucursal: FOTOS.salon, cuenta: FOTOS.piso, codigo: FOTOS.manos, activada: FOTOS.sentadilla };
+
+const Avance = ({ pasos, numero }) => (
+  <div className="acceso-avance">
+    <p>Paso {numero + 1} de {pasos.length}</p>
+    <ol>
+      {pasos.map((paso, indice) => (
+        <li key={paso} data-listo={indice <= numero} aria-current={indice === numero ? 'step' : undefined}>{NOMBRES_PASO[paso]}</li>
+      ))}
+    </ol>
+  </div>
+);
 
 const Registro = () => {
   const navigate = useNavigate();
@@ -187,6 +204,7 @@ const Registro = () => {
   const comun = {
     marca,
     paso: pasoVisible,
+    foto: FOTO_PASO[pasoVisible],
     volver: slugDelEnlace ? `/g/${encodeURIComponent(slugDelEnlace)}` : '/',
     frase: 'Crea tu cuenta aquí y activa tu plan en recepción.',
   };
@@ -221,7 +239,7 @@ const Registro = () => {
       descripcion={pasoVisible === 'datos' ? `Para entrenar en ${marca.esProducto ? slug : marca.nombre}.` : undefined}
     >
       <form onSubmit={continuar} noValidate aria-busy={enviando}>
-        {numero >= 0 && <p className="acceso-paso">Paso {numero + 1} de {pasos.length}</p>}
+        {numero >= 0 && <Avance pasos={pasos} numero={numero} />}
 
         {pasoVisible === 'gimnasio' && (
           <CampoTexto

@@ -6,7 +6,7 @@ import { gimnasioPublicoApi } from '../../services/api';
 import { obtenerNombreGimnasio } from '../../utils/configuracionApp';
 import { obtenerContacto } from '../../utils/contacto';
 import { obtenerLogosApp } from '../../utils/logosApp';
-import { NOMBRE_PRODUCTO } from '../../utils/marcaProducto';
+import { NOMBRE_PRODUCTO, enlacesLegales } from '../../utils/marcaProducto';
 import DiscoGimnasio from './DiscoGimnasio';
 import { ComoEmpezar, Contacto, Horario, Planes, Sucursales, enlaceTelefono } from './SeccionesGimnasio';
 import './portadaGimnasio.css';
@@ -120,7 +120,7 @@ const PortadaGimnasio = () => {
         columnas={[
           { titulo: 'Cuenta', enlaces: [['Crear cuenta', registro], ['Acceso del personal', `/login${gimnasio}`]] },
           hayContacto && { titulo: 'Contacto', ancha: true, enlaces: [telefono && [telefono, enlaceTelefono(telefono)], correo && [correo, `mailto:${correo}`]].filter(Boolean) },
-          { titulo: 'Legal', enlaces: [['Privacidad', '/privacidad'], ['Términos y condiciones', '/terminos'], ['Cookies', '/cookies']] },
+          { titulo: 'Legal', enlaces: enlacesLegales() },
         ].filter(Boolean)}
         derechos={`© ${new Date().getFullYear()} ${nombre}`}
         cierre={<Link to="/">Hecho con {NOMBRE_PRODUCTO}</Link>}

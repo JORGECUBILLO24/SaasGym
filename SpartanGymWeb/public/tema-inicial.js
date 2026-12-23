@@ -15,9 +15,9 @@
     const nombreGimnasio = typeof configuracion.gymName === 'string' && configuracion.gymName.trim()
       ? configuracion.gymName.trim()
       : '';
-    // La portada del producto, sus páginas legales y las de /g/… no son del gimnasio guardado: ahí
+    // La portada del producto, sus páginas legales, la plataforma y las de /g/… no son del gimnasio guardado: ahí
     // quedan el título y el icono de index.html.
-    const sinMarcaGuardada = /^\/(privacidad|terminos|cookies|g\/.*)?\/?$/.test(window.location.pathname);
+    const sinMarcaGuardada = /^\/(privacidad|terminos|cookies|plataforma(\/.*)?|g\/.*)?\/?$/.test(window.location.pathname);
     if (nombreGimnasio && !sinMarcaGuardada) document.title = nombreGimnasio;
     const favicon = document.querySelector('link[rel="icon"]');
     const iniciales = nombreGimnasio
