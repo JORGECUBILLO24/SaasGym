@@ -84,7 +84,8 @@ const CambiarContrasena = () => {
       descripcion={enPlataforma
         ? 'Elige una distinta de la que usaste para entrar.'
         : 'Entraste con una contraseña temporal. Elige una nueva para continuar.'}
-      frase="Tu contraseña es solo tuya."
+      frase="Tu contraseña es solo tuya"
+      apoyo="Aquí la cambias, y nadie más puede verla."
       foto={FOTOS.sentadilla}
     >
       <form onSubmit={guardar} noValidate aria-busy={loading}>

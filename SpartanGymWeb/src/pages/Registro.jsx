@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { authApi, authStorage, sucursalesApi } from '../services/api';
 import VerificarCorreo from '../components/VerificarCorreo';
+import { Building2, Mail, Phone, User } from 'lucide-react';
 import { AvisoError, AvisoServidor, BotonAcceso, CampoClave, CampoTexto, MarcoAcceso } from '../components/acceso/Acceso';
 import { errorDeClave, errorDeCorreo } from '../utils/claves';
 import { ESPERA_MAXIMA_MS, INTERVALO_REINTENTO_MS, esErrorDeArranque, useDespertarApi } from '../utils/despertarApi';
@@ -206,7 +207,8 @@ const Registro = () => {
     paso: pasoVisible,
     foto: FOTO_PASO[pasoVisible],
     volver: slugDelEnlace ? `/g/${encodeURIComponent(slugDelEnlace)}` : '/',
-    frase: 'Crea tu cuenta aquí y activa tu plan en recepción.',
+    frase: 'Regístrate antes de llegar',
+    apoyo: 'Crea tu cuenta aquí y activa tu plan en recepción.',
   };
 
   if (pasoVisible === 'codigo') {
@@ -245,6 +247,7 @@ const Registro = () => {
           <CampoTexto
             id="registro-gimnasio"
             etiqueta="Código del gimnasio"
+            icono={Building2}
             autoComplete="organization"
             autoCapitalize="none"
             spellCheck={false}
@@ -258,9 +261,9 @@ const Registro = () => {
 
         {pasoVisible === 'datos' && (
           <>
-            <CampoTexto {...campo('nombres')} etiqueta="Nombres" autoComplete="given-name" maxLength={100} required />
-            <CampoTexto {...campo('apellidos')} etiqueta="Apellidos" autoComplete="family-name" maxLength={100} required />
-            <CampoTexto {...campo('telefono')} etiqueta="Teléfono" opcional type="tel" autoComplete="tel" />
+            <CampoTexto {...campo('nombres')} etiqueta="Nombres" icono={User} autoComplete="given-name" maxLength={100} required />
+            <CampoTexto {...campo('apellidos')} etiqueta="Apellidos" icono={User} autoComplete="family-name" maxLength={100} required />
+            <CampoTexto {...campo('telefono')} etiqueta="Teléfono" icono={Phone} opcional type="tel" autoComplete="tel" />
           </>
         )}
 
@@ -286,7 +289,7 @@ const Registro = () => {
 
         {esUltimo && (
           <>
-            <CampoTexto {...campo('email')} etiqueta="Correo electrónico" type="email" autoComplete="email" required />
+            <CampoTexto {...campo('email')} etiqueta="Correo electrónico" icono={Mail} type="email" autoComplete="email" required />
             <CampoClave {...campo('password')} etiqueta="Contraseña" conRequisitos required />
           </>
         )}
