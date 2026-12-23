@@ -3,6 +3,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import App from '../../App?raw';
 
+import { enlacesLegales } from '../../utils/marcaProducto';
+import { FUNCIONES } from './contenido';
 import Portada from './Portada';
 
 const mostrar = (contacto) => render(<MemoryRouter><Portada contacto={contacto} /></MemoryRouter>);
@@ -58,8 +60,31 @@ describe('portada del producto', () => {
       Soporte: ['Preguntas frecuentes', 'Contacto', 'WhatsApp', 'Correo'],
       Legal: ['Privacidad', 'Términos y condiciones', 'Cookies'],
     });
+    expect(within(pie.getByRole('navigation', { name: 'Legal' })).queryAllByRole('link')).toHaveLength(0);
     expect(pie.getByText(`© ${new Date().getFullYear()} SaasGym. Todos los derechos reservados.`)).toBeInTheDocument();
     expect(pie.getByRole('link', { name: 'Volver arriba' })).toBeInTheDocument();
+  });
+
+  it('al activar las legales, los pies reciben sus tres direcciones', () => {
+    expect(enlacesLegales(true)).toEqual([['Privacidad', '/privacidad'], ['Términos y condiciones', '/terminos'], ['Cookies', '/cookies']]);
+    expect(enlacesLegales(false).map(([, destino]) => destino)).toEqual([false, false, false]);
+  });
+
+  it('ninguna sección repite la foto de la anterior, y las de abajo cargan al llegar', () => {
+    const { container } = mostrar();
+    const fotos = [...container.querySelectorAll('.pg-fondo img, .pg-escena-foto, .pg-cierre > img')];
+    expect(fotos).toHaveLength(FUNCIONES.length + 3);
+    fotos.slice(1).forEach((foto, indice) => {
+      expect(foto.src).not.toBe(fotos[indice].src);
+      expect(foto).toHaveAttribute('loading', 'lazy');
+    });
+  });
+
+  it('sin poder saber si la persona quiere movimiento, muestra fotos y no descarga videos', () => {
+    const { container } = mostrar();
+    expect(container.querySelector('video')).toBeNull();
+    expect(screen.queryByRole('button', { name: /video de fondo/ })).not.toBeInTheDocument();
+    expect(container.querySelector('.pg-barra')).toHaveAttribute('data-cargada', 'true');
   });
 
   it('repetir el enlace de una sección vuelve a bajar a ella', () => {
