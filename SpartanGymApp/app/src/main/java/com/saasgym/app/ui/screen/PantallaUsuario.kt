@@ -1881,7 +1881,7 @@ private fun ProductosUsuario(
 
 // ─── Barra de navegación ──────────────────────────────────────────────────
 @Composable
-private fun TabQrAsistencia(appConfig: AppConfigResponse) {
+internal fun TabQrAsistencia(appConfig: AppConfigResponse) {
     val scope = rememberCoroutineScope()
     var tokenEscaneado by rememberSaveable { mutableStateOf("") }
     var validando by remember { mutableStateOf(false) }
@@ -1976,6 +1976,7 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
                 Spacer(Modifier.height(20.dp))
 
                 QrScannerCamera(
+                    buscando = tokenEscaneado.isBlank(),
                     activo = !validando && validacion == null,
                     intento = intentoEscaneo,
                     onTokenDetectado = { token ->
@@ -1990,11 +1991,7 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
 
                 Spacer(Modifier.height(16.dp))
 
-                if (tokenEscaneado.isBlank()) {
-                    EstadoVacio("Buscando el código…", "Coloca el QR de recepción dentro del recuadro.")
-                } else {
-                    FilaDato("Código leído", "QR de recepción")
-                }
+                if (tokenEscaneado.isNotBlank()) FilaDato("Código leído", "QR de recepción")
 
                 validacion?.let { respuesta ->
                     Spacer(Modifier.height(10.dp))
@@ -2092,6 +2089,7 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
 
 @Composable
 private fun QrScannerCamera(
+    buscando: Boolean,
     activo: Boolean,
     intento: Int,
     onTokenDetectado: (String) -> Unit
@@ -2203,6 +2201,10 @@ private fun QrScannerCamera(
                 .clip(RoundedCornerShape(16.dp))
                 .background(Color.Black)
         )
+        if (buscando) {
+            Spacer(Modifier.height(16.dp))
+            EstadoVacio("Buscando el código…", "Coloca el QR de recepción dentro del recuadro.")
+        }
     }
 }
 
