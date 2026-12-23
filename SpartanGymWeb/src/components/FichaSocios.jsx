@@ -252,7 +252,7 @@ const RachaFicha = ({ racha }) => {
             {racha.alcanzadas.map((r) => (
               <span key={r.id} className="flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300">
                 <Gift size={12} /> {r.titulo}
-                <span className="font-normal text-amber-200/70">({dias(r.dias)})</span>
+                <span className="font-normal">({dias(r.dias)})</span>
               </span>
             ))}
           </div>
