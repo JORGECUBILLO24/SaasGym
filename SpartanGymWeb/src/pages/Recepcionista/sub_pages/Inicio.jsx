@@ -121,7 +121,7 @@ const Inicio = () => {
           onClick={() => navegar('/recepcion/registrar-socio')}
         >
           <div className="flex h-full min-h-40 items-center justify-center rounded-xl border border-white/10 bg-[#050505]">
-            <MonitorSmartphone size={84} className="text-white/10" strokeWidth={1} />
+            <MonitorSmartphone size={84} className="text-gray-400 opacity-40" strokeWidth={1} />
           </div>
         </TarjetaAccion>
       </div>
@@ -245,7 +245,7 @@ const VisualQr = () => (
   <div className="flex h-full min-h-40 flex-col items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#050505]">
     <p className="mb-4 text-xs font-bold text-gray-500">Mostrar QR web</p>
     <div className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-xl border-2 border-red-600/40 bg-red-500/5">
-      <QrCode size={48} className="text-white/70" />
+      <QrCode size={48} className="text-gray-400" />
     </div>
   </div>
 );

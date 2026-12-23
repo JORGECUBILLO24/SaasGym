@@ -897,7 +897,7 @@ input,select,textarea{
 }
 
 :root[data-theme="light"] .app-theme [class~="bg-[#2a0808]"]{
-	background:#fff1f2 !important;
+	background:rgba(var(--accent-rgb),.1) !important;
 }
 
 :root[data-theme="light"] .app-theme [class~="bg-white/5"],
