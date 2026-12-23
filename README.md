@@ -2,50 +2,86 @@
 
 # SaasGym
 
-Sistema de gestión para gimnasios compuesto por una API REST, una aplicación web
-para administración y recepción, y una aplicación Android para socios y
-entrenadores.
+Sistema para administrar gimnasios: una **web** para el dueño y la recepción, una **app Android** para socios y entrenadores, y una **API** que las une. Varios gimnasios usan la misma instalación y cada uno ve solo lo suyo.
 
-## Componentes
+**El problema que resuelve:** muchos gimnasios pequeños llevan socios, cobros y vencimientos en un cuaderno. SaasGym junta en un solo lugar quién puede entrar, quién debe, qué falta en la tienda y qué le toca entrenar a cada socio.
 
-| Componente | Ubicación | Tecnología |
+![Portada de SaasGym](docs/capturas/readme/portada.webp)
+
+| Panel del gimnasio | Finanzas |
+| --- | --- |
+| ![Inicio del panel con pendientes y membresías por vencer](docs/capturas/readme/panel-inicio.webp) | ![Balance, ingresos y gastos](docs/capturas/readme/panel-finanzas.webp) |
+
+| Página pública de cada gimnasio | App: inicio | App: rutina |
 | --- | --- | --- |
-| API | `SaasGym` | Spring Boot 4, Java 17, PostgreSQL, JWT |
-| Web | `SaasGym` | React 19, Vite, Tailwind CSS |
-| Android | `SaasGym` | Kotlin, Jetpack Compose, Retrofit |
+| ![Página pública del Gimnasio Demo](docs/capturas/readme/pagina-gimnasio.webp) | <img src="docs/capturas/readme/app-inicio.webp" alt="Inicio de la app del socio" width="220"> | <img src="docs/capturas/readme/app-rutina.webp" alt="Rutina del socio por días" width="220"> |
 
-La API expone autenticación, socios, personal, membresías, pagos, asistencias,
-rutinas, inventario, ventas, finanzas, reportes, sucursales y notificaciones.
+Las capturas usan «Gimnasio Demo», con personas y montos inventados.
 
-## Requisitos
+## Qué hace
 
-- Git
-- Java 17 o superior para la API; Java 21 para el daemon de Gradle Android
-- Node.js 22.13 o superior (se recomienda 24) y npm
-- Android Studio con Android SDK para trabajar en la aplicación móvil
-- PostgreSQL para ejecutar la API localmente
+**Dueño y recepción (web)**
 
-## Inicio rápido
+- Socios, planes, cobros, renovaciones y transferencias por validar.
+- Entrada con código QR que vence y se usa una sola vez.
+- Tienda con inventario por sucursal, ventas con factura y pedidos hechos desde la app.
+- Finanzas y reportes en PDF y Excel.
+- Personal con roles, varias sucursales, horario y días cerrados.
+- Página pública del gimnasio, que el dueño edita desde el panel.
 
-### 1. Clonar y preparar la base de datos
+**Socios y entrenadores (app Android)**
+
+- Rutina por días con animación de cada ejercicio, y registro de series y peso aunque no haya señal.
+- Entrada con QR, estado del plan, tienda, chat entre socio y entrenador, progreso, comidas y rachas.
+- El entrenador crea rutinas y sigue la asistencia de sus socios.
+
+**Plataforma**
+
+- Un panel aparte para dar de alta gimnasios, llevar su suscripción y suspenderlos o reactivarlos.
+
+## Tecnologías
+
+| Parte | Carpeta | Con qué está hecha |
+| --- | --- | --- |
+| API | `SpartanGymAPI` | Java, Spring Boot 4, Spring Security con JWT, Hibernate, Flyway, PostgreSQL, Redis opcional |
+| Web | `SpartanGymWeb` | React 19, Vite, Tailwind CSS, Vitest |
+| App | `SpartanGymApp` | Kotlin, Jetpack Compose, Room, WorkManager, Retrofit, CameraX |
+| Integración | `.github/workflows` | GitHub Actions; la API lleva `Dockerfile` y `render.yaml` |
+
+Las carpetas conservan el nombre con que empezó el proyecto.
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+  web["Web (React)<br>dueño, recepción y plataforma"] -->|"HTTPS + JWT"| api["API (Spring Boot)"]
+  app["App Android (Compose)<br>socios y entrenadores"] -->|"HTTPS + JWT"| api
+  app <--> local[("Room<br>datos en el teléfono")]
+  api --> pg[("PostgreSQL<br>datos por gimnasio")]
+  api -.->|"opcional, varias réplicas"| redis[("Redis<br>sesiones del QR")]
+  api -.-> correo["Correo SMTP"]
+```
+
+## Decisiones técnicas
+
+- **Datos separados por gimnasio.** Todos comparten una base, y cada fila lleva su gimnasio. Hibernate agrega ese filtro a las consultas con `@TenantId`, así que no depende de que alguien se acuerde de escribirlo. Hay pruebas de integración que intentan leer y cambiar datos de otro gimnasio.
+- **La app sin señal.** Cada serie se guarda primero en el teléfono (Room) y WorkManager la sube cuando vuelve la conexión. El identificador se crea en el teléfono, así que si un envío se repite no se duplica nada.
+- **Migraciones.** La base cambia solo con archivos numerados de Flyway, que se aplican al arrancar la API. Un archivo ya aplicado no se edita: se agrega otro. El CI las corre todas sobre un PostgreSQL vacío. Reglas en [docs/MIGRACIONES.md](docs/MIGRACIONES.md).
+
+## Correrlo en local
+
+Necesitas Git, PostgreSQL, Java 21, Node.js 22.13 o superior y, para la app, Android Studio.
+
+### 1. Base de datos
 
 ```powershell
 git clone https://github.com/JORGECUBILLO24/SaasGym.git
 cd SaasGym
 ```
 
-Crea una base de datos PostgreSQL vacía llamada `saasgym_db`. Al arrancar, la
-API crea las tablas sola con **Flyway** (migraciones en
-`SpartanGymAPI/src/main/resources/db/migration`). Hibernate está con
-`ddl-auto=none` y no toca el esquema. Reglas para cambiar la base:
-[docs/MIGRACIONES.md](docs/MIGRACIONES.md).
+Crea una base PostgreSQL vacía llamada `saasgym_db`. La API crea las tablas al arrancar.
 
-El esquema no crea cuentas administrativas ni precarga sucursales. Debes crear
-la primera cuenta administrativa mediante un procedimiento controlado de
-provisión y después crear al menos una sucursal en **Administración → Sucursales**;
-el registro público de socios se habilita cuando existe una sucursal.
-
-### 2. Configurar y ejecutar la API
+### 2. API
 
 Variables mínimas para desarrollo local. `SPRING_PROFILES_ACTIVE=local` es
 obligatoria: sin ella no hay perfil activo y la API se comporta como en un
@@ -86,7 +122,7 @@ está excluido de Git y no debe contener credenciales que se quieran compartir.
 Solo se carga con el perfil `local` activo (en un IDE, agrega
 `SPRING_PROFILES_ACTIVE=local` a la configuración de ejecución).
 
-### 3. Configurar y ejecutar el web
+### 3. Web
 
 Desde `SpartanGymWeb`:
 
@@ -96,22 +132,19 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-Para desarrollo local, usa esta URL en `.env`:
+En `.env`, para desarrollo local:
 
 ```dotenv
 VITE_API_BASE_URL=http://localhost:8080/api
 ```
 
-El web queda disponible normalmente en `http://localhost:5173`.
+La web queda normalmente en `http://localhost:5173`.
 
-Comandos de validación:
+### 4. Datos para probar
 
-```powershell
-npm run lint
-npm run build
-```
+La base nueva no trae cuentas. Un comando crea «Gimnasio Demo», con socios, pagos, ventas y rutinas inventados, y con la contraseña que tú elijas: [docs/datos-demo.md](docs/datos-demo.md). Después se entra por `/g/gimnasio-demo`.
 
-### 4. Configurar y ejecutar Android
+### 5. App Android
 
 Abre `SpartanGymApp` desde Android Studio y espera la sincronización de Gradle.
 La configuración actual requiere Android SDK 36.1 y un daemon Gradle con Java 21
@@ -133,15 +166,39 @@ La URL de la API se configura mediante propiedades de Gradle:
 `10.0.2.2` apunta al equipo anfitrión cuando se usa el emulador Android. En un
 dispositivo físico debe usarse la IP accesible del equipo que ejecuta la API.
 
-## Despliegue
+## Pruebas
 
-- `render.yaml` contiene la definición del servicio de API para Render.
-- `SpartanGymWeb/.env.example` documenta la URL pública de la API para Vercel u
-  otro hosting estático.
-- Las variables de producción deben configurarse en el proveedor de despliegue;
-  nunca deben incluirse en Git.
+```powershell
+# API, desde SpartanGymAPI
+.\mvnw.cmd test
 
-Variables importantes de producción:
+# Web, desde SpartanGymWeb
+npm run lint
+npm run typecheck
+npm test
+npm run build
+
+# App, desde SpartanGymApp
+.\gradlew.bat test
+```
+
+Las pruebas de la API que usan PostgreSQL y Redis reales se saltan si no defines `SAASGYM_IT_DB_URL`, `SAASGYM_IT_DB_USER`, `SAASGYM_IT_DB_PASSWORD` y `SAASGYM_IT_REDIS_URL`. Usa una base aparte, solo para pruebas. En cada PR a `main`, [GitHub Actions](.github/workflows/ci.yml) corre las de las partes que cambiaron, con PostgreSQL y Redis reales.
+
+## Equipo
+
+| Persona | En qué trabajó |
+| --- | --- |
+| Gabriel García ([THEGABOALE](https://github.com/THEGABOALE)) | Base de la API, seguridad, pagos y membresías, migraciones, suscripciones y panel de plataforma, entrenamiento sin señal, despliegue |
+| Jorge Cubillo ([JORGECUBILLO24](https://github.com/JORGECUBILLO24)) | Panel web, diseño de la app, horario y rachas, tienda con pedidos, biblioteca de ejercicios, cuentas y contraseñas |
+| Julio ([jcsalamanca-uam](https://github.com/jcsalamanca-uam)) | Pruebas de calidad, validaciones y seguridad, avisos de vencimiento, sucursal principal, moneda por gimnasio |
+| Nicolás | Primeras pantallas de la app |
+
+## Configuración
+
+<details>
+<summary>Variables de producción</summary>
+
+Se configuran en el proveedor de despliegue, nunca en Git. `render.yaml` define el servicio de la API y `SpartanGymWeb/.env.example` las variables de la web.
 
 | Variable | Uso |
 | --- | --- |
@@ -155,78 +212,20 @@ Variables importantes de producción:
 | `ATTENDANCE_QR_SECRET` | Secreto HMAC para los QR (32 caracteres o más; obligatorio fuera de local) |
 | `MAIL_USERNAME` y `MAIL_PASSWORD` | Credenciales SMTP/Brevo para correo |
 
-### Correo con Brevo
+</details>
+
+<details>
+<summary>Correo con Brevo</summary>
 
 La API usa SMTP. Para Brevo configura en Render las variables `MAIL_USERNAME`
 con el correo remitente verificado y `MAIL_PASSWORD` con la clave SMTP de
 Brevo. Mantén `spring.mail.host=smtp-relay.brevo.com`, puerto `587` y TLS
 habilitado; no guardes esas credenciales en Git.
 
-## Pruebas
+</details>
 
-API:
-
-```powershell
-cd SpartanGymAPI
-.\mvnw.cmd test
-```
-
-Web:
-
-```powershell
-cd SpartanGymWeb
-npm ci
-npm run lint
-npm run build
-```
-
-Android:
-
-```powershell
-cd SpartanGymApp
-.\gradlew.bat test
-```
-
-El workflow de GitHub Actions en `.github/workflows/ci.yml` ejecuta estas
-validaciones automáticamente para los cambios enviados al repositorio.
-
-## Seguridad y configuración
-
-- No subas `.env`, `application-local.properties`, `local.properties`, claves,
-  keystores ni archivos generados por Android Studio.
-- En producción usa un `JWT_SECRET` fuerte y exclusivo.
-- `VITE_*` se incorpora al bundle público del navegador; nunca pongas secretos
-  en esas variables.
-- Para recibir errores estructurados, envía `Accept: application/problem+json`;
-  sin ese encabezado la API conserva mensajes de texto para clientes antiguos.
-  Las rutas protegidas responden `401` sin sesión y `403` sin permiso. Las
-  credenciales incorrectas en el login responden `400` por contrato del cliente.
-
-## Revisión de documentación y contratos
-
-Consulta `docs/REVISION_DISCREPANCIAS.md` para la revisión de las nueve secciones
-del documento Postman, las diferencias con la API actual y los casos pendientes.
-
-### Probar el QR de asistencia en un celular físico
-
-Genera un **QR de validación web** en recepción y escanéalo desde la pestaña
-**QR** de Android con una cuenta de socio con membresía activa. Los códigos de
-socio y de validación web cumplen funciones distintas. Mantén el código
-completo, incluido su borde blanco, dentro del visor.
-
-La web y Android deben usar la misma instancia de la API. La dirección
-`10.0.2.2` funciona desde el emulador. Para un celular físico conectado a la
-misma red que el equipo, usa la IP de red del equipo en el APK de depuración:
-
-```powershell
-cd SpartanGymApp
-.\gradlew.bat assembleDebug "-PSAASGYM_API_BASE_URL_DEBUG=http://IP_DEL_EQUIPO:8080/"
-```
-
-Comprueba desde el celular que la API responde en esa dirección antes de probar
-el QR. Si el código expira, genera uno nuevo en recepción.
-
-### Acceso web con Google
+<details>
+<summary>Entrar a la web con Google</summary>
 
 Crea un cliente OAuth de tipo aplicación web en Google Cloud y autoriza
 `http://localhost:5173` como origen JavaScript para desarrollo. En producción,
@@ -245,3 +244,50 @@ emite la sesión habitual de SaasGym para la cuenta vinculada, con su rol
 existente. El ID de cliente es público. Este flujo no requiere un secreto OAuth.
 
 [Configurar el cliente web en Google Identity Services](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
+
+</details>
+
+<details>
+<summary>Probar el QR en un celular físico</summary>
+
+Genera un **QR de validación web** en recepción y escanéalo desde la pestaña
+**QR** de Android con una cuenta de socio con membresía activa. Los códigos de
+socio y de validación web cumplen funciones distintas. Mantén el código
+completo, incluido su borde blanco, dentro del visor.
+
+La web y Android deben usar la misma instancia de la API. La dirección
+`10.0.2.2` funciona desde el emulador. Para un celular físico conectado a la
+misma red que el equipo, usa la IP de red del equipo en el APK de depuración:
+
+```powershell
+cd SpartanGymApp
+.\gradlew.bat assembleDebug "-PSAASGYM_API_BASE_URL_DEBUG=http://IP_DEL_EQUIPO:8080/"
+```
+
+Comprueba desde el celular que la API responde en esa dirección antes de probar
+el QR. Si el código expira, genera uno nuevo en recepción.
+
+</details>
+
+<details>
+<summary>Seguridad y errores de la API</summary>
+
+- No subas `.env`, `application-local.properties`, `local.properties`, claves,
+  keystores ni archivos generados por Android Studio.
+- En producción usa un `JWT_SECRET` fuerte y exclusivo.
+- `VITE_*` se incorpora al bundle público del navegador; nunca pongas secretos
+  en esas variables.
+- Para recibir errores estructurados, envía `Accept: application/problem+json`;
+  sin ese encabezado la API conserva mensajes de texto para clientes antiguos.
+  Las rutas protegidas responden `401` sin sesión y `403` sin permiso. Las
+  credenciales incorrectas en el login responden `400` por contrato del cliente.
+
+</details>
+
+## Más documentación
+
+- [Estado del trabajo](docs/ESTADO.md)
+- [Guía de desarrollo](docs/DEVELOPMENT.md)
+- [Migraciones](docs/MIGRACIONES.md)
+- [Licencia y origen de las animaciones](docs/ANIMACIONES.md)
+- [Revisión del documento Postman](docs/REVISION_DISCREPANCIAS.md)
