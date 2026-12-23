@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowUp, Menu, X } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, Menu, X } from 'lucide-react';
 import PiePagina from '../../components/PiePagina';
 import SimboloMarca from '../../components/SimboloMarca';
 import { CONTACTO_PRODUCTO, LEMA_PRODUCTO, NOMBRE_PRODUCTO, enlacesLegales, mediosDeContacto } from '../../utils/marcaProducto';
@@ -50,11 +50,39 @@ const Pie = ({ contacto }) => {
 
 const SECCIONES = [['Funciones', '/#funciones'], ['Cómo empezar', '/#como-empezar'], ['Preguntas', '/#preguntas']];
 
+/** Si la página ya bajó y qué sección se está leyendo: la que cruza la línea a un tercio de la pantalla. */
+const useDesplazamiento = () => {
+  const [estado, setEstado] = useState({ bajada: false, seccion: '' });
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const revisar = () => {
+      const linea = window.innerHeight / 3;
+      const actual = SECCIONES.find(([, destino]) => {
+        const caja = document.getElementById(destino.slice(2))?.getBoundingClientRect();
+        return caja && caja.top <= linea && caja.bottom > linea;
+      });
+      const nuevo = { bajada: window.scrollY > 24, seccion: actual?.[1] ?? '' };
+      setEstado((previo) => (previo.bajada === nuevo.bajada && previo.seccion === nuevo.seccion ? previo : nuevo));
+    };
+    revisar();
+    window.addEventListener('scroll', revisar, { passive: true });
+    window.addEventListener('resize', revisar);
+    return () => {
+      window.removeEventListener('scroll', revisar);
+      window.removeEventListener('resize', revisar);
+    };
+  }, [pathname]);
+
+  return estado;
+};
+
 /** Cabecera y pie de las páginas del producto: la portada y las legales. */
 const Marco = ({ children, contacto = CONTACTO_PRODUCTO }) => {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const botonMenu = useRef(null);
   const { hash, key } = useLocation();
+  const { bajada, seccion } = useDesplazamiento();
 
   // El navegador no baja solo a la sección cuando se llega desde otra página del sitio.
   // `key` cambia en cada clic: repetir el enlace de la misma sección vuelve a bajar.
@@ -67,20 +95,21 @@ const Marco = ({ children, contacto = CONTACTO_PRODUCTO }) => {
       <a className="pg-saltar" href="#contenido">Saltar al contenido</a>
       <header
         className="pg-cabecera"
+        data-bajada={bajada}
         onKeyDown={(evento) => {
           if (evento.key !== 'Escape' || !menuAbierto) return;
           setMenuAbierto(false);
           botonMenu.current?.focus();
         }}
       >
-        <div className="pg-ancho">
-          <Marca />
-          <nav id="pg-menu" aria-label="Secciones" data-abierto={menuAbierto}>
-            {SECCIONES.map(([texto, destino]) => (
-              <Link key={texto} to={destino} onClick={() => setMenuAbierto(false)}>{texto}</Link>
-            ))}
-          </nav>
-          <Link className="pg-entrar" to="/login">Iniciar sesión</Link>
+        <Marca />
+        <nav id="pg-menu" aria-label="Secciones" data-abierto={menuAbierto}>
+          {SECCIONES.map(([texto, destino]) => (
+            <Link key={texto} to={destino} aria-current={seccion === destino ? 'true' : undefined} onClick={() => setMenuAbierto(false)}>{texto}</Link>
+          ))}
+        </nav>
+        <div className="pg-cabecera-acciones">
+          <Link className="pg-entrar" to="/login">Iniciar sesión <ArrowUpRight size={16} aria-hidden="true" /></Link>
           <BotonDemo contacto={contacto} className="pg-solo-ancho" />
           <button
             ref={botonMenu}
