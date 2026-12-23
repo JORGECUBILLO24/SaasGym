@@ -8,7 +8,7 @@ Actualizado: 23-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 En camino, tras probar la web y el APK en un teléfono:
 
-1. `fix/envios-rutinas` (API y web): envíos repetidos, quitar rutina, ejercicios y facturas. Trae V32 a V34.
+1. #99 `fix/envios-rutinas` (API y web): envíos repetidos, quitar rutina, ejercicios y facturas. Trae V32 a V34.
 2. `fix/app-telefono` (solo Android): acceso, mensajes, «Entrenar» y las demás pantallas. Sale después del 1.
 
 La próxima migración libre es la V35.
