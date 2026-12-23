@@ -6,15 +6,12 @@ import Login from './Login';
 import { CLAVE_CUENTA_ACTUAL, cerrarSesionActual } from '../utils/cuentaActual';
 import { INTERVALO_REINTENTO_MS, reiniciarEstadoDespertar } from '../utils/despertarApi';
 
-// useLogosApp y useConfiguracionApp piden la configuración remota por red; en estas pruebas
+// La marca pide la configuración del gimnasio por red; en estas pruebas
 // no interesa, y así el único fetch es el del login.
-vi.mock('../utils/logosApp', () => ({
-  useLogosApp: () => ({ principal: '', acceso: '', fondoLogin: '' }),
-}));
-vi.mock('../utils/configuracionApp', () => ({
-  useConfiguracionApp: () => ({}),
-  obtenerNombreGimnasio: () => 'SaasGym',
-}));
+vi.mock('../utils/marcaAcceso', () => {
+  const marca = { nombre: 'Iron Norte', logo: '', esProducto: false, estado: 'lista', estilo: {} };
+  return { useMarcaAcceso: () => marca, MARCA_PRODUCTO: { ...marca, nombre: 'SaasGym', esProducto: true } };
+});
 
 const fetchMock = vi.fn();
 
@@ -44,6 +41,7 @@ async function completarYEnviar(rol = '') {
 }
 
 beforeEach(() => {
+  localStorage.setItem('saasgym_gym_slug', 'iron-norte');
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -143,6 +141,21 @@ describe('Login: inicio de sesión correcto', () => {
       username: 'admin@saasgym.com',
       role: 'Administrador',
     });
+  });
+
+  it('al entrar trae la marca y la moneda del gimnasio que se escribió', async () => {
+    localStorage.setItem('saasGym.settings', JSON.stringify({ gymName: 'Otro', currency: 'NIO' }));
+    fetchMock.mockImplementation(async (url: string) => (String(url).includes('/configuracion')
+      ? json({ gymName: 'Iron Norte', currency: 'USD' })
+      : json({ id: '1', token: 'tok', email: 'admin@saasgym.com', rol: 'ROLE_ADMIN' })));
+
+    renderizar();
+    await completarYEnviar('ROLE_ADMIN');
+
+    await screen.findByText('Panel de administración');
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('saasGym.settings') ?? '{}')).toMatchObject({
+      gymName: 'Iron Norte', currency: 'USD',
+    }));
   });
 
   it('un recepcionista entra a /recepcion', async () => {
@@ -261,6 +274,7 @@ describe('Login: despertar la API', () => {
     let intentosLogin = 0;
     fetchMock.mockImplementation(async (url: string) => {
       if (String(url).startsWith('https://api.ejemplo.test/api/salud')) return salud(true);
+      if (String(url).includes('/configuracion')) return json({});
       intentosLogin += 1;
       if (intentosLogin === 1) return new Response('Bad gateway', { status: 502 });
       return json({ id: '1', email: 'admin@saasgym.com', rol: 'ROLE_ADMIN' });
@@ -273,5 +287,40 @@ describe('Login: despertar la API', () => {
     expect(await screen.findByText('Panel de administración')).toBeInTheDocument();
     expect(intentosLogin).toBe(2);
     expect(screen.queryByText(/Verifica tu conexión/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Login: qué falta y en qué gimnasio', () => {
+  it('dice junto a cada campo qué falta y no llama a la API', async () => {
+    renderizar();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+
+    expect(screen.getByLabelText('Correo electrónico')).toHaveAccessibleDescription('Escribe tu correo.');
+    expect(screen.getByLabelText('Contraseña')).toHaveAccessibleDescription('Escribe tu contraseña.');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sin gimnasio conocido pide su código', () => {
+    localStorage.removeItem('saasgym_gym_slug');
+    renderizar();
+    expect(screen.getByLabelText('Código del gimnasio')).toHaveValue('');
+  });
+
+  it('con gimnasio conocido muestra su nombre y deja cambiarlo', async () => {
+    renderizar();
+    expect(screen.queryByLabelText('Código del gimnasio')).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Cambiar gimnasio' }));
+    expect(screen.getByLabelText('Código del gimnasio')).toHaveValue('iron-norte');
+  });
+
+  it('recuperar la contraseña manda el correo y el gimnasio de siempre', async () => {
+    fetchMock.mockResolvedValue(json({}));
+    renderizar();
+    const usuario = userEvent.setup();
+    await usuario.type(screen.getByLabelText('Correo electrónico'), 'admin@saasgym.com');
+    await usuario.click(screen.getByRole('button', { name: '¿Olvidaste tu contraseña?' }));
+    await usuario.click(screen.getByRole('button', { name: 'Enviar enlace' }));
+    expect(await screen.findByText(/Si ese correo tiene una cuenta/)).toBeInTheDocument();
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toMatchObject({ email: 'admin@saasgym.com' });
   });
 });

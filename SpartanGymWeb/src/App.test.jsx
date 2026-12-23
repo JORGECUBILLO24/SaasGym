@@ -5,8 +5,7 @@ import App from './App';
 const fetchMock = vi.fn();
 
 // Cada página se cambia por su nombre: aquí solo importa a cuál se llega.
-vi.mock('./pages/Home.jsx', () => ({ default: () => <p>Portada del gimnasio</p> }));
-vi.mock('./pages/DetalleBeneficio.jsx', () => ({ default: () => <p>Detalle del beneficio</p> }));
+vi.mock('./pages/Gimnasio/PortadaGimnasio.jsx', () => ({ default: () => <p>Portada del gimnasio</p> }));
 vi.mock('./pages/Registro.jsx', () => ({ default: () => <p>Registro de socios</p> }));
 vi.mock('./pages/Login.jsx', () => ({ default: () => <p>Login de gimnasios</p> }));
 vi.mock('./pages/Admin/AdminLayout.jsx', () => ({ default: () => <p>Panel de administración</p> }));
@@ -89,10 +88,18 @@ describe('la plataforma no lleva la marca de ningún gimnasio', () => {
     expect(document.title).toBe('Plataforma SaasGym');
   });
 
-  it('fuera de ella sigue cargando la marca', async () => {
+  it('fuera de ella carga la marca del gimnasio que recuerda el navegador', async () => {
+    localStorage.setItem('saasgym_gym_slug', 'iron-norte');
     abrir('/login');
     await waitFor(() => expect(document.title).toBe('Iron Norte'));
     expect(configuracionPedida()).toBe(true);
+  });
+
+  it('sin gimnasio conocido no carga la de ninguno: queda la del producto', async () => {
+    abrir('/login');
+    await screen.findByText('Login de gimnasios');
+    await waitFor(() => expect(document.title).toBe('SaasGym'));
+    expect(configuracionPedida()).toBe(false);
   });
 });
 
@@ -140,11 +147,11 @@ describe('la portada es la del producto y cada gimnasio tiene la suya', () => {
     expect(await screen.findByText(/se está activando/)).toBeInTheDocument();
   });
 
-  it('las direcciones de antes de los beneficios llevan a las del gimnasio guardado', async () => {
+  it.each(['/beneficios/comunidad', '/g/iron-norte/beneficios/comunidad'])('%s, que ya no existe, lleva a la página del gimnasio', async (ruta) => {
     localStorage.setItem('saasgym_gym_slug', 'iron-norte');
-    abrir('/beneficios/comunidad');
-    expect(await screen.findByText('Detalle del beneficio')).toBeInTheDocument();
-    expect(window.location.pathname).toBe('/g/iron-norte/beneficios/comunidad');
+    abrir(ruta);
+    expect(await screen.findByText('Portada del gimnasio')).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/g/iron-norte');
   });
 
   it.each(['/login', '/registro'])('%s?gimnasio= muestra la marca de ese gimnasio', async (ruta) => {
