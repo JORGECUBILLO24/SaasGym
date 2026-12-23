@@ -2,16 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowUp, Menu, X } from 'lucide-react';
 import PiePagina from '../../components/PiePagina';
+import SimboloMarca from '../../components/SimboloMarca';
 import { CONTACTO_PRODUCTO, LEMA_PRODUCTO, NOMBRE_PRODUCTO, enlacesLegales, mediosDeContacto } from '../../utils/marcaProducto';
 import './producto.css';
 
-/** El símbolo no lleva letras: si cambia el nombre, sigue sirviendo. */
 const Marca = () => (
   <Link to="/" className="pg-marca" aria-label={`${NOMBRE_PRODUCTO}, inicio`}>
-    <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
-      <rect width="32" height="32" rx="7" fill="var(--pg-boton)" />
-      <path d="M12 16h8M10 9v14M22 9v14M6.5 12v8M25.5 12v8" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
-    </svg>
+    <SimboloMarca />
     <span>{NOMBRE_PRODUCTO}</span>
   </Link>
 );

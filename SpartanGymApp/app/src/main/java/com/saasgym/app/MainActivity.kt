@@ -18,6 +18,7 @@ import com.saasgym.app.ui.screen.RutinasSinConexion
 import com.saasgym.app.ui.screen.alSalirDeEntrenar
 import com.saasgym.app.ui.screen.contadorDeMensajes
 import com.saasgym.app.ui.screen.quedoSinSesion
+import com.saasgym.app.ui.theme.AzulSaasGym
 import com.saasgym.app.ui.theme.SaasGymAppTheme
 import com.saasgym.app.datos.DatosLocales
 import com.saasgym.app.network.RetrofitClient
@@ -145,7 +146,7 @@ private fun colorOpcional(hex: String?): Color? {
 }
 
 /** El acento de la web; si no es un hexadecimal válido de 6 dígitos, el rojo por defecto. */
-private fun colorFromHex(hex: String?): Color = colorOpcional(hex) ?: Color(0xFFE10613)
+private fun colorFromHex(hex: String?): Color = colorOpcional(hex) ?: AzulSaasGym
 
 @Composable
 fun SaasGymNavigation(
