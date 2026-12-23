@@ -377,7 +377,7 @@ internal fun TabVenderEntrenador(appConfig: AppConfigResponse, acento: Color) {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp)
+        Modifier.fillMaxSize().desplazable().padding(horizontal = 20.dp, vertical = 20.dp)
     ) {
         SeccionHeader("Vender", "Se factura en tu sucursal y descuenta el inventario")
         Spacer(Modifier.height(16.dp))
