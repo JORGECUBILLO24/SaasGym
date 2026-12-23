@@ -288,7 +288,7 @@ fun PantallaEntrenador(
                             subPantalla == "detalle_rutina" && rutinaAbierta != null -> DetalleRutinaEntrenador(
                                 rutinaAbierta, ap, { subPantalla = "" }, { subPantalla = "editar_rutina" }
                             )
-                            else -> when (seccion) {
+                            else -> AparecePestana(seccion) { when (seccion) {
                                 0 -> TabInicio(
                                     dash = dash,
                                     perfil = perfil,
@@ -309,7 +309,7 @@ fun PantallaEntrenador(
                                 2 -> TabVenderEntrenador(appConfig, ap.accent)
                                 3 -> TabRutinas(rutinas, { subPantalla = "crear_rutina" }, ::abrirRutina)
                                 4 -> TabPerfil(perfil, appConfig, ap, { confirmarSalida = true }, ::recargar, dash, clientes.size)
-                            }
+                            } }
                         }
                     }
                 }

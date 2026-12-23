@@ -1,5 +1,11 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Column
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import android.app.Activity
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -30,6 +36,17 @@ internal fun movimientoReducido(): Boolean {
     val context = LocalContext.current
     return remember(context) {
         runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
+    }
+}
+
+/** El contenido de una pestaña entra con un fundido corto y un leve ascenso al cambiar. */
+@Composable
+internal fun AparecePestana(pestana: Int, contenido: @Composable () -> Unit) {
+    val reducir = movimientoReducido()
+    key(pestana) {
+        val entrada = remember { Animatable(if (reducir) 1f else 0f) }
+        LaunchedEffect(Unit) { entrada.animateTo(1f, tween(220)) }
+        Column(Modifier.graphicsLayer { alpha = entrada.value; translationY = (1f - entrada.value) * 16.dp.toPx() }) { contenido() }
     }
 }
 
