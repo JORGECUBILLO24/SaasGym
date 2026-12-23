@@ -83,7 +83,8 @@ const RestablecerContrasena = () => {
       volver="/"
       titulo="Crea otra contraseña"
       descripcion="Al guardarla podrás entrar con ella."
-      frase="Tu contraseña es solo tuya."
+      frase="Tu contraseña es solo tuya"
+      apoyo="Aquí la cambias, y nadie más puede verla."
       foto={FOTOS.sentadilla}
     >
       <form onSubmit={guardar} noValidate aria-busy={loading}>
