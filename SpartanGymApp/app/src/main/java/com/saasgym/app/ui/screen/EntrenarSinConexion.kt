@@ -25,6 +25,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.saasgym.app.entrenamiento.cuantosEjercicios
+import com.saasgym.app.entrenamiento.delDia
+import com.saasgym.app.entrenamiento.dia
+import com.saasgym.app.entrenamiento.diaSemanaDe
+import com.saasgym.app.entrenamiento.nombreDia
+import com.saasgym.app.entrenamiento.proximoDia
+import com.saasgym.app.entrenamiento.textoQueSigue
 import com.saasgym.app.network.RutinaResumenResponse
 
 /** Con la sesión vencida: las rutinas que quedaron en el celular, solo para entrenar. */
@@ -46,7 +53,10 @@ internal fun RutinasSinConexion(rutinas: List<RutinaResumenResponse>, onEntrenar
                         .heightIn(min = 64.dp).padding(16.dp)
                 ) {
                     Text(nombre, color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("${rutina.ejercicios.orEmpty().size} ejercicios", color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
+                    val hoy = diaSemanaDe(hoyIso())
+                    val deHoy = delDia(rutina.ejercicios.orEmpty(), hoy) { it.dia }
+                    val sigue = proximoDia(rutina.ejercicios.orEmpty(), hoy) { it.dia }
+                    Text(if (deHoy.isEmpty() && sigue != null) "Hoy no te toca. ${textoQueSigue(sigue)}" else "${nombreDia(hoy)}: ${cuantosEjercicios(deHoy.size)}", color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
                 }
             }
         }
