@@ -279,7 +279,7 @@ private fun Chip(texto: String, activo: Boolean, acento: Color, onClick: () -> U
         color = if (activo) acento.copy(alpha = .18f) else T_CAMPO,
         border = BorderStroke(1.dp, if (activo) acento.copy(alpha = .6f) else T_BORDE)
     ) {
-        Text(texto, color = if (activo) MaterialTheme.colorScheme.onPrimary else T_GRIS, fontSize = 13.sp, fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium,
+        Text(texto, color = if (activo) PaletaMovil.Texto else T_GRIS, fontSize = 13.sp, fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
     }
 }

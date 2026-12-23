@@ -70,6 +70,7 @@ fun PantallaInicio(
     loginViewModel: LoginViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    IconosClaros(abajo = true)
     val scrollLogin = rememberScrollState()
     val reducirMovimiento = movimientoReducido()
 
@@ -401,7 +402,7 @@ fun PantallaInicio(
                         label = "Código del gimnasio",
                         value = gimnasioSlug,
                         onValueChange = { gimnasioSlug = it.replace(" ", "-").lowercase() },
-                        placeholder = "Ej. spartan-gym",
+                        placeholder = "Ej. mi-gimnasio",
                         fieldBackground = fieldBackground,
                         fieldBorder = fieldBorder,
                         acentoMarca = acentoMarca,

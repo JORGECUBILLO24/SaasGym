@@ -19,7 +19,10 @@ private const val MAXIMO_AVISO = 8_192L
 
 object RetrofitClient {
     @Volatile private var authToken: String? = null
-    @Volatile private var gimnasioSlug: String = SessionStore.SLUG_POR_DEFECTO
+    private val _gimnasio = MutableStateFlow("")
+
+    /** El código del gimnasio con el que salen los pedidos; vacío hasta que alguien lo escribe por primera vez. */
+    val gimnasio: StateFlow<String> = _gimnasio.asStateFlow()
     private var appContext: Context? = null
 
     private val _sesionExpirada = MutableStateFlow(0)
@@ -38,9 +41,8 @@ object RetrofitClient {
 
     fun init(context: Context) {
         appContext = context.applicationContext
-        // Sin esto, al reabrir la app el header volvía a "spartan-gym" y la configuración
-        // (logo, colores, nombre) era la de otro gimnasio.
-        gimnasioSlug = SessionStore.gimnasio(context.applicationContext)
+        // Sin esto, al reabrir la app los pedidos no dirían de qué gimnasio son.
+        _gimnasio.value = SessionStore.gimnasio(context.applicationContext)
     }
 
     /** La sesión con la que salen los pedidos. Guardarla o borrarla del celular es cosa de DatosLocales. */
@@ -55,11 +57,11 @@ object RetrofitClient {
     fun setGimnasioSlug(slug: String, recordar: Boolean = false) {
         val limpio = slug.trim().lowercase()
         if (limpio.isEmpty()) return
-        gimnasioSlug = limpio
+        _gimnasio.value = limpio
         if (recordar) appContext?.let { SessionStore.guardarGimnasio(it, limpio) }
     }
 
-    fun gimnasioActual(): String = gimnasioSlug
+    fun gimnasioActual(): String = _gimnasio.value
 
     /** Lo que dice la API si el gimnasio se quedó sin servicio; null si el rechazo es por otra cosa. */
     private fun motivoSinServicio(respuesta: Response): String? {
@@ -70,7 +72,7 @@ object RetrofitClient {
 
     /** Un intento de entrar a otro gimnasio no dice nada del que tiene datos en este celular. */
     private fun anotarSinServicio(context: Context) {
-        if (SessionStore.gimnasio(context) != gimnasioSlug) return
+        if (SessionStore.gimnasio(context) != gimnasioActual()) return
         SessionStore.marcarSinServicio(context)
         _sesionExpirada.value = _sesionExpirada.value + 1
     }
@@ -83,7 +85,7 @@ object RetrofitClient {
         val builder: Request.Builder = chain.request().newBuilder()
             // Pide el formato de error RFC 9457; ver mensajeDeError().
             .header("Accept", ACCEPT_ERRORES)
-            .header("X-Gimnasio-Slug", gimnasioSlug)
+            .apply { gimnasioActual().takeIf { it.isNotEmpty() }?.let { header("X-Gimnasio-Slug", it) } }
         if (propia == null && !token.isNullOrBlank()) {
             builder.addHeader("Authorization", "Bearer $token")
         }

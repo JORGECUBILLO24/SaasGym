@@ -50,6 +50,8 @@ class MainActivity : FragmentActivity() {
             statusBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
         )
+        // La barra de la app ya pinta su fondo detrás de los tres botones: sin el velo que agrega Android.
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         val lifecycle = lifecycle
 
         setContent {
@@ -85,8 +87,10 @@ class MainActivity : FragmentActivity() {
             }
             var appConfig by remember { mutableStateOf(appConfigInicial) }
 
-            LaunchedEffect(lifecycle) {
-                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // Al escribir el código de otro gimnasio se pide su marca enseguida, sin esperar la próxima vuelta.
+            val gimnasio by RetrofitClient.gimnasio.collectAsState()
+            LaunchedEffect(lifecycle, gimnasio) {
+                if (gimnasio.isNotEmpty()) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                     while (true) {
                     try {
                         val response = RetrofitClient.apiService.obtenerConfiguracion()

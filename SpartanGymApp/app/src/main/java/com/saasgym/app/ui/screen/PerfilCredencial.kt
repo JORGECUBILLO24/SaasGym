@@ -100,9 +100,10 @@ internal fun CredencialSistemaCard(
         modifier.fillMaxWidth().heightIn(min = altoMinimo).padding(bottom = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        PortadaMovil(appConfig.fondoLogin, Modifier.fillMaxWidth().height(204.dp + barraEstado), bordeABorde = true) {
+        PortadaMovil(appConfig.fondoLogin, Modifier.fillMaxWidth().height(228.dp + barraEstado), bordeABorde = true) {
             Column(
-                Modifier.fillMaxSize().padding(top = barraEstado).padding(horizontal = 20.dp, vertical = 14.dp),
+                // Abajo, el tramo en que la foto se funde con el fondo queda libre de texto.
+                Modifier.fillMaxSize().padding(top = barraEstado).padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 38.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
