@@ -48,6 +48,9 @@ export const imagenApi = (nombre: string): string => urlArchivoApi(`imagenes/${n
  */
 export const authStorage = {
   getGymSlug: (): string => localStorage.getItem('saasgym_gym_slug') || DEFAULT_GYM_SLUG,
+  /** El gimnasio que de verdad se conoce: el que recuerda el navegador o el que fija el despliegue. Vacío si ninguno. */
+  getGymSlugConocido: (): string =>
+    localStorage.getItem('saasgym_gym_slug') || String(import.meta.env.VITE_DEFAULT_GYM_SLUG ?? '').trim(),
   setGymSlug: (slug: string): void => {
     const normalized = String(slug ?? '').trim().toLowerCase();
     if (!normalized) return;

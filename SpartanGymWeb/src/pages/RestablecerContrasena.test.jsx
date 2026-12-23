@@ -5,12 +5,11 @@ import RestablecerContrasena from './RestablecerContrasena';
 
 const mocks = vi.hoisted(() => ({ restablecerPassword: vi.fn() }));
 
-vi.mock('../services/api', () => ({ authApi: { restablecerPassword: mocks.restablecerPassword } }));
-vi.mock('../utils/logosApp', () => ({ useLogosApp: () => ({ principal: '', acceso: '', fondoLogin: '' }) }));
-vi.mock('../utils/configuracionApp', () => ({
-  useConfiguracionApp: () => ({}),
-  obtenerNombreGimnasio: () => 'SaasGym',
-}));
+vi.mock('../services/api', () => ({ authApi: { restablecerPassword: mocks.restablecerPassword }, authStorage: { getGymSlugConocido: () => '' } }));
+vi.mock('../utils/marcaAcceso', () => {
+  const marca = { nombre: 'Iron Norte', logo: '', esProducto: false, estado: 'lista', estilo: {} };
+  return { useMarcaAcceso: () => marca, MARCA_PRODUCTO: { ...marca, nombre: 'SaasGym', esProducto: true } };
+});
 
 const Destino = () => {
   const { pathname, search } = useLocation();
