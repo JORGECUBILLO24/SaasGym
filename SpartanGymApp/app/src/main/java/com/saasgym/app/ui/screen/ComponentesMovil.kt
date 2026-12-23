@@ -1,5 +1,6 @@
 package com.saasgym.app.ui.screen
 
+import com.saasgym.app.entrenamiento.enUnidad
 import kotlinx.coroutines.flow.flowOf
 import com.saasgym.app.network.SessionStore
 import com.saasgym.app.datos.DatosLocales
@@ -463,6 +464,9 @@ internal fun unidadDelSocio(): Unidad {
     val flujo = remember(cuenta) { cuenta?.let { DatosLocales.de(context).registro.observarUnidad(it) } ?: flowOf(Unidad.KG) }
     return flujo.collectAsState(Unidad.KG).value
 }
+
+/** «40 kg» o «88.2 lb» a partir de los kilos de la API; «—» sin dato. */
+internal fun pesoEn(kg: Double?, unidad: Unidad): String = "${numeroCorto(kg?.let { enUnidad(it, unidad) })} ${unidad.simbolo}"
 
 /** Kilos o libras, a la vista: la elección vale en toda la app (a la API siempre van kilos). */
 @Composable

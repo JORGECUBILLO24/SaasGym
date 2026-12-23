@@ -82,7 +82,7 @@ class ComidasYObjetivoTest {
     fun losTresObjetivosYElTextoParaLaRutina() {
         assertEquals(listOf("BAJAR_PESO", "GANAR_MUSCULO", "CUERPO_ATLETICO"), OBJETIVOS.map { it.valor })
         val o = ObjetivoFisicoResponse(objetivo = "CUERPO_ATLETICO", grasaCorporalPct = 18.4, caloriasObjetivoKcal = 2450)
-        assertEquals("Cuerpo atlético · grasa 18.4 % · 2450 kcal/día", textoObjetivoRutina(o))
+        assertEquals("Cuerpo atlético · grasa 18.4 % · aprox. 2,450 kcal/día", textoObjetivoRutina(o))
         assertEquals("con tu cintura (fórmula RFM)", textoMetodoGrasa("RFM"))
         assertEquals("Definición", tipoParaObjetivo("Bajar de peso · grasa 24 % · 1812 kcal/día"))
         assertEquals("Hipertrofia", tipoParaObjetivo("Ganar músculo"))
