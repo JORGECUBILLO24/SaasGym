@@ -132,7 +132,7 @@ class EnlaceAccesoIntegracionTest extends IntegracionPostgresBase {
         JsonNode enlace = enlacePara(admin);
 
         suspender(false);
-        usar(gimnasio, enlace).andExpect(status().isNotFound());
+        usar(gimnasio, enlace).andExpect(status().isForbidden());
         suspender(true);
 
         usar(gimnasio, enlace).andExpect(status().isBadRequest());

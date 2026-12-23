@@ -207,7 +207,8 @@ public class ObjetivoFisicoService {
         List<Rutina> rutinas = rutinaRepository.findBySocioUsuarioIdOrderByFechaAsignacionDesc(socioId);
         LocalDateTime ultimaRutina = rutinas.isEmpty() ? null : rutinas.get(0).getFechaAsignacion();
         boolean asignada = ultimo.map(o -> rutinaDespuesDe(rutinas, o).isPresent()).orElse(false);
-        return new ObjetivoSocioEntrenadorResponse(socioId, ultimo.map(this::aRespuesta).orElse(null), asignada, ultimaRutina);
+        return new ObjetivoSocioEntrenadorResponse(socioId, ultimo.map(this::aRespuesta).orElse(null), asignada,
+                FechaNegocio.enElGimnasio(ultimaRutina));
     }
 
     private Optional<Rutina> rutinaDespuesDe(UUID socioId, ObjetivoFisico o) {

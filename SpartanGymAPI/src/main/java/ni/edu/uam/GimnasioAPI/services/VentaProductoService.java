@@ -530,7 +530,7 @@ public class VentaProductoService {
         List<UUID> ids = new ArrayList<>();
         for (VentaProductoDetalleRequest detalle : detalles) {
             if (detalle.getProductoId() == null) {
-                throw new ReglaNegocioException("Selecciona un producto para cada linea de la venta");
+                throw new ReglaNegocioException("Selecciona un producto para cada línea de la venta");
             }
             if (!ids.contains(detalle.getProductoId())) {
                 ids.add(detalle.getProductoId());

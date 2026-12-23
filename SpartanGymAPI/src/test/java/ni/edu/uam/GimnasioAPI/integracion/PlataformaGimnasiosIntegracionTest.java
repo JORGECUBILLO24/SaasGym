@@ -151,7 +151,7 @@ class PlataformaGimnasiosIntegracionTest extends IntegracionPostgresBase {
                 .andExpect(jsonPath("$.id").value(gimnasio.toString()))
                 .andExpect(jsonPath("$.activo").value(false));
 
-        entrar(gimnasio, admin).andExpect(status().isNotFound());
+        entrar(gimnasio, admin).andExpect(status().isForbidden());
         personal(admin).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.codigo").value("GIMNASIO_NO_DISPONIBLE"));
         personal(otro).andExpect(status().isOk());

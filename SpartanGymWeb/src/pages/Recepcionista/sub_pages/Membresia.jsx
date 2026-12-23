@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertCircle, Calendar, ShieldCheck, Users, Zap } from 'lucide-react';
 import { membresiasApi, operacionApi, pagosApi } from '../../../services/api';
 import { formatearMoneda, useConfiguracionApp } from '../../../utils/configuracionApp';
-import { claseEstado } from '../../../utils/textos';
+import { claseEstado, plural } from '../../../utils/textos';
 
 const Membresias = () => {
   const [catalogo, setCatalogo] = useState([]);
@@ -68,7 +68,7 @@ const Membresias = () => {
               <h4 className="text-lg font-black text-white">{plan.nombre}</h4>
               <div className="mb-6 mt-4">
                 <span className="text-3xl font-black text-red-500">{formatearMonto(plan.precio)}</span>
-                <span className="ml-1 text-sm font-bold text-gray-500">/ {plan.duracionDias} días</span>
+                <span className="ml-1 text-sm font-bold text-gray-500">/ {plural(plan.duracionDias, 'día', 'días')}</span>
               </div>
               <div className="flex items-center gap-2 border-t border-white/5 pt-5 text-xs font-bold text-gray-500">
                 <Users size={14} /> Disponible para pagos y registro

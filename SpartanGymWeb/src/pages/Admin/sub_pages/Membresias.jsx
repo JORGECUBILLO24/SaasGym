@@ -3,6 +3,7 @@ import { AlertCircle, Check, Dumbbell, ImagePlus, Pencil, Save, Trash2 } from 'l
 import { membresiasApi } from '../../../services/api';
 import { prepararImagen } from '../../../utils/imagen';
 import { formatearMoneda, MONEDAS_DISPONIBLES, useConfiguracionApp } from '../../../utils/configuracionApp';
+import { plural } from '../../../utils/textos';
 
 const formularioInicial = {
   nombre: '',
@@ -158,7 +159,7 @@ const Membresias = () => {
                 <h3 className="text-lg font-black text-white">Membresías guardadas</h3>
               </div>
               <span className="rounded-full bg-white/5 px-3 py-1 text-xs font-black text-gray-400">
-                {listaMembresias.length} planes
+                {plural(listaMembresias.length, 'plan', 'planes')}
               </span>
             </div>
 
@@ -206,7 +207,7 @@ const TarjetaMembresia = ({ data, formatearMonto, nombreGimnasio }) => (
           <Dumbbell size={10} /> {nombreGimnasio || 'Tu gimnasio'} · Plan
         </p>
         <h4 className="truncate text-lg font-black text-white">{data.nombre}</h4>
-        <p className="mt-1 text-xs font-bold uppercase tracking-wider text-gray-400">{data.duracionDias} días</p>
+        <p className="mt-1 text-xs font-bold uppercase tracking-wider text-gray-400">{plural(data.duracionDias, 'día', 'días')}</p>
       </div>
       <h3 className="shrink-0 text-xl font-black text-white">{formatearMonto(data.precio)}</h3>
     </div>

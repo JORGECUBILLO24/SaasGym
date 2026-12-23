@@ -18,7 +18,7 @@ import {
 import { membresiasApi, pagosApi, sociosApi, sucursalesApi, usuariosApi } from '../services/api';
 import Avatar from './Avatar';
 import EditarSocioModal from './EditarSocioModal';
-import { claseEstado, textoVisible } from '../utils/textos';
+import { claseEstado, textoVisible, plural } from '../utils/textos';
 import { formatearMoneda, useConfiguracionApp } from '../utils/configuracionApp';
 
 const formularioInicial = {
@@ -257,7 +257,7 @@ const RegistroSocioCompartido = ({
                   <option value="" disabled>Selecciona un plan...</option>
                   {planesMembresia.map((plan) => (
                     <option key={plan.id} value={plan.id}>
-                      {plan.nombre} - {formatearMoneda(plan.precio, configuracion.currency)} / {plan.duracionDias} días
+                      {plan.nombre} - {formatearMoneda(plan.precio, configuracion.currency)} / {plural(plan.duracionDias, 'día', 'días')}
                     </option>
                   ))}
                 </select>
@@ -298,7 +298,7 @@ const RegistroSocioCompartido = ({
             <h3 className="text-lg font-black text-white">Socios registrados</h3>
           </div>
           <span className="w-fit rounded-full bg-white/5 px-3 py-1 text-xs font-black text-gray-400">
-            {socios.length} socios
+            {plural(socios.length, 'socio', 'socios')}
           </span>
         </div>
 

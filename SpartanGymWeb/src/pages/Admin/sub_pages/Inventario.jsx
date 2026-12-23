@@ -13,6 +13,7 @@ import { ajusteStockApi, inventarioApi, sucursalesApi } from '../../../services/
 import { prepararImagen } from '../../../utils/imagen';
 import { normalizar, terminos } from '../../../utils/busquedaEjercicios';
 import { enAlerta, existenciaDe } from '../../../utils/alertaStock';
+import { plural } from '../../../utils/textos';
 
 const crearProductoInicial = (sucursalId = '') => ({
   nombre: '', categoria: 'Suplementos', precio: '', stock: '', sucursalId, imagenUrl: '',
@@ -475,7 +476,7 @@ const Inventario = () => {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold">Catálogo de productos</h2>
-            <p className="mt-1 text-xs text-gray-400">{listando ? `${productosFiltrados.length} resultados` : `${productos.length} productos · busca o elige un filtro`}</p>
+            <p className="mt-1 text-xs text-gray-400">{listando ? plural(productosFiltrados.length, 'resultado', 'resultados') : `${plural(productos.length, 'producto', 'productos')} · busca o elige un filtro`}</p>
           </div>
           <label className="relative w-full sm:max-w-xs">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />

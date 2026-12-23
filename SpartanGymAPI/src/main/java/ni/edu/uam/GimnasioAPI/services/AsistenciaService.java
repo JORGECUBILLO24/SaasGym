@@ -81,6 +81,9 @@ public class AsistenciaService {
 
     @Transactional
     public Asistencia registrarEntrada(AsistenciaRequest request) {
+        if (request.getIdSocio() == null) {
+            throw new ReglaNegocioException("Indica qué socio está entrando.");
+        }
         Socio socio = socioRepository.findById(request.getIdSocio())
                 .orElseThrow(() -> new RecursoNoEncontradoException("Error: Socio no encontrado."));
 
@@ -248,7 +251,7 @@ public class AsistenciaService {
         }
         Usuario consultante = buscarUsuarioAutenticado(emailUsuario);
         if (!sesion.creador().equals(consultante.getId().toString())) {
-            throw new AccesoDenegadoException("Este QR lo genero otra persona; genera uno propio.");
+            throw new AccesoDenegadoException("Este QR lo generó otra persona; genera uno propio.");
         }
     }
 
@@ -296,7 +299,7 @@ public class AsistenciaService {
                         .estado(expirado ? "Expirado" : "Pendiente")
                         .mensaje(expirado
                                 ? "QR expirado. Genera uno nuevo."
-                                : "Esperando validacion desde la app movil.")
+                                : "Esperando validación desde la app móvil.")
                         .build());
     }
 
@@ -347,11 +350,11 @@ public class AsistenciaService {
         Usuario usuario = socio.getUsuario();
         if (usuario != null && !Boolean.TRUE.equals(usuario.getActivo())) {
             return new DecisionAcceso("Denegado",
-                    "La cuenta del socio esta desactivada. No permitas el ingreso.");
+                    "La cuenta del socio está desactivada. No permitas el ingreso.");
         }
         if ("Suspendido".equalsIgnoreCase(socio.getEstadoAcceso())) {
             return new DecisionAcceso("Suspendido",
-                    "Acceso suspendido por administracion. No permitas el ingreso.");
+                    "Acceso suspendido por administración. No permitas el ingreso.");
         }
         boolean vigente = membresiaActiva != null
                 && (membresiaActiva.getFechaVencimiento() == null

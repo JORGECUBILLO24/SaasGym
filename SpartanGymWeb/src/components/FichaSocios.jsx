@@ -4,7 +4,7 @@ import Avatar from './Avatar';
 import EditarSocioModal from './EditarSocioModal';
 import { filtrarSocios } from './BuscadorSocio';
 import { sociosApi } from '../services/api';
-import { claseEstado, textoVisible } from '../utils/textos';
+import { claseEstado, textoVisible, plural } from '../utils/textos';
 
 // HU-07: recepción busca a un socio por nombre o cédula y ve sus datos, su membresía, su racha
 // de asistencia y sus últimas asistencias. La API ya limita el listado y la ficha a la sucursal
@@ -180,7 +180,7 @@ const FichaSocios = () => {
                 <Fila etiqueta="Vence" valor={fecha(ficha.membresia.fechaVencimiento)} />
                 <Fila
                   etiqueta="Quedan"
-                  valor={ficha.membresia.diasRestantes === 0 ? 'Vence hoy' : `${ficha.membresia.diasRestantes} días`}
+                  valor={ficha.membresia.diasRestantes === 0 ? 'Vence hoy' : plural(ficha.membresia.diasRestantes, 'día', 'días')}
                 />
               </dl>
             ) : (

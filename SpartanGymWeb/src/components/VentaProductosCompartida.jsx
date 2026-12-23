@@ -25,6 +25,7 @@ import { inventarioApi, sociosApi, sucursalesApi, ventasApi } from '../services/
 import BuscadorSocio from './BuscadorSocio';
 import ValidarPedido from './ValidarPedido';
 import { normalizar, terminos } from '../utils/busquedaEjercicios';
+import { plural } from '../utils/textos';
 
 const ventaInicial = {
   clienteEventual: false,
@@ -303,7 +304,7 @@ const VentaProductosCompartida = ({
         <div className="sales-summary-item sales-summary-total">
           <span>Total estimado</span>
           <strong>{formatearMonto(totalEstimado)}</strong>
-          <small>{ventas.length} facturas registradas</small>
+          <small>{plural(ventas.length, 'factura registrada', 'facturas registradas')}</small>
         </div>
       </section>
 
@@ -317,7 +318,7 @@ const VentaProductosCompartida = ({
                 <ShoppingCart size={17} className="text-red-400" />
                 <div>
                   <h2 id="sales-products-title">Productos disponibles</h2>
-                  <p>{productosFiltrados.length} resultados</p>
+                  <p>{plural(productosFiltrados.length, 'resultado', 'resultados')}</p>
                 </div>
               </div>
               <label className="sales-search-field">

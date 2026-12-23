@@ -121,7 +121,7 @@ const Encabezado = ({ gimnasio }) => (
     <div>
       <div className="pf-titular"><h1 className="pf-h1">{gimnasio.nombre}</h1><Estado {...estadoGimnasio(gimnasio)} /></div>
       <p className="pf-suave">{gimnasio.slug}</p>
-      {/* Suspendido a mano no tiene página: la dirección responde que no existe. */}
+      {/* Suspendido a mano no tiene página: la dirección responde que no está disponible. */}
       {gimnasio.activo && <a href={`/g/${gimnasio.slug}`} target="_blank" rel="noreferrer" className="pf-boton mt-3"><ExternalLink size={16} aria-hidden="true" /> Ver su página</a>}
     </div>
     <dl className="pf-datos">
@@ -137,11 +137,13 @@ const Encabezado = ({ gimnasio }) => (
 const Suscripcion = ({ suscripcion, abrir, porComprobar }) => {
   const { precioBase, extras, total, monedaCobro, modalidad } = suscripcion;
   const sinCobro = modalidad === 'SIN_COBRO';
+  const pruebaSinPrecio = modalidad === 'PRUEBA' && !(total > 0);
   return (
     <section aria-labelledby="titulo-suscripcion" className="pf-panel pf-pila">
       <div className="pf-titular"><h2 id="titulo-suscripcion" className="pf-h2">Suscripción</h2><Estado {...etiquetaSuscripcion(suscripcion)} /></div>
       {sinCobro ? <p>No se le cobra. No vence ni se suspende por falta de pago.</p> : <LineaVigencia suscripcion={suscripcion} />}
-      {(!sinCobro || total > 0) && (
+      {pruebaSinPrecio && <p>Está en prueba: todavía no paga mensualidad.</p>}
+      {!pruebaSinPrecio && (!sinCobro || total > 0) && (
         <div>
           <p><span className="pf-total">{formatearMoneda(total, monedaCobro)}</span> <span className="pf-suave">al mes</span></p>
           {extras.length > 0 && (
