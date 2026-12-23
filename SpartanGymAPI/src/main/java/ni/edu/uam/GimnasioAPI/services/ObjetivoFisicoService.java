@@ -7,6 +7,7 @@ import ni.edu.uam.GimnasioAPI.dto.ObjetivoFisicoDtos.EstadoObjetivoResponse;
 import ni.edu.uam.GimnasioAPI.dto.ObjetivoFisicoDtos.ObjetivoFisicoRequest;
 import ni.edu.uam.GimnasioAPI.dto.ObjetivoFisicoDtos.ObjetivoFisicoResponse;
 import ni.edu.uam.GimnasioAPI.dto.ObjetivoFisicoDtos.ObjetivoSocioEntrenadorResponse;
+import ni.edu.uam.GimnasioAPI.exceptions.PesoMuyBajoException;
 import ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException;
 import ni.edu.uam.GimnasioAPI.exceptions.ServicioIaNoDisponibleException;
 import ni.edu.uam.GimnasioAPI.ia.AnalizadorVision;
@@ -24,6 +25,7 @@ import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import ni.edu.uam.GimnasioAPI.util.MetricasCorporales;
 import ni.edu.uam.GimnasioAPI.util.MetricasCorporales.Actividad;
 import ni.edu.uam.GimnasioAPI.util.MetricasCorporales.Entrada;
+import ni.edu.uam.GimnasioAPI.util.MetricasCorporales.Metas;
 import ni.edu.uam.GimnasioAPI.util.MetricasCorporales.Objetivo;
 import ni.edu.uam.GimnasioAPI.util.MetricasCorporales.Resultado;
 import ni.edu.uam.GimnasioAPI.util.MetricasCorporales.Sexo;
@@ -94,10 +96,13 @@ public class ObjetivoFisicoService {
     public EstadoObjetivoResponse estado(Authentication auth) {
         Socio socio = socioDeSesion.obtener(auth);
         Optional<ObjetivoFisico> ultimo = objetivoRepository.findFirstBySocioIdOrderByFechaDesc(socio.getUsuarioId());
+        // La app instalada pinta un 0 donde falta la meta: mejor no mandarle el registro.
+        boolean sinMetas = ultimo.map(o -> o.metas() == null).orElse(false);
         return new EstadoObjetivoResponse(
                 analizador.estaConfigurado(),
-                ultimo.map(this::aRespuesta).orElse(null),
-                ultimo.map(o -> rutinaDespuesDe(socio.getUsuarioId(), o).isPresent()).orElse(false));
+                sinMetas ? null : ultimo.map(this::aRespuesta).orElse(null),
+                ultimo.map(o -> rutinaDespuesDe(socio.getUsuarioId(), o).isPresent()).orElse(false),
+                sinMetas ? MetricasCorporales.VE_A_UN_PROFESIONAL : null);
     }
 
     @Transactional(readOnly = true)
@@ -107,7 +112,7 @@ public class ObjetivoFisicoService {
                 .map(this::aRespuesta).toList();
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = PesoMuyBajoException.class)
     public ObjetivoFisicoResponse registrar(ObjetivoFisicoRequest request, Authentication auth) {
         Socio socio = socioDeSesion.obtener(auth);
         if (request == null) {
@@ -122,9 +127,9 @@ public class ObjetivoFisicoService {
                 enumerado(Objetivo.class, request.objetivo(), "tu objetivo"),
                 request.brazoCm(), request.cinturaCm(), null);
         // Se valida antes de gastar un análisis de IA en datos que igual se rechazarían.
-        MetricasCorporales.calcular(sinFoto);
+        boolean sinMetas = MetricasCorporales.calcular(sinFoto).imc() < MetricasCorporales.IMC_SIN_METAS;
 
-        ImagenAnalisis foto = request.foto() == null || request.foto().isBlank()
+        ImagenAnalisis foto = sinMetas || request.foto() == null || request.foto().isBlank()
                 ? null : ImagenAnalisis.desdeDataUrl(request.foto());
         List<String> avisos = new ArrayList<>();
         AnalisisFoto analisis = null;
@@ -195,6 +200,7 @@ public class ObjetivoFisicoService {
 
         log.info("Objetivo físico del socio {}: {} ({})", socio.getUsuarioId(), o.getObjetivo(),
                 analisis != null ? "con foto analizada" : "solo medidas");
+        if (sinMetas) throw new PesoMuyBajoException();
         return aRespuesta(o);
     }
 
@@ -252,15 +258,22 @@ public class ObjetivoFisicoService {
         Double ict = o.getIndiceCinturaAltura() != null ? o.getIndiceCinturaAltura()
                 : o.getCinturaCm() == null ? null : MetricasCorporales.redondear(o.getCinturaCm() / o.getAlturaCm(), 2);
         String riesgo = ict == null ? null : ict < 0.5 ? "Saludable" : ict < 0.6 ? "Riesgo aumentado" : "Riesgo alto";
+        Metas metas = o.metas();
+        List<String> avisos = new ArrayList<>(guardado.avisos());
+        if (metas != null && !metas.caloriasKcal().equals(o.getCaloriasObjetivoKcal())
+                && !avisos.contains(MetricasCorporales.AVISO_BAJO_PESO)) {
+            avisos.add(0, MetricasCorporales.AVISO_BAJO_PESO);
+        }
         return new ObjetivoFisicoResponse(
                 o.getId(), o.getFecha(), o.getObjetivo(), o.getAlturaCm(), o.getPesoKg(), o.getEdad(), o.getSexo(),
                 o.getActividad(), o.getBrazoCm(), o.getCinturaCm(), o.getImc(), o.getCategoriaImc(),
                 MetricasCorporales.redondear(18.5 * alturaM * alturaM, 1), MetricasCorporales.redondear(24.9 * alturaM * alturaM, 1),
                 ict, riesgo,
                 o.getGrasaCorporalPct(), o.getMetodoGrasa(), o.getGrasaFotoPct(), o.getCategoriaGrasa(), o.getMasaMagraKg(),
-                o.getMetabolismoBasalKcal(), o.getGastoDiarioKcal(), o.getCaloriasObjetivoKcal(),
-                o.getProteinaG(), o.getCarbohidratosG(), o.getGrasasG(),
-                Boolean.TRUE.equals(o.getConFoto()), guardado.analisis(), guardado.avisos(), DESCARGO);
+                o.getMetabolismoBasalKcal(), o.getGastoDiarioKcal(),
+                metas == null ? null : metas.caloriasKcal(), metas == null ? null : metas.proteinaG(),
+                metas == null ? null : metas.carbohidratosG(), metas == null ? null : metas.grasasG(),
+                Boolean.TRUE.equals(o.getConFoto()), guardado.analisis(), avisos, DESCARGO);
     }
 
     private String aJson(Guardado guardado) {

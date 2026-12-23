@@ -158,4 +158,62 @@ class ObjetivoFisicoServiceTest {
         assertThat(String.valueOf(servicio.paraEntrenador(SOCIO_ID).fechaUltimaRutina()))
                 .isEqualTo(ni.edu.uam.GimnasioAPI.util.FechaNegocio.enElGimnasio(nueva.getFechaAsignacion()).toString());
     }
+
+    /** Un registro ya guardado, con la meta que tenía entonces. */
+    private ObjetivoFisico guardado(double pesoKg, double imc, int meta) {
+        ObjetivoFisico o = new ObjetivoFisico();
+        o.setId(UUID.randomUUID());
+        o.setFecha(LocalDateTime.now());
+        o.setObjetivo("BAJAR_PESO");
+        o.setAlturaCm(175.0); o.setPesoKg(pesoKg); o.setEdad(30); o.setSexo("FEMENINO"); o.setActividad("MODERADA");
+        o.setImc(imc); o.setCategoriaImc("Bajo peso"); o.setGrasaCorporalPct(15.0); o.setMetodoGrasa("IMC");
+        o.setCategoriaGrasa("En forma"); o.setMasaMagraKg(40.0); o.setMetabolismoBasalKcal(1250);
+        o.setGastoDiarioKcal(1940); o.setCaloriasObjetivoKcal(meta); o.setProteinaG(100); o.setCarbohidratosG(180); o.setGrasasG(46);
+        when(objetivos.findFirstBySocioIdOrderByFechaDesc(SOCIO_ID)).thenReturn(Optional.of(o));
+        return o;
+    }
+
+    @Test
+    void conImcMenorDe16GuardaElPesoYSoloRecomiendaUnProfesional() {
+        ObjetivoFisicoRequest muyBajo = new ObjetivoFisicoRequest(175.0, 45.0, 30, "FEMENINO", "MODERADA",
+                null, null, "BAJAR_PESO", FOTO);
+        assertThatThrownBy(() -> servicio.registrar(muyBajo, auth))
+                .isInstanceOf(ni.edu.uam.GimnasioAPI.exceptions.PesoMuyBajoException.class)
+                .hasMessageContaining("médico o nutricionista")
+                .hasMessageNotContaining("kcal");
+        verify(objetivos).save(any());
+        verify(controles).save(any(ControlBiometrico.class));
+        // Sin números que calcular no se gasta un análisis de la foto.
+        verify(analizador, never()).analizar(anyString(), anyString(), any());
+    }
+
+    @Test
+    void conImcMenorDe16NoSeDevuelvenNumeros() {
+        guardado(45.0, 14.7, 1940);
+        when(rutinas.findBySocioUsuarioIdOrderByFechaAsignacionDesc(eq(SOCIO_ID))).thenReturn(List.of());
+
+        var estado = servicio.estado(auth);
+        assertThat(estado.ultimo()).isNull();
+        assertThat(estado.recomendacion()).contains("médico o nutricionista");
+
+        // El entrenador ve sus medidas, pero tampoco metas.
+        ObjetivoFisicoResponse r = servicio.paraEntrenador(SOCIO_ID).objetivo();
+        assertThat(r.pesoKg()).isEqualTo(45.0);
+        assertThat(r.caloriasObjetivoKcal()).isNull();
+        assertThat(r.proteinaG()).isNull();
+        assertThat(r.carbohidratosG()).isNull();
+        assertThat(r.grasasG()).isNull();
+    }
+
+    @Test
+    void unaMetaConDeficitGuardadaAntesConBajoPesoSeLeeComoMantenimiento() {
+        guardado(52.0, 17.0, 1650);
+        ObjetivoFisicoResponse r = servicio.estado(auth).ultimo();
+        assertThat(r.caloriasObjetivoKcal()).isEqualTo(1940);
+        assertThat(r.proteinaG()).isEqualTo(100);
+        assertThat(r.grasasG()).isEqualTo(54);
+        assertThat(r.carbohidratosG()).isEqualTo(264);
+        assertThat(r.avisos()).anyMatch(a -> a.contains("no calculamos una meta para bajar de peso"));
+        assertThat(servicio.estado(auth).recomendacion()).isNull();
+    }
 }
