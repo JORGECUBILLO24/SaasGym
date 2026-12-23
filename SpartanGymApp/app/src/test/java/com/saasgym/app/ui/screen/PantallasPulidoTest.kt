@@ -31,6 +31,8 @@ class PantallasPulidoTest {
         pantalla.setContent { SaasGymAppTheme { Surface { TabQrAsistencia(appConfig = AppConfigResponse()) } } }
         pantalla.esperarTexto("Permitir cámara")
         assertFalse(pantalla.hay("Buscando"))
+        assertFalse(pantalla.hay("Esperando QR"))
+        assertFalse(pantalla.hay("Escanear otro QR"))
     }
 
     @Test
