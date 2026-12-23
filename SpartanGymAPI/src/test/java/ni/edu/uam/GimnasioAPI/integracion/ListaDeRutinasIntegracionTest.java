@@ -11,8 +11,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
-/** Quitar una rutina mal asignada: se deja de ver, pero lo que el socio entrenó no se borra. */
-class QuitarRutinaIntegracionTest extends SuscripcionesPostgresBase {
+/** La lista de rutinas asignadas: quitar una sin perder historial, su orden y sus nombres. */
+class ListaDeRutinasIntegracionTest extends SuscripcionesPostgresBase {
 
     private UUID gimnasio;
     private Cuenta admin;
@@ -74,6 +74,17 @@ class QuitarRutinaIntegracionTest extends SuscripcionesPostgresBase {
             assertThat(lista.valueStream().map(r -> r.get("nombre").asString()))
                     .containsExactly("Fuerza", "Vigente vieja", "Vencida reciente");
         }
+    }
+
+    @Test
+    void unNombreConDefinicionSeGuardaConTilde() throws Exception {
+        jdbc.update("DELETE FROM ejercicios_completados WHERE gimnasio_id = ?", gimnasio);
+        var cuerpo = "{\"idSocio\":\"%s\",\"idEntrenador\":\"%s\",\"nombre\":\"Rutina Definicion\",\"detalles\":[{\"idEjercicio\":%d}]}"
+                .formatted(cuentaSocio.id(), jdbc.queryForObject("SELECT entrenador_id FROM rutinas WHERE id = ?", UUID.class, rutina), ejercicio);
+        assertThat(estado(post("/api/rutinas").content(cuerpo), admin)).isEqualTo(200);
+
+        assertThat(jdbc.queryForList("SELECT nombre FROM rutinas WHERE gimnasio_id = ?", String.class, gimnasio))
+                .contains("Rutina Definición");
     }
 
     private void otraRutina(String nombre, String asignada, String inicio, String fin) {
