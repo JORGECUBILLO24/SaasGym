@@ -61,7 +61,7 @@ describe('contador de notificaciones de recepción', () => {
     await act(async () => { await Promise.resolve(); });
 
     const enlace = within(screen.getByRole('navigation')).getByRole('link', { name: /Notificaciones/ });
-    expect(within(enlace).getByLabelText('1 notificaciones sin leer')).toHaveTextContent('1');
+    expect(within(enlace).getByLabelText('1 notificación sin leer')).toHaveTextContent('1');
     expect(mocks.notificaciones).toHaveBeenCalledTimes(1);
 
     await act(async () => {
@@ -69,7 +69,7 @@ describe('contador de notificaciones de recepción', () => {
       await Promise.resolve();
     });
 
-    expect(within(enlace).queryByLabelText(/notificaciones sin leer/)).not.toBeInTheDocument();
+    expect(within(enlace).queryByLabelText(/sin leer/)).not.toBeInTheDocument();
     expect(mocks.notificaciones).toHaveBeenCalledTimes(2);
   });
 });

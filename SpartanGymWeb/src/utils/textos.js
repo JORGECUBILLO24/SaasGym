@@ -9,6 +9,9 @@ const CON_TILDE = {
 
 export const textoVisible = (valor) => CON_TILDE[valor] || valor || '';
 
+/** «1 plan», «2 planes». */
+export const plural = (n, uno, varios) => `${n} ${Number(n) === 1 ? uno : varios}`;
+
 export const ETIQUETAS_ROL = {
   ROLE_ADMIN: 'Administrador',
   ROLE_RECEPCIONISTA: 'Recepcionista',

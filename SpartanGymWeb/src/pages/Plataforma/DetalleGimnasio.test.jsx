@@ -71,6 +71,13 @@ describe('detalle de un gimnasio', () => {
     expect(historial).toHaveTextContent('Automático');
   });
 
+  it('un gimnasio en prueba lo dice, en vez de cobrar cero al mes', async () => {
+    await abrir(conSuscripcion({ estado: 'PRUEBA', enPrueba: true, modalidad: 'PRUEBA', total: 0, precioBase: 0, extras: [] }));
+    const suscripcion = screen.getByRole('region', { name: 'Suscripción' });
+    expect(suscripcion).toHaveTextContent('Está en prueba: todavía no paga mensualidad.');
+    expect(suscripcion).not.toHaveTextContent(/al mes|0\.00/);
+  });
+
   it('lleva a la página pública del gimnasio, salvo que esté suspendido', async () => {
     await abrir();
     expect(screen.getByRole('link', { name: 'Ver su página' })).toHaveAttribute('href', '/g/iron-norte');

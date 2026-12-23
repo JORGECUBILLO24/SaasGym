@@ -4,6 +4,7 @@ import { IconoFacebook, IconoInstagram } from '../../components/IconosRedes';
 import { formatearMoneda } from '../../utils/configuracionApp';
 import { obtenerContacto } from '../../utils/contacto';
 import { DIAS_SEMANA, a12 } from '../../utils/horario';
+import { plural } from '../../utils/textos';
 
 export const enlaceTelefono = (telefono) => `tel:${telefono.replace(/[^\d+]/g, '')}`;
 
@@ -18,7 +19,7 @@ export const Planes = ({ planes, moneda, registro, enFilas = false }) => (
           <li key={nombre}>
             <h3 id={`gx-plan-${indice}`}>{nombre}</h3>
             <p className="gx-precio">{formatearMoneda(precio, moneda)}</p>
-            <p>{duracionDias === 1 ? '1 día' : `${duracionDias} días`}</p>
+            <p>{plural(duracionDias, 'día', 'días')}</p>
             <Link className="gx-boton gx-boton--color" to={registro} aria-describedby={`gx-plan-${indice}`}>Crear cuenta</Link>
           </li>
         ))}

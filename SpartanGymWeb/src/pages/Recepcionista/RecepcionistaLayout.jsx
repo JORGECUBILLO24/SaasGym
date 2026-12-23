@@ -10,6 +10,7 @@ import { cerrarSesionActual } from '../../utils/cuentaActual';
 import { cerrarSesionServidor, operacionApi } from '../../services/api';
 import { useLogosApp } from '../../utils/logosApp';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../../utils/configuracionApp';
+import { plural } from '../../utils/textos';
 
 const RecepcionistaLayout = () => {
   const [menuAbierto, setMenuAbierto] = useState(false);
@@ -184,7 +185,7 @@ const ElementoNavegacion = ({ icono, etiqueta, to, exact, contadorNoLeidas = 0 }
     {icono} <span>{etiqueta}</span>
     {contadorNoLeidas > 0 && (
       <span
-        aria-label={`${contadorNoLeidas} notificaciones sin leer`}
+        aria-label={plural(contadorNoLeidas, 'notificación sin leer', 'notificaciones sin leer')}
         className="ml-auto shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-center text-xs font-bold leading-none text-white"
       >
         {contadorNoLeidas > 99 ? '99+' : contadorNoLeidas}

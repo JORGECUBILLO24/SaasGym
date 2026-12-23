@@ -4,6 +4,7 @@ import { MapPin, MessageCircle } from 'lucide-react';
 import { FOTOS } from '../../utils/fotosGimnasio';
 import DiscoGimnasio from './DiscoGimnasio';
 import { EnlaceMapa, EstadoAhora, SemanaHorario } from './SeccionesGimnasio';
+import { plural } from '../../utils/textos';
 
 // Lo primero que se ve de la página, en cada uno de los tres estilos.
 
@@ -52,7 +53,7 @@ const InicioDisco = ({ nombre, titulo, descripcion, foto: fotoPedida, ...accione
 
 const InicioFoto = ({ titulo, descripcion, foto: fotoPedida, horario, sucursales, ...acciones }) => {
   const [propia, alFallar] = useFoto(fotoPedida);
-  const lugar = sucursales.length > 1 ? `${sucursales.length} sucursales` : sucursales[0]?.direccion;
+  const lugar = sucursales.length > 1 ? plural(sucursales.length, 'sucursal', 'sucursales') : sucursales[0]?.direccion;
   return (
     <section className="gx-cartel">
       <div className="gx-cartel-foto">

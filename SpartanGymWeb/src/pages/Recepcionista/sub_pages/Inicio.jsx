@@ -13,7 +13,7 @@ import {
 import { formatearMoneda, useConfiguracionApp } from '../../../utils/configuracionApp';
 import { operacionApi } from '../../../services/api';
 import { resumirPagos } from '../../../utils/pagos';
-import { claseEstado } from '../../../utils/textos';
+import { claseEstado, plural } from '../../../utils/textos';
 
 const estadoInicialRecepcion = {
   sociosActivos: 0,
@@ -43,7 +43,7 @@ const calcularDiasRestantes = (fecha) => {
   const vence = fechaLocal(fecha);
   const dias = Math.ceil((vence.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24));
   if (dias <= 0) return 'Hoy';
-  return `${dias} días`;
+  return plural(dias, 'día', 'días');
 };
 
 const Inicio = () => {
