@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Inicio from './Inicio';
 
@@ -32,7 +32,6 @@ vi.mock('../../../services/api', () => ({
   operacionApi: {
     inicioRecepcion: () => inicioRecepcion(),
   },
-  membresiasApi: { tipos: () => Promise.resolve([{}, {}]) },
   sucursalesApi: { listar: () => Promise.resolve([{ id: 's1', nombre: 'Sucursal Centro' }]) },
 }));
 
@@ -161,21 +160,39 @@ describe('inicio del administrador', () => {
     render(<MemoryRouter><Inicio /></MemoryRouter>);
 
     const rendimiento = await screen.findByRole('region', { name: 'Rendimiento' });
-    const porcentaje = await within(rendimiento).findByLabelText('Ingresos suben 20 %');
-    expect(porcentaje).toHaveTextContent('+20%');
-    expect(porcentaje).toHaveAttribute('title', expect.stringMatching(/vs 1–21 nov/));
+    expect(await within(rendimiento).findByText('Ingresos suben 20 %')).toBeInTheDocument();
+    expect(within(rendimiento).getByText('+20%')).toBeInTheDocument();
+    expect(within(rendimiento).getByText(/Ingresos vs 1–21 nov/)).toBeInTheDocument();
     expect(within(rendimiento).getByText('Renovación 30 días: 50% (2 de 4)')).toBeInTheDocument();
   });
 
-  it('Rendimiento es la cuarta tarjeta del bloque, junto a Stock bajo, Sucursales y Planes', async () => {
+  it('lo que hay que atender va antes que las cifras', async () => {
     render(<MemoryRouter><Inicio /></MemoryRouter>);
 
-    const rendimiento = await screen.findByRole('region', { name: 'Rendimiento' });
-    const bloque = screen.getByText('Planes').closest('.inicio-pulso-grid');
-    expect(bloque).not.toBeNull();
-    expect(bloque.children).toHaveLength(4);
-    expect(bloque.lastElementChild).toBe(rendimiento);
-    expect(rendimiento).toHaveClass('pulso-operativo');
+    const orden = [
+      await screen.findByRole('region', { name: 'Pendientes' }),
+      screen.getByRole('region', { name: 'Membresías por vencer' }),
+      screen.getByRole('region', { name: 'Productos por reponer' }),
+      screen.getByText('Ingresos mes'),
+    ];
+    orden.slice(1).forEach((bloque, i) => {
+      expect(orden[i].compareDocumentPosition(bloque) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+  });
+
+  it('con una sucursal elegida dice qué bloques siguen siendo de todas', async () => {
+    render(
+      <MemoryRouter>
+        <Routes>
+          <Route element={<Outlet context={{ unaSucursal: true }} />}>
+            <Route path="/" element={<Inicio />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Próximos 15 días · Todas las sucursales')).toBeInTheDocument();
+    expect(await screen.findByText('Cuentas activas · Todas las sucursales')).toBeInTheDocument();
   });
 
   it('sin ingresos en el mes el margen dice "—" y no "0%"', async () => {
@@ -192,7 +209,8 @@ describe('inicio del administrador', () => {
     render(<MemoryRouter><Inicio /></MemoryRouter>);
 
     const rendimiento = await screen.findByRole('region', { name: 'Rendimiento' });
-    expect(await within(rendimiento).findByLabelText('Ingresos bajan 8.5 %')).toHaveTextContent('−8.5%');
+    expect(await within(rendimiento).findByText('Ingresos bajan 8.5 %')).toBeInTheDocument();
+    expect(within(rendimiento).getByText('−8.5%')).toBeInTheDocument();
     expect(within(rendimiento).getByText('Renovación 30 días: nadie venció')).toBeInTheDocument();
   });
 

@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SucursalProvider } from '../../../context/SucursalContext';
 import PerfilAdmin from './PerfilAdmin';
 
 const mocks = vi.hoisted(() => ({
@@ -10,7 +9,6 @@ const mocks = vi.hoisted(() => ({
   actualizarPerfil: vi.fn(),
   cambiarPassword: vi.fn(),
   cerrarSesionServidor: vi.fn(),
-  listarSucursales: vi.fn(),
   setSession: vi.fn(),
 }));
 
@@ -20,7 +18,6 @@ vi.mock('../../../services/api', () => ({
   cerrarSesionServidor: mocks.cerrarSesionServidor,
   operacionApi: { perfil: mocks.perfil, actualizarFoto: mocks.actualizarFoto },
   personalApi: { actualizarPerfil: mocks.actualizarPerfil },
-  sucursalesApi: { listar: mocks.listarSucursales },
 }));
 
 const PERFIL = {
@@ -31,10 +28,9 @@ const PERFIL = {
   rol: 'ROLE_ADMIN',
   fotoUrl: '',
 };
-const SUCURSALES = [{ id: 'suc-1', nombre: 'Centro' }, { id: 'suc-2', nombre: 'Norte' }];
 
 const abrir = async () => {
-  render(<MemoryRouter><SucursalProvider><PerfilAdmin /></SucursalProvider></MemoryRouter>);
+  render(<MemoryRouter><PerfilAdmin /></MemoryRouter>);
   await waitFor(() => expect(screen.getByLabelText('Nombres')).toHaveValue('Ana María'));
 };
 const escribir = (etiqueta, valor) => fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } });
@@ -49,7 +45,6 @@ beforeEach(() => {
   mocks.actualizarPerfil.mockResolvedValue({});
   mocks.actualizarFoto.mockResolvedValue({});
   mocks.cambiarPassword.mockResolvedValue({ id: 'u1', email: 'admin@ejemplo.com', rol: 'ROLE_ADMIN' });
-  mocks.listarSucursales.mockResolvedValue(SUCURSALES);
 });
 
 describe('perfil del administrador: solo datos reales', () => {
@@ -84,7 +79,7 @@ describe('perfil del administrador: solo datos reales', () => {
 
   it('si la API no responde lo dice, no inventa datos y deja reintentar', async () => {
     mocks.perfil.mockRejectedValueOnce(new Error('sin red'));
-    render(<MemoryRouter><SucursalProvider><PerfilAdmin /></SucursalProvider></MemoryRouter>);
+    render(<MemoryRouter><PerfilAdmin /></MemoryRouter>);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron cargar tus datos');
     expect(screen.queryByRole('button', { name: /guardar datos/i })).not.toBeInTheDocument();
@@ -196,40 +191,5 @@ describe('perfil del administrador: cambiar contraseña', () => {
 
     expect(await formulario().findByRole('alert')).toHaveTextContent('La contraseña actual no es correcta.');
     expect(mocks.setSession).not.toHaveBeenCalled();
-  });
-});
-
-describe('perfil del administrador: sucursal que filtra los reportes', () => {
-  const selector = () => screen.getByLabelText('Sucursal que se muestra');
-
-  it('elige una sucursal y permite volver a todas', async () => {
-    await abrir();
-    await within(selector()).findByRole('option', { name: 'Norte' });
-    expect(selector()).toHaveValue('');
-
-    fireEvent.change(selector(), { target: { value: 'suc-2' } });
-    expect(window.localStorage.getItem('global_sucursal_id')).toBe('suc-2');
-
-    fireEvent.change(selector(), { target: { value: '' } });
-    expect(window.localStorage.getItem('global_sucursal_id')).toBeNull();
-  });
-
-  it('avisa si la sucursal guardada ya no está en la lista, en vez de mostrar «Todas»', async () => {
-    window.localStorage.setItem('global_sucursal_id', 'suc-vieja');
-    await abrir();
-    await within(selector()).findByRole('option', { name: 'Norte' });
-
-    expect(selector()).toHaveValue('suc-vieja');
-    expect(within(selector()).getByRole('option', { name: /ya no está/i })).toBeInTheDocument();
-  });
-
-  it('si no se pueden cargar lo dice y deja volver a todas', async () => {
-    window.localStorage.setItem('global_sucursal_id', 'suc-1');
-    mocks.listarSucursales.mockRejectedValue(new Error('sin red'));
-    await abrir();
-
-    expect(await screen.findByText(/no se pudieron cargar las sucursales/i)).toBeInTheDocument();
-    fireEvent.change(selector(), { target: { value: '' } });
-    expect(window.localStorage.getItem('global_sucursal_id')).toBeNull();
   });
 });

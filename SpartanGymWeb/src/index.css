@@ -288,6 +288,14 @@ input,select,textarea{
 	color:#ffffff !important;
 }
 
+/* La opción activa del menú: blanco sobre un acento claro no se lee, así que el texto pasa a negro. */
+@supports (color:oklch(from red l c h)){
+	:root[data-theme] .admin-theme nav a.bg-red-600[aria-current="page"],
+	:root[data-theme] .admin-theme nav a.bg-red-600[aria-current="page"] *{
+		color:oklch(from var(--accent-color) clamp(0,(.585 - l) * 1000,1) 0 0) !important;
+	}
+}
+
 /* Solo la clase suelta: con [class*="border-red-"] también caían focus:border-red-600 y
    hover:border-red-600, y el borde salía con el acento sin foco ni mouse encima. */
 :is(.app-theme,.admin-theme,.reception-theme) :is([class^="border-red-"],[class*=" border-red-"]){
@@ -1389,14 +1397,24 @@ input,select,textarea{
 .workspace-notification-list article { transition: background-color 150ms ease-out; }
 
 /* Inicio del admin: Stock bajo, Sucursales, Planes y Rendimiento en 2×2; angosto, una columna. */
-.inicio-pulso-grid {
+.inicio-cifras {
   display: grid;
   min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-  gap: .85rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
 }
-@container workspace (min-width: 30rem) {
-  .inicio-pulso-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* El monto se ajusta al ancho de su tarjeta y, si aun así no entra, baja de línea: nunca se corta. */
+.inicio-cifra { min-width: 0; container-type: inline-size; }
+.inicio-cifra__valor {
+  margin-top: .5rem;
+  font-size: clamp(1rem, 11cqi, 1.625rem);
+  font-weight: 900;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+@container workspace (min-width: 60rem) {
+  .inicio-cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
 }
 @container workspace (min-width: 48rem) {
   .workspace-grid--cards,
