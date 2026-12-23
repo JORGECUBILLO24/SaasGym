@@ -33,7 +33,11 @@ import androidx.compose.ui.unit.sp
 import com.saasgym.app.R
 import com.saasgym.app.network.AppConfigResponse
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+
+private const val INTENTOS_IMAGEN = 40
+private const val PAUSA_IMAGEN_MS = 5_000L
 
 @Composable
 internal fun ImagenMarca(
@@ -42,13 +46,18 @@ internal fun ImagenMarca(
     respaldo: String?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.Crop
+    contentScale: ContentScale = ContentScale.Crop,
+    cargar: (String?) -> android.graphics.Bitmap? = ::cargarImagenConfiguracion
 ) {
     var bitmap by remember(source, respaldo) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
 
     LaunchedEffect(source, respaldo) {
-        bitmap = withContext(Dispatchers.IO) {
-            (cargarImagenConfiguracion(source) ?: cargarImagenConfiguracion(respaldo))?.asImageBitmap()
+        if (source.isNullOrBlank() && respaldo.isNullOrBlank()) return@LaunchedEffect
+        // Con la API dormida el primer pedido no llega: se repite mientras pueda estar despertando.
+        repeat(INTENTOS_IMAGEN) {
+            bitmap = withContext(Dispatchers.IO) { (cargar(source) ?: cargar(respaldo))?.asImageBitmap() }
+            if (bitmap != null) return@LaunchedEffect
+            delay(PAUSA_IMAGEN_MS)
         }
     }
 
