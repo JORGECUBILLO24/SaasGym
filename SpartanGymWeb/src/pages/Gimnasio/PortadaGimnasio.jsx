@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { CalendarCheck, Dumbbell, Mail, MapPin, Phone, QrCode } from 'lucide-react';
+import PiePagina from '../../components/PiePagina';
 import { sucursalesApi } from '../../services/api';
 import { obtenerNombreGimnasio } from '../../utils/configuracionApp';
 import { obtenerContacto } from '../../utils/contacto';
@@ -44,6 +45,7 @@ const PortadaGimnasio = () => {
   const nombre = obtenerNombreGimnasio(configuracion);
   const { principal, acceso } = obtenerLogosApp(configuracion);
   const { correo, telefono } = obtenerContacto(configuracion);
+  const enlaceTelefono = `tel:${telefono.replace(/[^\d+]/g, '')}`;
   const hayContacto = Boolean(correo || telefono);
   const gimnasio = `?gimnasio=${encodeURIComponent(slug)}`;
   // Con una sola, su nombre no le dice nada a quien visita la página.
@@ -100,7 +102,7 @@ const PortadaGimnasio = () => {
                 <section id="contacto" aria-labelledby="gx-contacto">
                   <h2 id="gx-contacto">Contacto</h2>
                   <ul>
-                    {telefono && <li><Phone size={20} aria-hidden="true" /> <a href={`tel:${telefono.replace(/[^\d+]/g, '')}`}>{telefono}</a></li>}
+                    {telefono && <li><Phone size={20} aria-hidden="true" /> <a href={enlaceTelefono}>{telefono}</a></li>}
                     {correo && <li><Mail size={20} aria-hidden="true" /> <a href={`mailto:${correo}`}>{correo}</a></li>}
                   </ul>
                 </section>
@@ -110,14 +112,16 @@ const PortadaGimnasio = () => {
         )}
       </main>
 
-      <footer className="gx-ancho gx-pie">
-        <p>© {new Date().getFullYear()} {nombre}</p>
-        <ul>
-          <li><Link to="/privacidad">Privacidad</Link></li>
-          <li><Link to="/terminos">Términos</Link></li>
-          <li><Link to="/">Hecho con {NOMBRE_PRODUCTO}</Link></li>
-        </ul>
-      </footer>
+      <PiePagina
+        marca={<p className="pie-nombre">{nombre}</p>}
+        columnas={[
+          { titulo: 'Cuenta', enlaces: [['Crear cuenta', `/registro${gimnasio}`], ['Acceso del personal', `/login${gimnasio}`]] },
+          hayContacto && { titulo: 'Contacto', ancha: true, enlaces: [telefono && [telefono, enlaceTelefono], correo && [correo, `mailto:${correo}`]].filter(Boolean) },
+          { titulo: 'Legal', enlaces: [['Privacidad', '/privacidad'], ['Términos', '/terminos'], ['Cookies', '/cookies']] },
+        ].filter(Boolean)}
+        derechos={`© ${new Date().getFullYear()} ${nombre}`}
+        cierre={<Link to="/">Hecho con {NOMBRE_PRODUCTO}</Link>}
+      />
     </div>
   );
 };

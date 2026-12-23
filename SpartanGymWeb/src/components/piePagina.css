@@ -21,7 +21,7 @@
 .pie .pie-titulo{ margin-bottom:.5rem; color:#fff; font-size:1rem; font-weight:700; font-stretch:100%; letter-spacing:0; line-height:1.4; }
 .pie li :is(a,span),.pie-final a{ display:inline-flex; align-items:center; min-height:2.25rem; overflow-wrap:anywhere; }
 .pie .pie-apagado{ color:#737a82; cursor:default; }
-.pie :is(.pie-nombre,li a,.pie-final a):hover{ color:#fff; text-decoration:underline; text-decoration-color:var(--pie-tramo); text-decoration-thickness:2px; text-underline-offset:.3em; }
+.pie :is(a.pie-nombre,li a,.pie-final a):hover{ color:#fff; text-decoration:underline; text-decoration-color:var(--pie-tramo); text-decoration-thickness:2px; text-underline-offset:.3em; }
 footer.pie a:focus-visible{ outline:3px solid #fff; outline-offset:3px; border-radius:.25rem; }
 .pie-final{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.25rem 1.5rem; padding-top:1rem; border-top:1px solid #2c3035; font-size:.9375rem; }
 .pie-final a{ gap:.45rem; color:#fff; font-weight:600; }
