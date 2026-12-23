@@ -480,7 +480,10 @@ private fun ArchivoFotos(objetivos: List<ObjetivoFisicoResponse>) {
                 FilaDato("IMC", numeroCorto(o.imc))
                 FilaDato("Grasa", "${numeroCorto(o.grasaCorporalPct)} % · ${o.categoriaGrasa ?: ""}")
                 FilaDato("Masa magra", "${numeroCorto(o.masaMagraKg)} kg")
-                FilaDato("Meta", "${o.caloriasObjetivoKcal ?: "—"} kcal/día")
+                metaVisible(o)?.let {
+                    FilaDato("Meta", "${kcalAprox(it.kcal).conMayuscula()} al día")
+                    Text(AVISO_ESTIMACION, color = PaletaMovil.Texto, fontSize = 14.sp, lineHeight = 20.sp)
+                }
                 o.analisisFoto?.zonasPrioritarias?.takeIf { it.isNotEmpty() }?.let {
                     Text("Priorizar: ${it.joinToString(", ")}", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
