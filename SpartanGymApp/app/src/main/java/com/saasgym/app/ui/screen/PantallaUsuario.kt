@@ -529,19 +529,20 @@ fun PantallaUsuario(
     ) { padding ->
         // Con el alto visible (sin la barra inferior) el perfil ocupa la pantalla justa.
         androidx.compose.foundation.layout.BoxWithConstraints(
-            Modifier.fillMaxSize().padding(padding).background(Negro),
+            Modifier.fillMaxSize().background(Negro),
             contentAlignment = Alignment.TopCenter
         ) {
-            val altoVisible = maxHeight
+            val altoBarra = padding.calculateBottomPadding()
+            val altoVisible = maxHeight - altoBarra
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 640.dp)
                     .fillMaxHeight()
-                    .consumeWindowInsets(padding)
                     .imePadding()
                     .then(if (perfilABordes) Modifier else Modifier.statusBarsPadding())
                     .verticalScroll(scrollPantalla)
+                    .padding(bottom = altoBarra)
             ) {
                 if (erroresCarga.isNotEmpty() && !cargando) {
                     AvisoCargaParcial(
