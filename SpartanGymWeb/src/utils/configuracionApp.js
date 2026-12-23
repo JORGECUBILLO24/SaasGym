@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { guardarDatoLocal, leerDatoLocal } from './almacenamientoLocal';
 import { aplicarPreferenciaTema, CLAVE_CONFIGURACION } from './tema';
 import { configuracionApi } from '../services/api';
+import { NOMBRE_PRODUCTO } from './marcaProducto';
 
 export const EVENTO_CONFIGURACION = 'saasGym.settingsChanged';
 
@@ -17,7 +18,7 @@ export const MONEDAS_DISPONIBLES = [
 ];
 
 export const CONFIGURACION_DEFECTO = {
-  gymName: 'SaasGym',
+  gymName: NOMBRE_PRODUCTO,
   email: '',
   phone: '',
   currency: 'NIO',
@@ -207,9 +208,10 @@ export const aplicarApariencia = (configuracion = leerConfiguracionApp()) => {
   return paleta;
 };
 
-export const sincronizarConfiguracionRemota = async () => {
+/** Trae la marca del gimnasio guardado en este navegador, o la del `slug` que se pida. */
+export const sincronizarConfiguracionRemota = async (slug = '') => {
   try {
-    const configuracionRemota = await configuracionApi.obtener();
+    const configuracionRemota = await (slug ? configuracionApi.obtenerDe(slug) : configuracionApi.obtener());
 
     if (!configuracionRemota || typeof configuracionRemota !== 'object') {
       return leerConfiguracionApp();
