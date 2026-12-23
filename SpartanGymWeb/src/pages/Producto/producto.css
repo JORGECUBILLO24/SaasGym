@@ -17,6 +17,7 @@
 	--pg-acento:#9abcf5;
 	--pg-boton:#1f5cb8;
 	--pg-boton-activo:#174a97;
+	--pie-acento:var(--pg-boton);
 	min-height:100dvh;
 	display:flex;
 	flex-direction:column;
@@ -138,24 +139,7 @@
 .pg-legal dt{ font-weight:650; overflow-wrap:anywhere; }
 .pg-legal dd{ color:var(--pg-suave); }
 
-/* Pie */
-.pg-pie{ font-size:1rem; }
-.pg-pie-principal{ display:flex; justify-content:space-between; gap:3rem; padding-block:clamp(4rem,8vw,7rem); }
-.pg-pie-marca{ display:flex; flex-direction:column; align-items:flex-start; max-width:28rem; }
-.pg-pie-lema{ margin-top:1rem; font-size:1.625rem; font-weight:750; font-stretch:112%; letter-spacing:-.015em; line-height:1.15; }
-.pg-pie-descripcion{ margin-top:.75rem; color:var(--pg-suave); }
-.pg-pie-marca .pg-boton{ margin-top:1.75rem; }
-.pg-pie-columnas{ display:flex; gap:clamp(2.5rem,5vw,5rem); }
-.pg-pie-columnas h2{ min-height:2.75rem; display:flex; align-items:center; color:var(--pg-acento); font-size:.8125rem; font-weight:700; font-stretch:100%; letter-spacing:.08em; text-transform:uppercase; }
-.pg-pie li a{ display:inline-flex; align-items:center; min-height:2.75rem; min-width:2.75rem; white-space:nowrap; }
-.pg-pie li a:hover{ color:var(--pg-acento); }
-.pg-pie-final{ border-top:1px solid var(--pg-linea); color:var(--pg-suave); font-size:.9375rem; }
-.pg-pie-final > div{ display:flex; align-items:center; justify-content:space-between; gap:.25rem 2rem; min-height:4.5rem; }
-.pg-pie-final ul{ display:flex; flex-wrap:wrap; gap:0 1.75rem; }
-
 @media (max-width:1023px){
-	.pg-pie-principal{ flex-direction:column; }
-	.pg-pie-columnas{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:2rem; }
 	.pg-inicio,.pg-preguntas{ grid-template-columns:minmax(0,1fr); }
 	.pg-pasos{ grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
@@ -174,9 +158,6 @@
 	.pg-pasos li{ display:grid; grid-template-columns:3rem 1fr; }
 	.pg-pasos li::before{ grid-row:span 2; }
 	.pg-acciones .pg-boton,.pg-cierre .pg-boton{ width:100%; }
-	.pg-pie-columnas{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:2rem 1.5rem; }
-	.pg-pie-columnas li a{ white-space:normal; }
-	.pg-pie-final > div{ flex-direction:column-reverse; align-items:flex-start; padding-block:1rem 1.5rem; }
 	.pg-legal dl > div{ grid-template-columns:minmax(0,1fr); }
 }
 @media (prefers-reduced-motion:no-preference){ html:has(.pg){ scroll-behavior:smooth; } }
