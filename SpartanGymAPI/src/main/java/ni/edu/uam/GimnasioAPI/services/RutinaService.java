@@ -217,7 +217,7 @@ public class RutinaService {
         rutina.setEntrenador(entrenador);
         rutina.setSocio(socio);
         rutina.setImagenUrl(ni.edu.uam.GimnasioAPI.util.FotoPerfilValidator.validar(request.getImagenUrl()));
-        rutina.setNombre(textoOpcional(request.getNombre(), nombreRutinaDefault(request)));
+        rutina.setNombre(conTilde(textoOpcional(request.getNombre(), nombreRutinaDefault(request))));
         rutina.setTipoRutina(textoOpcional(request.getTipoRutina(), "General"));
         rutina.setGeneroObjetivo(textoOpcional(request.getGeneroObjetivo(), "Todos"));
         rutina.setEsGlobal(esGlobal);
@@ -253,6 +253,11 @@ public class RutinaService {
 
         rutina.setDetalles(detalles);
         return rutina;
+    }
+
+    /** El tipo viaja como "Definicion"; en un nombre que se lee se escribe con tilde. */
+    private static String conTilde(String nombre) {
+        return nombre == null ? null : nombre.replaceAll("(?<!\\p{L})([Dd])efinicion(?!\\p{L})", "$1efinición");
     }
 
     private String nombreRutinaDefault(RutinaRequest request) {
