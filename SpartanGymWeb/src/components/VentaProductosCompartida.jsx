@@ -27,6 +27,7 @@ import ValidarPedido from './ValidarPedido';
 import { normalizar, terminos } from '../utils/busquedaEjercicios';
 import { plural } from '../utils/textos';
 import { useEnvios } from '../utils/envios';
+import { useALaVista } from '../utils/useALaVista';
 
 const ventaInicial = {
   clienteEventual: false,
@@ -74,6 +75,7 @@ const VentaProductosCompartida = ({
   const [facturaModalAbierta, setFacturaModalAbierta] = useState(false);
   const [descargandoFactura, setDescargandoFactura] = useState(false);
   const [mensaje, setMensaje] = useState(null);
+  const refAviso = useALaVista(mensaje);
   const [guardando, setGuardando] = useState(false);
   const [actualizando, setActualizando] = useState(false);
   const [checkoutAbierto, setCheckoutAbierto] = useState(false);
@@ -319,7 +321,11 @@ const VentaProductosCompartida = ({
         </div>
       </section>
 
-      {mensaje && <MensajeVenta tipo={mensaje.tipo} texto={mensaje.texto} />}
+      {mensaje && (
+        <div ref={refAviso} className="scroll-mt-20">
+          <MensajeVenta tipo={mensaje.tipo} texto={mensaje.texto} />
+        </div>
+      )}
 
       <div className="workspace-grid workspace-sales-layout">
         <section className="workspace-sales-catalog sales-catalog" aria-labelledby="sales-products-title">

@@ -24,6 +24,7 @@ import {
 import { formatearMoneda, useConfiguracionApp } from '../../../utils/configuracionApp';
 import { etiquetaEstadoPago, resumirPagos } from '../../../utils/pagos';
 import { useEnvios } from '../../../utils/envios';
+import { useALaVista } from '../../../utils/useALaVista';
 
 const pagoVacio = {
   idSocio: '',
@@ -56,6 +57,7 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
   const [terminoBusqueda, setTerminoBusqueda] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
+  const refAviso = useALaVista(mensaje);
   const [descuento, setDescuento] = useState(null);
   const [factura, setFactura] = useState(null);
   const [facturaAbierta, setFacturaAbierta] = useState(false);
@@ -195,13 +197,15 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
       </div>
 
       {mensaje && (
-        <div className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
-          mensaje.tipo === 'exito'
-            ? 'border-green-500/20 bg-green-500/10 text-green-400'
-            : 'border-error/30 bg-error/10 text-error'
-        }`}>
-          {mensaje.tipo === 'exito' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
-          {mensaje.texto}
+        <div ref={refAviso} className="scroll-mt-20">
+          <div className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
+            mensaje.tipo === 'exito'
+              ? 'border-green-500/20 bg-green-500/10 text-green-400'
+              : 'border-error/30 bg-error/10 text-error'
+          }`}>
+            {mensaje.tipo === 'exito' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
+            {mensaje.texto}
+          </div>
         </div>
       )}
 
