@@ -63,7 +63,7 @@ const VentaProductosCompartida = ({
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
   const formatearMontoConMoneda = (valor, moneda) => formatearMoneda(valor, moneda || configuracion.currency);
   const [productos, setProductos] = useState([]);
-  const enviar = useEnvios();
+  const enviar = useEnvios('ventas');
   const [socios, setSocios] = useState([]);
   const [sucursales, setSucursales] = useState([]);
   const [ventas, setVentas] = useState([]);
@@ -228,7 +228,8 @@ const VentaProductosCompartida = ({
           cantidad: item.cantidad,
         })),
       };
-      const venta = await enviar(datosVenta.socioId ?? `eventual:${datosVenta.clienteNombre ?? ''}`,
+      // Cliente eventual: un solo asunto. Si se corrige el nombre antes de reintentar, no abre otra venta.
+      const venta = await enviar(datosVenta.socioId ?? 'eventual',
         (clave) => ventasApi.venderProducto(datosVenta, clave));
 
       setFactura(venta);
@@ -240,8 +241,14 @@ const VentaProductosCompartida = ({
       }));
       setCarrito([]);
       setCheckoutAbierto(false);
-      setMensaje({ tipo: 'exito', texto: `Factura ${venta.numeroFactura} generada correctamente.` });
-      await cargarDatos();
+      const hecho = venta.repetido
+        ? `Esa venta ya estaba guardada (factura ${venta.numeroFactura}): no se registró otra. Si es una venta nueva, vuelve a registrarla.`
+        : `Factura ${venta.numeroFactura} generada correctamente.`;
+      setMensaje({ tipo: 'exito', texto: hecho });
+      // Ya se guardó: si la lista no carga, no puede parecer que falló, o se vendería dos veces.
+      await cargarDatos().catch(() => setMensaje({
+        tipo: 'exito', texto: `${hecho} La lista no se pudo actualizar. No hace falta repetirla.`,
+      }));
     } catch (error) {
       setMensaje({ tipo: 'error', texto: error.message || 'No se pudo registrar la venta.' });
     } finally {

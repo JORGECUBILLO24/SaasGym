@@ -214,4 +214,14 @@ describe('pagos de recepción', () => {
       expect(screen.queryByText('Pendiente de confirmar')).not.toBeInTheDocument();
     });
   });
+
+  it('si ese cobro ya estaba guardado, avisa que no se cobró otra vez', async () => {
+    mocks.renovar.mockResolvedValue({ repetido: true });
+    render(<Pagos />);
+    const selects = await screen.findAllByRole('combobox');
+    fireEvent.change(selects[0], { target: { value: 'socio-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar pago' }));
+
+    expect(await screen.findByText(/Ese cobro ya estaba guardado: no se cobró otra vez\./)).toBeInTheDocument();
+  });
 });

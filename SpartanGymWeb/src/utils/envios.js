@@ -10,22 +10,39 @@ const nuevaClave = () => globalThis.crypto?.randomUUID?.()
  *
  * El `asunto` separa lo que no es el mismo envío (cobrar a un socio y cobrar a otro). Con los mismos
  * asunto y clave pero otros datos, la API responde ENVIO_REPETIDO_DISTINTO: ahí sí se empieza de nuevo.
+ *
+ * La clave de un envío sin respuesta se guarda en la pestaña, por `pantalla`: recargar o volver más
+ * tarde no puede convertir el reintento en un segundo cobro.
  */
-export const crearEnvios = () => {
-  const pendientes = new Map();
+export const crearEnvios = (pantalla) => {
+  const memoria = new Map();
+  const llave = (asunto) => `saasgym_envio:${pantalla}:${asunto}`;
+  // Sin sessionStorage (navegación muy restringida) queda solo la memoria.
+  const enPestana = (accion) => {
+    try {
+      return pantalla ? accion(globalThis.sessionStorage) : null;
+    } catch {
+      return null;
+    }
+  };
+  const olvidar = (asunto) => {
+    memoria.delete(asunto);
+    enPestana((guardado) => guardado.removeItem(llave(asunto)));
+  };
   return async (asunto, llamada) => {
-    const clave = pendientes.get(asunto) ?? nuevaClave();
-    pendientes.set(asunto, clave);
+    const clave = memoria.get(asunto) ?? enPestana((guardado) => guardado.getItem(llave(asunto))) ?? nuevaClave();
+    memoria.set(asunto, clave);
+    enPestana((guardado) => guardado.setItem(llave(asunto), clave));
     try {
       const respuesta = await llamada(clave);
-      pendientes.delete(asunto);
+      olvidar(asunto);
       return respuesta;
     } catch (error) {
-      if (error?.codigo === 'ENVIO_REPETIDO_DISTINTO') pendientes.delete(asunto);
+      if (error?.codigo === 'ENVIO_REPETIDO_DISTINTO') olvidar(asunto);
       throw error;
     }
   };
 };
 
-/** Las claves de una pantalla: duran lo que dura su formulario. */
-export const useEnvios = () => useState(crearEnvios)[0];
+/** Las claves de una pantalla. */
+export const useEnvios = (pantalla) => useState(() => crearEnvios(pantalla))[0];

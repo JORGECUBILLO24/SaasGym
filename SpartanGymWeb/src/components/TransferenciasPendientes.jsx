@@ -20,7 +20,7 @@ const formatearFecha = (valor) => {
 const TransferenciasPendientes = ({ onAprobada }) => {
   const configuracion = useConfiguracionApp();
   const [solicitudes, setSolicitudes] = useState([]);
-  const enviar = useEnvios();
+  const enviar = useEnvios('transferencias');
   const [cargando, setCargando] = useState(false);
   const [porRevisar, setPorRevisar] = useState(null);
   const [mensaje, setMensaje] = useState(null);

@@ -106,6 +106,7 @@ public class SecurityConfig {
         configuration.setAllowedHeaders(List.of(
                 "Authorization", "Content-Type", "Idempotency-Key", "X-Sucursal-Id", "X-Gimnasio-Slug", "X-Requested-With", "Accept"
         ));
+        configuration.setExposedHeaders(List.of("Idempotency-Replayed"));
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

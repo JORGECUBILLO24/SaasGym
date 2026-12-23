@@ -432,3 +432,20 @@ describe('cuando no hay respuesta', () => {
     expect((await fallar(apiRequest('/socios'))).name).toBe('AbortError');
   });
 });
+
+describe('respuestas de un envío', () => {
+  it('marca la que la API repite porque ya estaba guardada', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('{"total":1}', { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response('{"total":1}', { status: 200, headers: { 'Content-Type': 'application/json', 'Idempotency-Replayed': 'true' } }));
+
+    expect(await apiRequest('/pagos/renovar', { method: 'POST', body: '{}' })).toEqual({ total: 1 });
+    expect(await apiRequest('/pagos/renovar', { method: 'POST', body: '{}' })).toEqual({ total: 1, repetido: true });
+  });
+
+  it('si la conexión se corta mientras llega, tampoco sale en inglés', async () => {
+    const cortada = new ReadableStream({ start(control) { control.error(new TypeError('network error')); } });
+    fetchMock.mockResolvedValue(new Response(cortada, { status: 200, headers: { 'Content-Type': 'application/json' } }));
+
+    await expect(rutinasApi.crear({}, 'clave-123456')).rejects.toThrow('No hubo respuesta del servidor.');
+  });
+});

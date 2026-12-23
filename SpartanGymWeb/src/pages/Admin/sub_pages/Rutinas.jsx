@@ -37,7 +37,7 @@ const prepararPortada = async (archivo) => {
 const Rutinas = () => {
   const [datos, setDatos] = useState({ socios: [], personal: [], ejercicios: [], rutinas: [] });
   const [formulario, setFormulario] = useState(null);
-  const enviar = useEnvios();
+  const enviar = useEnvios('rutinas');
   const [editando, setEditando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
   const [guardando, setGuardando] = useState(false);
@@ -91,13 +91,15 @@ const Rutinas = () => {
     setGuardando(true);
     try {
       let texto = 'Rutina personal asignada.';
+      let respuesta;
       const datosRutina = construirPayload(formulario);
       if (formulario.alcance === 'global') {
-        const respuesta = await enviar('global', (clave) => rutinasApi.crearGlobal(datosRutina, clave));
+        respuesta = await enviar('global', (clave) => rutinasApi.crearGlobal(datosRutina, clave));
         texto = `Rutina global asignada a ${plural(respuesta.rutinasCreadas || 0, 'socio activo', 'socios activos')}.`;
       } else {
-        await enviar(String(datosRutina.idSocio), (clave) => rutinasApi.crear(datosRutina, clave));
+        respuesta = await enviar(String(datosRutina.idSocio), (clave) => rutinasApi.crear(datosRutina, clave));
       }
+      if (respuesta?.repetido) texto = 'Esa rutina ya estaba asignada: no se creó otra.';
       setFormulario(null);
       setEditando(false);
       setMensaje({ tipo: 'exito', texto });

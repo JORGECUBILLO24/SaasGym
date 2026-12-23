@@ -96,6 +96,15 @@ describe('movimientos', () => {
     }, expect.any(String)));
   });
 
+  it('si ese movimiento ya estaba guardado, avisa que no se anotó otro', async () => {
+    mocks.crear.mockResolvedValue({ repetido: true });
+    render(<Finanzas />);
+    await screen.findByText('Concepto 1');
+    guardarGasto();
+
+    expect(await screen.findByText(/Ese movimiento ya estaba guardado: no se anotó otro\./)).toBeInTheDocument();
+  });
+
   it('no deja anotar membresías a mano: ya entran desde Renovaciones', async () => {
     render(<Finanzas />);
     await screen.findByText('Concepto 1');

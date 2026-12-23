@@ -72,6 +72,16 @@ describe('armar una rutina', () => {
     expect(screen.queryByText(/correo/i)).not.toBeInTheDocument();
   });
 
+  it('si esa rutina ya estaba asignada, avisa que no se creó otra', async () => {
+    mocks.crear.mockResolvedValue({ repetido: true });
+    await abrir();
+    elegirSocio();
+    anadir('Sentadilla');
+    enviar();
+
+    expect(await screen.findByText('Esa rutina ya estaba asignada: no se creó otra.')).toBeInTheDocument();
+  });
+
   it('para todos no pide socio y dice a cuántos llegó', async () => {
     await abrir();
     fireEvent.click(screen.getByRole('button', { name: 'Todos los socios' }));

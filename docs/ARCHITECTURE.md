@@ -29,7 +29,7 @@ Hay una sola base y un solo esquema. Cada gimnasio es una fila de `gimnasios` y 
 Una entidad o consulta nueva con datos de un gimnasio necesita una prueba con dos gimnasios.
 
 ## Envíos que no se repiten
-Asignar una rutina, cobrar o renovar una membresía, vender, hacer o confirmar un pedido y anotar en Finanzas aceptan la cabecera `Idempotency-Key` (`EnviosUnicos`). La clave vale por gimnasio y usuario y se guarda en la misma transacción que el cambio: un reintento recibe la respuesta de la primera vez, y la misma clave con otros datos responde 409. Sin cabecera todo funciona como antes. Las claves se borran a los siete días.
+Asignar una rutina, cobrar o renovar una membresía, vender, hacer o confirmar un pedido y anotar en Finanzas aceptan la cabecera `Idempotency-Key` (`EnviosUnicos`). La clave vale por gimnasio y usuario y se guarda en la misma transacción que el cambio: un reintento recibe la respuesta de la primera vez con la cabecera `Idempotency-Replayed` (la web avisa que ya estaba guardado), y la misma clave con otros datos responde 409. Sin cabecera todo funciona como antes. Las claves se borran a los siete días.
 
 ## Redis opcional para el flujo QR web
 La API ofrece `QrWebSessionStore` con backend `memory` (valor predeterminado compatible con la instalación actual) y `redis` (sesiones compartidas entre réplicas).

@@ -31,13 +31,14 @@ const Finanzas = () => {
   const monedaActual = MONEDAS_DISPONIBLES.find((moneda) => moneda.codigo === configuracion.currency) || MONEDAS_DISPONIBLES[1];
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
   const [nuevoMovimiento, setNuevoMovimiento] = useState(movimientoInicial);
-  const enviar = useEnvios();
+  const enviar = useEnvios('finanzas');
   const [transacciones, setTransacciones] = useState([]);
   const [filtro, setFiltro] = useState('todos');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [actualizando, setActualizando] = useState(false);
   const [errorApi, setErrorApi] = useState('');
+  const [avisoRepetido, setAvisoRepetido] = useState('');
 
   const { ingresos, egresos, balance, ingresosCount, porCategoria } = useMemo(
     () => resumirFinanzas(transacciones, categoriasFinancieras),
@@ -79,14 +80,18 @@ const Finanzas = () => {
     setIsSubmitting(true);
     setIsSaved(false);
     setErrorApi('');
+    setAvisoRepetido('');
     try {
-      await enviar('movimiento', (clave) => finanzasApi.crear({
+      const guardado = await enviar('movimiento', (clave) => finanzasApi.crear({
         tipo: nuevoMovimiento.tipo,
         concepto: nuevoMovimiento.concepto.trim(),
         monto: Number(nuevoMovimiento.monto),
         metodo: nuevoMovimiento.metodo,
         categoria: nuevoMovimiento.categoria,
       }, clave));
+      if (guardado?.repetido) {
+        setAvisoRepetido('Ese movimiento ya estaba guardado: no se anotó otro. Si es uno nuevo, guárdalo de nuevo.');
+      }
       setNuevoMovimiento(movimientoInicial);
       setIsSaved(true);
       window.setTimeout(() => setIsSaved(false), 1800);
@@ -142,6 +147,7 @@ const Finanzas = () => {
       </section>
 
       {errorApi && <Aviso tipo="error" texto={errorApi} />}
+      {avisoRepetido && <Aviso tipo="exito" texto={avisoRepetido} />}
 
       <section className="finance-categories" aria-labelledby="finance-category-title">
         <h2 id="finance-category-title">Balance por categoría</h2>
