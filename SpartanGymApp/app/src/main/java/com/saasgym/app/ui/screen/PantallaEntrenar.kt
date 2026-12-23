@@ -100,11 +100,13 @@ import com.saasgym.app.entrenamiento.anotaSeries
 import com.saasgym.app.entrenamiento.estadoSubida
 import com.saasgym.app.entrenamiento.etiquetaPeso
 import com.saasgym.app.entrenamiento.marcaHablada
+import com.saasgym.app.entrenamiento.nombreDia
 import com.saasgym.app.entrenamiento.primerPendiente
 import com.saasgym.app.entrenamiento.propuesta
 import com.saasgym.app.entrenamiento.textoEstadoSubida
 import com.saasgym.app.entrenamiento.textoMarca
 import com.saasgym.app.entrenamiento.textoPropuesta
+import com.saasgym.app.entrenamiento.textoQueSigue
 import com.saasgym.app.entrenamiento.tiempoDescanso
 import com.saasgym.app.network.EjercicioRutinaResponse
 import com.saasgym.app.network.RetrofitClient
@@ -149,6 +151,13 @@ internal fun PantallaEntrenar(
         when {
             vm.falloAlLeer -> AvisoCompleto("No se pudo leer lo guardado en el celular", "Tus series siguen ahí. Prueba de nuevo.", onSalir) { intento++ }
             datos == null -> PantallaCargando("Abriendo tu rutina…")
+            // Con la rutina en el celular pero sin nada para hoy: se dice, y cuál sigue.
+            ejercicios.isEmpty() && datos.sigue != null -> datos.sigue.let { sigue ->
+                AvisoCompleto(
+                    "Hoy, ${nombreDia(datos.dia).lowercase()}, no te toca entrenar",
+                    textoQueSigue(sigue) + sigue.ejercicios.mapNotNull { it.ejercicio }.joinToString("") { "\n· $it" }, onSalir
+                )
+            }
             ejercicios.isEmpty() -> AvisoCompleto("Esta rutina ya no está en tu celular", "Vuelve a tus rutinas y elige otra.", onSalir)
             else -> Entrenamiento(vm, datos, ejercicios, reloj, onSalir)
         }
@@ -285,7 +294,7 @@ private fun Entrenamiento(
             }
         }
         Column(Modifier.fillMaxSize()) {
-            Cabecera(ejercicio, indice, ejercicios.size, puedeTerminar = datos.sesionId != null, onSalir, { viendoLista = true }) { terminando = true }
+            Cabecera(ejercicio, nombreDia(datos.dia), indice, ejercicios.size, puedeTerminar = datos.sesionId != null, onSalir, { viendoLista = true }) { terminando = true }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Column(
                     // Desde arriba en cada ejercicio.
@@ -360,7 +369,7 @@ private fun EjercicioRutinaResponse.datosVisibles() =
 
 @Composable
 private fun Cabecera(
-    ejercicio: EjercicioRutinaResponse, indice: Int, total: Int, puedeTerminar: Boolean, onSalir: () -> Unit, onLista: () -> Unit, onTerminar: () -> Unit
+    ejercicio: EjercicioRutinaResponse, dia: String, indice: Int, total: Int, puedeTerminar: Boolean, onSalir: () -> Unit, onLista: () -> Unit, onTerminar: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onSalir, modifier = Modifier.size(48.dp)) {
@@ -374,7 +383,7 @@ private fun Cabecera(
                 ejercicio.ejercicio ?: "Ejercicio ${indice + 1}", color = PaletaMovil.Texto, fontSize = 22.sp, lineHeight = 24.sp,
                 fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
             )
-            Text("${indice + 1} de $total · Ver todos", color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
+            Text("$dia · ${indice + 1} de $total · Ver todos", color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
         }
         if (puedeTerminar) TextButton(onClick = onTerminar, modifier = Modifier.heightIn(min = 48.dp)) {
             Text("Terminar", color = PaletaMovil.TextoSuave, fontWeight = FontWeight.Bold)

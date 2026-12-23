@@ -20,16 +20,18 @@ object SessionStore {
     private const val KEY_USER_ID = "user_id"
     private const val KEY_GIMNASIO_ID = "gimnasio_id"
     private const val KEY_SIN_SERVICIO = "sin_servicio"
+    private const val KEY_NOMBRE = "nombre"
 
     // El código del gimnasio vive aparte: no se borra al cerrar sesión, porque el próximo
     // inicio de sesión casi siempre es en el mismo gimnasio y de él depende la marca que se ve.
     private const val PREFERENCES_GIMNASIO = "gym_tenant"
     private const val KEY_SLUG = "slug"
-    const val SLUG_POR_DEFECTO = "spartan-gym"
 
     @Synchronized
     fun guardar(context: Context, sesion: SesionGuardada) {
-        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
+        val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        prefs.edit()
+            .apply { if (prefs.getString(KEY_USER_ID, null) != sesion.userId) remove(KEY_NOMBRE) }
             .putString(KEY_TOKEN, sesion.token)
             .putString(KEY_EMAIL, sesion.email)
             .putString(KEY_ROLE, sesion.role)
@@ -37,6 +39,18 @@ object SessionStore {
             .putString(KEY_GIMNASIO_ID, gimnasioDe(context, sesion.token))
             .remove(KEY_SIN_SERVICIO) // si pudo entrar, el gimnasio volvió a tener servicio
             .apply()
+    }
+
+    /** Cómo se llama la persona, para saludarla sin conexión. Solo si sigue siendo la cuenta de este celular. */
+    @Synchronized
+    fun guardarNombre(context: Context, userId: String, nombre: String) {
+        val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        if (userId.isNotBlank() && prefs.getString(KEY_USER_ID, null) == userId) prefs.edit().putString(KEY_NOMBRE, nombre).apply()
+    }
+
+    fun nombre(context: Context, userId: String): String? {
+        val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_NOMBRE, null)?.takeIf { it.isNotBlank() && prefs.getString(KEY_USER_ID, null) == userId }
     }
 
     fun cargar(context: Context): SesionGuardada? {
@@ -107,10 +121,9 @@ object SessionStore {
             .apply()
     }
 
+    /** El código del último gimnasio al que se entró; vacío en una instalación nueva. */
     fun gimnasio(context: Context): String =
-        context.getSharedPreferences(PREFERENCES_GIMNASIO, Context.MODE_PRIVATE)
-            .getString(KEY_SLUG, null)?.trim()?.takeIf { it.isNotEmpty() }
-            ?: SLUG_POR_DEFECTO
+        context.getSharedPreferences(PREFERENCES_GIMNASIO, Context.MODE_PRIVATE).getString(KEY_SLUG, null)?.trim().orEmpty()
 
     private fun tokenExpirado(token: String): Boolean {
         val exp = datosDelToken(token)?.optLong("exp", 0L) ?: return true

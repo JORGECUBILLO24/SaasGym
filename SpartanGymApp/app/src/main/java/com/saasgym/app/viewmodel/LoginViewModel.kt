@@ -264,6 +264,11 @@ class LoginViewModel @JvmOverloads constructor(
             isLoading = true
             errorMessage = null
             recoveryMessage = null
+            if (gimnasioSlug.isBlank()) {
+                errorMessage = "Escribe primero el código de tu gimnasio."
+                isLoading = false
+                return@launch
+            }
 
             try {
                 RetrofitClient.setGimnasioSlug(gimnasioSlug)

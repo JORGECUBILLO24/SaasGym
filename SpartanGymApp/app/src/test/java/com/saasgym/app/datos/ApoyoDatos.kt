@@ -3,6 +3,7 @@ package com.saasgym.app.datos
 import androidx.room.Room
 import com.saasgym.app.network.EjercicioRutinaResponse
 import com.saasgym.app.network.RutinaResumenResponse
+import com.saasgym.app.ui.screen.ZONA_GIMNASIO
 import com.saasgym.app.ui.screen.calendarioDe
 import java.util.Calendar
 import org.robolectric.RuntimeEnvironment
@@ -38,5 +39,7 @@ internal fun rutinaConSeries(id: String, vararg ejercicios: Pair<Long, Int?>) = 
     }
 )
 
-/** Las [hora] en punto de ese día, en la zona del celular. */
-internal fun instante(dia: String, hora: Int): Long = calendarioDe(dia).apply { set(Calendar.HOUR_OF_DAY, hora) }.timeInMillis
+/** Las [hora] en punto de ese día en el gimnasio. */
+internal fun instante(dia: String, hora: Int): Long = calendarioDe(dia).let { local ->
+    Calendar.getInstance(ZONA_GIMNASIO).apply { clear(); set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH), hora, 0) }.timeInMillis
+}

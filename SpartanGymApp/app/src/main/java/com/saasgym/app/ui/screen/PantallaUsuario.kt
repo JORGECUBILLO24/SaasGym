@@ -1,5 +1,9 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
 import com.saasgym.app.ui.theme.FuenteTitulo
 import android.Manifest
 import android.content.pm.PackageManager
@@ -33,7 +37,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.automirrored.rounded.Assignment
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.FitnessCenter
@@ -41,7 +49,6 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Payments
-import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.ShoppingCart
@@ -100,6 +107,14 @@ import com.saasgym.app.network.RetrofitClient
 import com.saasgym.app.network.SessionStore
 import com.saasgym.app.datos.DatosLocales
 import com.saasgym.app.datos.DatosSocio
+import com.saasgym.app.entrenamiento.cuantosEjercicios
+import com.saasgym.app.entrenamiento.delDia
+import com.saasgym.app.entrenamiento.dia
+import com.saasgym.app.entrenamiento.diaSemanaDe
+import com.saasgym.app.entrenamiento.nombreDia
+import com.saasgym.app.entrenamiento.porDia
+import com.saasgym.app.entrenamiento.proximoDia
+import com.saasgym.app.entrenamiento.textoQueSigue
 import com.saasgym.app.network.mensajeDeError
 import com.saasgym.app.network.RutinaResumenResponse
 import com.saasgym.app.util.comprimirParaPerfil
@@ -142,7 +157,9 @@ private data class EjercicioSocio(
     val completado: Boolean = false,
     val gifUrl: String? = null,
     val datos: List<DatoEjercicio> = emptyList(),
-    val instrucciones: List<String> = emptyList()
+    val instrucciones: List<String> = emptyList(),
+    /** 1 es lunes; null si toca siempre. */
+    val dia: Int? = null
 )
 
 private data class RutinaSocio(
@@ -155,7 +172,20 @@ private data class RutinaSocio(
     val progreso: Float,
     val ejercicios: List<EjercicioSocio>,
     val imagenUrl: String? = null
-)
+) {
+    fun deHoy(hoy: Int) = delDia(ejercicios, hoy) { it.dia }
+    fun sigue(hoy: Int) = proximoDia(ejercicios, hoy) { it.dia }
+}
+
+/** Qué día de la semana es hoy en el gimnasio; cambia solo si la app sigue abierta a medianoche. */
+@Composable
+private fun diaDeHoy(): Int {
+    val ciclo = LocalLifecycleOwner.current
+    val hoy by produceState(diaSemanaDe(hoyIso()), ciclo) {
+        ciclo.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { value = diaSemanaDe(hoyIso()); delay(60_000) } }
+    }
+    return hoy
+}
 
 
 private fun EjercicioRutinaResponse.detalleTexto(): String {
@@ -190,7 +220,8 @@ private fun RutinaResumenResponse.toRutinaSocio(index: Int): RutinaSocio {
             completado = e.completadoEstaSemana ?: false,
             gifUrl = e.gifUrl,
             datos = datosEjercicio(e.tipoEjercicio, e.series, e.repeticiones, e.pesoSugeridoKg, e.duracionSegundos, e.tiempoDescansoSegundos),
-            instrucciones = e.instrucciones.orEmpty()
+            instrucciones = e.instrucciones.orEmpty(),
+            dia = e.dia
         )
     }
     val zonas = ejerciciosMapeados.map { it.zona }.distinct().take(3).joinToString(" · ")
@@ -398,7 +429,11 @@ fun PantallaUsuario(
 
     // El botón atrás del teléfono vuelve a la pantalla anterior en vez de cerrar la app.
     BackHandler(enabled = subPantalla.isNotEmpty() || seccionActual != 0) {
-        if (subPantalla.isNotEmpty()) subPantalla = "" else seccionActual = 0
+        when {
+            subPantalla == "comidas" && fechaComidas != null -> { subPantalla = "progreso"; fechaComidas = null }
+            subPantalla.isNotEmpty() -> subPantalla = ""
+            else -> seccionActual = 0
+        }
     }
 
     if (confirmarSalida) DialogoCerrarSesion(
@@ -407,6 +442,7 @@ fun PantallaUsuario(
         onCerrar = { confirmarSalida = false; onCerrarSesion() }, onCancelar = { confirmarSalida = false }
     )
 
+    val hoy = diaDeHoy()
     val indiceElegida = indiceDeRutina(rutinas.map { it.id }, rutinaElegida)
     LaunchedEffect(indiceElegida, rutinas.isEmpty()) {
         // Vacía mientras se lee del celular. Si la elegida ya no está, se vuelve a la lista en vez
@@ -416,7 +452,9 @@ fun PantallaUsuario(
             if (subPantalla == "rutina_detalle") { subPantalla = ""; seccionActual = 1 }
         }
     }
-    val indiceRutina = indiceElegida.coerceAtLeast(0)
+    // Mientras no elija otra, la que tenga algo para hoy.
+    val indiceRutina = if (rutinaElegida != null && indiceElegida >= 0) indiceElegida
+        else rutinas.indexOfFirst { it.deHoy(hoy).isNotEmpty() }.coerceAtLeast(0)
     fun abrirRutina() {
         rutinaElegida = rutinas.getOrNull(indiceRutina)?.id
         subPantalla = "rutina_detalle"
@@ -453,7 +491,11 @@ fun PantallaUsuario(
     val nombreMostrar = run {
         val n = listOfNotNull(perfilActual?.nombres, perfilActual?.apellidos)
             .filter { it.isNotBlank() }.joinToString(" ")
-        n.ifBlank { dashboard?.nombreCompleto.apiValor(usuario) }
+        n.ifBlank { dashboard?.nombreCompleto?.trim().orEmpty() }
+    }.let { deLaApi ->
+        // Sin conexión se saluda con el nombre de la última vez, no con el correo.
+        LaunchedEffect(deLaApi) { if (deLaApi.isNotBlank()) SessionStore.guardarNombre(context, socioId, deLaApi) }
+        deLaApi.ifBlank { remember(socioId) { SessionStore.nombre(context, socioId) } ?: usuario.substringBefore('@') }
     }
     val planActivo = tiposMembresia.firstOrNull {
         it.nombre?.equals(dashboard?.tipoMembresia, ignoreCase = true) == true
@@ -461,27 +503,26 @@ fun PantallaUsuario(
 
     val scrollPantalla = rememberScrollState()
     LaunchedEffect(seccionActual, subPantalla) { scrollPantalla.scrollTo(0) }
-    // En Perfil la portada sube por detrás de la barra de estado; el resto la respeta.
-    val perfilABordes = cargadoUnaVez && seccionActual == 5 && subPantalla.isEmpty()
+    // En Perfil la portada sube por detrás de la barra de estado; el resto la respeta, y también Perfil
+    // cuando arriba va el aviso de que algo no cargó.
+    val perfilABordes = cargadoUnaVez && seccionActual == 5 && subPantalla.isEmpty() && (erroresCarga.isEmpty() || cargando)
+    if (perfilABordes) IconosClaros()
     Scaffold(
         containerColor = Negro,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         bottomBar = {
             BarraInferior(
-                // Pagos sigue en el inicio (acceso «Pagos»); en el centro, el QR para entrar al gimnasio.
                 items = listOf(
-                    ItemNavegacion("Inicio", Icons.Rounded.Home, 0),
-                    ItemNavegacion("Rutina", Icons.Rounded.FitnessCenter, 1),
-                    ItemNavegacion("Avisos", Icons.Rounded.Notifications, 4, aviso = contarAvisosNoLeidos(notificaciones)),
-                    ItemNavegacion("Mensajes", Icons.Rounded.Notifications, 6, aviso = mensajesNoLeidos),
-                    ItemNavegacion("Perfil", Icons.Rounded.Person, 5)
+                    ItemNavegacion("Inicio", Icons.Outlined.Home, Icons.Rounded.Home, 0),
+                    ItemNavegacion("Rutina", Icons.AutoMirrored.Outlined.Assignment, Icons.AutoMirrored.Rounded.Assignment, 1),
+                    ItemNavegacion("QR", Icons.Rounded.QrCodeScanner, Icons.Rounded.QrCodeScanner, 3, descripcion = "Mi QR de entrada"),
+                    itemMensajes(mensajesNoLeidos),
+                    ItemNavegacion("Perfil", Icons.Outlined.Person, Icons.Rounded.Person, 5)
                 ),
-                seleccionado = seccionActual,
+                // Pagos y Avisos se abren desde el inicio.
+                seleccionado = if (seccionActual == 2 || seccionActual == 4) 0 else seccionActual,
                 onSeleccionar = { destino ->
                     if (destino == 6) onAbrirMensajes() else { seccionActual = destino; subPantalla = "" }
-                },
-                central = AccionCentral("Mi QR de entrada", Icons.Rounded.QrCodeScanner, activa = seccionActual == 3) {
-                    seccionActual = 3; subPantalla = ""
                 }
             )
         }
@@ -497,6 +538,8 @@ fun PantallaUsuario(
                     .fillMaxWidth()
                     .widthIn(max = 640.dp)
                     .fillMaxHeight()
+                    .consumeWindowInsets(padding)
+                    .imePadding()
                     .then(if (perfilABordes) Modifier else Modifier.statusBarsPadding())
                     .verticalScroll(scrollPantalla)
             ) {
@@ -528,6 +571,7 @@ fun PantallaUsuario(
                     subPantalla == "rutina_detalle" && indiceElegida in rutinas.indices ->
                         DetalleRutinaUsuario(
                             rutina = rutinas[indiceElegida],
+                            hoy = hoy,
                             onToggleEjercicio = { rutinaId, ejercicio ->
                                 // Se guarda en el celular, y de ahí se pinta y se sube cuando haya red.
                                 // Fuera del alcance de la pantalla: salir enseguida no puede perder el toque.
@@ -597,9 +641,12 @@ fun PantallaUsuario(
                             appConfig = appConfig,
                             dashboard = dashboard,
                             rutina = rutinas.getOrNull(indiceRutina),
-                            productosCount = productos.size,
+                            hoy = hoy,
+                            avisosNoLeidos = contarAvisosNoLeidos(notificaciones),
+                            onAvisos = { seccionActual = 4 },
                             onMembresia = { subPantalla = "membresia" },
-                            onRutina = { if (rutinas.isNotEmpty()) abrirRutina() else seccionActual = 1 },
+                            // Ahí están los ejercicios de hoy y el botón «Entrenar».
+                            onRutina = { seccionActual = 1 },
                             onProgreso = { subPantalla = "progreso" },
                             onPago = { seccionActual = 2; subPantalla = "" },
                             onProductos = { subPantalla = "productos" },
@@ -611,6 +658,7 @@ fun PantallaUsuario(
                         Column(Modifier.padding(horizontal = 20.dp)) { AvisoSubida(subida, reintentarSubida, descartarSubida) }
                         TabRutinas(
                             rutinas = rutinas,
+                            hoy = hoy,
                             rutinaSeleccionada = indiceRutina,
                             onSeleccionar = { rutinaElegida = rutinas.getOrNull(it)?.id },
                             onAbrirDetalle = ::abrirRutina,
@@ -627,6 +675,7 @@ fun PantallaUsuario(
                         )
                         3 -> TabQrAsistencia(appConfig = appConfig)
                         4 -> TabAvisos(
+                            onVolver = { seccionActual = 0 },
                             avisos = notificaciones,
                             error = erroresCarga["Avisos"],
                             mensajeAccion = errorMarcarAviso,
@@ -711,7 +760,9 @@ private fun TabInicio(
     appConfig: AppConfigResponse,
     dashboard: DashboardResponse?,
     rutina: RutinaSocio?,
-    productosCount: Int,
+    hoy: Int,
+    avisosNoLeidos: Int,
+    onAvisos: () -> Unit,
     desplazamiento: () -> Float,
     onMembresia: () -> Unit,
     onRutina: () -> Unit,
@@ -726,27 +777,35 @@ private fun TabInicio(
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Hola, $nombreCorto", color = GrisTexto, fontSize = 14.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Hola, $nombreCorto", color = GrisTexto, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    EstadoBadge(dashboard?.estadoAcceso.apiValor())
+                }
                 Text("Vamos a entrenar", color = PaletaMovil.Texto, fontSize = 27.sp, lineHeight = 31.sp, letterSpacing = (-0.6).sp, fontWeight = FontWeight.Bold)
             }
-            EstadoBadge(dashboard?.estadoAcceso.apiValor())
+            CampanaAvisos(avisosNoLeidos, onAvisos)
         }
+        val deHoy = rutina?.deHoy(hoy).orEmpty()
         PortadaMovil(
             imagen = rutina?.imagenUrl?.takeIf { it.isNotBlank() } ?: appConfig.fondoLogin,
-            modifier = Modifier.fillMaxWidth().height(242.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 242.dp),
             desplazamiento = desplazamiento
         ) {
             Surface(Modifier.align(Alignment.TopStart).padding(18.dp), color = Color.Black.copy(alpha = 0.35f), shape = CircleShape) {
-                Text(if (rutina == null) "TU ESPACIO DE ENTRENAMIENTO" else "TU PLAN DE HOY", color = Color.White, fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                Text(if (rutina == null) "TU ESPACIO DE ENTRENAMIENTO" else "TU PLAN DE HOY · ${nombreDia(hoy).uppercase()}", color = Color.White, fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
             }
-            Column(Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.align(Alignment.BottomStart).padding(20.dp).padding(top = altoEtiquetaPortada()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(rutina?.nombre ?: "Todo empieza contigo", color = Color.White, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                Text(if (rutina == null) "Tu plan aparecerá aquí cuando te lo asignen." else "${rutina.ejercicios.size} ejercicios · ${rutina.dificultad}", color = Color(0xFFDEDEE3), fontSize = 13.sp)
+                Text(when {
+                    rutina == null -> "Tu plan aparecerá aquí cuando te lo asignen."
+                    deHoy.isNotEmpty() -> "${cuantosEjercicios(deHoy.size)} · ${rutina.dificultad}"
+                    else -> "$HOY_NO_TOCA ${rutina.sigue(hoy)?.let(::textoQueSigue).orEmpty()}"
+                }, color = Color(0xFFDEDEE3), fontSize = 13.sp)
                 val press = remember { MutableInteractionSource() }
                 Button(onClick = onRutina, interactionSource = press, modifier = Modifier.heightIn(min = 48.dp).escalaAlPresionar(press), shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF17171B))) {
                     Icon(Icons.Rounded.FitnessCenter, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (rutina == null) "Mis rutinas" else "Ver entrenamiento", fontWeight = FontWeight.SemiBold)
+                    Text(if (rutina == null) "Mis rutinas" else if (deHoy.isEmpty()) "Ver mi rutina" else "Ver entrenamiento", fontWeight = FontWeight.SemiBold)
                     Icon(Icons.Rounded.ChevronRight, null, Modifier.padding(start = 6.dp).size(18.dp))
                 }
             }
@@ -815,6 +874,7 @@ private fun ResumenMembresia(tipo: String, vencimiento: String, entrenador: Stri
 @Composable
 private fun TabRutinas(
     rutinas: List<RutinaSocio>,
+    hoy: Int,
     rutinaSeleccionada: Int,
     onSeleccionar: (Int) -> Unit,
     onAbrirDetalle: () -> Unit,
@@ -843,6 +903,7 @@ private fun TabRutinas(
         }
 
         val rutina = rutinas[rutinaSeleccionada]
+        val deHoy = rutina.deHoy(hoy)
 
         rutina.imagenUrl?.takeIf { it.isNotBlank() }?.let { imagen ->
             PortadaMovil(imagen, Modifier.fillMaxWidth().height(190.dp)) {
@@ -862,11 +923,14 @@ private fun TabRutinas(
                 Text(rutina.nombre, color = PaletaMovil.Texto, fontSize = 28.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
                 Text(rutina.objetivo, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
-                Text("${rutina.dias} ejercicios · ${rutina.foco}", color = GrisTexto, fontSize = 13.sp)
+                Text("${cuantosEjercicios(rutina.dias)} en total · ${rutina.foco}", color = GrisTexto, fontSize = 13.sp)
                 Spacer(Modifier.height(16.dp))
                 BarraProgreso(rutina.progreso)
                 Spacer(Modifier.height(16.dp))
-                if (rutina.ejercicios.isNotEmpty()) BotonEntrenar { onEntrenar(rutina.id) }
+                if (deHoy.isNotEmpty()) {
+                    BotonEntrenar { onEntrenar(rutina.id) }
+                    Spacer(Modifier.height(12.dp))
+                }
                 OutlinedButton(
                     onClick = onAbrirDetalle,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -879,11 +943,14 @@ private fun TabRutinas(
         }
 
         Spacer(Modifier.height(24.dp))
-        Text("Ejercicios", color = GrisTexto, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
-
-        rutina.ejercicios.forEach { ejercicio ->
-            ItemEjercicio(ejercicio, onOpen = { ejercicioActivo = ejercicio })
+        if (deHoy.isEmpty()) {
+            EstadoVacio(HOY_NO_TOCA, rutina.sigue(hoy)?.let(::textoQueSigue) ?: "Tu entrenador todavía no agregó ejercicios.")
+            Spacer(Modifier.height(16.dp))
+        }
+        val lista = if (deHoy.isEmpty()) rutina.sigue(hoy)?.let { it.dia to it.ejercicios } else hoy to deHoy
+        lista?.let { (dia, ejercicios) ->
+            TituloDia(dia, hoy)
+            ejercicios.forEach { ejercicio -> ItemEjercicio(ejercicio, onOpen = { ejercicioActivo = ejercicio }) }
         }
     }
     ejercicioActivo?.let { ejercicio ->
@@ -1179,9 +1246,22 @@ private fun BotonEntrenar(onClick: () -> Unit) {
     }
 }
 
+private const val HOY_NO_TOCA = "Hoy no te toca entrenar."
+
+/** «Hoy, martes», «Jueves» o «Cualquier día». */
+@Composable
+private fun TituloDia(dia: Int?, hoy: Int) {
+    Text(
+        when (dia) { null -> "Cualquier día"; hoy -> "Hoy, ${nombreDia(dia).lowercase()}"; else -> nombreDia(dia) },
+        color = if (dia == hoy) MaterialTheme.colorScheme.primary else GrisTexto, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(bottom = 10.dp).semantics { heading() }
+    )
+}
+
 @Composable
 private fun DetalleRutinaUsuario(
     rutina: RutinaSocio,
+    hoy: Int,
     onToggleEjercicio: (rutinaId: String, EjercicioSocio) -> Unit,
     subida: DatosSocio,
     onReintentarSubida: () -> Unit,
@@ -1189,9 +1269,9 @@ private fun DetalleRutinaUsuario(
     onEntrenar: () -> Unit,
     onVolver: () -> Unit
 ) {
-    // El id y no una copia del ejercicio: así el check de la hoja refleja el estado actualizado, y
-    // no cambia de ejercicio si la rutina se actualiza por detrás.
-    var ejercicioActivo by remember { mutableStateOf<Long?>(null) }
+    // El id y el día y no una copia del ejercicio: así el check de la hoja refleja el estado actualizado,
+    // y no cambia de ejercicio si la rutina se actualiza por detrás.
+    var ejercicioActivo by remember { mutableStateOf<Pair<Long, Int?>?>(null) }
     Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
         BotonVolver(onVolver)
         Spacer(Modifier.height(16.dp))
@@ -1207,32 +1287,32 @@ private fun DetalleRutinaUsuario(
             RingProgreso(rutina.progreso, Modifier.size(80.dp))
             Spacer(Modifier.width(16.dp))
             Column {
-                Text("${rutina.ejercicios.size} ejercicios", color = PaletaMovil.Texto, fontSize = 24.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
+                Text(cuantosEjercicios(rutina.ejercicios.size), color = PaletaMovil.Texto, fontSize = 24.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
                 Text(rutina.foco, color = GrisTexto, fontSize = 13.sp)
                 Text(rutina.dificultad, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
 
-        if (rutina.ejercicios.isNotEmpty()) {
+        if (rutina.deHoy(hoy).isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
             BotonEntrenar(onEntrenar)
         }
         AvisoSubida(subida, onReintentarSubida, onDescartarSubida)
 
-        Spacer(Modifier.height(24.dp))
-        Text("Ejercicios", color = GrisTexto, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
-
-        rutina.ejercicios.forEach { e ->
-            ItemEjercicio(
-                ejercicio = e,
-                onOpen = { ejercicioActivo = e.ejercicioId },
-                onToggleCompletion = { onToggleEjercicio(rutina.id, e) }
-            )
+        porDia(rutina.ejercicios) { it.dia }.forEach { (dia, ejercicios) ->
+            Spacer(Modifier.height(24.dp))
+            TituloDia(dia, hoy)
+            ejercicios.forEach { e ->
+                ItemEjercicio(
+                    ejercicio = e,
+                    onOpen = { ejercicioActivo = e.ejercicioId to e.dia },
+                    onToggleCompletion = { onToggleEjercicio(rutina.id, e) }
+                )
+            }
         }
     }
-    ejercicioActivo?.let { id ->
-        val ejercicio = rutina.ejercicios.firstOrNull { it.ejercicioId == id } ?: return@let
+    ejercicioActivo?.let { (id, dia) ->
+        val ejercicio = rutina.ejercicios.firstOrNull { it.ejercicioId == id && it.dia == dia } ?: return@let
         DemostracionEjercicio(
             nombre = ejercicio.nombre,
             gifUrl = ejercicio.gifUrl,
@@ -2141,7 +2221,7 @@ private fun Chip(texto: String, selected: Boolean, onClick: () -> Unit) {
         border = if (!selected) BorderStroke(1.dp, BordeSutil) else null
     ) {
         Box(modifier = Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-            Text(texto, color = PaletaMovil.Texto, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(texto, color = if (selected) MaterialTheme.colorScheme.onPrimary else PaletaMovil.Texto, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -2150,7 +2230,7 @@ private fun Chip(texto: String, selected: Boolean, onClick: () -> Unit) {
 private fun BarraProgreso(progreso: Float) {
     Column {
         Row {
-            Text("Progreso", color = GrisTexto, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text("Progreso de la semana", color = GrisTexto, fontSize = 12.sp, modifier = Modifier.weight(1f))
             Text("${(progreso * 100).toInt()}%", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Black)
         }
         Spacer(Modifier.height(6.dp))

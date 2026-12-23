@@ -1,5 +1,6 @@
 package com.saasgym.app.ui.screen
 
+import com.saasgym.app.network.SessionStore
 import com.saasgym.app.ui.theme.FuenteTitulo
 import android.app.DatePickerDialog
 import android.graphics.BitmapFactory
@@ -30,6 +31,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Assignment
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -236,28 +240,26 @@ fun PantallaEntrenador(
         subPantalla = "detalle_rutina"
     }
 
-    // En Perfil la portada sube por detrás de la barra de estado; el resto la respeta.
-    val perfilABordes = cargadoUnaVez && seccion == 4 && subPantalla.isEmpty()
+    // En Perfil la portada sube por detrás de la barra de estado; el resto la respeta, y también Perfil
+    // cuando arriba va el aviso de que algo no cargó.
+    val perfilABordes = cargadoUnaVez && seccion == 4 && subPantalla.isEmpty() && (erroresSeccion.isEmpty() || cargando)
+    if (perfilABordes) IconosClaros()
     Scaffold(
         containerColor = ENT_BG,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             BarraInferior(
-                // Vender queda como acceso del inicio; en el centro, crear una rutina.
+                // Vender y «Crear rutina» se abren desde el inicio; crear, también desde Rutinas.
                 items = listOf(
-                    ItemNavegacion("Inicio", Icons.Rounded.Home, 0),
-                    ItemNavegacion("Socios", Icons.Rounded.People, 1),
-                    ItemNavegacion("Rutinas", Icons.Rounded.FitnessCenter, 3),
-                    ItemNavegacion("Mensajes", Icons.Rounded.Notifications, 6, aviso = mensajesNoLeidos),
-                    ItemNavegacion("Perfil", Icons.Rounded.Person, 4)
+                    ItemNavegacion("Inicio", Icons.Outlined.Home, Icons.Rounded.Home, 0),
+                    ItemNavegacion("Socios", Icons.Outlined.People, Icons.Rounded.People, 1),
+                    ItemNavegacion("Rutinas", Icons.Rounded.FitnessCenter, Icons.Rounded.FitnessCenter, 3),
+                    itemMensajes(mensajesNoLeidos),
+                    ItemNavegacion("Perfil", Icons.Outlined.Person, Icons.Rounded.Person, 4)
                 ),
-                seleccionado = seccion,
+                seleccionado = if (seccion == 2) 0 else seccion,
                 onSeleccionar = { destino ->
                     if (destino == 6) onAbrirMensajes() else { seccion = destino; subPantalla = "" }
-                },
-                central = AccionCentral("Crear rutina", Icons.Rounded.Add, activa = subPantalla == "crear_rutina") {
-                    socioParaRutina = null; objetivoParaRutina = null; generoParaRutina = null
-                    subPantalla = "crear_rutina"
                 }
             )
         }
@@ -266,7 +268,7 @@ fun PantallaEntrenador(
             Modifier.fillMaxSize().padding(scaffoldPad).background(ENT_BG),
             contentAlignment = Alignment.TopCenter
         ) {
-            Column(Modifier.fillMaxWidth().widthIn(max = 640.dp).fillMaxHeight()
+            Column(Modifier.fillMaxWidth().widthIn(max = 640.dp).fillMaxHeight().consumeWindowInsets(scaffoldPad).imePadding()
                 .then(if (perfilABordes) Modifier else Modifier.statusBarsPadding())) {
                 if (cargadoUnaVez && !cargando && erroresSeccion.isNotEmpty()) {
                     AvisoCargaParcial(
@@ -349,10 +351,15 @@ private fun TabInicio(
     onAbrirRutina: (RutinaResumenResponse) -> Unit,
     onHorario: () -> Unit
 ) {
-    val nombreCompleto = listOfNotNull(perfil?.nombres?.trim(), perfil?.apellidos?.trim())
+    val context = LocalContext.current
+    val cuenta = remember { SessionStore.ultimaCuenta(context)?.usuarioId.orEmpty() }
+    val deLaApi = listOfNotNull(perfil?.nombres?.trim(), perfil?.apellidos?.trim())
         .filter { it.isNotBlank() }
         .joinToString(" ")
-        .ifBlank { usuario.substringBefore('@').ifBlank { "Entrenador" } }
+    // Sin conexión se saluda con el nombre de la última vez.
+    LaunchedEffect(deLaApi) { if (deLaApi.isNotBlank()) SessionStore.guardarNombre(context, cuenta, deLaApi) }
+    val nombreCompleto = deLaApi.ifBlank { remember(cuenta) { SessionStore.nombre(context, cuenta) } ?: usuario.substringBefore('@') }
+        .ifBlank { "Entrenador" }
     val nombreCorto = nombreCompleto.trim().split(Regex("\\s+")).firstOrNull().orEmpty().ifBlank { "Entrenador" }
     val recientes = dash?.rutinasRecientes.orEmpty()
     val socios = dash?.clientesAsignados ?: clientes
@@ -370,7 +377,7 @@ private fun TabInicio(
         }
         PortadaMovil(
             imagen = recientes.firstNotNullOfOrNull { it.imagenUrl?.takeIf(String::isNotBlank) } ?: appConfig.fondoLogin,
-            modifier = Modifier.fillMaxWidth().height(242.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 242.dp),
             desplazamiento = { scroll.value.toFloat() }
         ) {
             Surface(Modifier.align(Alignment.TopStart).padding(18.dp), color = Color.Black.copy(alpha = 0.35f), shape = CircleShape) {
@@ -380,7 +387,7 @@ private fun TabInicio(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                 )
             }
-            Column(Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.align(Alignment.BottomStart).padding(20.dp).padding(top = altoEtiquetaPortada()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(
                     when (socios) { 0 -> "Aún sin socios"; 1 -> "1 socio a tu cargo"; else -> "$socios socios a tu cargo" },
                     color = PaletaMovil.Texto, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, maxLines = 2
@@ -1087,7 +1094,7 @@ private fun PantallaCrearRutina(
 
     // Pantalla completa con insets correctos
     Column(
-        Modifier.fillMaxSize().background(ENT_BG).statusBarsPadding().navigationBarsPadding()
+        Modifier.fillMaxSize().background(ENT_BG).statusBarsPadding().navigationBarsPadding().imePadding()
     ) {
         // ── Contenido scrollable ──────────────────────────────────────────
         // Mismo encabezado que el resto de la app: «← Volver» y título de sección.

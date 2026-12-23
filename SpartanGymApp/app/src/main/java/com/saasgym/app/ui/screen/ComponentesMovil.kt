@@ -7,8 +7,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -19,13 +25,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.saasgym.app.ui.components.escalaAlPresionar
@@ -74,80 +85,111 @@ internal object PaletaMovil {
 internal fun tinteAcento(intensidad: Float = 0.12f, sobre: Color = PaletaMovil.TarjetaOscura): Color =
     MaterialTheme.colorScheme.primary.copy(alpha = intensidad).compositeOver(sobre)
 
-/** Pestaña de la barra inferior. [seccion] es la sección que abre; [aviso] > 0 pinta un globo. */
-internal data class ItemNavegacion(val etiqueta: String, val icono: ImageVector, val seccion: Int, val aviso: Int = 0)
-
-/** La acción principal, en el botón redondo del centro (con el acento de la web). */
-internal data class AccionCentral(val etiqueta: String, val icono: ImageVector, val activa: Boolean = false, val onClick: () -> Unit)
+/**
+ * Pestaña de la barra inferior. [seccion] es la sección que abre; [aviso] > 0 pinta un globo.
+ * [iconoActivo] es el mismo dibujo, relleno.
+ */
+internal data class ItemNavegacion(
+    val etiqueta: String,
+    val icono: ImageVector,
+    val iconoActivo: ImageVector,
+    val seccion: Int,
+    val aviso: Int = 0,
+    /** Lo que lee TalkBack, si la etiqueta sola no alcanza. */
+    val descripcion: String = etiqueta
+)
 
 /**
- * Barra inferior flotante: dos pestañas, el botón principal en el centro y dos pestañas más.
- * Solo lo importante; lo demás son accesos del inicio.
+ * Barra inferior: cinco espacios iguales, con el principal en el centro sobre el color del gimnasio.
+ * El fondo sigue por detrás de la barra de gestos o de los tres botones de Android; el contenido, no.
  */
 @Composable
-internal fun BarraInferior(
-    items: List<ItemNavegacion>,
-    seleccionado: Int,
-    onSeleccionar: (Int) -> Unit,
-    central: AccionCentral
-) {
-    val acento = MaterialTheme.colorScheme.primary
-    val mitad = (items.size + 1) / 2
-    Box(
-        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp).padding(top = 14.dp, bottom = 8.dp),
-        contentAlignment = Alignment.BottomCenter
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().height(64.dp),
-            shape = RoundedCornerShape(22.dp),
-            color = PaletaMovil.Tarjeta.copy(alpha = 0.97f),
-            border = BorderStroke(1.dp, PaletaMovil.Texto.copy(alpha = 0.07f)),
-            shadowElevation = 6.dp
-        ) {
-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                items.take(mitad).forEach { PestanaBarra(it, seleccionado == it.seccion, acento, Modifier.weight(1f)) { onSeleccionar(it.seccion) } }
-                Spacer(Modifier.width(76.dp))
-                items.drop(mitad).forEach { PestanaBarra(it, seleccionado == it.seccion, acento, Modifier.weight(1f)) { onSeleccionar(it.seccion) } }
-            }
-        }
-        // Botón principal: sobresale de la barra, como en las apps de referencia.
-        val interaccion = remember { MutableInteractionSource() }
-        Surface(
-            onClick = central.onClick,
-            interactionSource = interaccion,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp).size(62.dp)
-                .escalaAlPresionar(interaccion)
-                .semantics { contentDescription = central.etiqueta },
-            shape = CircleShape,
-            color = acento,
-            border = BorderStroke(4.dp, PaletaMovil.Fondo),
-            shadowElevation = 8.dp
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(central.icono, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp))
+internal fun BarraInferior(items: List<ItemNavegacion>, seleccionado: Int, onSeleccionar: (Int) -> Unit) {
+    Surface(modifier = Modifier.fillMaxWidth(), color = PaletaMovil.Tarjeta) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            HorizontalDivider(color = PaletaMovil.Borde)
+            BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.navigationBars).widthIn(max = 640.dp).fillMaxWidth()) {
+                val letra = letraQueCabe(items.map { it.etiqueta }, maxWidth / items.size - 4.dp)
+                Row(Modifier.fillMaxWidth().selectableGroup()) {
+                    items.forEachIndexed { i, item ->
+                        PestanaBarra(item, seleccionado == item.seccion, central = i == items.size / 2, letra, Modifier.weight(1f)) { onSeleccionar(item.seccion) }
+                    }
+                }
             }
         }
     }
 }
 
+/** Con la letra del teléfono en grande, la mayor con la que ninguna etiqueta se corta; la misma para todas. */
 @Composable
-private fun PestanaBarra(item: ItemNavegacion, activo: Boolean, acento: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun letraQueCabe(etiquetas: List<String>, ancho: Dp): TextUnit {
+    val medidor = rememberTextMeasurer()
+    val densidad = LocalDensity.current
+    val estilo = LETRA_BARRA.copy(fontFamily = MaterialTheme.typography.bodyMedium.fontFamily)
+    return remember(etiquetas, ancho, densidad, estilo) {
+        val masAncha = etiquetas.maxOf { medidor.measure(it, estilo, softWrap = false, maxLines = 1, density = densidad).size.width }
+        val cabe = with(densidad) { ancho.toPx() }
+        if (masAncha <= cabe) estilo.fontSize else with(densidad) { (estilo.fontSize.toPx() * cabe / masAncha).toSp() }
+    }
+}
+
+private val LETRA_BARRA = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold)
+
+@Composable
+private fun PestanaBarra(item: ItemNavegacion, activo: Boolean, central: Boolean, letra: TextUnit, modifier: Modifier, onClick: () -> Unit) {
+    val acento = MaterialTheme.colorScheme.primary
     val color = if (activo) acento else PaletaMovil.TextoSecundario
     Column(
-        modifier.fillMaxHeight().clip(RoundedCornerShape(16.dp))
-            .clickable(role = androidx.compose.ui.semantics.Role.Tab, onClickLabel = item.etiqueta, onClick = onClick)
-            .semantics { selected = activo },
+        modifier.heightIn(min = 64.dp)
+            .selectable(selected = activo, role = Role.Tab, onClick = onClick)
+            .semantics { if (item.descripcion != item.etiqueta) contentDescription = item.descripcion }
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        BadgedBox(badge = {
-            if (item.aviso > 0) Badge { Text(if (item.aviso > 99) "99+" else item.aviso.toString()) }
-        }) {
-            Icon(item.icono, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+        Box(
+            Modifier.size(width = 52.dp, height = 32.dp).then(if (central) Modifier.background(acento, CircleShape) else Modifier),
+            contentAlignment = Alignment.Center
+        ) {
+            BadgedBox(badge = { if (item.aviso > 0) Globo(item.aviso) }) {
+                Icon(
+                    if (activo || central) item.iconoActivo else item.icono, contentDescription = null,
+                    tint = if (central) MaterialTheme.colorScheme.onPrimary else color, modifier = Modifier.size(24.dp)
+                )
+            }
         }
-        Spacer(Modifier.height(3.dp))
-        Text(item.etiqueta, color = color, fontSize = 11.sp, maxLines = 1,
-            fontWeight = if (activo) FontWeight.SemiBold else FontWeight.Medium)
+        Spacer(Modifier.height(2.dp))
+        Text(item.etiqueta, color = color, fontSize = letra, lineHeight = letra * 1.25f, maxLines = 1, softWrap = false,
+            fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium)
+    }
+}
+
+/** La misma en la barra del socio y en la del entrenador. */
+internal fun itemMensajes(noLeidos: Int) = ItemNavegacion(
+    "Mensajes", Icons.Outlined.ChatBubbleOutline, Icons.Rounded.ChatBubble, 6, aviso = noLeidos,
+    descripcion = if (noLeidos > 0) "Mensajes, $noLeidos sin leer" else "Mensajes"
+)
+
+/** El número de pendientes. Crece con la letra del teléfono hasta donde cabe en la barra. */
+@Composable
+private fun Globo(cuantos: Int, modifier: Modifier = Modifier) = Badge {
+    val letra = with(LocalDensity.current) { (11 * fontScale.coerceAtMost(1.25f)).dp.toSp() }
+    Text(if (cuantos > 99) "99+" else cuantos.toString(), modifier, fontSize = letra, lineHeight = letra * 1.2f)
+}
+
+/** La campana del inicio: abre los avisos y dice cuántos faltan por leer. */
+@Composable
+internal fun CampanaAvisos(noLeidos: Int, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(48.dp).semantics { contentDescription = if (noLeidos > 0) "Avisos, $noLeidos sin leer" else "Avisos" }
+    ) {
+        BadgedBox(badge = { if (noLeidos > 0) Globo(noLeidos, Modifier.clearAndSetSemantics { }) }) {
+            Icon(
+                if (noLeidos > 0) Icons.Rounded.Notifications else Icons.Outlined.Notifications,
+                contentDescription = null, tint = PaletaMovil.Texto, modifier = Modifier.size(26.dp)
+            )
+        }
     }
 }
 

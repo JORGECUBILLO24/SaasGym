@@ -194,7 +194,7 @@ class CambioDeCuentaTest {
         datos.entrar(sesionDe("beto"))
         soloQuedaLoPendienteDeAna()
         assertEquals(DatosSocio(), rutinas.observar(BETO).first())
-        assertEquals(DatosEntrenamiento(), datos.registro.observar(BETO, "r-ana").first())
+        assertEquals(DatosEntrenamiento(), datos.registro.observar(BETO, "r-ana").first().copy(dia = 1))
         assertEquals(0, subidasProgramadas())
     }
 

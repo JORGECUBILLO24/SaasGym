@@ -4,9 +4,13 @@ Actualizado: 22-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Dónde estamos
 
-`main` está en `8749fd5f`, con los PR hasta el #88. Falta confirmar en el log de Render que producción aplicó hasta la V29.
+`main` está en `a426443c`, con los PR hasta el #89. Falta confirmar en el log de Render que producción aplicó hasta la V29.
 
-Abierto: `feat/portada-visual`, solo de la web. Trae fotos y videos en la portada, fotos y barra de avance en el registro, y la captura real de la app. Fuentes y licencias en `SpartanGymWeb/DESIGN-REVIEW.md`.
+En camino, uno sale del otro y se mergean en este orden:
+
+1. `fix/app-emulador`: los 10 fallos de la app y la barra de abajo nueva.
+2. `chore/marca-unica`: un solo logo, barra flotante en la portada y captura nueva del teléfono.
+3. `feat/detalles-publicos`: detalles del diseño anterior en la portada, el login, el registro y la contraseña.
 
 Privacidad, Términos y Cookies están sin publicar: en los pies se ven sin enlace y sus direcciones llevan al inicio. Cuando los revise un abogado se activan con `LEGALES_ACTIVAS = true` en `SpartanGymWeb/src/utils/marcaProducto.js`.
 
@@ -23,6 +27,7 @@ Privacidad, Términos y Cookies están sin publicar: en los pies se ven sin enla
 
 ## Hecho
 
+- #80 a #89: endurecimiento de la API, finanzas con membresías, datos de demostración, pies y portada con fotos, videos y la app real.
 - #79, Finanzas: pantalla propia, balance por categoría que cuadra y fecha de pago real en los pedidos de la app.
 - #76 y #78: suscripciones de los gimnasios (V29), panel de plataforma nuevo y aviso al dueño. Los gimnasios que ya existían quedan sin cobro. Reglas en `docs/plan-suscripciones.md`.
 - #77, correcciones del #75: la V28 devuelve a cada gimnasio su moneda; el chat no se salta mensajes ni los marca leídos sin mostrarlos; solo se asigna a entrenadores; estado de cada pago en Recepción.
@@ -46,20 +51,16 @@ Privacidad, Términos y Cookies están sin publicar: en los pies se ven sin enla
 - Roles: confirmar que se completaron los pasos de la sección 7 de su plan, incluida la variable `PLATAFORMA_ADMIN_EMAIL` en Render.
 - El soporte abierto de Spring Boot 4.0.x termina el 31-dic-2026: planear el paso a 4.1.x.
 
-### Fallos de la app, recorrida en un emulador el 22-dic-2026
+### App, recorrida en un emulador el 22-dic-2026
 
-Se probó con Android 36, contra la API local y con una cuenta inventada. Entrar, ver la rutina, «Entrenar» con y sin conexión, el chat y el perfil funcionan: las series guardadas sin conexión subieron solas al volver, sin duplicarse. Falta corregir:
+Se probó con Android 36 contra la API local y cuentas inventadas, en claro y oscuro, con y sin conexión. Los 10 fallos que salieron están corregidos en `fix/app-emulador`: rutina por días en la hora del gimnasio, teclado y «atrás» del chat, avance con cada serie, barra de abajo, saludo sin conexión, contraste de los filtros, hora del teléfono sobre fotos y código del gimnasio.
 
-1. Chat: al abrir el teclado, la conversación y su encabezado se salen de la pantalla por arriba. No se lee lo anterior mientras se escribe.
-2. Chat: el botón «atrás» del teléfono dentro de una conversación cierra la app en vez de volver a la lista.
-3. Rutina por días: «Tu plan de hoy» y «Entrenar» muestran los ejercicios de toda la semana, mezclados y sin decir de qué día son.
-4. Rutina: con 3 de 4 series guardadas y el entrenamiento terminado, «Progreso» siguió en 0 %. Falta ver si sube al completar todas las series o solo al marcar el ejercicio a mano.
-5. Barra de abajo: el botón del QR tapa el número de avisos nuevos, y Avisos y Mensajes usan el mismo icono.
-6. Inicio sin conexión: saluda con el correo en vez del nombre, y el título del plan casi no se lee porque la foto no carga.
-7. Avisos: en modo claro, el filtro elegido lleva letra negra sobre el azul.
-8. Perfil e inicio de sesión: la hora y los iconos del teléfono salen negros sobre la foto oscura. En el perfil, además, el correo se pierde en el degradado.
-9. Inicio de sesión: en una instalación nueva el código viene lleno con `spartan-gym`, y el logo sigue en rojo.
-10. Rutina: «Entrenar» y «Ver plan completo» salen pegados.
+Límites que quedan a propósito:
+
+- El avance a medias de un ejercicio cuenta las series guardadas en ese celular. La web y la API siguen contando ejercicios completos.
+- La app no manda notificaciones del teléfono. Los avisos se abren con la campana de Inicio.
+- Sin conexión, Perfil no guarda los datos de la cuenta: sale «Sin plan activo» y «Sin registrar». Ya pasaba antes.
+- «Entrenar sin conexión», con la sesión vencida, se comprobó con pruebas y no en el emulador.
 
 ### Detalles menores que quedaron de los PR de la web
 
@@ -83,7 +84,6 @@ Se probó con Android 36, contra la API local y con una cuenta inventada. Entrar
 
 - Si se abre el primer chat de un socio dos veces a la vez, una de las dos puede dar un error 409; al reintentar funciona.
 - Al crear una rutina, un entrenador desactivado que conserva el rol todavía puede quedar asignado.
-- En un celular, mirar que la barra de estado y el teclado no tapen el encabezado ni el campo de texto del chat.
 
 ### Detalles menores que quedaron del PR 1 de roles
 
@@ -107,7 +107,6 @@ Se probó con Android 36, contra la API local y con una cuenta inventada. Entrar
 - Con dos sesiones el mismo día, «la vez pasada» puede no ser la primera de ese día: la API la excluye.
 - Si las series suben un día después de desmarcar un ejercicio, la API podría volver a marcarlo.
 - Con la sesión vencida, «Entrenar sin conexión» muestra las rutinas a quien tenga el celular. Se quita cerrando sesión.
-- `assembleDebugAndroidTest` no compila: `AvisosScreenInstrumentedTest.kt:71` usa `BarraNavegacion`, que no existe.
 
 ### Avisos para los próximos PR de entrenamiento
 
@@ -117,7 +116,7 @@ Se probó con Android 36, contra la API local y con una cuenta inventada. Entrar
 
 ## Siguiente paso
 
-1. Mergear en el orden de la tabla y sincronizar producción.
+1. Mergear los tres PR de arriba en orden y sincronizar producción.
 2. Probar en un celular la app: «Entrenar» (#70), el chat y el mensaje de suspensión.
 3. Entrenamiento, PR 6.
 

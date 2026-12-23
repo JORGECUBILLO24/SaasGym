@@ -3,6 +3,7 @@ package com.saasgym.app.ui.screen
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,7 +23,7 @@ class AvisosScreenInstrumentedTest {
     fun muestraElEstadoVacioSolicitado() {
         composeRule.setContent {
             MaterialTheme {
-                TabAvisos(avisos = emptyList(), error = null, mensajeAccion = null, onReintentar = {}, onAbrir = {})
+                TabAvisos(onVolver = {}, avisos = emptyList(), error = null, mensajeAccion = null, onReintentar = {}, onAbrir = {})
             }
         }
 
@@ -35,6 +36,7 @@ class AvisosScreenInstrumentedTest {
         composeRule.setContent {
             MaterialTheme {
                 TabAvisos(
+                    onVolver = {},
                     avisos = listOf(
                         NotificacionResponse(
                             id = "aviso-1",
@@ -65,14 +67,11 @@ class AvisosScreenInstrumentedTest {
     }
 
     @Test
-    fun muestraElContadorDeAvisosNoLeidosEnLaPestana() {
+    fun laCampanaDiceCuantosAvisosFaltan() {
         composeRule.setContent {
-            MaterialTheme {
-                BarraNavegacion(seleccionado = 4, avisosNoLeidos = 3, onSeleccionar = {})
-            }
+            MaterialTheme { CampanaAvisos(noLeidos = 3, onClick = {}) }
         }
 
-        composeRule.onNodeWithText("Avisos").assertIsDisplayed()
-        composeRule.onNodeWithText("3", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Avisos, 3 sin leer").assertIsDisplayed()
     }
 }

@@ -3,14 +3,20 @@ package com.saasgym.app.datos
 import androidx.room.withTransaction
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.saasgym.app.entrenamiento.DiaDelPlan
 import com.saasgym.app.entrenamiento.Marca
 import com.saasgym.app.entrenamiento.Unidad
+import com.saasgym.app.entrenamiento.delDia
+import com.saasgym.app.entrenamiento.dia
+import com.saasgym.app.entrenamiento.diaSemanaDe
+import com.saasgym.app.entrenamiento.proximoDia
+import com.saasgym.app.network.EjercicioRutinaResponse
 import com.saasgym.app.network.ResumenEntrenamientosResponse
 import com.saasgym.app.network.RutinaResumenResponse
 import com.saasgym.app.network.SerieDeLaApi
 import com.saasgym.app.network.SesionDeEjercicio
 import com.saasgym.app.network.SesionGuardada
-import com.saasgym.app.ui.screen.isoDe
+import com.saasgym.app.ui.screen.diaDelGimnasio
 import com.saasgym.app.ui.screen.lunesDe
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -22,14 +28,17 @@ import kotlinx.coroutines.withContext
 import retrofit2.Response
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.util.Calendar
 import java.util.UUID
 import kotlin.math.abs
 
 /** Lo que la pantalla de entrenamiento muestra, todo leído del celular. */
 data class DatosEntrenamiento(
-    /** La rutina con la que empezó la sesión; si no hay ninguna abierta, la vigente. */
+    /** La rutina con la que empezó la sesión o, si no hay ninguna abierta, la vigente: solo lo que toca ese día. */
     val plan: RutinaResumenResponse? = null,
+    /** De qué día es [plan]: el de la sesión abierta o el de hoy. 1 es lunes. */
+    val dia: Int = 1,
+    /** El próximo día con ejercicios. */
+    val sigue: DiaDelPlan<EjercicioRutinaResponse>? = null,
     /** La sesión abierta de esta rutina, o null si la próxima serie empieza otra. */
     val sesionId: String? = null,
     /** Las series de esa sesión, en orden y sin las borradas. */
@@ -69,7 +78,11 @@ class RegistroSeries(
         val checks = base.checks().de(cuenta.gimnasio, cuenta.usuarioId)
         val abierta = sesiones.firstOrNull { it.rutinaId == rutinaId && it.abierta(todas, ahora) }
         val vigente = vigente(cuenta, rutinaId)
-        val plan = abierta?.plan?.let(::leerPlan) ?: vigente
+        val completo = abierta?.plan?.let(::leerPlan) ?: vigente
+        val dia = diaSemanaDe(abierta?.dia ?: diaDe(ahora))
+        // Una sesión que empezó con la semana entera (o antes de que cambiaran la rutina) no pierde de vista lo que ya anotó.
+        val anotados = todas.filter { it.sesionId == abierta?.id && !it.eliminada }.map { it.ejercicioId }.toSet()
+        val plan = completo?.delDia(dia, anotados)
 
         val semana = lunesDe(diaDe(ahora))
         val marcados = checks.filter { it.rutinaId == rutinaId && it.fecha >= semana }
@@ -81,6 +94,8 @@ class RegistroSeries(
         val deHoy = todas.filter { it.sesionId == abierta?.id }.sortedBy { it.numero }
         DatosEntrenamiento(
             plan = plan,
+            dia = dia,
+            sigue = proximoDia(vigente?.ejercicios.orEmpty(), dia) { it.dia },
             sesionId = abierta?.id,
             series = deHoy.filterNot { it.eliminada },
             borradasEnOtro = deHoy.filter { it.eliminada && it.motivo != null },
@@ -336,10 +351,17 @@ class RegistroSeries(
     }
 }
 
+/** Un mismo ejercicio puede tocar varios días, con otras series: cuenta el de ese día. */
+private fun RutinaResumenResponse.delDia(dia: Int, anotados: Set<Long>): RutinaResumenResponse {
+    val deEseDia = delDia(ejercicios.orEmpty(), dia) { it.dia }
+    val ids = deEseDia.map { it.ejercicioId }.toSet()
+    return copy(ejercicios = deEseDia + ejercicios.orEmpty().filter { it.ejercicioId in anotados && it.ejercicioId !in ids }.distinctBy { it.ejercicioId })
+}
+
 /** El día al que pertenece: el que dijo la API o, mientras no suba, el del celular al empezar. */
 internal val SesionLocal.dia: String get() = fecha ?: diaDe(iniciadaEn)
 
-internal fun diaDe(instante: Long): String = isoDe(Calendar.getInstance().apply { timeInMillis = instante })
+internal fun diaDe(instante: Long): String = diaDelGimnasio(instante)
 
 internal fun BigDecimal.enCentesimas(): Int = movePointRight(2).setScale(0, RoundingMode.HALF_UP).toInt()
 
