@@ -47,3 +47,32 @@ export const prepararImagen = async (
 
   return canvas.toDataURL('image/webp', calidad);
 };
+
+/**
+ * Una foto para la página pública: más grande que las demás imágenes, y con peso máximo. Si con buena
+ * calidad se pasa, baja la calidad y luego el tamaño.
+ */
+export const prepararFoto = async (archivo, { maxLado, maxCaracteres }) => {
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(archivo?.type)) throw new Error('Usa una foto PNG, JPG o WEBP.');
+  if (archivo.size > 12 * 1024 * 1024) throw new Error('La foto no debe superar 12 MB.');
+
+  let imagen;
+  try {
+    imagen = await cargarImagen(await leerArchivoComoDataUrl(archivo));
+  } catch {
+    throw new Error('No se pudo leer la foto. Prueba con otra.');
+  }
+  for (const [escala, calidad] of [[1, 0.82], [1, 0.68], [0.75, 0.68], [0.55, 0.6]]) {
+    const lado = maxLado * escala;
+    const razon = Math.min(1, lado / imagen.width, lado / imagen.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(imagen.width * razon));
+    canvas.height = Math.max(1, Math.round(imagen.height * razon));
+    canvas.getContext('2d').drawImage(imagen, 0, 0, canvas.width, canvas.height);
+    // Safari no escribe WEBP y devuelve PNG, que pesa mucho más: ahí va JPG.
+    const webp = canvas.toDataURL('image/webp', calidad);
+    const foto = webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', calidad);
+    if (foto.length <= maxCaracteres) return foto;
+  }
+  throw new Error('La foto pesa demasiado. Prueba con otra.');
+};

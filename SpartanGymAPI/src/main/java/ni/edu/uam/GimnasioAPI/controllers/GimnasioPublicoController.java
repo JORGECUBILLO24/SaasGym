@@ -22,4 +22,10 @@ public class GimnasioPublicoController {
         // Dice si está abierto ahora mismo: una copia guardada mentiría.
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.obtener());
     }
+
+    /** Aparte porque pesan: la página enseña el texto mientras llegan. */
+    @GetMapping("/fotos")
+    public ResponseEntity<GimnasioPublicoResponse.Fotos> fotos() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.fotos());
+    }
 }

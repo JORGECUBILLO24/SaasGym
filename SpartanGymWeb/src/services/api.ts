@@ -631,6 +631,27 @@ export interface GimnasioPublico {
     semana: { fecha: string; estado: 'ABIERTO' | 'CERRADO' | 'SIN_HORARIO'; apertura: string | null; cierre: string | null }[];
   } | null;
   sucursales: { nombre: string; direccion: string; telefono: string | null }[];
+  /** Lo que el gimnasio cambió de su página; null si no la ha editado. Las fotos van aparte. */
+  pagina: {
+    estilo: EstiloPagina;
+    titulo: string;
+    descripcion: string;
+    whatsapp: string;
+    facebook: string;
+    instagram: string;
+    mapa: string;
+    contacto: boolean;
+    conFoto: boolean;
+    /** Los nombres de las fotos, en el orden de `FotosGimnasio.galeria`. */
+    galeria: string[];
+  } | null;
+}
+
+export type EstiloPagina = 'DISCO' | 'FOTO' | 'RECEPCION';
+
+export interface FotosGimnasio {
+  principal: string | null;
+  galeria: string[];
 }
 
 export const gimnasioPublicoApi = {
@@ -638,6 +659,38 @@ export const gimnasioPublicoApi = {
     skipAuth: true,
     headers: { 'X-Gimnasio-Slug': slug },
   }),
+  fotosDe: (slug: string) => apiRequest<FotosGimnasio>('/gimnasio-publico/fotos', {
+    skipAuth: true,
+    headers: { 'X-Gimnasio-Slug': slug },
+  }),
+};
+
+/** La página pública como la edita el administrador. Un texto vacío deja el de siempre. */
+export interface PaginaGimnasio {
+  estilo: EstiloPagina;
+  titulo: string;
+  descripcion: string;
+  whatsapp: string;
+  facebook: string;
+  instagram: string;
+  mapa: string;
+  mostrar: Record<'planes' | 'horario' | 'sucursales' | 'galeria' | 'contacto', boolean>;
+  planesOcultos: number[];
+  fotoPrincipal: string | null;
+  galeria: { nombre: string; imagen: string }[];
+}
+
+export interface PaginaEditable extends Pick<GimnasioPublico, 'horario' | 'sucursales'> {
+  slug: string;
+  /** null si nunca la editó. */
+  pagina: PaginaGimnasio | null;
+  /** Todos, también los escondidos. */
+  planes: { id: number; nombre: string; precio: number; duracionDias: number }[];
+}
+
+export const paginaGimnasioApi = {
+  obtener: () => apiRequest<PaginaEditable>('/pagina-gimnasio'),
+  publicar: (pagina: PaginaGimnasio) => apiRequest('/pagina-gimnasio', { method: 'PUT', body: JSON.stringify(pagina) }),
 };
 
 /** Un gimnasio visto desde la plataforma: solo cifras. Las fechas llegan en UTC. */

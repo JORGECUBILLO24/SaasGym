@@ -4,6 +4,7 @@ import PestanasSeccion from '../../../components/PestanasSeccion';
 
 const PESTANAS = [
   { to: '/admin/configuracion', label: 'Gimnasio y marca' },
+  { to: '/admin/configuracion/mi-pagina', label: 'Mi página' },
   { to: '/admin/configuracion/sucursales', label: 'Sucursales' },
   { to: '/admin/configuracion/horario', label: 'Horario' },
   { to: '/admin/configuracion/rachas', label: 'Rachas' },
