@@ -191,7 +191,7 @@ Las pruebas de la API que usan PostgreSQL y Redis reales se saltan si no defines
 | Gabriel García ([THEGABOALE](https://github.com/THEGABOALE)) | Base de la API, seguridad, pagos y membresías, migraciones, suscripciones y panel de plataforma, entrenamiento sin señal, despliegue |
 | Jorge Cubillo ([JORGECUBILLO24](https://github.com/JORGECUBILLO24)) | Panel web, diseño de la app, horario y rachas, tienda con pedidos, biblioteca de ejercicios, cuentas y contraseñas |
 | Julio ([jcsalamanca-uam](https://github.com/jcsalamanca-uam)) | Pruebas de calidad, validaciones y seguridad, avisos de vencimiento, sucursal principal, moneda por gimnasio |
-| Illdyr | Primeras pantallas de la app |
+| Nicolás | Primeras pantallas de la app |
 
 ## Configuración
 
