@@ -11,4 +11,5 @@
     <exclude domain="sharedpref" path="acceso_biometrico.xml" />
     <!-- El token de sesión es una credencial: restaurado en otro teléfono abriría la cuenta. -->
     <exclude domain="sharedpref" path="gym_session.xml" />
+    <exclude domain="sharedpref" path="gym_branding.xml" />
 </full-backup-content>

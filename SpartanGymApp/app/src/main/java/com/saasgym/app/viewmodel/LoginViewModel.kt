@@ -15,13 +15,85 @@ import com.saasgym.app.network.SesionGuardada
 import com.saasgym.app.network.VerificarCorreoRequest
 import com.saasgym.app.network.mensajeDeError
 import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.SystemClock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.lifecycle.AndroidViewModel
 import kotlinx.coroutines.launch
 
 class LoginViewModel @JvmOverloads constructor(
     application: Application,
-    private val api: SaasGymApi = RetrofitClient.apiService
+    private val api: SaasGymApi = RetrofitClient.apiService,
+    private val hayInternet: () -> Boolean = { tieneInternet(application) }
 ) : AndroidViewModel(application) {
+
+    /** Las consultas a /api/salud en curso: devuelven null si respondió, o por qué se rindieron. */
+    private var despertar: Deferred<String?>? = null
+    private var ingreso: Job? = null
+
+    /** Segundos que lleva esperando a que el servidor despierte; null si no está esperando. */
+    var segundosEsperando by mutableStateOf<Int?>(null)
+        private set
+
+    /** Se empieza a despertar al servidor antes de que se termine de escribir. */
+    fun alAbrirPantalla() { despertando() }
+
+    /** Deja de esperar: el ingreso ya no se manda. */
+    fun cancelarEspera() { ingreso?.cancel() }
+
+    private fun despertando(): Deferred<String?> =
+        despertar?.takeIf { it.isActive } ?: viewModelScope.async { consultarSalud() }.also { despertar = it }
+
+    /** Intentos cortos hasta que responda: un pedido largo se cortaba antes de que despertara. */
+    private suspend fun consultarSalud(): String? {
+        val limite = SystemClock.elapsedRealtime() + ESPERA_MAXIMA_MS
+        while (true) {
+            val respondio = try {
+                withTimeoutOrNull(INTENTO_MS) { api.salud() }?.let { it.code() < 500 } ?: false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            if (respondio) return null
+            if (!hayInternet()) return SIN_INTERNET
+            if (SystemClock.elapsedRealtime() >= limite) return "El servidor no respondió. Inténtalo de nuevo en un momento."
+            delay(PAUSA_MS)
+        }
+    }
+
+    private suspend fun esperarServidor(): String? {
+        val inicio = SystemClock.elapsedRealtime()
+        val espera = despertando()
+        val reloj = viewModelScope.launch {
+            while (true) {
+                segundosEsperando = ((SystemClock.elapsedRealtime() - inicio) / 1000).toInt()
+                delay(1000)
+            }
+        }
+        try {
+            return espera.await()
+        } finally {
+            reloj.cancel()
+            segundosEsperando = null
+        }
+    }
+
+    private fun mensajeSinConexion(e: Exception): String =
+        when {
+            e is java.io.IOException && !hayInternet() -> SIN_INTERNET
+            e is java.net.SocketTimeoutException ->
+                "El servidor está tardando en responder (puede estar iniciando). Espera un momento e inténtalo de nuevo."
+            e is java.io.IOException -> "No se pudo conectar con el servidor. Inténtalo de nuevo en un momento."
+            else -> "Ocurrió un error inesperado. Inténtalo de nuevo."
+        }
 
     var isLoading by mutableStateOf(false)
     var errorMessage by mutableStateOf<String?>(null)
@@ -55,7 +127,7 @@ class LoginViewModel @JvmOverloads constructor(
     private suspend fun entrar(sesion: SesionGuardada) = DatosLocales.de(getApplication()).entrar(sesion)
 
     fun iniciarSesion(email: String, pass: String, gimnasioSlug: String) {
-        viewModelScope.launch {
+        ingreso = viewModelScope.launch {
             isLoading = true
             errorMessage = null
             loginSuccess = false
@@ -68,6 +140,7 @@ class LoginViewModel @JvmOverloads constructor(
             }
 
             try {
+                esperarServidor()?.let { errorMessage = it; return@launch }
                 RetrofitClient.setGimnasioSlug(gimnasioSlug)
                 val response = api.login(
                     LoginRequest(
@@ -119,6 +192,8 @@ class LoginViewModel @JvmOverloads constructor(
                         else -> detalle ?: "No se pudo iniciar sesión (${response.code()}). Inténtalo de nuevo."
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 errorMessage = mensajeSinConexion(e)
             } finally {
@@ -132,7 +207,7 @@ class LoginViewModel @JvmOverloads constructor(
      * de Google es el mismo de la cuenta del gimnasio. No se crean cuentas desde aquí.
      */
     fun iniciarSesionConGoogle(idToken: String, gimnasioSlug: String) {
-        viewModelScope.launch {
+        ingreso = viewModelScope.launch {
             isLoading = true
             errorMessage = null
             loginSuccess = false
@@ -143,6 +218,7 @@ class LoginViewModel @JvmOverloads constructor(
                 return@launch
             }
             try {
+                esperarServidor()?.let { errorMessage = it; return@launch }
                 RetrofitClient.setGimnasioSlug(gimnasioSlug)
                 val response = api.loginGoogle(GoogleLoginRequest(idToken))
                 val sesion = response.body()
@@ -163,6 +239,8 @@ class LoginViewModel @JvmOverloads constructor(
                     errorMessage = mensajeDeError(response.errorBody()?.string())
                         ?: "No se pudo entrar con Google (${response.code()})."
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 errorMessage = mensajeSinConexion(e)
             } finally {
@@ -299,11 +377,13 @@ class LoginViewModel @JvmOverloads constructor(
     }
 }
 
-private fun mensajeSinConexion(e: Exception): String =
-    when (e) {
-        is java.net.SocketTimeoutException ->
-            "El servidor está tardando en responder (puede estar iniciando). Espera un momento e inténtalo de nuevo."
-        is java.io.IOException ->
-            "No se pudo conectar con el servidor. Revisa tu conexión a internet."
-        else -> "Ocurrió un error inesperado. Inténtalo de nuevo."
-    }
+private const val ESPERA_MAXIMA_MS = 5 * 60_000L
+private const val INTENTO_MS = 10_000L
+private const val PAUSA_MS = 3_000L
+private const val SIN_INTERNET = "No hay conexión a internet. Revisa tu conexión."
+
+private fun tieneInternet(contexto: Context): Boolean {
+    val sistema = contexto.getSystemService(ConnectivityManager::class.java) ?: return true
+    val red = sistema.activeNetwork ?: return false
+    return sistema.getNetworkCapabilities(red)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+}

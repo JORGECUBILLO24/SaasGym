@@ -311,9 +311,15 @@ fun PantallaInicio(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // Con el código vacío o distinto del gimnasio cuya marca se tiene, todo es SaasGym.
+    val marca = if (gimnasioSlug.trim() == com.saasgym.app.network.RetrofitClient.gimnasioActual() && gimnasioSlug.isNotBlank()) appConfig else AppConfigResponse()
+    // Se empieza a despertar al servidor mientras se escribe.
+    LaunchedEffect(Unit) { loginViewModel.alAbrirPantalla() }
+
+    // La base oscura está desde el primer cuadro: la foto aparece encima.
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0A0D))) {
         ImagenMarca(
-            source = appConfig.fondoLogin,
+            source = marca.fondoLogin,
             respaldo = IMAGEN_FONDO_LOGIN,
             contentDescription = null,
             contentScale = ContentScale.Crop,
@@ -351,7 +357,7 @@ fun PantallaInicio(
             ) {
 
             MarcaAplicacion(
-                appConfig = appConfig,
+                appConfig = marca,
                 alturaLogo = 148.dp,
                 mostrarNombre = false,
                 modifier = Modifier.fillMaxWidth(0.9f)
@@ -366,7 +372,7 @@ fun PantallaInicio(
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "Bienvenido a ${appConfig.nombreVisibleApp()}",
+                text = "Bienvenido a ${marca.nombreVisibleApp()}",
                 color = textPlaceholder,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
@@ -658,6 +664,18 @@ fun PantallaInicio(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
+                    val segundos = loginViewModel.segundosEsperando
+                    if (segundos != null && segundos >= EsperaServidor.AVISO_DESPUES_DE_SEGUNDOS) {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                "Llevas esperando ${segundos / 60}:${(segundos % 60).toString().padStart(2, '0')}",
+                                color = textLabel, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
+                            )
+                            TextButton(onClick = { loginViewModel.cancelarEspera() }) {
+                                Text("Cancelar", color = PaletaMovil.Texto, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
 
                     val conHuella = huellaConfigurada && huellaDisponible
                     if (conHuella || googleDisponible) {
@@ -681,7 +699,7 @@ fun PantallaInicio(
                                     mostrarPromptHuella(
                                         cipher,
                                         "Entrar con huella o rostro",
-                                        "Confirma tu identidad para acceder a ${appConfig.nombreVisibleApp()}"
+                                        "Confirma tu identidad para acceder a ${marca.nombreVisibleApp()}"
                                     ) { cipherAutenticado ->
                                         runCatching {
                                             val credenciales = CredencialesBiometricasStore.leer(context, cipherAutenticado)
