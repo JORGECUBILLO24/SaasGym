@@ -93,7 +93,7 @@ describe('movimientos', () => {
     guardarGasto();
     await waitFor(() => expect(mocks.crear).toHaveBeenCalledWith({
       tipo: 'gasto', concepto: 'Luz', monto: 12.5, metodo: 'Efectivo', categoria: 'Suplemento',
-    }));
+    }, expect.any(String)));
   });
 
   it('no deja anotar membresías a mano: ya entran desde Renovaciones', async () => {

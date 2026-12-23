@@ -61,8 +61,23 @@ describe('pagos de recepción', () => {
         idSocio: 'socio-1',
         idTipoMembresia: 2,
         metodoPago: 'Efectivo',
-      });
+      }, expect.any(String));
     });
+  });
+
+  it('si no hubo respuesta, reintentar manda la misma clave', async () => {
+    mocks.renovar.mockRejectedValueOnce(new Error('No hubo respuesta del servidor.')).mockResolvedValue({});
+    render(<Pagos />);
+    const selects = await screen.findAllByRole('combobox');
+    fireEvent.change(selects[0], { target: { value: 'socio-1' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar pago' }));
+    await screen.findByText('No hubo respuesta del servidor.');
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar pago' }));
+    await waitFor(() => expect(mocks.renovar).toHaveBeenCalledTimes(2));
+
+    expect(mocks.renovar.mock.calls[1]).toEqual(mocks.renovar.mock.calls[0]);
+    expect(mocks.renovar.mock.calls[0][1]).toEqual(expect.any(String));
   });
 
   it('avisa del descuento por racha antes de cobrar y confirma lo cobrado', async () => {

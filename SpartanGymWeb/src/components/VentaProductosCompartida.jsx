@@ -26,6 +26,7 @@ import BuscadorSocio from './BuscadorSocio';
 import ValidarPedido from './ValidarPedido';
 import { normalizar, terminos } from '../utils/busquedaEjercicios';
 import { plural } from '../utils/textos';
+import { useEnvios } from '../utils/envios';
 
 const ventaInicial = {
   clienteEventual: false,
@@ -62,6 +63,7 @@ const VentaProductosCompartida = ({
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
   const formatearMontoConMoneda = (valor, moneda) => formatearMoneda(valor, moneda || configuracion.currency);
   const [productos, setProductos] = useState([]);
+  const enviar = useEnvios();
   const [socios, setSocios] = useState([]);
   const [sucursales, setSucursales] = useState([]);
   const [ventas, setVentas] = useState([]);
@@ -209,7 +211,7 @@ const VentaProductosCompartida = ({
     setMensaje(null);
 
     try {
-      const venta = await ventasApi.venderProducto({
+      const datosVenta = {
         clienteEventual: formulario.clienteEventual,
         socioId: formulario.clienteEventual ? null : formulario.socioId,
         sucursalId: formulario.sucursalId,
@@ -225,7 +227,9 @@ const VentaProductosCompartida = ({
           productoId: item.producto.id,
           cantidad: item.cantidad,
         })),
-      });
+      };
+      const venta = await enviar(datosVenta.socioId ?? `eventual:${datosVenta.clienteNombre ?? ''}`,
+        (clave) => ventasApi.venderProducto(datosVenta, clave));
 
       setFactura(venta);
       setFacturaModalAbierta(true);

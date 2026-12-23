@@ -61,7 +61,7 @@ describe('renovaciones de administración', () => {
     fireEvent.click(guardar);
 
     expect(await screen.findByRole('dialog', { name: 'Factura de membresía' })).toHaveTextContent('MEM-1');
-    expect(mocks.renovar).toHaveBeenCalledWith({ idSocio: 'socio-1', idTipoMembresia: 2, metodoPago: 'Efectivo' });
+    expect(mocks.renovar).toHaveBeenCalledWith({ idSocio: 'socio-1', idTipoMembresia: 2, metodoPago: 'Efectivo' }, expect.any(String));
     expect(screen.getByText(/Factura MEM-1 generada/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Cerrar factura' }));
