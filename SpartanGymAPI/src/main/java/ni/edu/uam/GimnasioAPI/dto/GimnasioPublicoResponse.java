@@ -9,8 +9,25 @@ import java.util.List;
  * lo que no esté aquí no sale, aunque la entidad lo tenga.
  *
  * @param horario null si esta semana no tiene horario puesto
+ * @param pagina  null si el gimnasio no ha editado su página
  */
-public record GimnasioPublicoResponse(List<Plan> planes, Horario horario, List<Sede> sucursales) {
+public record GimnasioPublicoResponse(List<Plan> planes, Horario horario, List<Sede> sucursales, Pagina pagina) {
+
+    /**
+     * Las fotos van aparte (/api/gimnasio-publico/fotos): aquí solo se dice cuáles hay.
+     *
+     * @param conFoto  si tiene foto principal
+     * @param contacto si se muestra el contacto; escondido, tampoco salen WhatsApp, Facebook ni Instagram
+     * @param galeria  los nombres de las fotos, en orden
+     */
+    public record Pagina(PaginaGimnasioDto.Estilo estilo, String titulo, String descripcion, String whatsapp,
+                         String facebook, String instagram, String mapa, boolean contacto, boolean conFoto,
+                         List<String> galeria) {
+    }
+
+    /** @param galeria en el mismo orden que los nombres */
+    public record Fotos(String principal, List<String> galeria) {
+    }
 
     public record Plan(String nombre, BigDecimal precio, int duracionDias) {
     }

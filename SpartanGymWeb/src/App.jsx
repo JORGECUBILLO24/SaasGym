@@ -28,6 +28,7 @@ const Sucursales = lazy(() => import('./pages/Admin/sub_pages/Sucursales.jsx'));
 const MembresiasAdmin = lazy(() => import('./pages/Admin/sub_pages/Membresias.jsx'));
 const RachasAdmin = lazy(() => import('./pages/Admin/sub_pages/Rachas.jsx'));
 const HorarioAdmin = lazy(() => import('./pages/Admin/sub_pages/Horario.jsx'));
+const MiPagina = lazy(() => import('./pages/Admin/sub_pages/MiPagina.jsx'));
 const Configuracion = lazy(() => import('./pages/Admin/sub_pages/Configuracion.jsx'));
 const SocioAdm = lazy(() => import('./pages/Admin/sub_pages/Socioadm.jsx'));
 const MensajesGlobales = lazy(() => import('./pages/Admin/sub_pages/MensajesGlobales.jsx'));
@@ -218,6 +219,7 @@ function App() {
               <Route path="horario" element={<Navigate to="/admin/configuracion/horario" replace />} />
               <Route path="configuracion" element={<ConfiguracionUnificadaAdmin />}>
                 <Route index element={<Configuracion />} />
+                <Route path="mi-pagina" element={<MiPagina />} />
                 <Route path="sucursales" element={<Sucursales />} />
                 <Route path="horario" element={<HorarioAdmin />} />
                 <Route path="rachas" element={<RachasAdmin />} />

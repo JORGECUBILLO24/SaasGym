@@ -1,17 +1,19 @@
 import { Link } from 'react-router-dom';
-import { Mail, MapPin, Phone } from 'lucide-react';
+import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { IconoFacebook, IconoInstagram } from '../../components/IconosRedes';
 import { formatearMoneda } from '../../utils/configuracionApp';
 import { obtenerContacto } from '../../utils/contacto';
 import { DIAS_SEMANA, a12 } from '../../utils/horario';
 
 export const enlaceTelefono = (telefono) => `tel:${telefono.replace(/[^\d+]/g, '')}`;
 
-export const Planes = ({ planes, moneda, registro }) => (
+/** En tarjetas o, con `enFilas`, uno debajo del otro. */
+export const Planes = ({ planes, moneda, registro, enFilas = false }) => (
   <section aria-labelledby="gx-planes">
     <div className="gx-ancho">
       <h2 id="gx-planes">Planes</h2>
       <p className="gx-bajada">Crea tu cuenta y elige tu plan en recepción.</p>
-      <ul className="gx-planes">
+      <ul className={enFilas ? 'gx-filas' : 'gx-planes'}>
         {planes.map(({ nombre, precio, duracionDias }, indice) => (
           <li key={nombre}>
             <h3 id={`gx-plan-${indice}`}>{nombre}</h3>
@@ -53,28 +55,35 @@ const textoDelDia = ({ estado, apertura, cierre }) => {
 };
 
 /** «Hoy» y «abierto» los dice la API, en la hora de Nicaragua: el teléfono puede tener otra. */
-export const Horario = ({ horario: { hoy, abierto, semana } }) => {
-  const deHoy = semana.find(({ fecha }) => fecha === hoy);
-  return (
-    <section aria-labelledby="gx-horario">
-      <h2 id="gx-horario">Horario</h2>
-      <p className="gx-estado" data-abierto={abierto ? '' : undefined}>
-        {abierto ? `Abierto ahora, hasta las ${a12(deHoy.cierre)}` : 'Cerrado ahora'}
-      </p>
-      <ul className="gx-horario">
-        {semana.map((dia, indice) => (
-          <li key={dia.fecha} aria-current={dia.fecha === hoy ? 'date' : undefined}>
-            <span>{DIAS_SEMANA[indice].largo}{dia.fecha === hoy && <b>Hoy</b>}</span>
-            <span>{textoDelDia(dia)}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="gx-nota">Hora de Nicaragua.</p>
-    </section>
-  );
-};
+export const EstadoAhora = ({ horario: { hoy, abierto, semana } }) => (
+  <p className="gx-estado" data-abierto={abierto ? '' : undefined}>
+    {abierto ? `Abierto ahora, hasta las ${a12(semana.find(({ fecha }) => fecha === hoy).cierre)}` : 'Cerrado ahora'}
+  </p>
+);
 
-export const Sucursales = ({ sucursales }) => {
+export const SemanaHorario = ({ horario: { hoy, semana } }) => (
+  <ul className="gx-horario">
+    {semana.map((dia, indice) => (
+      <li key={dia.fecha} aria-current={dia.fecha === hoy ? 'date' : undefined}>
+        <span>{DIAS_SEMANA[indice].largo}{dia.fecha === hoy && <b>Hoy</b>}</span>
+        <span>{textoDelDia(dia)}</span>
+      </li>
+    ))}
+  </ul>
+);
+
+export const Horario = ({ horario }) => (
+  <section aria-labelledby="gx-horario">
+    <h2 id="gx-horario">Horario</h2>
+    <EstadoAhora horario={horario} />
+    <SemanaHorario horario={horario} />
+    <p className="gx-nota">Hora de Nicaragua.</p>
+  </section>
+);
+
+export const EnlaceMapa = ({ mapa }) => <a href={mapa} target="_blank" rel="noreferrer">Ver en el mapa</a>;
+
+export const Sucursales = ({ sucursales, mapa }) => {
   // Con una sola, su nombre no le dice nada a quien visita la página.
   const varias = sucursales.length > 1;
   return (
@@ -94,17 +103,26 @@ export const Sucursales = ({ sucursales }) => {
             </li>
           );
         })}
+        {mapa && <li><MapPin size={20} aria-hidden="true" /> <EnlaceMapa mapa={mapa} /></li>}
       </ul>
     </section>
   );
 };
 
-export const Contacto = ({ telefono, correo }) => (
+const Red = ({ icono: Icono, href, children }) => (
+  <li><Icono size={20} aria-hidden="true" /> <a href={href} target="_blank" rel="noreferrer">{children}</a></li>
+);
+
+/** Teléfono y correo son los de la configuración; el resto, lo que puso en su página. */
+export const Contacto = ({ telefono, correo, whatsapp, facebook, instagram }) => (
   <section id="contacto" aria-labelledby="gx-contacto">
     <h2 id="gx-contacto">Contacto</h2>
     <ul className="gx-lista">
       {telefono && <li><Phone size={20} aria-hidden="true" /> <a href={enlaceTelefono(telefono)}>{telefono}</a></li>}
       {correo && <li><Mail size={20} aria-hidden="true" /> <a href={`mailto:${correo}`}>{correo}</a></li>}
+      {whatsapp && <Red icono={MessageCircle} href={whatsapp}>WhatsApp</Red>}
+      {facebook && <Red icono={IconoFacebook} href={facebook}>Facebook</Red>}
+      {instagram && <Red icono={IconoInstagram} href={instagram}>Instagram</Red>}
     </ul>
   </section>
 );

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hoyLocal } from '../../utils/fechaLocal';
@@ -69,6 +69,14 @@ describe('detalle de un gimnasio', () => {
     expect(historial).toHaveTextContent('Pago registrado');
     expect(historial).toHaveTextContent('Se suspendió por falta de pago');
     expect(historial).toHaveTextContent('Automático');
+  });
+
+  it('lleva a la página pública del gimnasio, salvo que esté suspendido', async () => {
+    await abrir();
+    expect(screen.getByRole('link', { name: 'Ver su página' })).toHaveAttribute('href', '/g/iron-norte');
+    cleanup();
+    await abrir({ ...GIMNASIO, activo: false });
+    expect(screen.queryByRole('link', { name: 'Ver su página' })).not.toBeInTheDocument();
   });
 
   it('los socios nuevos por mes también se leen sin ver la gráfica', async () => {
