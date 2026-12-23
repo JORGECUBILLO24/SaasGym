@@ -5,7 +5,7 @@ import { Lista } from '../../../components/pantalla/Estados';
 import { catalogoApi, personalApi, rutinasApi, sociosApi } from '../../../services/api';
 import { normalizar } from '../../../utils/busquedaEjercicios';
 import { prepararImagen } from '../../../utils/imagen';
-import { textoVisible } from '../../../utils/textos';
+import { textoVisible, plural } from '../../../utils/textos';
 import { useCarga } from '../../../utils/useCarga';
 import EditorRutina from './EditorRutina';
 import { construirPayload, crearDesdeRutina, crearFormulario } from './rutinasFormulario';
@@ -86,7 +86,7 @@ const Rutinas = () => {
       let texto = 'Rutina personal asignada.';
       if (formulario.alcance === 'global') {
         const respuesta = await rutinasApi.crearGlobal(construirPayload(formulario));
-        texto = `Rutina global asignada a ${respuesta.rutinasCreadas || 0} socios activos.`;
+        texto = `Rutina global asignada a ${plural(respuesta.rutinasCreadas || 0, 'socio activo', 'socios activos')}.`;
       } else {
         await rutinasApi.crear(construirPayload(formulario));
       }
@@ -143,7 +143,7 @@ const Rutinas = () => {
           </label>
           <div className="min-w-0">
             <strong>{r.nombre || r.objetivo}</strong>
-            <small>{textoVisible(r.tipoRutina) || 'General'} · {r.ejercicios?.length || 0} ejercicios{r.esGlobal ? ' · Para todos' : ''}</small>
+            <small>{textoVisible(r.tipoRutina) || 'General'} · {plural(r.ejercicios?.length || 0, 'ejercicio', 'ejercicios')}{r.esGlobal ? ' · Para todos' : ''}</small>
           </div>
         </div>
       ),

@@ -207,7 +207,11 @@ const Login = () => {
   const servidorArrancando = activando || (loading && servidorLento) || marca.estado === 'activando';
   const gimnasioNoExiste = marca.estado === 'no-existe' && slugMarca === gimnasioSlug.trim().toLowerCase();
 
-  const campoGimnasio = cambiandoGimnasio || gimnasioNoExiste ? (
+  const gimnasioNoDisponible = marca.estado === 'no-disponible' && slugMarca === gimnasioSlug.trim().toLowerCase();
+  const avisoGimnasio = (gimnasioNoExiste && 'No encontramos un gimnasio con ese código.')
+    || (gimnasioNoDisponible && 'Este gimnasio no está disponible por ahora. Habla con tu gimnasio.') || '';
+
+  const campoGimnasio = cambiandoGimnasio || avisoGimnasio ? (
     <CampoTexto
       id="login-gimnasio"
       etiqueta="Código del gimnasio"
@@ -219,7 +223,7 @@ const Login = () => {
       onChange={(valor) => { setGimnasioSlug(valor); setErrores({ ...errores, gimnasio: '' }); }}
       onBlur={() => setSlugMarca(gimnasioSlug.trim().toLowerCase())}
       required
-      error={errores.gimnasio || (gimnasioNoExiste ? 'No encontramos un gimnasio con ese código.' : '')}
+      error={errores.gimnasio || avisoGimnasio}
       ayuda="Es el nombre corto de tu gimnasio, con guiones en vez de espacios. Por ejemplo: mi-gimnasio."
     />
   ) : (

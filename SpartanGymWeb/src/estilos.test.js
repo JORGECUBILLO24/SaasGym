@@ -168,3 +168,24 @@ describe('hojas de estilo', () => {
     });
   });
 });
+
+describe('letra sobre el color del gimnasio', () => {
+  const sobreAcento = /bg-(red-(600|700)|\\\[\\#e50914\\\])(?![\\/\d])/;
+  // La plataforma no lleva la marca de ningún gimnasio: su azul es fijo.
+  const hojas = TODOS.filter((ruta) => ruta.endsWith('.css') && !ruta.endsWith('plataforma.css'));
+
+  it('nunca es blanca a la fuerza: sigue al contraste del color', () => {
+    const blancas = [];
+    for (const ruta of hojas) {
+      postcss.parse(fs.readFileSync(ruta, 'utf8')).walkRules((regla) => {
+        const declaraciones = regla.nodes.filter((nodo) => nodo.type === 'decl');
+        const conAcento = sobreAcento.test(regla.selector)
+          || declaraciones.some((d) => /^background(-color)?$/.test(d.prop) && d.value.startsWith('var(--accent-color'));
+        const color = declaraciones.filter((d) => d.prop === 'color').at(-1)?.value;
+        if (conAcento && /^(#fff(fff)?|white)\b/i.test(color || '')) blancas.push(`${corta(ruta)}: ${regla.selector.split('\n')[0]}`);
+      });
+    }
+    expect(blancas).toEqual([]);
+  });
+});
+

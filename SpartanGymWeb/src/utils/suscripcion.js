@@ -1,4 +1,5 @@
 import { diasDesde } from './fechaLocal';
+import { plural } from './textos';
 
 const DIAS_SIN_ACTIVIDAD = 14;
 const SIN_COBRO = { estado: 'SIN_COBRO', enPrueba: false, proximoCobro: null, diasRestantes: null, total: 0, monedaCobro: 'NIO', porDarDeBaja: false };
@@ -9,8 +10,8 @@ export const suscripcionDe = (gimnasio) => gimnasio.suscripcion || SIN_COBRO;
 /** «en 5 días», «mañana», «hoy», «ayer», «hace 3 días» */
 export const plazo = (dias) => {
   if (dias === 0) return 'hoy';
-  if (dias > 0) return dias === 1 ? 'mañana' : `en ${dias} días`;
-  return dias === -1 ? 'ayer' : `hace ${-dias} días`;
+  if (dias > 0) return dias === 1 ? 'mañana' : `en ${plural(dias, 'día', 'días')}`;
+  return dias === -1 ? 'ayer' : `hace ${plural(-dias, 'día', 'días')}`;
 };
 
 const ESTADOS = {

@@ -57,7 +57,7 @@
   min-width: 40px;
   border-radius: 1.4vh;
   background: var(--accent-color, #1f5cb8);
-  color: #fff;
+  color: var(--accent-sobre, #fff);
   font-size: 2.4vh;
   font-weight: 900;
 }
