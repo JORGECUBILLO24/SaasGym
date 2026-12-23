@@ -16,6 +16,8 @@ vi.mock('../../../services/api', () => ({
   catalogoApi: { ejercicios: vi.fn(() => Promise.resolve([
     { id: 1, nombre: 'Sentadilla', grupoMuscular: { id: 1, nombre: 'Pierna' } },
     { id: 2, nombre: 'Remo con barra', grupoMuscular: { id: 2, nombre: 'Espalda' } },
+    { id: 3, nombre: 'Cinta de correr', categoria: 'Cardio', grupoMuscular: { id: 3, nombre: 'Cardio' } },
+    { id: 4, nombre: 'Press militar', grupoMuscular: { id: 4, nombre: 'Hombros' } },
   ])) },
   rutinasApi: { listar: mocks.listar, crear: mocks.crear, crearGlobal: mocks.crearGlobal, quitar: mocks.quitar },
   urlArchivoApi: (ruta) => ruta,
@@ -185,5 +187,40 @@ describe('la lista de rutinas asignadas', () => {
     expect(await screen.findByText('Rutina quitada.')).toBeInTheDocument();
     expect(mocks.quitar).toHaveBeenCalledWith('r1');
     expect(screen.queryByText('Pierna fuerte')).not.toBeInTheDocument();
+  });
+});
+
+describe('tipo de cada ejercicio', () => {
+  it('sale de la categoría: uno de cardio pide duración y no series', async () => {
+    await abrir();
+    elegirSocio();
+    anadir('Cinta de correr');
+    enviar();
+
+    await screen.findByText('Rutina personal asignada.');
+    expect(mocks.crear.mock.calls[0][0].detalles[0]).toMatchObject({ tipoEjercicio: 'Cardio', duracionSegundos: 600, series: null });
+  });
+
+  it('al usar de base uno que no corresponde, avisa y ofrece corregirlo', async () => {
+    mocks.listar.mockResolvedValue([{ ...GUARDADA, ejercicios: [{ ejercicioId: 4, ejercicio: 'Press militar', tipoEjercicio: 'Cardio', diaSemana: 1, duracionSegundos: 300 }] }]);
+    render(<Rutinas />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar Pierna fuerte de base' }));
+
+    expect(screen.getByText(/Press militar está como Cardio/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar Press militar a Fuerza' }));
+    expect(screen.queryByText(/está como Cardio/)).not.toBeInTheDocument();
+
+    elegirSocio();
+    enviar();
+    await screen.findByText('Rutina personal asignada.');
+    expect(mocks.crear.mock.calls[0][0].detalles[0]).toMatchObject({ tipoEjercicio: 'Fuerza', series: 3, repeticiones: 12, duracionSegundos: null });
+  });
+});
+
+describe('nombre sugerido', () => {
+  it('escribe Definición con tilde', async () => {
+    await abrir();
+    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'Definicion' } });
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Rutina mixta - Definición');
   });
 });
