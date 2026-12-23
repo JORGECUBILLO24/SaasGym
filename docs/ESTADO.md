@@ -43,6 +43,12 @@ Antes de la 1.0: mergear el #98, respaldar Neon y sincronizar producción.
 
 - Cerrar caja: hay balance y movimientos, pero no un cierre.
 
+### Caché y Redis
+
+- Guardar en la memoria de la API la biblioteca de ejercicios y la configuración de cada gimnasio, que se leen de la base en cada pedido. Con la clave por gimnasio y limpiando al editar. Sin Redis mientras haya una sola instancia.
+- Redis entra al pasar a dos o más instancias: sesiones del QR (la opción ya existe, ver `docs/ARCHITECTURE.md`), esos datos en memoria, chat al instante y que las tareas programadas corran una sola vez.
+- Las claves de envío (`Idempotency-Key`) se quedan en PostgreSQL, en la misma transacción que el cobro. No moverlas a Redis.
+
 ### Pendiente
 
 - Probar en un celular: «Entrenar» (#70), el chat, las suscripciones y el mensaje de suspensión.
