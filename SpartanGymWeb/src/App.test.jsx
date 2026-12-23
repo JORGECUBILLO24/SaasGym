@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 
@@ -111,6 +111,28 @@ describe('la portada es la del producto y cada gimnasio tiene la suya', () => {
     expect(document.title).toBe('SaasGym');
     expect(screen.queryByText(/Iron Norte/)).not.toBeInTheDocument();
     expect(configuracionPedida()).toBe(false);
+  });
+
+  it('al pasar de /login a la portada, el icono de la pestaña también es el del producto', async () => {
+    const icono = Object.assign(document.createElement('link'), { rel: 'icon' });
+    icono.setAttribute('href', 'data:image/svg+xml,gimnasio');
+    document.head.append(icono);
+    const ir = (ruta) => act(async () => {
+      window.history.pushState(null, '', ruta);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    try {
+      abrir('/login');
+      expect(await screen.findByText('Login de gimnasios')).toBeInTheDocument();
+      expect(icono).toHaveAttribute('href', 'data:image/svg+xml,gimnasio');
+      await ir('/');
+      expect(document.title).toBe('SaasGym');
+      expect(icono).toHaveAttribute('href', '/favicon.svg');
+      await ir('/login');
+      expect(icono).toHaveAttribute('href', 'data:image/svg+xml,gimnasio');
+    } finally {
+      icono.remove();
+    }
   });
 
   it('/g/:slug trae la marca de ese gimnasio y no cambia la guardada', async () => {
