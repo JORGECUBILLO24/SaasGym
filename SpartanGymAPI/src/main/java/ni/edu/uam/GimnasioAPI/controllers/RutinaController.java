@@ -24,6 +24,7 @@ public class RutinaController {
     private final RutinaService rutinaService;
     private final EjercicioCompletadoService ejercicioCompletadoService;
     private final UsuarioRepository usuarioRepository;
+    private final ni.edu.uam.GimnasioAPI.services.EnviosUnicos enviosUnicos;
 
     @GetMapping
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ENTRENADOR')")
@@ -35,11 +36,9 @@ public class RutinaController {
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ENTRENADOR')")
     public ResponseEntity<Object> crearRutina(@RequestBody RutinaRequest request, Authentication auth) {
         fijarEntrenadorAutenticado(request, auth);
-        if (Boolean.TRUE.equals(request.getEsGlobal())) {
-            return ResponseEntity.ok(rutinaService.crearRutinaGlobal(request));
-        }
-
-        return ResponseEntity.ok(rutinaService.crearRutinaPersonalizada(request));
+        return enviosUnicos.unaVez(request, () -> Boolean.TRUE.equals(request.getEsGlobal())
+                ? rutinaService.crearRutinaGlobal(request)
+                : rutinaService.crearRutinaPersonalizada(request));
     }
 
     @PutMapping("/{rutinaId}")
@@ -51,9 +50,9 @@ public class RutinaController {
 
     @PostMapping("/global")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ENTRENADOR')")
-    public ResponseEntity<Map<String, Object>> crearRutinaGlobal(@RequestBody RutinaRequest request, Authentication auth) {
+    public ResponseEntity<Object> crearRutinaGlobal(@RequestBody RutinaRequest request, Authentication auth) {
         fijarEntrenadorAutenticado(request, auth);
-        return ResponseEntity.ok(rutinaService.crearRutinaGlobal(request));
+        return enviosUnicos.unaVez(request, () -> rutinaService.crearRutinaGlobal(request));
     }
 
     @PatchMapping("/{rutinaId}/imagen")

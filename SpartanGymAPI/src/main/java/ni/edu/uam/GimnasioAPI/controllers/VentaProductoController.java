@@ -25,6 +25,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class VentaProductoController {
     private final VentaProductoService service;
+    private final ni.edu.uam.GimnasioAPI.services.EnviosUnicos enviosUnicos;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
@@ -40,22 +41,22 @@ public class VentaProductoController {
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
-    public ResponseEntity<VentaProductoResponse> vender(@RequestBody VentaProductoRequest request, Authentication auth) {
-        return ResponseEntity.ok(service.vender(request, auth));
+    public ResponseEntity<Object> vender(@RequestBody VentaProductoRequest request, Authentication auth) {
+        return enviosUnicos.unaVez(request, () -> service.vender(request, auth));
     }
 
     // El entrenador vende desde la app; la sucursal sale de su perfil.
     @PostMapping("/entrenador")
     @PreAuthorize("hasRole('ENTRENADOR')")
-    public ResponseEntity<VentaProductoResponse> venderComoEntrenador(@RequestBody VentaProductoRequest request, Authentication auth) {
-        return ResponseEntity.ok(service.venderComoEntrenador(request, auth));
+    public ResponseEntity<Object> venderComoEntrenador(@RequestBody VentaProductoRequest request, Authentication auth) {
+        return enviosUnicos.unaVez(request, () -> service.venderComoEntrenador(request, auth));
     }
 
     // Pedido del socio desde la app (carrito): genera el código para pagar en recepción.
     @PostMapping("/pedido")
     @PreAuthorize("hasAuthority('ROLE_SOCIO')")
-    public ResponseEntity<VentaProductoResponse> crearPedido(@RequestBody PedidoSocioRequest request, Authentication auth) {
-        return ResponseEntity.ok(service.crearPedidoSocio(request, auth));
+    public ResponseEntity<Object> crearPedido(@RequestBody PedidoSocioRequest request, Authentication auth) {
+        return enviosUnicos.unaVez(request, () -> service.crearPedidoSocio(request, auth));
     }
 
     @GetMapping("/mis-pedidos")
@@ -72,10 +73,10 @@ public class VentaProductoController {
 
     @PostMapping("/pedido/{codigo}/confirmar")
     @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA', 'ENTRENADOR')")
-    public ResponseEntity<VentaProductoResponse> confirmarPedido(@PathVariable String codigo,
+    public ResponseEntity<Object> confirmarPedido(@PathVariable String codigo,
                                                                  @RequestBody(required = false) ConfirmarPedidoRequest request,
                                                                  Authentication auth) {
-        return ResponseEntity.ok(service.confirmarPedido(codigo, request, auth));
+        return enviosUnicos.unaVez(request, () -> service.confirmarPedido(codigo, request, auth));
     }
 
     @PostMapping("/pedido/{codigo}/cancelar")
@@ -87,7 +88,7 @@ public class VentaProductoController {
     // El socio compra/reserva un producto desde la app para retirarlo en recepcion.
     @PostMapping("/mi-compra")
     @PreAuthorize("hasAuthority('ROLE_SOCIO')")
-    public ResponseEntity<VentaProductoResponse> comprarComoSocio(@RequestBody VentaProductoDetalleRequest request, Authentication auth) {
-        return ResponseEntity.ok(service.comprarComoSocio(request, auth));
+    public ResponseEntity<Object> comprarComoSocio(@RequestBody VentaProductoDetalleRequest request, Authentication auth) {
+        return enviosUnicos.unaVez(request, () -> service.comprarComoSocio(request, auth));
     }
 }
