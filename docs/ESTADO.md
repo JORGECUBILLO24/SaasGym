@@ -12,7 +12,7 @@ En camino, uno sale del otro y se mergean en este orden:
 2. #94, `fix/animaciones-ejercicios`: animaciones con licencia CC0 en lugar de los GIF. **Migración V30.**
 3. #95, `feat/mi-pagina`: el dueño edita la página pública de su gimnasio, con 3 estilos. **Migración V31.**
 4. #96, `fix/prueba-final`: errores encontrados al probar el sistema completo.
-5. `docs/readme-v1`: README nuevo y este archivo al día.
+5. #97, `docs/readme-v1`: README nuevo y este archivo al día.
 
 La próxima migración libre es la V32.
 
