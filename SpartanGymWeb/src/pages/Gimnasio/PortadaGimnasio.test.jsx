@@ -27,9 +27,21 @@ describe('página pública de un gimnasio', () => {
   it('dice qué gimnasio es y deja crear la cuenta en él', async () => {
     await mostrar();
     expect(screen.getByRole('heading', { level: 1, name: 'Entrena en Gimnasio de Ejemplo' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute('href', '/registro?gimnasio=ejemplo');
-    expect(screen.getByRole('link', { name: 'Acceso del personal' })).toHaveAttribute('href', '/login?gimnasio=ejemplo');
-    expect(screen.getByText(`© ${new Date().getFullYear()} Gimnasio de Ejemplo`)).toBeInTheDocument();
+    // Cada uno está arriba y en el pie, y los dos llevan al mismo gimnasio.
+    const destinos = (name) => screen.getAllByRole('link', { name }).map((enlace) => enlace.getAttribute('href'));
+    expect(destinos('Crear cuenta')).toEqual(['/registro?gimnasio=ejemplo', '/registro?gimnasio=ejemplo']);
+    expect(destinos('Acceso del personal')).toEqual(['/login?gimnasio=ejemplo', '/login?gimnasio=ejemplo']);
+  });
+
+  it('el pie lleva su nombre, sus datos y las tres páginas legales', async () => {
+    await mostrar({ email: 'hola@ejemplo.com', phone: '+505 1111 2222' });
+    const pie = within(screen.getByRole('contentinfo'));
+    const enlaces = (name) => within(pie.getByRole('navigation', { name })).getAllByRole('link').map((e) => [e.textContent, e.getAttribute('href')]);
+    expect(pie.getByText('Gimnasio de Ejemplo')).toBeInTheDocument();
+    expect(enlaces('Contacto')).toEqual([['+505 1111 2222', 'tel:+50511112222'], ['hola@ejemplo.com', 'mailto:hola@ejemplo.com']]);
+    expect(enlaces('Legal')).toEqual([['Privacidad', '/privacidad'], ['Términos', '/terminos'], ['Cookies', '/cookies']]);
+    expect(pie.getByText(`© ${new Date().getFullYear()} Gimnasio de Ejemplo`)).toBeInTheDocument();
+    expect(pie.getByRole('link', { name: 'Hecho con SaasGym' })).toHaveAttribute('href', '/');
   });
 
   it('cada enlace lleva a algo que existe', async () => {
@@ -79,7 +91,7 @@ describe('página pública de un gimnasio', () => {
     listarDisponibles.mockRejectedValue(new Error('sin red'));
     await mostrar();
     expect(screen.queryByText('Sucursales')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Crear cuenta' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Crear cuenta' })).not.toHaveLength(0);
   });
 
   it.each([['#facc15', '#000000'], ['#f8fafc', '#000000'], ['#1e1b4b', '#ffffff'], ['#e50914', '#ffffff']])(
