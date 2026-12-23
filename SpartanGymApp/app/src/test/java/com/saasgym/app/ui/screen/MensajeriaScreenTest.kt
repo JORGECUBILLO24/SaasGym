@@ -1,6 +1,16 @@
 package com.saasgym.app.ui.screen
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -137,6 +147,44 @@ class MensajeriaScreenTest {
 
         pantalla.esperarTexto("Beto Entrenador").performClick()
         pantalla.esperarTexto("ya voy")
+    }
+
+    /** El teclado le quita la mitad del alto a la pantalla. */
+    @Test
+    fun conElTecladoAbiertoSeVenElEncabezadoElUltimoMensajeYElCampo() {
+        repeat(30) { servidor += mensaje("m$it", ENTRENADOR, it).copy(leidoEn = "2026-11-03T17:00:00Z") }
+        var alto by mutableStateOf(700.dp)
+        pantalla.setContent {
+            Box(Modifier.height(alto)) { SaasGymAppTheme { MensajeriaScreen(esEntrenador = false, onVolver = {}, api = api) } }
+        }
+        pantalla.esperarTexto("Beto Entrenador").performClick()
+        pantalla.esperarTexto("texto m29").assertIsDisplayed()
+        alto = 320.dp
+        pantalla.waitForIdle()
+        pantalla.onNodeWithText("Conversación").assertIsDisplayed()
+        pantalla.onNodeWithText("texto m29").assertIsDisplayed()
+        pantalla.onNode(hasSetTextAction()).assertIsDisplayed()
+        val campo = pantalla.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
+        assertTrue(campo.bottom <= 320.dp)
+        assertTrue(pantalla.onNodeWithText("texto m29").getUnclippedBoundsInRoot().bottom <= campo.top)
+    }
+
+    @Test
+    fun atrasVuelveALaListaYDespuesSaleDelChat() {
+        servidor += mensaje("ajeno", ENTRENADOR, 1)
+        var salio = false
+        lateinit var atras: OnBackPressedDispatcher
+        pantalla.setContent {
+            atras = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            SaasGymAppTheme { MensajeriaScreen(esEntrenador = false, onVolver = { salio = true }, api = api) }
+        }
+        pantalla.esperarTexto("Beto Entrenador").performClick()
+        pantalla.esperarTexto("texto ajeno")
+        pantalla.runOnUiThread { atras.onBackPressed() }
+        pantalla.esperarTexto("Beto Entrenador")
+        assertFalse(salio)
+        pantalla.runOnUiThread { atras.onBackPressed() }
+        pantalla.runOnIdle { assertTrue(salio) }
     }
 
     @Test

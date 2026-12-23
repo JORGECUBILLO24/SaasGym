@@ -1,7 +1,9 @@
 package com.saasgym.app.ui.screen
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -119,9 +121,13 @@ fun MensajeriaScreen(
     // También al volver de un chat, para que «sin leer» quede al día.
     LaunchedEffect(esEntrenador, seleccionada == null) { if (seleccionada == null) cargarLista() }
 
-    Column(modifier = Modifier.fillMaxSize().background(PaletaMovil.Fondo).padding(16.dp)) {
+    val volver = { if (seleccionada == null) onVolver() else { seleccionada = null; mensajeEstado = null } }
+    BackHandler(onBack = volver)
+
+    // safeDrawing incluye el teclado: el encabezado y el campo de texto quedan siempre a la vista.
+    Column(modifier = Modifier.fillMaxSize().background(PaletaMovil.Fondo).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = if (seleccionada == null) onVolver else ({ seleccionada = null; mensajeEstado = null })) {
+            IconButton(onClick = volver) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
             }
             Text(if (seleccionada == null) "Mensajes" else "Conversación",
@@ -254,6 +260,20 @@ private fun ColumnScope.Chat(
 
     LaunchedEffect(Unit) {
         ciclo.repeatOnLifecycle(Lifecycle.State.STARTED) { snapshotFlow { recienVistos() }.collect { marcarVistos() } }
+    }
+
+    // Si se abre el teclado (o crece lo que se escribe), lo último que se veía sigue encima del campo.
+    LaunchedEffect(Unit) {
+        var antes = 0
+        snapshotFlow { lista.layoutInfo.viewportSize.height }.collect { alto ->
+            val falta = antes - alto
+            antes = alto
+            if (ubicado && falta > 0) try {
+                lista.scrollBy(falta.toFloat())
+            } catch (_: CancellationException) {
+                currentCoroutineContext().ensureActive() // Ganó el dedo.
+            }
+        }
     }
 
     LazyColumn(Modifier.weight(1f), state = lista) {
