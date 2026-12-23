@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ni.edu.uam.GimnasioAPI.email.CorreoSaliente;
 import ni.edu.uam.GimnasioAPI.email.EnviadorCorreo;
+import ni.edu.uam.GimnasioAPI.models.Gimnasio;
 import ni.edu.uam.GimnasioAPI.models.Notificacion;
 import ni.edu.uam.GimnasioAPI.models.Usuario;
 import ni.edu.uam.GimnasioAPI.repositories.NotificacionRepository;
@@ -17,6 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -41,7 +44,7 @@ public class NotificacionService {
     /** Avisos globales: cuántas direcciones van en copia oculta por envío (Resend admite hasta 50). */
     static final int DESTINATARIOS_POR_ENVIO = 49;
     private static final Pattern COLOR_HEX = Pattern.compile("^#[0-9a-fA-F]{6}$");
-    static final String COLOR_ACENTO_POR_DEFECTO = "#e50914";
+    static final String COLOR_ACENTO_POR_DEFECTO = "#1f5cb8";
 
     private final EnviadorCorreo enviadorCorreo;
     private final NotificacionRepository notificacionRepository;
@@ -740,7 +743,24 @@ public class NotificacionService {
         return COLOR_HEX.matcher(color).matches() ? color.toLowerCase(Locale.ROOT) : COLOR_ACENTO_POR_DEFECTO;
     }
 
+    /** Los correos a quienes administran la plataforma son de SaasGym, no de un gimnasio. */
+    private EmailBrand marcaDeLaPlataforma() {
+        if (enviadorCorreo.soportaLogoInline()) {
+            try (InputStream logo = NotificacionService.class.getResourceAsStream("/correo/logo-saasgym.png")) {
+                if (logo != null) {
+                    return new EmailBrand("SaasGym", "cid:" + LOGO_CID, "image/png", logo.readAllBytes(), COLOR_ACENTO_POR_DEFECTO);
+                }
+            } catch (IOException e) {
+                log.warn("No se pudo leer el logo de SaasGym para el correo: {}", e.getMessage());
+            }
+        }
+        return new EmailBrand("SaasGym", "", null, null, COLOR_ACENTO_POR_DEFECTO);
+    }
+
     private EmailBrand obtenerMarcaCorreo(UUID gimnasioId) {
+        if (Gimnasio.PLATAFORMA_ID.equals(gimnasioId)) {
+            return marcaDeLaPlataforma();
+        }
         TenantContext.setTenant(gimnasioId);
         try {
             return marcaDelGimnasioActual();

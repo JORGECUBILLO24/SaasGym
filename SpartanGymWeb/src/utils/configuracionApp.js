@@ -7,9 +7,9 @@ import { NOMBRE_PRODUCTO } from './marcaProducto';
 export const EVENTO_CONFIGURACION = 'saasGym.settingsChanged';
 
 export const COLORES_APARIENCIA_DEFECTO = {
-  accentColor: '#e50914',
-  accentHoverColor: '#b91c1c',
-  accentSoftColor: '#450a0a',
+  accentColor: '#1f5cb8',
+  accentHoverColor: '#174a97',
+  accentSoftColor: '#0b2347',
 };
 
 export const MONEDAS_DISPONIBLES = [

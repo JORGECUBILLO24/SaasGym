@@ -31,7 +31,8 @@
       .replace(/[^a-z0-9]/gi, '')
       .toUpperCase() || 'GY';
     if (favicon && nombreGimnasio && !sinMarcaGuardada) {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#090909"/><path d="M8 32h8m32 0h8M16 25v14m32-14v14M21 32h22" stroke="#e50914" stroke-width="5" stroke-linecap="round"/><text x="32" y="57" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" font-weight="800" fill="#fff">${iniciales}</text></svg>`;
+      const colorDelGimnasio = /^#[0-9a-f]{6}$/i.test(configuracion.accentColor || '') ? configuracion.accentColor : '#1f5cb8';
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#090909"/><path d="M8 32h8m32 0h8M16 25v14m32-14v14M21 32h22" stroke="${colorDelGimnasio}" stroke-width="5" stroke-linecap="round"/><text x="32" y="57" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" font-weight="800" fill="#fff">${iniciales}</text></svg>`;
       favicon.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
     }
     const temaGuardado = temasValidos.includes(configuracion.theme) ? configuracion.theme : 'system';
@@ -39,9 +40,9 @@
       ? temaGuardado
       : 'system';
     const colorValido = (valor, respaldo) => /^#[0-9a-f]{6}$/i.test(valor || '') ? valor : respaldo;
-    const principal = colorValido(configuracion.accentColor, '#e50914');
-    const hover = colorValido(configuracion.accentHoverColor, '#b91c1c');
-    const suave = colorValido(configuracion.accentSoftColor, '#450a0a');
+    const principal = colorValido(configuracion.accentColor, '#1f5cb8');
+    const hover = colorValido(configuracion.accentHoverColor, '#174a97');
+    const suave = colorValido(configuracion.accentSoftColor, '#0b2347');
     const rgb = [
       Number.parseInt(principal.slice(1, 3), 16),
       Number.parseInt(principal.slice(3, 5), 16),

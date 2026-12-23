@@ -1,3 +1,5 @@
+<img src="docs/marca/saasgym-1024.png" alt="Logo de SaasGym" width="96">
+
 # SaasGym
 
 Sistema de gestión para gimnasios compuesto por una API REST, una aplicación web

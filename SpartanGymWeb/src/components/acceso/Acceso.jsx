@@ -5,17 +5,13 @@ import { REQUISITOS_CLAVE } from '../../utils/claves';
 import { MENSAJE_ACTIVANDO } from '../../utils/despertarApi';
 import { FOTOS } from '../../utils/fotosGimnasio';
 import './acceso.css';
+import SimboloMarca from '../SimboloMarca';
 
 /** Piezas de las pantallas de acceso: entrar, registrarse, restablecer y cambiar la contraseña. */
 
 const Marca = ({ marca }) => (
   <span className="acceso-marca">
-    {marca.esProducto && (
-      <svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true">
-        <rect width="32" height="32" rx="7" fill="#1f5cb8" />
-        <path d="M12 16h8M10 9v14M22 9v14M6.5 12v8M25.5 12v8" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
-      </svg>
-    )}
+    {marca.esProducto && <SimboloMarca medida={36} />}
     {marca.logo ? <img src={marca.logo} alt={marca.nombre} /> : <span>{marca.nombre}</span>}
   </span>
 );

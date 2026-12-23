@@ -84,7 +84,7 @@ export const FUNCIONES = [
       'El socio registra lo que hizo y ve su asistencia',
       'Mensajes entre el socio y su entrenador',
     ],
-    captura: { claro: appClaro, oscuro: appOscuro, ancho: 540, alto: 1170, alt: 'La app en un teléfono, con la rutina del socio y sus ejercicios' },
+    captura: { claro: appClaro, oscuro: appOscuro, ancho: 810, alto: 1755, alt: 'La app en un teléfono, con la rutina de hoy, sus ejercicios y la mitad de la semana hecha' },
     foto: FOTOS.piso.src,
     enTelefono: true,
   },

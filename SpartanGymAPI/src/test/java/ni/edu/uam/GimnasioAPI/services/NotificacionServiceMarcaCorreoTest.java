@@ -77,6 +77,18 @@ class NotificacionServiceMarcaCorreoTest {
     }
 
     @Test
+    void losCorreosDeLaPlataformaLlevanElLogoYElColorDeSaasGym() throws Exception {
+        servicio.enviarCorreoRecuperacionPassword(ni.edu.uam.GimnasioAPI.models.Gimnasio.PLATAFORMA_ID, "admin@ejemplo.com", "Ana",
+                "https://gimnasio.test/r?t=1", 30);
+
+        CorreoSaliente correo = enviado();
+        assertThat(correo.remitenteNombre()).isEqualTo("SaasGym");
+        assertThat(correo.logo().contentType()).isEqualTo("image/png");
+        assertThat(correo.logo().contenido()).startsWith(0x89, 'P', 'N', 'G');
+        assertThat(correo.html()).contains("cid:" + correo.logo().cid(), "#1f5cb8").doesNotContain("Iron Norte", "#1e90ff");
+    }
+
+    @Test
     void elLogoSubidoViajaIncrustadoSiElTransporteLoSoporta() throws Exception {
         config.put("logoPrincipal", LOGO_PNG);
         config.put("logoPrincipalNombre", "Iron Norte");

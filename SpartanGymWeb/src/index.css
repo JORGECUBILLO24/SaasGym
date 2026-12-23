@@ -130,10 +130,10 @@ input,select,textarea{
 	--motion-ease:cubic-bezier(0.23,1,0.32,1);
 	--motion-fast:160ms;
 	--motion-enter:240ms;
-	--accent-color:#e50914;
-	--accent-hover-color:#b91c1c;
-	--accent-soft-color:#450a0a;
-	--accent-rgb:229,9,20;
+	--accent-color:#1f5cb8;
+	--accent-hover-color:#174a97;
+	--accent-soft-color:#0b2347;
+	--accent-rgb:31,92,184;
 }
 
 :root[data-theme="dark"]{
