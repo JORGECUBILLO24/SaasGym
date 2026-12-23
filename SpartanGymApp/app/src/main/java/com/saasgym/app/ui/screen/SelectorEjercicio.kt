@@ -291,7 +291,7 @@ private fun ChipGrupo(texto: String, activo: Boolean, acento: Color, onClick: ()
         border = BorderStroke(1.dp, if (activo) acento.copy(alpha = .6f) else SEL_BORDE)
     ) {
         Text(
-            texto, color = if (activo) MaterialTheme.colorScheme.onPrimary else SEL_GRIS, fontSize = 13.sp,
+            texto, color = if (activo) PaletaMovil.Texto else SEL_GRIS, fontSize = 13.sp,
             fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
         )

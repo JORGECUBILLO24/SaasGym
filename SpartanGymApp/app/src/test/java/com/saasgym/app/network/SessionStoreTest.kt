@@ -35,6 +35,33 @@ class SessionStoreTest {
     }
 
     @Test
+    fun elCodigoDelGimnasioEmpiezaVacioYRecuerdaElUltimoUsado() {
+        RetrofitClient.init(app)
+        assertEquals("", RetrofitClient.gimnasioActual())
+        // Un código mal escrito no se recuerda; con el que se entró, sí.
+        RetrofitClient.setGimnasioSlug("mal-escrito")
+        RetrofitClient.init(app)
+        assertEquals("", RetrofitClient.gimnasioActual())
+        RetrofitClient.setGimnasioSlug("Iron-Norte ", recordar = true)
+        SessionStore.limpiar(app) // cerrar sesión no lo olvida
+        RetrofitClient.init(app)
+        assertEquals("iron-norte", RetrofitClient.gimnasioActual())
+    }
+
+    @Test
+    fun elNombreSeRecuerdaSoloParaSuCuenta() {
+        SessionStore.guardar(app, sesionDe("ana"))
+        SessionStore.guardarNombre(app, "ana", "Ana López")
+        SessionStore.guardarNombre(app, "beto", "Beto Ruiz") // una respuesta atrasada de otra cuenta
+        assertEquals("Ana López", SessionStore.nombre(app, "ana"))
+        SessionStore.guardar(app, sesionDe("ana", marca = "otra")) // volvió a entrar
+        assertEquals("Ana López", SessionStore.nombre(app, "ana"))
+        SessionStore.guardar(app, sesionDe("beto"))
+        assertNull(SessionStore.nombre(app, "beto"))
+        assertNull(SessionStore.nombre(app, "ana"))
+    }
+
+    @Test
     fun sinSesionNoHayCuenta() {
         assertNull(SessionStore.ultimaCuenta(app))
     }

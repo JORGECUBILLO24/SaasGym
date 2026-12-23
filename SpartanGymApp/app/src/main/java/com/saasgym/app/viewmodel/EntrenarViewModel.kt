@@ -51,6 +51,7 @@ class EntrenarViewModel @JvmOverloads constructor(
 
     private var cuenta: Cuenta? = null
     private var sesionVista: String? = null
+    private var diaVisto = 0
     private var rutinaId = ""
 
     /** La rutina como estaba al abrir la pantalla: si la cambian mientras tanto, se termina con esta. */
@@ -83,7 +84,8 @@ class EntrenarViewModel @JvmOverloads constructor(
             if (antes != null && nuevos.sesionId != antes) olvidarLoAMedias()
             sesionVista = nuevos.sesionId
             datos = nuevos
-            if (planAbierto == null) planAbierto = nuevos.plan
+            if (planAbierto == null || nuevos.dia != diaVisto) planAbierto = nuevos.plan
+            diaVisto = nuevos.dia
         }
     }
 

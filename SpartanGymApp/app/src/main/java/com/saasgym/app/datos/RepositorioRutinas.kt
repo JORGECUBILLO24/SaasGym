@@ -49,8 +49,10 @@ class RepositorioRutinas(
             .flowOn(Dispatchers.Default)
 
     private suspend fun leer(cuenta: Cuenta): DatosSocio {
-        // Las tres tablas en la misma lectura: si no, un check recién subido parpadearía.
+        // Las tablas en la misma lectura: si no, un check recién subido parpadearía.
+        lateinit var sesiones: List<SesionLocal>
         val (filas, checks, series) = base.withTransaction {
+            sesiones = base.series().sesionesDe(cuenta.gimnasio, cuenta.usuarioId)
             Triple(
                 base.rutinas().de(cuenta.gimnasio, cuenta.usuarioId),
                 base.checks().de(cuenta.gimnasio, cuenta.usuarioId),
@@ -59,7 +61,9 @@ class RepositorioRutinas(
         }
         val semana = lunesDe(hoy())
         val deEstaSemana = checks.filter { it.fecha >= semana }.groupBy { it.rutinaId }
-        val rutinas = filas.mapNotNull { it.vigente(semana)?.conChecks(deEstaSemana[it.rutinaId].orEmpty()) }
+        val rutinas = filas.mapNotNull {
+            it.vigente(semana)?.conAvance(deEstaSemana[it.rutinaId].orEmpty(), seriesPorEjercicio(it.rutinaId, sesiones, series, semana))
+        }
         return DatosSocio(
             rutinas = rutinas,
             checks = SinSubir(checks.count { it.estado == CheckLocal.PENDIENTE }, checks.count { it.estado == CheckLocal.DETENIDO }),
@@ -155,11 +159,28 @@ private fun RutinaResumenResponse.sinAvance() = copy(
 private fun CheckLocal.porSubir(completado: Boolean) =
     copy(completado = completado, revision = revision + 1, estado = CheckLocal.PENDIENTE, motivo = null)
 
-/** Lo tocado en el celular manda sobre lo que dijo la API hasta que ella lo incluya. */
-private fun RutinaResumenResponse.conChecks(checks: List<CheckLocal>): RutinaResumenResponse {
-    if (checks.isEmpty()) return this
+/** Cuántas series lleva cada ejercicio esta semana. Si lo hizo varios días, el mejor: la API también cuenta por día. */
+private fun seriesPorEjercicio(rutinaId: String, sesiones: List<SesionLocal>, series: List<SerieLocal>, semana: String): Map<Long, Int> {
+    val dias = sesiones.filter { it.rutinaId == rutinaId && it.dia >= semana }.associate { it.id to it.dia }
+    return series.filter { it.sesionId in dias && !it.eliminada }.groupBy { it.ejercicioId }
+        .mapValues { (_, deEse) -> deEse.groupingBy { dias[it.sesionId] }.eachCount().values.max() }
+}
+
+/**
+ * Lo tocado en el celular manda sobre lo que dijo la API hasta que ella lo incluya. Un ejercicio a medias
+ * suma la parte que lleva: 3 de 4 series son tres cuartos. El que el socio desmarcó no suma.
+ */
+private fun RutinaResumenResponse.conAvance(checks: List<CheckLocal>, series: Map<Long, Int>): RutinaResumenResponse {
+    if (checks.isEmpty() && series.isEmpty()) return this
     val hechos = checks.groupBy { it.ejercicioId }.mapValues { (_, deEse) -> deEse.any { it.completado } }
     val nuevos = ejercicios.orEmpty().map { it.copy(completadoEstaSemana = hechos[it.ejercicioId] ?: it.completadoEstaSemana) }
     if (nuevos.isEmpty()) return this
-    return copy(ejercicios = nuevos, progresoSemana = nuevos.count { it.completadoEstaSemana == true }.toDouble() / nuevos.size)
+    val avance = nuevos.sumOf {
+        when {
+            it.completadoEstaSemana == true -> 1.0
+            hechos[it.ejercicioId] == false -> 0.0
+            else -> ((series[it.ejercicioId] ?: 0).toDouble() / (it.series ?: 1).coerceAtLeast(1)).coerceAtMost(1.0)
+        }
+    }
+    return copy(ejercicios = nuevos, progresoSemana = avance / nuevos.size)
 }

@@ -84,7 +84,7 @@ private fun ChipOpcion(texto: String, activo: Boolean, acento: Color, onClick: (
         color = if (activo) acento.copy(alpha = .18f) else P_CAMPO,
         border = BorderStroke(1.dp, if (activo) acento.copy(alpha = .6f) else P_BORDE)
     ) {
-        Text(texto, color = if (activo) MaterialTheme.colorScheme.onPrimary else P_GRIS, fontSize = 13.sp, fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium,
+        Text(texto, color = if (activo) PaletaMovil.Texto else P_GRIS, fontSize = 13.sp, fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
     }
 }

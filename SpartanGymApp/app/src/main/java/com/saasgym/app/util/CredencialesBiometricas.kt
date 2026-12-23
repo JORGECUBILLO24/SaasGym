@@ -1,5 +1,6 @@
 package com.saasgym.app.util
 
+import com.saasgym.app.network.SessionStore
 import android.content.Context
 import android.os.Build
 import android.util.Base64
@@ -78,7 +79,7 @@ object CredencialesBiometricasStore {
         return CredencialesBiometricas(
             correo = json.getString("email"),
             contrasena = json.getString("password"),
-            gimnasioSlug = json.optString("gimnasioSlug", "spartan-gym")
+            gimnasioSlug = json.optString("gimnasioSlug").ifBlank { SessionStore.gimnasio(context) }
         )
     }
 
