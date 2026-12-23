@@ -68,6 +68,22 @@ describe('hojas de estilo', () => {
     expect(chicos).toEqual([]);
   });
 
+  it('en tema claro, los fondos suaves llevan el color del gimnasio', () => {
+    const fondos = [];
+    css.walkDecls(/^background/, ({ parent, value }) => {
+      if (parent.selector.includes('data-theme="light"') && parent.selector.includes('bg-[#2a0808]')) fondos.push(value);
+    });
+    expect(fondos.length).toBeGreaterThan(0);
+    fondos.forEach((valor) => expect(valor).toContain('--accent'));
+  });
+
+  it('ningún icono va en blanco sin fondo de color: en tema claro no se vería', () => {
+    const blancos = TODOS.filter((ruta) => ruta.endsWith('.jsx')).flatMap((ruta) => (
+      (fs.readFileSync(ruta, 'utf8').match(/<[A-Z]\w* size=\{\d+\} className="[^"]*text-white\/\d+[^"]*"/g) || []).map((icono) => `${corta(ruta)} ${icono}`)
+    ));
+    expect(blancos).toEqual([]);
+  });
+
   describe('bordes de los campos y efecto al pasar el mouse', () => {
     const TEMAS = ['app-theme', 'app-theme admin-theme', 'app-theme reception-theme'];
     // Clases reales de los campos; las de foco y mouse no deben pintar nada en reposo.

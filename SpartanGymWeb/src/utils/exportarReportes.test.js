@@ -7,9 +7,11 @@ vi.mock('jspdf', () => ({
   jsPDF: class {
     constructor() {
       this.internal = { pageSize: { getWidth: () => 595, getHeight: () => 842 } };
-      ['setProperties', 'setDrawColor', 'line', 'setFont', 'setFontSize', 'setTextColor', 'setFillColor', 'rect', 'addImage', 'addPage', 'setPage', 'save']
+      ['setProperties', 'setDrawColor', 'line', 'setFont', 'setFontSize', 'setTextColor', 'setFillColor', 'rect', 'addImage', 'addPage', 'setPage']
         .forEach((metodo) => { this[metodo] = () => {}; });
     }
+
+    save(archivo) { estado.archivo = archivo; }
 
     text(texto) { estado.textos.push(...[texto].flat()); }
 
@@ -43,4 +45,10 @@ it.each([
 
 it('el PDF imprime el correo real del gimnasio', async () => {
   expect(await textosCon({ email: 'hola@ejemplo.test' })).toContain('hola@ejemplo.test');
+});
+
+it('de noche, el archivo lleva la fecha de Nicaragua y no la de mañana', async () => {
+  await exportarReportePdf({ id: 'R-1', titulo: 'Reporte demo', tipo: 'Socios', createdBy: 'Cuenta Demo', createdAt: '2026-12-23T05:50:00Z' });
+
+  expect(estado.archivo).toBe('reporte-demo-2026-12-22.pdf');
 });
