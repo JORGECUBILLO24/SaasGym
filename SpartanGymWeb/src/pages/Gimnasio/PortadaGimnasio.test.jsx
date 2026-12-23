@@ -39,13 +39,15 @@ describe('página pública de un gimnasio', () => {
     expect(destinos('Acceso del personal')).toEqual(['/login?gimnasio=ejemplo', '/login?gimnasio=ejemplo']);
   });
 
-  it('el pie lleva su nombre, sus datos y las tres páginas legales', async () => {
+  it('el pie lleva su nombre, sus datos y las tres páginas legales, sin enlace', async () => {
     await mostrar({ email: 'hola@ejemplo.com', phone: '+505 1111 2222' });
     const pie = within(screen.getByRole('contentinfo'));
     const enlaces = (name) => within(pie.getByRole('navigation', { name })).getAllByRole('link').map((e) => [e.textContent, e.getAttribute('href')]);
     expect(pie.getByText('Gimnasio de Ejemplo')).toBeInTheDocument();
     expect(enlaces('Contacto')).toEqual([['+505 1111 2222', 'tel:+50511112222'], ['hola@ejemplo.com', 'mailto:hola@ejemplo.com']]);
-    expect(enlaces('Legal')).toEqual([['Privacidad', '/privacidad'], ['Términos y condiciones', '/terminos'], ['Cookies', '/cookies']]);
+    const legal = within(pie.getByRole('navigation', { name: 'Legal' }));
+    ['Privacidad', 'Términos y condiciones', 'Cookies'].forEach((texto) => expect(legal.getByText(texto)).toHaveClass('pie-apagado'));
+    expect(legal.queryAllByRole('link')).toHaveLength(0);
     expect(pie.getByText(`© ${new Date().getFullYear()} Gimnasio de Ejemplo`)).toBeInTheDocument();
     expect(pie.getByRole('link', { name: 'Hecho con SaasGym' })).toHaveAttribute('href', '/');
   });
