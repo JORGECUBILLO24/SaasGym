@@ -1,6 +1,7 @@
 package com.saasgym.app.ui.screen
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -9,6 +10,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Notifications
@@ -18,10 +21,12 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -99,21 +104,48 @@ internal data class ItemNavegacion(
     val descripcion: String = etiqueta
 )
 
+/** Lo que ocupa la barra inferior, que flota: el contenido pasa por detrás y lo deja libre al final. */
+internal val LocalAltoBarra = compositionLocalOf { 0.dp }
+
+/** Desplazamiento de una pantalla con barra: al llegar abajo, lo último queda por encima de ella. */
+@Composable
+internal fun Modifier.desplazable(estado: ScrollState = rememberScrollState()): Modifier =
+    verticalScroll(estado).padding(bottom = LocalAltoBarra.current)
+
+private val AIRE_BARRA = 8.dp
+/** El círculo del centro con su aro, que es del color del fondo. */
+private val DIAMETRO_CENTRAL = 66.dp
+private val ARO_CENTRAL = 4.dp
+private val ALTO_ICONO = 32.dp
+private val AIRE_SOBRE_ICONO = 10.dp
+
 /**
- * Barra inferior: cinco espacios iguales, con el principal en el centro sobre el color del gimnasio.
- * El fondo sigue por detrás de la barra de gestos o de los tres botones de Android; el contenido, no.
+ * Barra inferior flotante: cinco espacios iguales y el del centro en un círculo que sobresale. El círculo
+ * va encima de su etiqueta, dentro de su espacio, así que no tapa a nadie. Por debajo queda libre la
+ * barra de gestos o los tres botones de Android.
  */
 @Composable
 internal fun BarraInferior(items: List<ItemNavegacion>, seleccionado: Int, onSeleccionar: (Int) -> Unit) {
-    Surface(modifier = Modifier.fillMaxWidth(), color = PaletaMovil.Tarjeta) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            HorizontalDivider(color = PaletaMovil.Borde)
-            BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.navigationBars).widthIn(max = 640.dp).fillMaxWidth()) {
-                val letra = letraQueCabe(items.map { it.etiqueta }, maxWidth / items.size - 4.dp)
-                Row(Modifier.fillMaxWidth().selectableGroup()) {
-                    items.forEachIndexed { i, item ->
-                        PestanaBarra(item, seleccionado == item.seccion, central = i == items.size / 2, letra, Modifier.weight(1f)) { onSeleccionar(item.seccion) }
-                    }
+    // Lo que pasa por detrás se apaga hacia abajo: sin esto asomaría texto suelto bajo la barra.
+    val apagado = Brush.verticalGradient(0f to Color.Transparent, 0.6f to PaletaMovil.Fondo.copy(alpha = 0.92f), 1f to PaletaMovil.Fondo)
+    Box(
+        Modifier.fillMaxWidth().background(apagado).windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = AIRE_BARRA),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        BoxWithConstraints(Modifier.widthIn(max = 560.dp).fillMaxWidth()) {
+            val letra = letraQueCabe(items.map { it.etiqueta }, maxWidth / items.size - 4.dp)
+            // La placa empieza donde empiezan las otras cuatro: lo que falta es lo que sobresale el círculo.
+            Surface(
+                Modifier.matchParentSize().padding(top = DIAMETRO_CENTRAL - ALTO_ICONO - AIRE_SOBRE_ICONO),
+                shape = RoundedCornerShape(24.dp),
+                color = PaletaMovil.Tarjeta,
+                border = BorderStroke(1.dp, PaletaMovil.Borde),
+                shadowElevation = 8.dp
+            ) {}
+            Row(Modifier.fillMaxWidth().selectableGroup(), verticalAlignment = Alignment.Bottom) {
+                items.forEachIndexed { i, item ->
+                    PestanaBarra(item, seleccionado == item.seccion, central = i == items.size / 2, letra, Modifier.weight(1f)) { onSeleccionar(item.seccion) }
                 }
             }
         }
@@ -139,28 +171,35 @@ private val LETRA_BARRA = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bo
 private fun PestanaBarra(item: ItemNavegacion, activo: Boolean, central: Boolean, letra: TextUnit, modifier: Modifier, onClick: () -> Unit) {
     val acento = MaterialTheme.colorScheme.primary
     val color = if (activo) acento else PaletaMovil.TextoSecundario
+    val interaccion = remember { MutableInteractionSource() }
     Column(
-        modifier.heightIn(min = 64.dp)
-            .selectable(selected = activo, role = Role.Tab, onClick = onClick)
+        modifier.then(if (central) Modifier else Modifier.clip(RoundedCornerShape(24.dp)))
+            // El del centro responde encogiéndose: la onda se vería como un cuadro detrás del círculo.
+            .selectable(activo, interaccion, if (central) null else ripple(), role = Role.Tab, onClick = onClick)
             .semantics { if (item.descripcion != item.etiqueta) contentDescription = item.descripcion }
-            .padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .padding(top = if (central) 0.dp else AIRE_SOBRE_ICONO, bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            Modifier.size(width = 52.dp, height = 32.dp).then(if (central) Modifier.background(acento, CircleShape) else Modifier),
-            contentAlignment = Alignment.Center
-        ) {
-            BadgedBox(badge = { if (item.aviso > 0) Globo(item.aviso) }) {
-                Icon(
-                    if (activo || central) item.iconoActivo else item.icono, contentDescription = null,
-                    tint = if (central) MaterialTheme.colorScheme.onPrimary else color, modifier = Modifier.size(24.dp)
-                )
+        if (central) {
+            Surface(
+                Modifier.escalaAlPresionar(interaccion).requiredSize(DIAMETRO_CENTRAL),
+                shape = CircleShape, color = acento, border = BorderStroke(ARO_CENTRAL, PaletaMovil.Fondo), shadowElevation = 6.dp
+            ) { Box(contentAlignment = Alignment.Center) { IconoPestana(item, relleno = true, MaterialTheme.colorScheme.onPrimary, 30.dp) } }
+        } else {
+            Box(Modifier.size(width = 52.dp, height = ALTO_ICONO), contentAlignment = Alignment.Center) {
+                IconoPestana(item, relleno = activo, color, 24.dp)
             }
         }
         Spacer(Modifier.height(2.dp))
         Text(item.etiqueta, color = color, fontSize = letra, lineHeight = letra * 1.25f, maxLines = 1, softWrap = false,
             fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun IconoPestana(item: ItemNavegacion, relleno: Boolean, color: Color, tamano: Dp) {
+    BadgedBox(badge = { if (item.aviso > 0) Globo(item.aviso) }) {
+        Icon(if (relleno) item.iconoActivo else item.icono, contentDescription = null, tint = color, modifier = Modifier.size(tamano))
     }
 }
 

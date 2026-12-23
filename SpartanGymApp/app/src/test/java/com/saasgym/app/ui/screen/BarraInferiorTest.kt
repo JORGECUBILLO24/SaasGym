@@ -2,7 +2,13 @@ package com.saasgym.app.ui.screen
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -13,7 +19,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -58,12 +67,18 @@ class BarraInferiorTest {
 
     private fun pestanas() = pantalla.onAllNodes(isSelectable()).let { nodos -> List(nodos.fetchSemanticsNodes().size) { nodos[it] } }
 
+    /** El teléfono mide 360 dp y la barra flota con 14 a cada lado. */
+    private val ESPACIO = (360.dp - 28.dp) / 5
+
     private fun comprobar(central: String) {
         val cajas = pestanas().map { it.getUnclippedBoundsInRoot() }
         assertEquals(5, cajas.size)
-        cajas.forEach { assertEquals(72f, it.width.value, 0.6f) }
+        cajas.forEach { assertEquals(ESPACIO.value, it.width.value, 0.6f) }
         assertEquals(180f, ((cajas[2].left + cajas[2].right) / 2).value, 0.6f)
         assertTrue(pantalla.onAllNodes(hasText(central) and isSelectable()).fetchSemanticsNodes().isNotEmpty())
+        // El del centro sobresale hacia arriba, y todos terminan a la misma altura.
+        cajas.forEach { assertEquals(cajas[2].bottom.value, it.bottom.value, 0.6f) }
+        assertTrue(cajas[2].top < cajas[0].top - 16.dp)
         // Ninguna etiqueta se corta ni se sale de su espacio.
         for (etiqueta in pestanas().mapNotNull { it.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.last()?.text }) {
             val medidas = mutableListOf<TextLayoutResult>()
@@ -73,7 +88,7 @@ class BarraInferiorTest {
             val ancho = texto.getLineRight(0) - texto.getLineLeft(0)
             assertEquals(1, texto.lineCount)
             assertTrue("$etiqueta mide $ancho y tiene ${texto.size.width}", ancho <= texto.size.width + 1)
-            assertTrue(etiqueta, ancho <= with(pantalla.density) { 72.dp.toPx() })
+            assertTrue(etiqueta, ancho <= with(pantalla.density) { ESPACIO.toPx() })
         }
     }
 
@@ -97,6 +112,34 @@ class BarraInferiorTest {
         comprobar("Rutinas")
         assertTrue(pantalla.hay("99+"))
     }
+
+    /** Al bajar del todo, lo último queda por encima de la barra y de su círculo. */
+    @Test
+    fun loUltimoDelInicioDelSocioNoQuedaDetras() = conApp {
+        abrir()
+        pantalla.esperarTexto("Horario")
+        bajarDelTodo()
+        val barra = pestanas()[2].getUnclippedBoundsInRoot()
+        val ultimo = pantalla.onNode(hasText("Horario")).getUnclippedBoundsInRoot()
+        assertTrue("termina en ${ultimo.bottom} y la barra empieza en ${barra.top}", ultimo.bottom <= barra.top)
+    }
+
+    /** Lo que usan todas las pestañas del entrenador. */
+    @Test
+    fun unaPantallaDesplazableDejaLibreLaBarra() {
+        pantalla.setContent {
+            CompositionLocalProvider(LocalAltoBarra provides 110.dp) {
+                Column(Modifier.fillMaxSize().desplazable()) {
+                    Spacer(Modifier.height(1500.dp))
+                    Text("Final")
+                }
+            }
+        }
+        bajarDelTodo()
+        assertEquals(740f - 110f, pantalla.esperarTexto("Final").getUnclippedBoundsInRoot().bottom.value, 1f)
+    }
+
+    private fun bajarDelTodo() = repeat(4) { pantalla.onRoot().performTouchInput { swipeUp() } }
 
     @Test
     fun losAvisosSeAbrenDesdeLaCampanaDelInicio() = conApp {

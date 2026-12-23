@@ -266,10 +266,10 @@ fun PantallaEntrenador(
         }
     ) { scaffoldPad ->
         Box(
-            Modifier.fillMaxSize().padding(scaffoldPad).background(ENT_BG),
+            Modifier.fillMaxSize().background(ENT_BG),
             contentAlignment = Alignment.TopCenter
         ) {
-            Column(Modifier.fillMaxWidth().widthIn(max = 640.dp).fillMaxHeight().consumeWindowInsets(scaffoldPad).imePadding()
+            Column(Modifier.fillMaxWidth().widthIn(max = 640.dp).fillMaxHeight().imePadding()
                 .then(if (perfilABordes) Modifier else Modifier.statusBarsPadding())) {
                 if (cargadoUnaVez && !cargando && erroresSeccion.isNotEmpty()) {
                     AvisoCargaParcial(
@@ -279,37 +279,39 @@ fun PantallaEntrenador(
                     )
                 }
                 Box(Modifier.weight(1f)) {
-                    val rutinaAbierta = rutinaSeleccionada
-                    when {
-                        !cargadoUnaVez -> PantallaCargando("Preparando tu panel en ${appConfig.nombreVisibleApp()}…")
-                        // El horario del gimnasio: el entrenador lo consulta, no lo edita.
-                        subPantalla == "horario" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                            HorarioGymUsuario(onVolver = { subPantalla = "" })
-                        }
-                        subPantalla == "detalle_rutina" && rutinaAbierta != null -> DetalleRutinaEntrenador(
-                            rutinaAbierta, ap, { subPantalla = "" }, { subPantalla = "editar_rutina" }
-                        )
-                        else -> when (seccion) {
-                            0 -> TabInicio(
-                                dash = dash,
-                                perfil = perfil,
-                                clientes = clientes.size,
-                                usuario = usuario,
-                                appConfig = appConfig,
-                                onCrearRutina = { subPantalla = "crear_rutina" },
-                                onIrA = { seccion = it },
-                                onAbrirRutina = ::abrirRutina,
-                                onHorario = { subPantalla = "horario" }
-                            )
-                            1 -> TabClientes(clientes, ap) { socioId, o ->
-                                socioParaRutina = socioId
-                                objetivoParaRutina = textoObjetivoRutina(o)
-                                generoParaRutina = if (o.sexo == "FEMENINO") "Mujeres" else if (o.sexo == "MASCULINO") "Hombres" else null
-                                subPantalla = "crear_rutina"
+                    CompositionLocalProvider(LocalAltoBarra provides scaffoldPad.calculateBottomPadding()) {
+                        val rutinaAbierta = rutinaSeleccionada
+                        when {
+                            !cargadoUnaVez -> PantallaCargando("Preparando tu panel en ${appConfig.nombreVisibleApp()}…")
+                            // El horario del gimnasio: el entrenador lo consulta, no lo edita.
+                            subPantalla == "horario" -> Column(Modifier.fillMaxSize().desplazable()) {
+                                HorarioGymUsuario(onVolver = { subPantalla = "" })
                             }
-                            2 -> TabVenderEntrenador(appConfig, ap.accent)
-                            3 -> TabRutinas(rutinas, { subPantalla = "crear_rutina" }, ::abrirRutina)
-                            4 -> TabPerfil(perfil, appConfig, ap, { confirmarSalida = true }, ::recargar, dash, clientes.size)
+                            subPantalla == "detalle_rutina" && rutinaAbierta != null -> DetalleRutinaEntrenador(
+                                rutinaAbierta, ap, { subPantalla = "" }, { subPantalla = "editar_rutina" }
+                            )
+                            else -> when (seccion) {
+                                0 -> TabInicio(
+                                    dash = dash,
+                                    perfil = perfil,
+                                    clientes = clientes.size,
+                                    usuario = usuario,
+                                    appConfig = appConfig,
+                                    onCrearRutina = { subPantalla = "crear_rutina" },
+                                    onIrA = { seccion = it },
+                                    onAbrirRutina = ::abrirRutina,
+                                    onHorario = { subPantalla = "horario" }
+                                )
+                                1 -> TabClientes(clientes, ap) { socioId, o ->
+                                    socioParaRutina = socioId
+                                    objetivoParaRutina = textoObjetivoRutina(o)
+                                    generoParaRutina = if (o.sexo == "FEMENINO") "Mujeres" else if (o.sexo == "MASCULINO") "Hombres" else null
+                                    subPantalla = "crear_rutina"
+                                }
+                                2 -> TabVenderEntrenador(appConfig, ap.accent)
+                                3 -> TabRutinas(rutinas, { subPantalla = "crear_rutina" }, ::abrirRutina)
+                                4 -> TabPerfil(perfil, appConfig, ap, { confirmarSalida = true }, ::recargar, dash, clientes.size)
+                            }
                         }
                     }
                 }
@@ -366,7 +368,7 @@ private fun TabInicio(
     val socios = dash?.clientesAsignados ?: clientes
     val scroll = rememberScrollState()
     Column(
-        Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().desplazable(scroll).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -446,7 +448,7 @@ private fun TabClientes(clientes: List<EntrenadorClienteResponse>, ap: EntAp, on
         terminos.all { texto.contains(it) }
     }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
+        Modifier.fillMaxSize().desplazable().padding(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         SeccionHeader("Mis socios", if (clientes.size == 1) "1 socio en tu sucursal" else "${clientes.size} socios en tu sucursal")
@@ -666,7 +668,7 @@ private fun DatoObjetivo(nombre: String, valor: String) {
 private fun TabRutinas(rutinas: List<RutinaResumenResponse>, onCrear: () -> Unit, onAbrir: (RutinaResumenResponse) -> Unit) {
     var limiteVisible by remember(rutinas) { mutableIntStateOf(30) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
+        Modifier.fillMaxSize().desplazable().padding(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         SeccionHeader("Rutinas", when (rutinas.size) { 0 -> "Los planes que asignes a tus socios"; 1 -> "1 rutina asignada"; else -> "${rutinas.size} rutinas asignadas" })
@@ -718,7 +720,7 @@ private fun DetalleRutinaEntrenador(r: RutinaResumenResponse, ap: EntAp, onVolve
     // Mismo patrón que los detalles del socio: «← Volver», encabezado, portada y tarjetas,
     // dentro de la pantalla y con la barra inferior visible.
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
+        Modifier.fillMaxSize().desplazable().padding(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Column {
@@ -898,8 +900,8 @@ private fun TabPerfil(
         "Estado de la cuenta" to (if (perfil?.activo == false) "Inactiva" else "Activa")
     )
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-      val altoVisible = maxHeight
-      Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+      val altoVisible = maxHeight - LocalAltoBarra.current
+      Column(Modifier.fillMaxSize().desplazable()) {
         CredencialSistemaCard(
             altoMinimo = altoVisible,
             bloque2 = "Socios a cargo" to (dash?.clientesAsignados ?: clientesTotales).toString(),
