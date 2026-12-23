@@ -1,5 +1,7 @@
 package com.saasgym.app.ui.screen
 
+import com.saasgym.app.entrenamiento.enUnidad
+import com.saasgym.app.entrenamiento.Unidad
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import android.os.Build
@@ -466,12 +468,13 @@ internal fun datosEjercicio(
     repeticiones: Int?,
     pesoKg: Double?,
     duracionSegundos: Int?,
-    descansoSegundos: Int?
+    descansoSegundos: Int?,
+    unidad: Unidad = Unidad.KG
 ): List<DatoEjercicio> = buildList {
     if (tipo != "Cardio") {
         series?.let { add(DatoEjercicio("$it", "series")) }
         repeticiones?.let { add(DatoEjercicio("$it", "repeticiones")) }
-        pesoKg?.let { add(DatoEjercicio(formatoNumero(it), "kg")) }
+        pesoKg?.let { add(DatoEjercicio(formatoNumero(enUnidad(it, unidad)), unidad.simbolo)) }
     }
     duracionSegundos?.let { add(DatoEjercicio(formatoTiempo(it), "tiempo")) }
     descansoSegundos?.let { add(DatoEjercicio("${it}s", "descanso")) }

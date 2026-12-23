@@ -1,5 +1,6 @@
 package com.saasgym.app.ui.screen
 
+import com.saasgym.app.network.SaasGymApi
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -439,6 +440,20 @@ private fun AvisoExito(texto: String) {
             Text(texto, color = PaletaMovil.Verde, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
     }
+}
+
+/**
+ * Sin IA no se pueden agregar comidas: la entrada solo se ofrece si ya hay alguna guardada que
+ * ver (la API deja consultar unos dos meses). Si no se puede saber, se ofrece.
+ */
+internal suspend fun hayComidasQueMostrar(api: SaasGymApi, hoy: String = hoyIso()): Boolean = try {
+    val dia = api.comidasDelDia(null).body()
+    if (dia == null || dia.iaDisponible != false) true
+    else api.diasDeComidas(sumarDias(hoy, -61), hoy).body()?.any { (it.comidas ?: 0) > 0 } ?: true
+} catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+} catch (_: Exception) {
+    true
 }
 
 /** Barra del día: se llena de verde a rojo hasta la meta. Pasada la meta, el excedente. */

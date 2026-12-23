@@ -1,5 +1,6 @@
 package com.saasgym.app.ui.screen
 
+import com.saasgym.app.entrenamiento.Unidad
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.material3.TextButton
 import androidx.compose.animation.core.tween
@@ -207,7 +208,7 @@ private fun diaDeHoy(): Int {
 }
 
 
-private fun EjercicioRutinaResponse.detalleTexto(): String {
+private fun EjercicioRutinaResponse.detalleTexto(unidad: Unidad): String {
     val partes = if (tipoEjercicio == "Cardio") {
         listOfNotNull(
             duracionSegundos?.let { formatoTiempo(it) },
@@ -220,7 +221,7 @@ private fun EjercicioRutinaResponse.detalleTexto(): String {
         listOfNotNull(
             series?.let { "$it series" },
             repeticiones?.let { "$it reps" },
-            pesoSugeridoKg?.let { "${it}kg" },
+            pesoSugeridoKg?.let { pesoEn(it, unidad) },
             duracionSegundos?.let { formatoTiempo(it) },
             tiempoDescansoSegundos?.let { "${it}s descanso" }
         )
@@ -250,17 +251,17 @@ internal fun nombresDeRutinas(rutinas: List<RutinaResumenResponse>): List<String
     }
 }
 
-private fun RutinaResumenResponse.toRutinaSocio(index: Int): RutinaSocio {
+private fun RutinaResumenResponse.toRutinaSocio(index: Int, unidad: Unidad): RutinaSocio {
     val ejerciciosMapeados = ejercicios.orEmpty().mapNotNull { e ->
         val ejercicioId = e.ejercicioId ?: return@mapNotNull null
         EjercicioSocio(
             ejercicioId = ejercicioId,
             nombre = e.ejercicio ?: "Ejercicio ${index + 1}",
-            detalle = e.detalleTexto(),
+            detalle = e.detalleTexto(unidad),
             zona = e.grupoMuscular ?: "General",
             completado = e.completadoEstaSemana ?: false,
             gifUrl = e.gifUrl,
-            datos = datosEjercicio(e.tipoEjercicio, e.series, e.repeticiones, e.pesoSugeridoKg, e.duracionSegundos, e.tiempoDescansoSegundos),
+            datos = datosEjercicio(e.tipoEjercicio, e.series, e.repeticiones, e.pesoSugeridoKg, e.duracionSegundos, e.tiempoDescansoSegundos, unidad),
             instrucciones = e.instrucciones.orEmpty(),
             dia = e.dia
         )
@@ -350,6 +351,7 @@ fun PantallaUsuario(
     var notificaciones by remember { mutableStateOf<List<NotificacionResponse>>(emptyList()) }
     var productos by remember { mutableStateOf<List<ProductoCatalogoResponse>>(emptyList()) }
     var progreso by remember { mutableStateOf<List<ControlBiometricoResponse>>(emptyList()) }
+    var conComidas by rememberSaveable { mutableStateOf(true) }
     var tiposMembresia by remember { mutableStateOf<List<TipoMembresiaResponse>>(emptyList()) }
     var errorMarcarAviso by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableStateOf(0) }
@@ -416,14 +418,15 @@ fun PantallaUsuario(
 
     // Primero lo guardado en el celular: si hay rutina, no se espera a la API. Con refreshKey,
     // «Reintentar» también vuelve a abrir la lectura si había fallado.
-    LaunchedEffect(cuenta, refreshKey) {
+    val unidad = unidadDelSocio()
+    LaunchedEffect(cuenta, refreshKey, unidad) {
         if (cuenta == null) { rutinas.clear(); subida = DatosSocio(); return@LaunchedEffect }
         repositorio.observar(cuenta)
             .catch { erroresCarga["Rutinas"] = "No se pudo leer lo guardado en el celular." }
             .collect { datos ->
                 rutinas.clear()
                 val nombres = nombresDeRutinas(datos.rutinas)
-                rutinas.addAll(datos.rutinas.mapIndexed { i, rutina -> rutina.toRutinaSocio(i).copy(nombre = nombres[i]) })
+                rutinas.addAll(datos.rutinas.mapIndexed { i, rutina -> rutina.toRutinaSocio(i, unidad).copy(nombre = nombres[i]) })
                 subida = datos.copy(rutinas = emptyList())
                 if (rutinas.isNotEmpty()) cargadoUnaVez = true
             }
@@ -472,6 +475,7 @@ fun PantallaUsuario(
             launch { cargar("Tienda", { RetrofitClient.apiService.listarProductosCatalogo() }) { productos = it } }
             launch { cargar("Progreso", { RetrofitClient.apiService.obtenerProgresoSocio(socioId) }) { progreso = it } }
             launch { cargar("Membresías", { RetrofitClient.apiService.listarTiposMembresia() }) { tiposMembresia = it } }
+            launch { conComidas = withTimeoutOrNull(30_000) { hayComidasQueMostrar(RetrofitClient.apiService) } ?: true }
         }
         } finally {
             cargando = false
@@ -720,6 +724,7 @@ fun PantallaUsuario(
                             onPago = { seccionActual = 2; subPantalla = "" },
                             onProductos = { subPantalla = "productos" },
                             onComidas = { subPantalla = "comidas" },
+                            conComidas = conComidas,
                             onObjetivo = { subPantalla = "objetivo" },
                             onHorario = { subPantalla = "horario" }
                         )
@@ -839,6 +844,7 @@ private fun TabInicio(
     onPago: () -> Unit,
     onProductos: () -> Unit,
     onComidas: () -> Unit,
+    conComidas: Boolean,
     onObjetivo: () -> Unit,
     onHorario: () -> Unit
 ) {
@@ -881,7 +887,7 @@ private fun TabInicio(
         }
         ResumenMetricas(listOf(
             "Ejercicios" to dashboard?.totalEjercicios.apiValor(),
-            "Peso reciente" to dashboard?.ultimoPesoKg.apiValor(" kg")
+            "Peso reciente" to (dashboard?.ultimoPesoKg?.let { pesoEn(it, unidadDelSocio()) } ?: "—")
         ))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AccionRapida("Mi plan", Icons.Rounded.CreditCard, Modifier.weight(1f), onMembresia)
@@ -892,7 +898,7 @@ private fun TabInicio(
             AccionRapida("Tienda", Icons.Rounded.ShoppingCart, Modifier.weight(1f), onProductos)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AccionRapida("Comidas", Icons.Rounded.Restaurant, Modifier.weight(1f), onComidas)
+            if (conComidas) AccionRapida("Comidas", Icons.Rounded.Restaurant, Modifier.weight(1f), onComidas)
             AccionRapida("Mi objetivo", Icons.Rounded.Flag, Modifier.weight(1f), onObjetivo)
         }
         TarjetaHorarioHoy(onHorario)

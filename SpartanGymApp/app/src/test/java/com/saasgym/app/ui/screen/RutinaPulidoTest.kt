@@ -9,9 +9,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import com.google.gson.Gson
+import com.saasgym.app.datos.ANA
 import com.saasgym.app.datos.DatosLocales
 import com.saasgym.app.datos.RutinaGuardada
 import com.saasgym.app.datos.baseEnMemoria
+import com.saasgym.app.entrenamiento.Unidad
 import com.saasgym.app.entrenamiento.diaSemanaDe
 import com.saasgym.app.network.AppConfigResponse
 import com.saasgym.app.network.EjercicioRutinaResponse
@@ -42,7 +44,9 @@ class RutinaPulidoTest {
     private val base = baseEnMemoria()
     private val hoy = diaSemanaDe(hoyIso())
 
-    @Before fun preparar() { prepararApp(app, base) }
+    private lateinit var datos: DatosLocales
+
+    @Before fun preparar() { datos = prepararApp(app, base) }
     @After fun cerrar() { DatosLocales.usar(null); base.close() }
 
     private fun ejercicio(id: Long, nombre: String, dia: Int?, hecho: Boolean) = EjercicioRutinaResponse(
@@ -100,6 +104,14 @@ class RutinaPulidoTest {
         pantalla.onNode(hasText(largo), useUnmergedTree = true).fetchSemanticsNode()
             .config[SemanticsActions.GetTextLayoutResult].action?.invoke(textos)
         assertEquals(2, textos.single().lineCount)
+    }
+
+    @Test
+    fun elPesoDeLaRutinaSaleEnLaUnidadElegida() {
+        runBlocking { datos.registro.elegirUnidad(ANA, Unidad.LB) }
+        abrirRutina(ejercicio(1, "Sentadilla", hoy, hecho = false).copy(pesoSugeridoKg = 40.0))
+        pantalla.esperarTexto("88.2 lb", parte = true)
+        assertFalse(pantalla.hay("40kg") || pantalla.hay("40 kg"))
     }
 
     @Test
