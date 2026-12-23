@@ -4,6 +4,7 @@ import { authApi, authStorage } from '../services/api';
 import { AvisoError, AvisoServidor, BotonAcceso, CampoClave, MarcoAcceso } from '../components/acceso/Acceso';
 import { errorDeClave } from '../utils/claves';
 import { esErrorDeArranque, useDespertarApi } from '../utils/despertarApi';
+import { FOTOS } from '../utils/fotosGimnasio';
 import { MARCA_PRODUCTO, useMarcaAcceso } from '../utils/marcaAcceso';
 import { NOMBRE_PRODUCTO } from '../utils/marcaProducto';
 import { esPlataforma, rutaInicio } from '../utils/rutasPorRol';
@@ -84,6 +85,7 @@ const CambiarContrasena = () => {
         ? 'Elige una distinta de la que usaste para entrar.'
         : 'Entraste con una contraseña temporal. Elige una nueva para continuar.'}
       frase="Tu contraseña es solo tuya."
+      foto={FOTOS.sentadilla}
     >
       <form onSubmit={guardar} noValidate aria-busy={loading}>
         <CampoClave {...campo('actual', actual, setActual)} etiqueta={enPlataforma ? 'Contraseña actual' : 'Contraseña temporal'} autoComplete="current-password" />

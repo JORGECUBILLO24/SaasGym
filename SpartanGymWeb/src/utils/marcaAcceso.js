@@ -7,7 +7,7 @@ import { NOMBRE_PRODUCTO } from './marcaProducto';
 
 const AZUL_PRODUCTO = { accentColor: '#1f5cb8' };
 
-export const MARCA_PRODUCTO = { nombre: NOMBRE_PRODUCTO, logo: '', esProducto: true, estado: 'lista', estilo: estiloDeMarca(AZUL_PRODUCTO) };
+export const MARCA_PRODUCTO = { nombre: NOMBRE_PRODUCTO, logo: '', fondo: '', esProducto: true, estado: 'lista', estilo: estiloDeMarca(AZUL_PRODUCTO) };
 
 /**
  * Marca de las pantallas de acceso: la del gimnasio de `slug` y, si no se conoce ninguno, la del
@@ -25,6 +25,6 @@ export const useMarcaAcceso = (slug) => {
     const actual = configuracion || (sirveLaGuardada ? guardada : null);
     if (!actual) return { ...MARCA_PRODUCTO, estado: slug ? estado : 'lista' };
     const logos = obtenerLogosApp(actual);
-    return { nombre: obtenerNombreGimnasio(actual), logo: logos.acceso || logos.principal, esProducto: false, estado, estilo: estiloDeMarca(actual) };
+    return { nombre: obtenerNombreGimnasio(actual), logo: logos.acceso || logos.principal, fondo: actual.fondoLogin || '', esProducto: false, estado, estilo: estiloDeMarca(actual) };
   }, [configuracion, estado, guardada, recordado, slug]);
 };

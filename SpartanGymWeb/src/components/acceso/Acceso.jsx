@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Check, Circle, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import { REQUISITOS_CLAVE } from '../../utils/claves';
 import { MENSAJE_ACTIVANDO } from '../../utils/despertarApi';
+import { FOTOS } from '../../utils/fotosGimnasio';
 import './acceso.css';
 
 /** Piezas de las pantallas de acceso: entrar, registrarse, restablecer y cambiar la contraseña. */
@@ -19,8 +20,24 @@ const Marca = ({ marca }) => (
   </span>
 );
 
+/** El «Fondo de acceso» del gimnasio, o una foto de gimnasio con su color encima. */
+const Foto = ({ propia, foto }) => {
+  const [fallida, setFallida] = useState('');
+  const usaPropia = propia && propia !== fallida;
+  return (
+    <img
+      className="acceso-foto"
+      data-propia={usaPropia ? '' : undefined}
+      src={usaPropia ? propia : foto.src}
+      style={usaPropia ? undefined : { '--encuadre': foto.encuadre, '--encuadre-banda': foto.encuadreBanda }}
+      alt=""
+      onError={() => usaPropia && setFallida(propia)}
+    />
+  );
+};
+
 /** Banda de la marca (arriba en celular, a la izquierda en computadora) y el formulario al lado. */
-export const MarcoAcceso = ({ marca, titulo, descripcion, frase, volver, paso, children }) => {
+export const MarcoAcceso = ({ marca, titulo, descripcion, frase, volver, paso, foto = FOTOS.dominadas, children }) => {
   const encabezado = useRef(null);
   const pasoAnterior = useRef(paso);
 
@@ -34,6 +51,7 @@ export const MarcoAcceso = ({ marca, titulo, descripcion, frase, volver, paso, c
   return (
     <main className="acceso" style={marca.estilo}>
       <div className="acceso-banda superficie-oscura">
+        <Foto propia={marca.fondo} foto={foto} />
         <Marca marca={marca} />
         <p>{frase}</p>
       </div>
