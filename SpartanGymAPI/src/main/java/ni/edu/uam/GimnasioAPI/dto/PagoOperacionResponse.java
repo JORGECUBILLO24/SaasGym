@@ -1,10 +1,11 @@
 package ni.edu.uam.GimnasioAPI.dto;
 
 import ni.edu.uam.GimnasioAPI.models.Pago;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.UUID;
+import java.time.OffsetDateTime;
 
 public record PagoOperacionResponse(
         UUID id,
@@ -13,7 +14,7 @@ public record PagoOperacionResponse(
         BigDecimal monto,
         String metodoPago,
         String estado,
-        LocalDateTime fechaTransaccion
+        OffsetDateTime fechaTransaccion
 ) {
     public static PagoOperacionResponse desde(Pago pago) {
         return new PagoOperacionResponse(
@@ -23,7 +24,7 @@ public record PagoOperacionResponse(
                 pago.getMonto(),
                 pago.getMetodoPago(),
                 pago.getEstado(),
-                pago.getFechaTransaccion()
+                FechaNegocio.enElGimnasio(pago.getFechaTransaccion())
         );
     }
 }

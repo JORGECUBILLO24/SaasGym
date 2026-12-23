@@ -25,6 +25,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('la sucursal elegida es de un gimnasio', () => {
+  it('se conserva al volver a entrar al mismo y se olvida al entrar a otro', () => {
+    authStorage.setGymSlug('iron-norte');
+    localStorage.setItem('global_sucursal_id', 's1');
+    authStorage.setGymSlug('Iron-Norte');
+    expect(localStorage.getItem('global_sucursal_id')).toBe('s1');
+    authStorage.setGymSlug('gimnasio-demo');
+    expect(localStorage.getItem('global_sucursal_id')).toBeNull();
+    expect(authStorage.getGymSlug()).toBe('gimnasio-demo');
+  });
+});
+
 describe('apiRequest: cabecera Accept', () => {
   it('pide application/json ANTES que problem+json', async () => {
     fetchMock.mockResolvedValue(respuesta('{}', 200, 'application/json'));
