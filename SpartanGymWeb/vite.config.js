@@ -24,7 +24,7 @@ export default defineConfig({
     // HttpOnly funciona igual en desarrollo. VITE_API_PROXY permite apuntar a otra API.
     proxy: {
       '/api': { target: process.env.VITE_API_PROXY || 'http://localhost:8080', changeOrigin: true },
-      '/gifs': { target: process.env.VITE_API_PROXY || 'http://localhost:8080', changeOrigin: true },
+      '/animaciones': { target: process.env.VITE_API_PROXY || 'http://localhost:8080', changeOrigin: true },
       '/imagenes': { target: process.env.VITE_API_PROXY || 'http://localhost:8080', changeOrigin: true },
     },
   },

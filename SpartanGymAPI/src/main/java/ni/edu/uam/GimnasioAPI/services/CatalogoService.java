@@ -19,7 +19,8 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class CatalogoService {
 
-    private static final java.util.regex.Pattern GIF_DE_LA_API = java.util.regex.Pattern.compile("^/gifs/[0-9]{4}\\.gif$");
+    private static final java.util.regex.Pattern ANIMACION_DE_LA_API =
+            java.util.regex.Pattern.compile("^/animaciones/[0-9]{4}\\.webp$");
 
     private final GrupoMuscularRepository grupoMuscularRepository;
     private final EjercicioRepository ejercicioRepository;
@@ -61,10 +62,10 @@ public class CatalogoService {
         if (ejercicio.getDescripcion() != null && ejercicio.getDescripcion().length() > 2000) {
             throw new ReglaNegocioException("La descripción del ejercicio es demasiado larga");
         }
-        // La biblioteca la ven todos los gimnasios: el GIF solo puede ser uno de los que sirve la
-        // API. Una URL de otro sitio se mostraría en la web y la app de todos (rastreo o una
+        // La biblioteca la ven todos los gimnasios: la animación solo puede ser una de las que sirve
+        // la API. Una URL de otro sitio se mostraría en la web y la app de todos (rastreo o una
         // imagen falsa con instrucciones engañosas).
-        if (ejercicio.getGifUrl() != null && !GIF_DE_LA_API.matcher(ejercicio.getGifUrl().trim()).matches()) {
+        if (ejercicio.getGifUrl() != null && !ANIMACION_DE_LA_API.matcher(ejercicio.getGifUrl().trim()).matches()) {
             ejercicio.setGifUrl(null);
         }
         ejercicio.setGrupoMuscular(grupo);
@@ -96,7 +97,7 @@ public class CatalogoService {
                         || dificultadBuscada.equals(BusquedaTexto.normalizar(e.getDificultad())))
                 .map(e -> new Resultado(e, puntuar(e, terminos)))
                 .filter(r -> terminos.isEmpty() || r.puntos() > 0)
-                // En empate va primero el que tiene GIF (se puede mostrar al socio) y luego el nombre más
+                // En empate va primero el que tiene animación (se puede mostrar al socio) y luego el nombre más
                 // corto, que suele ser la variante base ("Press de banca con barra" antes que
                 // "... con agarre amplio en máquina Smith").
                 .sorted(Comparator.comparingInt(Resultado::puntos).reversed()

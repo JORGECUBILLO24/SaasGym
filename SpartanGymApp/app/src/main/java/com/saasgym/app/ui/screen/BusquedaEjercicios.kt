@@ -63,7 +63,7 @@ internal fun buscarEjercicios(
     return delGrupo
         .map { it to puntuar(it, terminos) }
         .filter { it.second > 0 }
-        // En empate va primero el que tiene GIF y después el nombre más corto (la variante base).
+        // En empate va primero el que tiene animación y después el nombre más corto (la variante base).
         .sortedWith(
             compareByDescending<Pair<EjercicioCatalogoResponse, Int>> { it.second }
                 .thenBy { if (it.first.gifUrl.isNullOrBlank()) 1 else 0 }

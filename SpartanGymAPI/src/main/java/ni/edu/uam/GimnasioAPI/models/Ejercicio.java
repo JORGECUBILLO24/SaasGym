@@ -8,8 +8,8 @@ import org.hibernate.type.SqlTypes;
 import java.util.List;
 
 /**
- * Ejercicio del catálogo. Los de la biblioteca importada traen `codigo` y un GIF en
- * /gifs/{codigo}.gif; los creados a mano por el personal pueden dejar esos campos vacíos.
+ * Ejercicio del catálogo. Los de la biblioteca importada traen `codigo` y casi todos una
+ * animación en /animaciones/{codigo}.webp; los creados a mano por el personal pueden dejar esos campos vacíos.
  */
 @Data
 @Entity
