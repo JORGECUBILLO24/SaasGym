@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Check, Circle, Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, Circle, Eye, EyeOff, LoaderCircle, Lock } from 'lucide-react';
 import { REQUISITOS_CLAVE } from '../../utils/claves';
 import { MENSAJE_ACTIVANDO } from '../../utils/despertarApi';
 import { FOTOS } from '../../utils/fotosGimnasio';
@@ -32,8 +32,11 @@ const Foto = ({ propia, foto }) => {
   );
 };
 
-/** Banda de la marca (arriba en celular, a la izquierda en computadora) y el formulario al lado. */
-export const MarcoAcceso = ({ marca, titulo, descripcion, frase, volver, paso, foto = FOTOS.dominadas, children }) => {
+/**
+ * Banda de la marca (arriba en celular, a la izquierda en computadora) y el formulario al lado. `frase` va
+ * sin punto final: lo pone la banda, con el color de la marca. `apoyo` explica la pantalla en una línea.
+ */
+export const MarcoAcceso = ({ marca, titulo, descripcion, frase, apoyo, volver, paso, foto = FOTOS.dominadas, children }) => {
   const encabezado = useRef(null);
   const pasoAnterior = useRef(paso);
 
@@ -49,7 +52,10 @@ export const MarcoAcceso = ({ marca, titulo, descripcion, frase, volver, paso, f
       <div className="acceso-banda superficie-oscura">
         <Foto propia={marca.fondo} foto={foto} />
         <Marca marca={marca} />
-        <p>{frase}</p>
+        <div className="acceso-frase">
+          <p>{frase}<span>.</span></p>
+          {apoyo && <p>{apoyo}</p>}
+        </div>
       </div>
       <div className="acceso-contenido">
         {volver && <Link className="acceso-volver" to={volver}><ArrowLeft size={18} aria-hidden="true" />Volver al inicio</Link>}
@@ -78,9 +84,20 @@ const Campo = ({ id: idPropio, etiqueta, opcional, ayuda, error, children }) => 
   );
 };
 
-export const CampoTexto = ({ id, etiqueta, opcional, ayuda, error, onChange, ...resto }) => (
+/** El control con su icono, que solo adorna: la etiqueta ya dice qué va en el campo. */
+const ConIcono = ({ icono: Icono, children }) => (
+  <div className="acceso-control">
+    <Icono size={18} aria-hidden="true" />
+    {children}
+  </div>
+);
+
+export const CampoTexto = ({ id, etiqueta, opcional, ayuda, error, icono, onChange, ...resto }) => (
   <Campo id={id} etiqueta={etiqueta} opcional={opcional} ayuda={ayuda} error={error}>
-    {(atributos) => <input {...resto} {...atributos} onChange={(e) => onChange(e.target.value)} />}
+    {(atributos) => {
+      const control = <input {...resto} {...atributos} onChange={(e) => onChange(e.target.value)} />;
+      return icono ? <ConIcono icono={icono}>{control}</ConIcono> : control;
+    }}
   </Campo>
 );
 
@@ -110,7 +127,8 @@ export const CampoClave = ({ id, etiqueta, error, value, onChange, conRequisitos
   return (
     <Campo id={id} etiqueta={etiqueta} error={error} ayuda={requisitos}>
       {(atributos) => (
-        <div className="acceso-clave">
+        <div className="acceso-control acceso-clave">
+          <Lock size={18} aria-hidden="true" />
           <input
             {...resto}
             {...atributos}

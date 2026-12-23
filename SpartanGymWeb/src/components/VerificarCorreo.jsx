@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { KeyRound } from 'lucide-react';
 import { authApi } from '../services/api';
 import { AvisoError, BotonAcceso, CampoTexto } from './acceso/Acceso';
 
@@ -74,6 +75,7 @@ const VerificarCorreo = ({ email, gimnasioSlug, onVerificado, onCancelar }) => {
         id="codigo-verificacion"
         className="acceso-codigo"
         etiqueta="Código de verificación"
+        icono={KeyRound}
         name="codigo"
         value={codigo}
         onChange={(valor) => {

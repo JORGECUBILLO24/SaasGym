@@ -8,9 +8,11 @@ Actualizado: 22-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 En camino, uno sale del otro y se mergean en este orden:
 
-1. `fix/app-emulador`: los 10 fallos de la app y la barra de abajo nueva.
-2. `chore/marca-unica`: un solo logo, barra flotante en la portada y captura nueva del teléfono.
+1. #90, `fix/app-emulador`: los 10 fallos de la app y la barra de abajo nueva.
+2. #91, `chore/marca-unica`: un solo logo, barra flotante en la portada y captura nueva del teléfono.
 3. `feat/detalles-publicos`: detalles del diseño anterior en la portada, el login, el registro y la contraseña.
+
+Después viene `feat/mi-pagina` (el dueño edita la página pública de su gimnasio). Espera el visto bueno de los 3 estilos antes de programarse.
 
 Privacidad, Términos y Cookies están sin publicar: en los pies se ven sin enlace y sus direcciones llevan al inicio. Cuando los revise un abogado se activan con `LEGALES_ACTIVAS = true` en `SpartanGymWeb/src/utils/marcaProducto.js`.
 
