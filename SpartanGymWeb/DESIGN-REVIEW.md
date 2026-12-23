@@ -46,6 +46,7 @@ Fotos, con la [licencia de Unsplash](https://unsplash.com/license):
 | `sentadilla.webp` | [Sven Mieke](https://unsplash.com/photos/woman-lifting-barbell-jO6vBWX9h9Y) |
 | `acceso.webp` | [Edgar Chaparro](https://unsplash.com/photos/grayscale-photo-of-man-working-out-sHfo3WOgGTU) |
 
+- `sentadilla.webp` es también la foto del estilo «Foto» de la página de un gimnasio (`/g/:slug`) cuando él no subió la suya.
 - La barra de «Cómo se empieza» es un dibujo propio (`BarraPasos.jsx`).
 - La captura del teléfono es de la app real, con una cuenta inventada en una base local.
 - No se usan los videos anteriores (`gym-campaign`, `gym-barbell`, `gym-dumbbells`) ni `barra-discos.png`: no se pudo confirmar su origen.

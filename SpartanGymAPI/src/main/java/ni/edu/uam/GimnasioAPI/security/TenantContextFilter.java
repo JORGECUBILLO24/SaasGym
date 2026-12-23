@@ -215,7 +215,7 @@ public class TenantContextFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         if (HttpMethod.GET.matches(request.getMethod())
                 && ("/api/configuracion".equals(path) || "/api/sucursales/disponibles".equals(path)
-                || "/api/gimnasio-publico".equals(path))) {
+                || "/api/gimnasio-publico".equals(path) || "/api/gimnasio-publico/fotos".equals(path))) {
             return true;
         }
         return HttpMethod.POST.matches(request.getMethod())

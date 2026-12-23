@@ -5,15 +5,19 @@ import App from '../../App?raw';
 import { estiloDeMarca } from '../../utils/marcaGimnasio';
 import fuente from './PortadaGimnasio?raw';
 import secciones from './SeccionesGimnasio?raw';
+import vistaFuente from './VistaGimnasio?raw';
 import PortadaGimnasio from './PortadaGimnasio';
 
-const { obtenerDe } = vi.hoisted(() => ({ obtenerDe: vi.fn() }));
-vi.mock('../../services/api', () => ({ gimnasioPublicoApi: { obtenerDe }, imagenApi: (n) => `/imagenes/${n}`, configuracionApi: {} }));
+const { obtenerDe, fotosDe } = vi.hoisted(() => ({ obtenerDe: vi.fn(), fotosDe: vi.fn() }));
+vi.mock('../../services/api', () => ({ gimnasioPublicoApi: { obtenerDe, fotosDe }, imagenApi: (n) => `/imagenes/${n}`, configuracionApi: {} }));
 
-const VACIO = { planes: [], horario: null, sucursales: [] };
+const VACIO = { planes: [], horario: null, sucursales: [], pagina: null };
 // Semana del lunes 21 al domingo 27 de diciembre de 2026; hoy es jueves 24.
 const dia = (n, estado = 'ABIERTO') => ({ fecha: `2026-12-${n}`, estado, apertura: estado === 'ABIERTO' ? '05:00' : null, cierre: estado === 'ABIERTO' ? '21:00' : null });
 const HORARIO = { hoy: '2026-12-24', abierto: true, semana: [dia(21), dia(22), dia(23), dia(24), dia(25, 'CERRADO'), dia(26), dia(27, 'SIN_HORARIO')] };
+
+const PAGINA = { estilo: 'DISCO', titulo: '', descripcion: '', whatsapp: '', facebook: '', instagram: '', mapa: '', contacto: true, conFoto: false, galeria: [] };
+const SEDE = { nombre: 'Principal', direccion: 'Frente al parque', telefono: null };
 
 const mostrar = async (configuracion = {}) => {
   const contexto = { slug: 'ejemplo', configuracion: { gymName: 'Gimnasio de Ejemplo', ...configuracion } };
@@ -28,7 +32,10 @@ const mostrar = async (configuracion = {}) => {
 };
 
 describe('página pública de un gimnasio', () => {
-  beforeEach(() => { obtenerDe.mockReset().mockResolvedValue(VACIO); });
+  beforeEach(() => {
+    obtenerDe.mockReset().mockResolvedValue(VACIO);
+    fotosDe.mockReset().mockResolvedValue({ principal: null, galeria: [] });
+  });
 
   it('dice qué gimnasio es y deja crear la cuenta en él', async () => {
     await mostrar();
@@ -80,7 +87,7 @@ describe('página pública de un gimnasio', () => {
   it('sin logo ni foto usa el nombre, sin imágenes ajenas', async () => {
     const { container } = await mostrar();
     expect(container.querySelector('img')).toBeNull();
-    expect(fuente + secciones).not.toMatch(/imagenApi|spartan/i);
+    expect(fuente + vistaFuente + secciones).not.toMatch(/imagenApi|spartan/i);
     expect(container.querySelector('.gx-disco')).not.toBeNull();
   });
 
@@ -156,6 +163,88 @@ describe('página pública de un gimnasio', () => {
     await mostrar();
     expect(screen.queryByText('Sucursales')).not.toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Crear cuenta' })).not.toHaveLength(0);
+  });
+
+  it('sin editar no pide fotos', async () => {
+    await mostrar();
+    expect(fotosDe).not.toHaveBeenCalled();
+  });
+
+  it('enseña los textos y las redes que puso el gimnasio', async () => {
+    obtenerDe.mockResolvedValue({ ...VACIO, sucursales: [SEDE], pagina: {
+      ...PAGINA, titulo: 'Fuerza y constancia', descripcion: 'Pesas y funcional.', whatsapp: '50588881111',
+      facebook: 'https://facebook.com/ejemplo', instagram: 'https://instagram.com/ejemplo', mapa: 'https://maps.app.goo.gl/abc',
+    } });
+    await mostrar();
+    expect(screen.getByRole('heading', { level: 1, name: 'Fuerza y constancia' })).toBeInTheDocument();
+    expect(screen.getByText('Pesas y funcional.')).toBeInTheDocument();
+    const contacto = within(screen.getByRole('region', { name: 'Contacto' }));
+    expect(contacto.getAllByRole('link').map((e) => [e.textContent, e.getAttribute('href')])).toEqual([
+      ['WhatsApp', 'https://wa.me/50588881111'], ['Facebook', 'https://facebook.com/ejemplo'], ['Instagram', 'https://instagram.com/ejemplo'],
+    ]);
+    expect(screen.getByRole('link', { name: 'Ver en el mapa' })).toHaveAttribute('href', 'https://maps.app.goo.gl/abc');
+  });
+
+  it('un texto con HTML se ve como texto', async () => {
+    obtenerDe.mockResolvedValue({ ...VACIO, pagina: { ...PAGINA, titulo: '<img src=x onerror=alert(1)>' } });
+    const { container } = await mostrar();
+    expect(container.querySelector('h1').innerHTML).toBe('&lt;img src=x onerror=alert(1)&gt;');
+  });
+
+  it('con el contacto escondido no sale ni el de la configuración', async () => {
+    obtenerDe.mockResolvedValue({ ...VACIO, pagina: { ...PAGINA, contacto: false } });
+    await mostrar({ email: 'hola@ejemplo.com', phone: '+505 1111 2222' });
+    expect(screen.queryByText('Contacto')).not.toBeInTheDocument();
+    expect(screen.queryByText('hola@ejemplo.com')).not.toBeInTheDocument();
+  });
+
+  it('estilo Foto: usa la del gimnasio, y una nuestra si no tiene o no carga', async () => {
+    obtenerDe.mockResolvedValue({ ...VACIO, horario: HORARIO, sucursales: [SEDE], pagina: { ...PAGINA, estilo: 'FOTO', conFoto: true } });
+    fotosDe.mockResolvedValue({ principal: 'data:image/webp;base64,AAAA', galeria: [] });
+    const { container } = await mostrar();
+    const foto = () => container.querySelector('.gx-cartel-foto > img');
+    expect(foto()).toHaveAttribute('src', 'data:image/webp;base64,AAAA');
+    expect(container.querySelector('.gx-hoy')).toHaveTextContent('Abierto ahora, hasta las 09:00 PMFrente al parque');
+    expect(container.querySelector('.gx-disco')).toBeNull();
+    fireEvent.error(foto());
+    expect(foto().getAttribute('src')).toMatch(/sentadilla/);
+  });
+
+  it('estilo Recepción: el horario y la dirección van arriba y no se repiten abajo', async () => {
+    obtenerDe.mockResolvedValue({ ...VACIO, horario: HORARIO, sucursales: [SEDE], pagina: { ...PAGINA, estilo: 'RECEPCION', mapa: 'https://maps.app.goo.gl/abc' } });
+    const { container } = await mostrar();
+    const tablero = within(container.querySelector('.gx-tablero'));
+    expect(tablero.getByText('Abierto ahora, hasta las 09:00 PM')).toBeInTheDocument();
+    expect(tablero.getByText('Frente al parque')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Ver en el mapa' })).toHaveLength(1);
+    expect(screen.getAllByText('Frente al parque')).toHaveLength(1);
+    expect(screen.getAllByText('Lunes')).toHaveLength(1);
+  });
+
+  it('la galería cambia de foto con las pestañas, los botones y el teclado', async () => {
+    obtenerDe.mockResolvedValue({ ...VACIO, pagina: { ...PAGINA, galeria: ['Pesas', 'Funcional', 'Cardio'] } });
+    fotosDe.mockResolvedValue({ principal: null, galeria: ['data:a', 'data:b', 'data:c'] });
+    await mostrar();
+    const elegida = () => screen.getByRole('tab', { selected: true }).textContent;
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Pesas', 'Funcional', 'Cardio']);
+    expect(screen.getByRole('img', { name: 'Pesas' })).toHaveAttribute('src', 'data:a');
+    expect(screen.getByRole('button', { name: 'Foto anterior' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Foto siguiente' }));
+    expect(elegida()).toBe('Funcional');
+    fireEvent.click(screen.getByRole('tab', { name: 'Cardio' }));
+    expect(screen.getByRole('button', { name: 'Foto siguiente' })).toBeDisabled();
+    expect(screen.getByText('3 / 3')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('tab', { selected: true }), { key: 'Home' });
+    expect(elegida()).toBe('Pesas');
+    expect(screen.getByRole('tab', { name: 'Pesas' })).toHaveFocus();
+  });
+
+  it('si las fotos no cargan, la página sigue sin galería', async () => {
+    obtenerDe.mockResolvedValue({ ...VACIO, pagina: { ...PAGINA, conFoto: true, galeria: ['Pesas'] } });
+    fotosDe.mockRejectedValue(new Error('sin red'));
+    const { container } = await mostrar();
+    expect(screen.queryByText('Conoce el lugar')).not.toBeInTheDocument();
+    expect(container.querySelector('.gx-disco')).not.toBeNull();
   });
 
   it.each([['#facc15', '#000000'], ['#f8fafc', '#000000'], ['#1e1b4b', '#ffffff'], ['#e50914', '#ffffff']])(

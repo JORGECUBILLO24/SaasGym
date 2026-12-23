@@ -104,6 +104,7 @@ const AdminLayout = () => {
       case '/admin/tienda/pedidos': return 'Tienda · Pedidos';
       case '/admin/reportes': return 'Reportes';
       case '/admin/configuracion': return 'Configuración';
+      case '/admin/configuracion/mi-pagina': return 'Configuración · Mi página';
       case '/admin/configuracion/sucursales': return 'Configuración · Sucursales';
       case '/admin/membresias': return 'Membresías';
       case '/admin/membresias/planes': return 'Membresías · Planes';
