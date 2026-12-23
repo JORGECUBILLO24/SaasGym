@@ -4,11 +4,16 @@ Actualizado: 23-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Dónde estamos
 
-`main` tiene los PR hasta el #97. Falta confirmar en el log de Render hasta qué migración aplicó producción.
+`main` tiene los PR hasta el #98. Falta confirmar en el log de Render hasta qué migración aplicó producción.
 
-En camino: #98, `fix/detalles-v1`, la última tanda antes de la 1.0. No trae migraciones ni cambia la app, así que el APK actual sigue sirviendo. La próxima migración libre es la V32.
+En camino, tras probar la web y el APK en un teléfono:
 
-Antes de la 1.0: mergear el #98, respaldar Neon y sincronizar producción.
+1. `fix/envios-rutinas` (API y web): envíos repetidos, quitar rutina, ejercicios y facturas. Trae V32 a V34.
+2. `fix/app-telefono` (solo Android): acceso, mensajes, «Entrenar» y las demás pantallas. Sale después del 1.
+
+La próxima migración libre es la V35.
+
+Antes de la 1.0: mergear los dos, respaldar Neon y sincronizar producción.
 
 ## Orden que hay que respetar
 
