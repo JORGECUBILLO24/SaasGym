@@ -6,6 +6,7 @@ import { catalogoApi, personalApi, rutinasApi, sociosApi } from '../../../servic
 import { normalizar } from '../../../utils/busquedaEjercicios';
 import { prepararImagen } from '../../../utils/imagen';
 import { textoVisible, plural } from '../../../utils/textos';
+import { useEnvios } from '../../../utils/envios';
 import { useCarga } from '../../../utils/useCarga';
 import EditorRutina from './EditorRutina';
 import { construirPayload, crearDesdeRutina, crearFormulario } from './rutinasFormulario';
@@ -32,6 +33,7 @@ const prepararPortada = async (archivo) => {
 const Rutinas = () => {
   const [datos, setDatos] = useState({ socios: [], personal: [], ejercicios: [], rutinas: [] });
   const [formulario, setFormulario] = useState(null);
+  const enviar = useEnvios();
   const [editando, setEditando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
   const [guardando, setGuardando] = useState(false);
@@ -84,11 +86,12 @@ const Rutinas = () => {
     setGuardando(true);
     try {
       let texto = 'Rutina personal asignada.';
+      const datosRutina = construirPayload(formulario);
       if (formulario.alcance === 'global') {
-        const respuesta = await rutinasApi.crearGlobal(construirPayload(formulario));
+        const respuesta = await enviar('global', (clave) => rutinasApi.crearGlobal(datosRutina, clave));
         texto = `Rutina global asignada a ${plural(respuesta.rutinasCreadas || 0, 'socio activo', 'socios activos')}.`;
       } else {
-        await rutinasApi.crear(construirPayload(formulario));
+        await enviar(String(datosRutina.idSocio), (clave) => rutinasApi.crear(datosRutina, clave));
       }
       setFormulario(null);
       setEditando(false);

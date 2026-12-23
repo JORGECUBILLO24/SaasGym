@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CheckCircle2, PackageCheck, RefreshCw, Search, XCircle } from 'lucide-react';
 import { ventasApi } from '../services/api';
 import DialogoConfirmar from './DialogoConfirmar';
+import { useEnvios } from '../utils/envios';
 
 const COLOR_ESTADO = {
   Pendiente: 'is-pending',
@@ -15,6 +16,7 @@ const COLOR_ESTADO = {
  */
 const ValidarPedido = ({ formatearMonto, onCambio }) => {
   const [codigo, setCodigo] = useState('');
+  const enviar = useEnvios();
   const [pedido, setPedido] = useState(null);
   const [recibido, setRecibido] = useState('');
   const [referencia, setReferencia] = useState('');
@@ -52,10 +54,10 @@ const ValidarPedido = ({ formatearMonto, onCambio }) => {
     setOcupado('confirmar');
     setMensaje(null);
     try {
-      const listo = await ventasApi.confirmarPedido(pedido.codigoPedido, {
+      const listo = await enviar(pedido.codigoPedido, (clave) => ventasApi.confirmarPedido(pedido.codigoPedido, {
         montoRecibido: esEfectivo && recibido ? recibidoNumero : null,
         referenciaPago: !esEfectivo ? referencia.trim() || null : null,
-      });
+      }, clave));
       setPedido(listo);
       setMensaje({ tipo: 'exito', texto: `Pedido ${listo.codigoPedido} completado. Factura ${listo.numeroFactura}. Entrega los productos.` });
       onCambio?.();

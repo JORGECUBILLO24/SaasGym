@@ -23,6 +23,7 @@ import {
 } from '../../../components/FacturaMembresia';
 import { formatearMoneda, useConfiguracionApp } from '../../../utils/configuracionApp';
 import { etiquetaEstadoPago, resumirPagos } from '../../../utils/pagos';
+import { useEnvios } from '../../../utils/envios';
 
 const pagoVacio = {
   idSocio: '',
@@ -48,6 +49,7 @@ const precioConDescuento = (precio, porcentaje) => {
  */
 const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura = false }) => {
   const [historialPagos, setHistorialPagos] = useState([]);
+  const enviar = useEnvios();
   const [socios, setSocios] = useState([]);
   const [tiposMembresia, setTiposMembresia] = useState([]);
   const [datosPago, setDatosPago] = useState(pagoVacio);
@@ -112,11 +114,11 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
     setMensaje(null);
 
     try {
-      const cobro = await pagosApi.renovar({
+      const cobro = await enviar(datosPago.idSocio, (clave) => pagosApi.renovar({
         idSocio: datosPago.idSocio,
         idTipoMembresia: Number(datosPago.idTipoMembresia),
         metodoPago: datosPago.metodoPago,
-      });
+      }, clave));
       setDatosPago(pagoVacio);
       setDescuento(null);
       const conDescuento = cobro?.descuento != null && Number(cobro.descuento) > 0

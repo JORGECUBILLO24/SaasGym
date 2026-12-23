@@ -17,6 +17,7 @@ import {
 import { finanzasApi } from '../../../services/api';
 import { resumirFinanzas, tipoDeMovimiento } from '../../../utils/finanzas';
 import CuentasBancarias from '../../../components/CuentasBancarias';
+import { useEnvios } from '../../../utils/envios';
 
 const categoriasFinancieras = ['Membresía', 'Suplemento', 'Servicios', 'Mantenimiento'];
 // Las membresías se cobran en Renovaciones y ya entran al balance: anotarlas aquí las contaría dos veces.
@@ -30,6 +31,7 @@ const Finanzas = () => {
   const monedaActual = MONEDAS_DISPONIBLES.find((moneda) => moneda.codigo === configuracion.currency) || MONEDAS_DISPONIBLES[1];
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
   const [nuevoMovimiento, setNuevoMovimiento] = useState(movimientoInicial);
+  const enviar = useEnvios();
   const [transacciones, setTransacciones] = useState([]);
   const [filtro, setFiltro] = useState('todos');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -78,21 +80,21 @@ const Finanzas = () => {
     setIsSaved(false);
     setErrorApi('');
     try {
-      await finanzasApi.crear({
+      await enviar('movimiento', (clave) => finanzasApi.crear({
         tipo: nuevoMovimiento.tipo,
         concepto: nuevoMovimiento.concepto.trim(),
         monto: Number(nuevoMovimiento.monto),
         metodo: nuevoMovimiento.metodo,
         categoria: nuevoMovimiento.categoria,
-      });
+      }, clave));
       setNuevoMovimiento(movimientoInicial);
       setIsSaved(true);
       window.setTimeout(() => setIsSaved(false), 1800);
       // Ya se guardó: si la lista no carga, no puede parecer que falló, o se anotaría dos veces.
       await cargarTransacciones()
         .catch(() => setErrorApi('El movimiento se guardó, pero la lista no se pudo actualizar.'));
-    } catch {
-      setErrorApi('No se pudo guardar el movimiento. Revisa los datos e inténtalo de nuevo.');
+    } catch (error) {
+      setErrorApi(error?.message || 'No se pudo guardar el movimiento. Revisa los datos e inténtalo de nuevo.');
     } finally {
       setIsSubmitting(false);
     }

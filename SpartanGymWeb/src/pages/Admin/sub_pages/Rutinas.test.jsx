@@ -66,7 +66,7 @@ describe('armar una rutina', () => {
         pesoSugeridoKg: null, tiempoDescansoSegundos: 60, velocidadNivel: null, inclinacion: null, duracionSegundos: null, distanciaMetros: null,
         notas: null, orden: 1,
       }],
-    });
+    }, expect.any(String));
     expect(screen.queryByText(/correo/i)).not.toBeInTheDocument();
   });
 
@@ -76,7 +76,7 @@ describe('armar una rutina', () => {
     anadir('Sentadilla');
     enviar('Asignar a todos');
     expect(await screen.findByText('Rutina global asignada a 3 socios activos.')).toBeInTheDocument();
-    expect(mocks.crearGlobal).toHaveBeenCalledWith(expect.objectContaining({ idSocio: null, esGlobal: true }));
+    expect(mocks.crearGlobal).toHaveBeenCalledWith(expect.objectContaining({ idSocio: null, esGlobal: true }), expect.any(String));
   });
 
   it('si falta algo lo dice junto al campo y no envía', async () => {
