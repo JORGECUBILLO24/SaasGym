@@ -1,5 +1,6 @@
 package ni.edu.uam.GimnasioAPI.models;
 
+import ni.edu.uam.GimnasioAPI.util.MetricasCorporales;
 import jakarta.persistence.*;
 import lombok.Data;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
@@ -82,4 +83,11 @@ public class ObjetivoFisico {
     /** JSON con observaciones y zonas a priorizar que la IA vio en la foto. */
     @Column(name = "analisis_foto", columnDefinition = "TEXT")
     private String analisisFoto;
+
+    /** Las metas que se pueden mostrar; null si con ese IMC no corresponde ninguna. */
+    public MetricasCorporales.Metas metas() {
+        var guardadas = new MetricasCorporales.Metas(caloriasObjetivoKcal, proteinaG, carbohidratosG, grasasG);
+        return imc == null || gastoDiarioKcal == null ? guardadas
+                : MetricasCorporales.metas(imc, gastoDiarioKcal, guardadas);
+    }
 }
