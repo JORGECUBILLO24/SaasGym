@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
-import { CONTACTO_PRODUCTO, DESCRIPCION_PRODUCTO, LEMA_PRODUCTO, NOMBRE_PRODUCTO, mediosDeContacto } from '../../utils/marcaProducto';
+import { ArrowUp, Menu, X } from 'lucide-react';
+import PiePagina from '../../components/PiePagina';
+import { CONTACTO_PRODUCTO, LEMA_PRODUCTO, NOMBRE_PRODUCTO, mediosDeContacto } from '../../utils/marcaProducto';
 import './producto.css';
 
 /** El símbolo no lleva letras: si cambia el nombre, sigue sirviendo. */
@@ -23,43 +24,30 @@ export const BotonDemo = ({ contacto, className = '' }) => {
 };
 
 const Pie = ({ contacto }) => {
-  const hayContacto = mediosDeContacto(contacto).length > 0;
+  const medios = mediosDeContacto(contacto);
+  const enlaceDe = (tipo) => medios.find((medio) => medio.tipo === tipo)?.enlace;
   const columnas = [
-    { titulo: 'Producto', enlaces: [['Funciones', '/#funciones'], ['Cómo empezar', '/#como-empezar'], ['App', '/#app']] },
-    { titulo: 'Cuenta', enlaces: [['Iniciar sesión', '/login']] },
-    { titulo: 'Ayuda', enlaces: [['Preguntas frecuentes', '/#preguntas'], hayContacto && ['Contacto', '/#contacto']].filter(Boolean) },
+    { titulo: 'Producto', enlaces: [['Cómo funciona', '/#funciones'], ['Cómo empezar', '/#como-empezar'], ['App para Android', '/#app'], ['Iniciar sesión', '/login']] },
+    { titulo: 'Funciones', enlaces: [['Socios y membresías', '/#socios'], ['Entrada con QR', '/#entrada'], ['Ventas e inventario', '/#ventas'], ['Rutinas', '/#app']] },
+    // Sin contacto puesto no llevan a nada: se ven atenuados hasta que se llene CONTACTO_PRODUCTO.
+    { titulo: 'Soporte', enlaces: [['Preguntas frecuentes', '/#preguntas'], ['Contacto', medios.length > 0 && '/#contacto'], ['WhatsApp', enlaceDe('WhatsApp')], ['Correo', enlaceDe('Correo')]] },
+    { titulo: 'Legal', enlaces: [['Privacidad', '/privacidad'], ['Términos', '/terminos'], ['Cookies', '/cookies']] },
   ];
-  const legales = [['Privacidad', '/privacidad'], ['Términos', '/terminos'], ['Cookies', '/cookies'], hayContacto && ['Contacto', '/#contacto']].filter(Boolean);
 
   return (
-    <footer className="pg-pie">
-      <div className="pg-ancho pg-pie-principal">
-        <div className="pg-pie-marca">
-          <Marca />
-          <p className="pg-pie-lema">{LEMA_PRODUCTO}</p>
-          <p className="pg-pie-descripcion">{DESCRIPCION_PRODUCTO}</p>
+    <PiePagina
+      columnas={columnas}
+      derechos={`© ${new Date().getFullYear()} ${NOMBRE_PRODUCTO}. Todos los derechos reservados.`}
+      cierre={<a href="#">Volver arriba <ArrowUp size={16} aria-hidden="true" /></a>}
+      marca={(
+        <>
+          <Link to="/" className="pie-nombre">{NOMBRE_PRODUCTO}</Link>
+          <p className="pie-lema">{LEMA_PRODUCTO}</p>
+          <p className="pie-texto">Socios, membresías, entrada con QR, ventas y rutinas para gimnasios de Nicaragua.</p>
           <BotonDemo contacto={contacto} />
-        </div>
-        <div className="pg-pie-columnas">
-          {columnas.map(({ titulo, enlaces }) => (
-            <nav key={titulo} aria-label={titulo}>
-              <h2>{titulo}</h2>
-              <ul>
-                {enlaces.map(([texto, destino]) => <li key={texto}><Link to={destino}>{texto}</Link></li>)}
-              </ul>
-            </nav>
-          ))}
-        </div>
-      </div>
-      <div className="pg-pie-final">
-        <div className="pg-ancho">
-          <p>© {new Date().getFullYear()} {NOMBRE_PRODUCTO}</p>
-          <ul aria-label="Información legal">
-            {legales.map(([texto, destino]) => <li key={texto}><Link to={destino}>{texto}</Link></li>)}
-          </ul>
-        </div>
-      </div>
-    </footer>
+        </>
+      )}
+    />
   );
 };
 
@@ -69,12 +57,13 @@ const SECCIONES = [['Funciones', '/#funciones'], ['Cómo empezar', '/#como-empez
 const Marco = ({ children, contacto = CONTACTO_PRODUCTO }) => {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const botonMenu = useRef(null);
-  const { hash } = useLocation();
+  const { hash, key } = useLocation();
 
   // El navegador no baja solo a la sección cuando se llega desde otra página del sitio.
+  // `key` cambia en cada clic: repetir el enlace de la misma sección vuelve a bajar.
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
-  }, [hash]);
+  }, [hash, key]);
 
   return (
     <div className="pg">
