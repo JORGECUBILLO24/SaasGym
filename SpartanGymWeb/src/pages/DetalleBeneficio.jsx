@@ -1,18 +1,19 @@
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useOutletContext, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Flame, ShieldCheck } from 'lucide-react';
 import { beneficiosInicio } from '../data/homeBenefits';
-import { useLogosApp } from '../utils/logosApp';
-import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuracionApp';
+import { obtenerLogosApp } from '../utils/logosApp';
+import { obtenerNombreGimnasio } from '../utils/configuracionApp';
 
 const DetalleBeneficio = () => {
-  const { slug: rutaBeneficio } = useParams();
+  const { beneficio: rutaBeneficio } = useParams();
+  const { slug, configuracion } = useOutletContext();
+  const portada = `/g/${slug}`;
   const beneficio = beneficiosInicio.find((elemento) => elemento.ruta === rutaBeneficio);
-  const logos = useLogosApp();
-  const configuracion = useConfiguracionApp();
+  const logos = obtenerLogosApp(configuracion);
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
 
   if (!beneficio) {
-    return <Navigate to="/#beneficios" replace />;
+    return <Navigate to={`${portada}#beneficios`} replace />;
   }
 
   const Icono = beneficio.icono;
@@ -26,14 +27,14 @@ const DetalleBeneficio = () => {
       <div className="benefit-detail-overlay fixed inset-0 -z-10 bg-[linear-gradient(180deg,rgba(0,0,0,0.85),rgba(0,0,0,0.98))]" />
 
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
-        <Link to="/" aria-label="Volver al inicio">
+        <Link to={portada} aria-label="Volver al inicio">
           {logos.principal ? (
             <img src={logos.principal} alt={nombreGimnasio} width="320" height="213" decoding="async" className="h-auto w-40 object-contain drop-shadow-[0_0_14px_rgba(255,255,255,0.12)] transition duration-300 hover:scale-[1.02] sm:w-52" />
           ) : <span className="text-xl font-black uppercase tracking-wide text-white">{nombreGimnasio}</span>}
         </Link>
 
         <Link
-          to="/#beneficios"
+          to={`${portada}#beneficios`}
           className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-4 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/[0.1]"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -58,13 +59,13 @@ const DetalleBeneficio = () => {
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link
-              to="/registro"
+              to={`/registro?gimnasio=${encodeURIComponent(slug)}`}
               className="inline-flex h-12 items-center justify-center rounded-full bg-black border border-white/25 px-6 text-sm font-black uppercase tracking-wide text-white shadow-[0_10px_30px_rgba(0,0,0,0.8)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-neutral-900 hover:border-white/40"
             >
               Registrarme
             </Link>
             <Link
-              to="/login"
+              to={`/login?gimnasio=${encodeURIComponent(slug)}`}
               className="inline-flex h-12 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] px-6 text-sm font-black uppercase tracking-wide text-white transition-all duration-300 hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/[0.1]"
             >
               Iniciar sesión
