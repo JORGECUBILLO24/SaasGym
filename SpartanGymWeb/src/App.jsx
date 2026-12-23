@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Portada from './pages/Producto/Portada.jsx';
 import { authStorage } from './services/api';
@@ -123,12 +123,16 @@ function RestablecerScroll() {
   return null;
 }
 
-/** El nombre de la pestaña y la marca del gimnasio, solo en las páginas que son de ese gimnasio. */
+const iconoDeLaPestana = () => document.querySelector('link[rel="icon"]');
+
+/** El nombre y el icono de la pestaña y la marca del gimnasio, solo en las páginas que son de ese gimnasio. */
 function MarcaDeLaPagina() {
   const configuracion = useConfiguracionApp();
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
   const tituloPropio = useTituloPropio();
   const usaMarcaGuardada = tituloPropio === null;
+  // El icono con que cargó la página: el del gimnasio, si tema-inicial.js lo puso.
+  const [iconoAlCargar] = useState(() => iconoDeLaPestana()?.getAttribute('href'));
   const [parametros] = useSearchParams();
   // Quien llega de /g/x a entrar o registrarse ve la marca de x, no la del último gimnasio que abrió.
   // Con una sesión abierta no se cambia: el panel usa esa misma marca.
@@ -141,6 +145,10 @@ function MarcaDeLaPagina() {
   useEffect(() => {
     if (tituloPropio !== '') document.title = tituloPropio ?? nombreGimnasio;
   }, [tituloPropio, nombreGimnasio]);
+
+  useEffect(() => {
+    if (iconoAlCargar) iconoDeLaPestana()?.setAttribute('href', usaMarcaGuardada ? iconoAlCargar : '/favicon.svg');
+  }, [iconoAlCargar, usaMarcaGuardada]);
   return null;
 }
 
