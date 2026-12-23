@@ -154,7 +154,7 @@ interface SaasGymApi {
     ): Response<FacturaVentaAppResponse>
 
     @POST("api/ventas/productos/pedido")
-    suspend fun crearPedido(@Body request: PedidoSocioRequest): Response<PedidoResponse>
+    suspend fun crearPedido(@Header("Idempotency-Key") clave: String, @Body request: PedidoSocioRequest): Response<PedidoResponse>
 
     @GET("api/ventas/productos/mis-pedidos")
     suspend fun misPedidos(): Response<List<PedidoResponse>>
@@ -163,7 +163,11 @@ interface SaasGymApi {
     suspend fun buscarPedido(@Path("codigo") codigo: String): Response<PedidoResponse>
 
     @POST("api/ventas/productos/pedido/{codigo}/confirmar")
-    suspend fun confirmarPedido(@Path("codigo") codigo: String, @Body request: ConfirmarPedidoRequest): Response<PedidoResponse>
+    suspend fun confirmarPedido(
+        @Header("Idempotency-Key") clave: String,
+        @Path("codigo") codigo: String,
+        @Body request: ConfirmarPedidoRequest
+    ): Response<PedidoResponse>
 
     @POST("api/ventas/productos/pedido/{codigo}/cancelar")
     suspend fun cancelarPedido(@Path("codigo") codigo: String): Response<PedidoResponse>

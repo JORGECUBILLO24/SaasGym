@@ -1,5 +1,6 @@
 package com.saasgym.app.ui.screen
 
+import com.saasgym.app.util.enviarSinRepetir
 import com.saasgym.app.entrenamiento.Unidad
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.material3.TextButton
@@ -1766,6 +1767,7 @@ private fun ProductosUsuario(
     onVolver: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val acento = MaterialTheme.colorScheme.primary
     var mensaje by remember { mutableStateOf<String?>(null) }
     var consulta by rememberSaveable { mutableStateOf("") }
@@ -1801,13 +1803,12 @@ private fun ProductosUsuario(
         enviando = true; mensaje = null
         scope.launch {
             try {
-                val resp = RetrofitClient.apiService.crearPedido(
-                    PedidoSocioRequest(
-                        metodoPago = metodo,
-                        referenciaPago = referencia,
-                        detalles = carrito.mapNotNull { (p, n) -> p.id?.let { CompraProductoAppRequest(it, n) } }
-                    )
+                val pedido = PedidoSocioRequest(
+                    metodoPago = metodo,
+                    referenciaPago = referencia,
+                    detalles = carrito.mapNotNull { (p, n) -> p.id?.let { CompraProductoAppRequest(it, n) } }
                 )
+                val resp = enviarSinRepetir(context, pedido) { clave -> RetrofitClient.apiService.crearPedido(clave, pedido) }
                 val cuerpo = resp.body()
                 if (!resp.isSuccessful || cuerpo == null) {
                     mensaje = mensajeDeError(resp.errorBody()?.string()) ?: "No se pudo generar el pedido (${resp.code()})."
@@ -1820,7 +1821,7 @@ private fun ProductosUsuario(
                     cargarPedidos()
                 }
             } catch (e: Exception) {
-                mensaje = "No se pudo generar el pedido. ${motivoFallo(null)}"
+                mensaje = "No hubo respuesta. Tu carrito sigue aquí: puedes intentarlo de nuevo sin que se duplique el pedido."
             } finally { enviando = false }
         }
     }
