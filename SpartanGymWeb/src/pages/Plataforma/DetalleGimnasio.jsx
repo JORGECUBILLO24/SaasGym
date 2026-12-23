@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { ExternalLink } from 'lucide-react';
 import { plataformaApi } from '../../services/api';
 import { formatearMoneda } from '../../utils/configuracionApp';
 import { fechaCorta, fechaDia, fechaYHora, haceCuanto } from '../../utils/fechaLocal';
@@ -120,6 +121,8 @@ const Encabezado = ({ gimnasio }) => (
     <div>
       <div className="pf-titular"><h1 className="pf-h1">{gimnasio.nombre}</h1><Estado {...estadoGimnasio(gimnasio)} /></div>
       <p className="pf-suave">{gimnasio.slug}</p>
+      {/* Suspendido a mano no tiene página: la dirección responde que no existe. */}
+      {gimnasio.activo && <a href={`/g/${gimnasio.slug}`} target="_blank" rel="noreferrer" className="pf-boton mt-3"><ExternalLink size={16} aria-hidden="true" /> Ver su página</a>}
     </div>
     <dl className="pf-datos">
       <Dato nombre="Socios con acceso">{gimnasio.sociosConAccesoHoy}</Dato>

@@ -54,7 +54,8 @@ class GimnasioPublicoIntegracionTest extends SuscripcionesPostgresBase {
                   "sucursales": [
                     {"nombre": "Centro", "direccion": "Frente al parque", "telefono": "2255 0101"},
                     {"nombre": "Norte", "direccion": "Km 10, carretera norte", "telefono": null}
-                  ]
+                  ],
+                  "pagina": null
                 }
                 """));
     }
@@ -62,7 +63,7 @@ class GimnasioPublicoIntegracionTest extends SuscripcionesPostgresBase {
     @Test
     void sinDatosVaVacio() throws Exception {
         assertThat(json(pedirDe(crearGimnasio()).andExpect(status().isOk())))
-                .isEqualTo(objectMapper.readTree("{\"planes\":[],\"horario\":null,\"sucursales\":[]}"));
+                .isEqualTo(objectMapper.readTree("{\"planes\":[],\"horario\":null,\"sucursales\":[],\"pagina\":null}"));
     }
 
     @Test

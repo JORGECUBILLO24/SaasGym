@@ -2,13 +2,17 @@ package ni.edu.uam.GimnasioAPI.services;
 
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.GimnasioPublicoResponse;
+import ni.edu.uam.GimnasioAPI.dto.PaginaGimnasioDto;
 import ni.edu.uam.GimnasioAPI.dto.HorarioDtos.DiaHorario;
 import ni.edu.uam.GimnasioAPI.models.TipoMembresia;
+import ni.edu.uam.GimnasioAPI.repositories.PaginaGimnasioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SucursalRepository;
 import ni.edu.uam.GimnasioAPI.repositories.TipoMembresiaRepository;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
+import ni.edu.uam.GimnasioAPI.security.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -26,22 +30,61 @@ public class GimnasioPublicoService {
     private final TipoMembresiaRepository planRepository;
     private final SucursalRepository sucursalRepository;
     private final HorarioService horarioService;
+    private final PaginaGimnasioRepository paginaRepository;
+    private final ObjectMapper objectMapper;
 
+    /** Lo que el gimnasio escondió no sale de aquí: no basta con que la web no lo pinte. */
     @Transactional(readOnly = true)
     public GimnasioPublicoResponse obtener() {
-        return new GimnasioPublicoResponse(planes(), horario(), sucursales());
+        PaginaGimnasioDto.Pagina editada = editada();
+        if (editada == null) {
+            return new GimnasioPublicoResponse(planes(List.of()), horario(), sucursales(), null);
+        }
+        PaginaGimnasioDto.Mostrar mostrar = editada.mostrar();
+        boolean contacto = mostrar.contacto();
+        return new GimnasioPublicoResponse(
+                mostrar.planes() ? planes(editada.planesOcultos()) : List.of(),
+                mostrar.horario() ? horario() : null,
+                mostrar.sucursales() ? sucursales() : List.of(),
+                new GimnasioPublicoResponse.Pagina(editada.estilo(), editada.titulo(), editada.descripcion(),
+                        contacto ? editada.whatsapp() : "", contacto ? editada.facebook() : "",
+                        contacto ? editada.instagram() : "", mostrar.sucursales() ? editada.mapa() : "", contacto,
+                        editada.fotoPrincipal() != null,
+                        mostrar.galeria() ? editada.galeria().stream().map(PaginaGimnasioDto.Foto::nombre).toList() : List.of()));
     }
 
-    private List<GimnasioPublicoResponse.Plan> planes() {
+    @Transactional(readOnly = true)
+    public GimnasioPublicoResponse.Fotos fotos() {
+        PaginaGimnasioDto.Pagina editada = editada();
+        GimnasioPublicoResponse.Fotos fotos = editada == null ? null : paginaRepository.fotosDe(TenantContext.requireTenantId())
+                .map(json -> objectMapper.readValue(json, GimnasioPublicoResponse.Fotos.class)).orElse(null);
+        if (fotos == null) {
+            return new GimnasioPublicoResponse.Fotos(null, List.of());
+        }
+        return editada.mostrar().galeria() ? fotos : new GimnasioPublicoResponse.Fotos(fotos.principal(), List.of());
+    }
+
+    private PaginaGimnasioDto.Pagina editada() {
+        return paginaRepository.contenidoDe(TenantContext.requireTenantId())
+                .map(json -> objectMapper.readValue(json, PaginaGimnasioDto.Pagina.class)).orElse(null);
+    }
+
+    private List<GimnasioPublicoResponse.Plan> planes(List<Integer> ocultos) {
+        return planesConId().stream().filter(plan -> !ocultos.contains(plan.id()))
+                .map(plan -> new GimnasioPublicoResponse.Plan(plan.nombre(), plan.precio(), plan.duracionDias()))
+                .toList();
+    }
+
+    List<PaginaGimnasioDto.Plan> planesConId() {
         return planRepository.findAll().stream()
                 .sorted(Comparator.comparing(TipoMembresia::getDuracionDias)
                         .thenComparing(TipoMembresia::getPrecio)
                         .thenComparing(TipoMembresia::getNombre))
-                .map(plan -> new GimnasioPublicoResponse.Plan(plan.getNombre(), plan.getPrecio(), plan.getDuracionDias()))
+                .map(plan -> new PaginaGimnasioDto.Plan(plan.getId(), plan.getNombre(), plan.getPrecio(), plan.getDuracionDias()))
                 .toList();
     }
 
-    private GimnasioPublicoResponse.Horario horario() {
+    GimnasioPublicoResponse.Horario horario() {
         LocalDateTime ahora = FechaNegocio.ahora();
         LocalDate hoy = ahora.toLocalDate();
         LocalDate lunes = hoy.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
@@ -63,7 +106,7 @@ public class GimnasioPublicoService {
     }
 
     /** Las mismas que se ofrecen al registrarse: solo las que están operando. */
-    private List<GimnasioPublicoResponse.Sede> sucursales() {
+    List<GimnasioPublicoResponse.Sede> sucursales() {
         return sucursalRepository.findByEstadoIgnoreCaseOrderByPrincipalDescNombreAsc("Operativa").stream()
                 .map(sede -> new GimnasioPublicoResponse.Sede(sede.getNombre(), sede.getUbicacion(), sede.getTelefono()))
                 .toList();

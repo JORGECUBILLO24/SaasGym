@@ -4,6 +4,7 @@ import { obtenerNombreGimnasio } from '../../utils/configuracionApp';
 import { MENSAJE_ACTIVANDO, useDespertarApi } from '../../utils/despertarApi';
 import { estiloDeMarca, useMarcaGimnasio } from '../../utils/marcaGimnasio';
 import { NOMBRE_PRODUCTO } from '../../utils/marcaProducto';
+import CargandoGimnasio from './CargandoGimnasio';
 
 const Aviso = ({ titulo, texto, children }) => (
   <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-start justify-center gap-4 px-5 py-16">
@@ -45,12 +46,7 @@ const PaginaGimnasio = () => {
       </Aviso>
     );
   }
-  return (
-    <div role="status" aria-live="polite" className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4 text-center text-gray-300">
-      <span aria-hidden="true" className="loading-indicator" />
-      <p className="text-sm font-medium">{estado === 'activando' ? `${MENSAJE_ACTIVANDO}.` : 'Cargando…'}</p>
-    </div>
-  );
+  return <CargandoGimnasio>{estado === 'activando' ? `${MENSAJE_ACTIVANDO}.` : undefined}</CargandoGimnasio>;
 };
 
 export default PaginaGimnasio;
