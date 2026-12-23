@@ -53,7 +53,7 @@ export const buscarEjercicios = (ejercicios, consulta, { grupoMuscularId } = {})
   return delGrupo
     .map((ejercicio) => ({ ejercicio, puntos: puntuar(ejercicio, lista) }))
     .filter((resultado) => resultado.puntos > 0)
-    // En empate va primero el que tiene GIF (se puede mostrar al socio) y después el nombre
+    // En empate va primero el que tiene animación (se puede mostrar al socio) y después el nombre
     // más corto, que suele ser la variante base del ejercicio.
     .sort((a, b) => b.puntos - a.puntos
       || Number(Boolean(b.ejercicio.gifUrl)) - Number(Boolean(a.ejercicio.gifUrl))

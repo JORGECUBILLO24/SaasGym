@@ -240,7 +240,7 @@ final class DatosDemo {
                         rutina, gimnasio, socio.id(), socio.entrenador(), plan[0], plan[1],
                         "Constancia y buena técnica.", utc(socio.alta(), 10, 0), socio.alta(), socio.alta().plusDays(120));
                 for (int i = 2; i < plan.length; i++) {
-                    // Del catálogo común, solo se lee: el primero del grupo, con GIF si lo hay.
+                    // Del catálogo común, solo se lee: el primero del grupo, con animación si la hay.
                     jdbc.update("INSERT INTO detalle_rutinas (rutina_id, ejercicio_id, gimnasio_id, series, repeticiones, "
                                     + "tipo_ejercicio, dia_semana, orden) SELECT ?, e.id, ?, 4, 10, 'Fuerza', ?, ? FROM ejercicios e "
                                     + "JOIN grupos_musculares g ON g.id = e.grupo_muscular_id WHERE g.nombre = ? "

@@ -9,9 +9,24 @@ class DemostracionEjercicioTest {
 
     @Test
     fun rutaRelativaDeLaApi_seCompletaConLaUrlBase() {
-        val esperado = BuildConfig.API_BASE_URL.trimEnd('/') + "/gifs/0025.gif"
-        assertEquals(esperado, urlDeGif("/gifs/0025.gif"))
-        assertEquals(esperado, urlDeGif("gifs/0025.gif"))
+        val esperado = BuildConfig.API_BASE_URL.trimEnd('/') + "/animaciones/0025.webp"
+        assertEquals(esperado, urlDeGif("/animaciones/0025.webp", version = 28))
+        assertEquals(esperado, urlDeGif("animaciones/0025.webp", version = 28))
+    }
+
+    @Test
+    fun antesDeAndroid9YEnLasMiniaturas_vaLaImagenFija() {
+        val fija = BuildConfig.API_BASE_URL.trimEnd('/') + "/animaciones/fijas/0025.webp"
+        assertEquals(fija, urlDeGif("/animaciones/0025.webp", version = 27))
+        assertEquals(fija, urlFija("/animaciones/0025.webp"))
+        assertNull(urlFija(null))
+    }
+
+    @Test
+    fun unGifRetiradoGuardadoSinConexion_cuentaComoSinAnimacion() {
+        assertNull(urlDeGif("/gifs/0025.gif", version = 28))
+        assertNull(urlDeGif("gifs/0025.gif", version = 24))
+        assertNull(urlFija("/gifs/0025.gif"))
     }
 
     @Test
@@ -22,7 +37,7 @@ class DemostracionEjercicioTest {
 
     @Test
     fun urlAbsoluta_seRespeta_yVaciaEsNula() {
-        assertEquals("https://cdn.ejemplo.com/a.gif", urlDeGif("https://cdn.ejemplo.com/a.gif"))
+        assertEquals("https://cdn.ejemplo.com/a.webp", urlDeGif("https://cdn.ejemplo.com/a.webp", version = 28))
         assertNull(urlDeGif(null))
         assertNull(urlDeGif("  "))
     }
