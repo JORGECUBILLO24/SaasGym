@@ -96,7 +96,7 @@ final class DatosDemo {
         jdbc.update("INSERT INTO configuracion_app (gimnasio_id, id, configuracion_json) VALUES (?, 1, ?)", gimnasio,
                 "{\"gymName\":\"" + NOMBRE + "\",\"email\":\"contacto" + DOMINIO + "\",\"phone\":\"5550-0100\","
                         + "\"currency\":\"NIO\",\"taxRate\":\"0\",\"theme\":\"system\",\"themeSource\":\"system\","
-                        + "\"accentColor\":\"#e50914\",\"accentHoverColor\":\"#b91c1c\",\"accentSoftColor\":\"#450a0a\"}");
+                        + "\"accentColor\":\"#1f5cb8\",\"accentHoverColor\":\"#174a97\",\"accentSoftColor\":\"#0b2347\"}");
     }
 
     private Sede sede(String nombre, String ubicacion, int capacidad, boolean principal, String recepcion) {

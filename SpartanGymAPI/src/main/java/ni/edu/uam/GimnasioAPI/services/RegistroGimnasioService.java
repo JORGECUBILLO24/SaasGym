@@ -153,9 +153,9 @@ public class RegistroGimnasioService {
         defaults.put("taxRate", "0");
         defaults.put("theme", "system");
         defaults.put("themeSource", "system");
-        defaults.put("accentColor", "#e50914");
-        defaults.put("accentHoverColor", "#b91c1c");
-        defaults.put("accentSoftColor", "#450a0a");
+        defaults.put("accentColor", "#1f5cb8");
+        defaults.put("accentHoverColor", "#174a97");
+        defaults.put("accentSoftColor", "#0b2347");
 
         String json;
         try {
