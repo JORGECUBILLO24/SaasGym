@@ -1,6 +1,7 @@
 package com.saasgym.app.ui.screen
 
 import com.saasgym.app.network.SessionStore
+import com.saasgym.app.ui.theme.AzulSaasGym
 import com.saasgym.app.ui.theme.FuenteTitulo
 import android.app.DatePickerDialog
 import android.graphics.BitmapFactory
@@ -88,7 +89,7 @@ private fun entDark(c: Color, p: Float): Color {
 private data class EntAp(val accent: Color, val hover: Color, val soft: Color) {
     companion object {
         fun desde(cfg: AppConfigResponse): EntAp {
-            val a = entHex(cfg.accentColor, Color(0xFFE10613))
+            val a = entHex(cfg.accentColor, AzulSaasGym)
             return EntAp(a, entHex(cfg.accentHoverColor, entDark(a, .22f)), entHex(cfg.accentSoftColor, entDark(a, .66f)))
         }
     }

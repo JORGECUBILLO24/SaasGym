@@ -19,14 +19,15 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
-val SaasGymDefaultRed = Color(0xFFE10613)
-val LocalSaasGymAccent = staticCompositionLocalOf { SaasGymDefaultRed }
+/** El azul del logo de SaasGym: se usa mientras el gimnasio no tenga su propio color. */
+val AzulSaasGym = Color(0xFF1F5CB8)
+val LocalSaasGymAccent = staticCompositionLocalOf { AzulSaasGym }
 
 /**
  * Acento suave de la paleta que se elige en la web (Configuración → Apariencia). Si la web no
  * lo manda se calcula igual que allá: el acento mezclado con 62 % de negro.
  */
-val LocalSaasGymAccentSoft = staticCompositionLocalOf { acentoSuaveDe(SaasGymDefaultRed) }
+val LocalSaasGymAccentSoft = staticCompositionLocalOf { acentoSuaveDe(AzulSaasGym) }
 
 fun acentoSuaveDe(acento: Color): Color = lerp(acento, Color.Black, 0.62f)
 
@@ -122,7 +123,7 @@ val Formas = Shapes(
 fun SaasGymAppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
-    accentColor: Color = SaasGymDefaultRed,
+    accentColor: Color = AzulSaasGym,
     accentSoftColor: Color? = null,
     content: @Composable () -> Unit
 ) {

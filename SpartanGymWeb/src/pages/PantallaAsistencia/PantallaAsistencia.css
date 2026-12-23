@@ -31,8 +31,8 @@
   filter: blur(90px);
   opacity: 0.32;
 }
-.pa-halo--a { top: -30vh; right: -20vh; background: var(--accent-color, #e50914); }
-.pa-halo--b { bottom: -40vh; left: -25vh; background: var(--accent-hover-color, #b91c1c); opacity: 0.18; }
+.pa-halo--a { top: -30vh; right: -20vh; background: var(--accent-color, #1f5cb8); }
+.pa-halo--b { bottom: -40vh; left: -25vh; background: var(--accent-hover-color, #174a97); opacity: 0.18; }
 
 .pa-encabezado {
   position: relative;
@@ -56,7 +56,7 @@
   min-height: 40px;
   min-width: 40px;
   border-radius: 1.4vh;
-  background: var(--accent-color, #e50914);
+  background: var(--accent-color, #1f5cb8);
   color: #fff;
   font-size: 2.4vh;
   font-weight: 900;
@@ -79,7 +79,7 @@
   transition: opacity 0.2s, background-color 0.2s;
 }
 .pa-boton-icono:hover, .pa-boton-icono:focus-visible { opacity: 1; background: var(--pa-superficie); }
-.pa-boton-icono:focus-visible { outline: 2px solid var(--accent-color, #e50914); outline-offset: 2px; }
+.pa-boton-icono:focus-visible { outline: 2px solid var(--accent-color, #1f5cb8); outline-offset: 2px; }
 
 /* ---------- Espera: QR ---------- */
 .pa-cuerpo {
@@ -92,7 +92,7 @@
   gap: 5vw;
   padding: 0 6vw 5vh;
 }
-.pa-etiqueta { font-size: 2vh; font-weight: 800; letter-spacing: 0.3em; text-transform: uppercase; color: var(--accent-color, #e50914); }
+.pa-etiqueta { font-size: 2vh; font-weight: 800; letter-spacing: 0.3em; text-transform: uppercase; color: var(--accent-color, #1f5cb8); }
 .pa-titulo { margin-top: 1.6vh; font-size: 8.4vh; line-height: 0.98; font-weight: 900; letter-spacing: -0.03em; }
 .pa-pasos { margin-top: 5vh; display: grid; gap: 2.4vh; list-style: none; padding: 0; }
 .pa-paso { display: flex; align-items: center; gap: 2vh; font-size: 3vh; font-weight: 600; color: #e4e4e7; }
@@ -103,7 +103,7 @@
   height: 5.4vh;
   width: 5.4vh;
   border-radius: 9999px;
-  border: 2px solid rgba(var(--accent-rgb, 229, 9, 20), 0.55);
+  border: 2px solid rgba(var(--accent-rgb, 31, 92, 184), 0.55);
   color: var(--pa-texto);
   font-size: 2.4vh;
   font-weight: 900;
@@ -120,7 +120,7 @@
   padding: 2.4vh;
   border-radius: 3.2vh;
   background: #fff;
-  box-shadow: 0 0 0 1vh rgba(var(--accent-rgb, 229, 9, 20), 0.18), 0 40px 90px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 0 1vh rgba(var(--accent-rgb, 31, 92, 184), 0.18), 0 40px 90px rgba(0, 0, 0, 0.55);
 }
 .pa-qr img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 .pa-qr-velo {
@@ -139,7 +139,7 @@
 }
 .pa-tiempo { width: min(58vh, 38vw); }
 .pa-tiempo-barra { height: 1vh; border-radius: 9999px; background: var(--pa-superficie); overflow: hidden; }
-.pa-tiempo-relleno { height: 100%; border-radius: inherit; background: var(--accent-color, #e50914); transition: width 1s linear; }
+.pa-tiempo-relleno { height: 100%; border-radius: inherit; background: var(--accent-color, #1f5cb8); transition: width 1s linear; }
 .pa-tiempo-texto { margin-top: 1.2vh; display: flex; justify-content: space-between; font-size: 1.9vh; color: var(--pa-suave); font-variant-numeric: tabular-nums; }
 
 /* ---------- Resultado: bienvenida o denegado ---------- */
