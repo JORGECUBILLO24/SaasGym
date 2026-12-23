@@ -176,7 +176,7 @@ public class PagoService {
                 .metodoPago(pago.getMetodoPago())
                 .fechaInicio(guardada.getFechaInicio())
                 .fechaVencimiento(guardada.getFechaVencimiento())
-                .fechaTransaccion(pago.getFechaTransaccion())
+                .fechaTransaccion(FechaNegocio.enElGimnasio(pago.getFechaTransaccion()))
                 .build();
     }
 

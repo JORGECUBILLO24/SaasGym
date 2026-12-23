@@ -37,6 +37,7 @@ import org.springframework.security.core.Authentication;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -337,7 +338,7 @@ class PedidoProductoIntegrationTest extends IntegracionPostgresBase {
 
         assertThat(fechaDelIngreso())
                 .isBetween(antes, LocalDateTime.now().plusSeconds(1))
-                .isCloseTo(confirmado.getFechaValidacion(), within(1, ChronoUnit.MILLIS));
+                .isCloseTo(confirmado.getFechaValidacion().atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime(), within(1, ChronoUnit.MILLIS));
         assertThat(ingresosDelMesDelGimnasio()).isEqualByComparingTo(confirmado.getTotal());
     }
 

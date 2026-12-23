@@ -4,44 +4,38 @@ Actualizado: 22-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Dónde estamos
 
-`main` está en `f7d088d8`, con los PR hasta el #77: ya incluye la mensajería (V26), la moneda por gimnasio (V27) y su corrección (V28). El fork de producción ya está en ese mismo commit; falta confirmar en el log de Render que aplicó hasta la V28.
+`main` está en `95c5df78`, con los PR hasta el #79: suscripciones de los gimnasios (V29), panel de plataforma y Finanzas. Falta confirmar en el log de Render que producción aplicó hasta la V29.
 
-| Trabajo | Rama | Estado |
-|---|---|---|
-| B. Suscripciones de los gimnasios, API, con la V29 | `feat/suscripciones-api` (#76) | Listo para mergear, primero. Está en borrador: hay que marcarlo como listo |
-| C. Panel de plataforma nuevo y aviso al dueño | `feat/suscripciones-web` (#78), sale de B | Listo para mergear, después de B. También en borrador |
-| D. Finanzas | `fix/finanzas` (#79) | Listo para mergear, después de C |
-| Entrenamiento del socio | `docs/plan-registro-entrenamiento.md` | En `main` hasta el PR 4 (#70). Falta probarlo en un celular y el PR 6 |
+Todo lo que sigue está listo para mergear, **en este orden**. Cada rama ya trae la anterior, así que no hay choques. Las ocho juntas se probaron en local: API, web y recorrido en navegador.
 
-## Ramas en curso
+| Orden | PR | Rama | Qué trae |
+|---|---|---|---|
+| 1 | #87 | `fix/finanzas-membresias` | Finanzas suma los pagos de membresía; fechas con la hora del gimnasio |
+| 2 | #80 | `feat/portada-saasgym` | Portada de SaasGym, pie y legales; la de cada gimnasio pasa a `/g/:slug` |
+| 3 | #85 | `feat/pagina-gimnasio` | Página pública de cada gimnasio |
+| 4 | #81 | `feat/diseno-acceso` | Diseño de inicio de sesión, registro y contraseña |
+| 5 | #83 | `feat/diseno-admin` | Diseño de las pantallas del administrador |
+| 6 | #84 | `feat/estados-pantalla` | Estados de carga, vacío y error |
+| 7 | #82 | `feat/menu-admin` | Menú de diez opciones, con «Finanzas y reportes» |
+| Aparte | #86 | `feat/datos-demo` | Comando para cargar un «Gimnasio Demo». Guía: `docs/datos-demo.md` de esa rama |
 
-### `feat/suscripciones-api` (B)
+El #82 va después del #87: el selector de sucursal de su pantalla de Finanzas necesita esa API.
 
-Las reglas y el contrato quedan en `docs/plan-suscripciones.md` de esa rama. Los gimnasios que ya existen quedan sin cobro: ninguno puede suspenderse al desplegar.
+### `fix/finanzas-membresias`
 
-### `feat/suscripciones-web` (C)
-
-Rehace `/plataforma` con identidad propia (neutro, un acento que no es rojo), lista en tabla, detalle en su propia ruta y aviso al dueño 7 días antes de vencer.
-
-B y C se probaron juntos en local, en navegador, contra la API real y con una base PostgreSQL temporal: alta, precio, pago, anulación, días, margen, suspensión, pago y vuelta. Falta probarlo en un celular.
-
-### `fix/finanzas` (D, desde `main`)
-
-1. `/admin/finanzas` es otra vez su propia pantalla: balance, movimientos y cuentas para transferencias. Membresías > Renovaciones solo renueva y enseña esos pagos.
-2. «Balance por categoría» incluye todas las categorías, y su suma siempre es el balance neto.
-3. Un pedido de la app entra como ingreso con la fecha en que se paga. Los movimientos viejos no cambian.
-4. Los negativos se ven «- US$ 165.00».
-
-**Por decidir:** Finanzas suma solo los movimientos de caja, no los pagos de membresía; Reportes suma los dos, así que sus balances no coinciden. Ya era así antes.
+1. Finanzas suma los pagos de membresía confirmados, en la categoría Membresía. Para el mismo periodo y sucursal da el mismo total que Reportes, y hay una prueba que lo exige. Los pagos se leen al consultar: no se copian a movimientos.
+2. El formulario manual ya no ofrece «Membresía»: se cobra en Renovaciones y se contaría dos veces.
+3. Las fechas salen con la hora del gimnasio y su desfase (`2026-12-20T20:15:00-06:00`) en Renovaciones, facturas, transferencias, asistencias, notificaciones y pagos de la app. La app instalada lee los mismos dígitos, así que muestra la hora correcta sin actualizarse.
 
 ## Orden que hay que respetar
 
-1. Se mergea en este orden: #76, #78 y #79. Antes de sincronizar el fork, confirmar que producción aplicó la V28 y hacer un respaldo en Neon.
-2. C se mergea después de B, y llega a producción antes de 30 días desde el primer gimnasio que se registre con B: sin C no hay pantalla para cobrarle ni darle más días, y se suspendería al terminar su prueba.
-3. La API tiene que estar en producción antes de repartir la app nueva: el chat y la pantalla «Entrenar» (V25) la necesitan. Confirmar en el log de Render que la V25 ya está.
+1. Antes de sincronizar el fork: respaldo en Neon.
+2. La API tiene que estar en producción antes de repartir la app nueva: el chat y la pantalla «Entrenar» (V25) la necesitan.
 
 ## Hecho
 
+- #79, Finanzas: pantalla propia, balance por categoría que cuadra y fecha de pago real en los pedidos de la app.
+- #76 y #78: suscripciones de los gimnasios (V29), panel de plataforma nuevo y aviso al dueño. Los gimnasios que ya existían quedan sin cobro. Reglas en `docs/plan-suscripciones.md`.
 - #77, correcciones del #75: la V28 devuelve a cada gimnasio su moneda; el chat no se salta mensajes ni los marca leídos sin mostrarlos; solo se asigna a entrenadores; estado de cada pago en Recepción.
 - #75: mensajería socio–entrenador (V26), moneda por gimnasio (V27) y pestañas en Membresías y Tienda.
 - Web, datos reales (#74): cifras, facturas y administración sin datos fijos; la pantalla de Configuración ya no trae ajustes que nadie usa.
@@ -57,6 +51,8 @@ B y C se probaron juntos en local, en navegador, contra la API real y con una ba
 
 ## Pendiente
 
+- Suscripciones: falta probarlas en un celular.
+- Textos legales del #80: son un borrador y lo dicen. Falta el definitivo.
 - Entrenamiento: probar #70 en un celular, y programar el PR 6 `feat/app-record-historial`. El PR 5 (descanso en segundo plano) quedó fuera de alcance.
 - Roles: confirmar que se completaron los pasos de la sección 7 de su plan, incluida la variable `PLATAFORMA_ADMIN_EMAIL` en Render.
 - El soporte abierto de Spring Boot 4.0.x termina el 31-dic-2026: planear el paso a 4.1.x.
@@ -70,10 +66,14 @@ B y C se probaron juntos en local, en navegador, contra la API real y con una ba
 - En el inicio de recepción, la columna «Membresía» de los pagos siempre dice «Pago registrado» y «Vencimientos» no pasa de 8: es lo que manda la API.
 - Un teléfono real que termine en siete ceros se toma por uno de ejemplo y no se muestra.
 - En el inicio del administrador, a 820 px se corta un monto de cuatro cifras en «Ingresos mes».
+- En Inventario, a 390 px, un «Valor del Inventario» de cinco cifras se parte en varias líneas.
 
-### Detalles menores que quedaron de finanzas (#79)
+### Detalles menores que quedaron de finanzas
 
-- **Hora corrida:** la API manda muchas fechas sin zona y en la hora del servidor (UTC). Lo que pasa desde las 6 de la tarde se ve con la fecha del día siguiente en Renovaciones, facturas, transferencias, asistencias, notificaciones y mensajes, y en los pagos de la app. En Finanzas ya está corregido, y las sumas por mes están bien. Se arregla igual en el resto: mandar un instante con zona.
+- Si alguien anotó a mano una «Membresía» que también se cobró en Renovaciones, ahora se cuenta dos veces en Finanzas; en Reportes ya pasaba. No se cambiaron datos viejos.
+- Los movimientos anotados a mano antes de esta rama no tienen sucursal: al elegir una, no salen, igual que en Reportes.
+- El peso que el socio registra en Progreso (`ControlBiometricoResponse`) y la fecha de asignación de una rutina siguen en hora del servidor: después de las 6 de la tarde se ven con el día siguiente.
+- Si se borra la sucursal elegida, Finanzas sale en cero hasta elegir otra; el selector avisa que ya no está en la lista.
 
 ### Detalles menores que quedaron del chat (#75 y #77)
 
@@ -113,10 +113,9 @@ B y C se probaron juntos en local, en navegador, contra la API real y con una ba
 
 ## Siguiente paso
 
-1. Mergear A y sincronizar producción.
-2. Terminar B, después C, y mergearlos en ese orden. Después, `fix/finanzas`.
-3. Probar en un celular la app: «Entrenar» (#70) y el chat.
-4. Entrenamiento, PR 6.
+1. Mergear en el orden de la tabla y sincronizar producción.
+2. Probar en un celular la app: «Entrenar» (#70), el chat y el mensaje de suspensión.
+3. Entrenamiento, PR 6.
 
 ## Cómo se trabaja
 
