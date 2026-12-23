@@ -1,5 +1,14 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -122,7 +131,16 @@ private fun Ajuste(
                 },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
         ) {
-            Text(valor, color = PaletaMovil.Texto, fontSize = 34.sp, lineHeight = 36.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            val reducir = movimientoReducido()
+            AnimatedContent(
+                valor, label = "valor",
+                transitionSpec = {
+                    if (reducir) EnterTransition.None togetherWith ExitTransition.None
+                    else (slideInVertically(tween(150)) { it / 2 } + fadeIn(tween(150))) togetherWith (slideOutVertically(tween(150)) { -it / 2 } + fadeOut(tween(90)))
+                }
+            ) {
+                Text(it, color = PaletaMovil.Texto, fontSize = 34.sp, lineHeight = 36.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            }
             Text(etiqueta, color = PaletaMovil.TextoSecundario, fontSize = 12.sp, textAlign = TextAlign.Center)
         }
         BotonAjuste(Icons.Rounded.Add, "Subir $que, $hablado", alSubir)

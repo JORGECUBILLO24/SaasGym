@@ -1,5 +1,24 @@
 package com.saasgym.app.ui.screen
 
+import com.saasgym.app.entrenamiento.Unidad
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.automirrored.rounded.Assignment
 import androidx.compose.material.icons.outlined.Home
@@ -406,6 +425,50 @@ internal fun AvisoCargaParcial(secciones: List<String>, motivo: String, onReinte
             }
             TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Reintentar", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** Barra que avanza o baja con suavidad. [descripcion] es lo que lee TalkBack en vez del porcentaje. */
+@Composable
+internal fun BarraAvance(fraccion: Float, color: Color, modifier: Modifier = Modifier, descripcion: String? = null, alEntrar: Boolean = true) {
+    val meta = fraccion.coerceIn(0f, 1f)
+    val reducir = movimientoReducido()
+    // Al entrar en la pantalla se llena desde cero.
+    var mostrada by remember { mutableFloatStateOf(if (alEntrar && !reducir) 0f else meta) }
+    LaunchedEffect(meta) { mostrada = meta }
+    val animada by animateFloatAsState(mostrada, tween(if (reducir) 0 else 600), label = "avance")
+    Box(
+        modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(PaletaMovil.Borde)
+            .clearAndSetSemantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(meta, 0f..1f)
+                if (descripcion != null) contentDescription = descripcion
+            }
+    ) {
+        Box(Modifier.fillMaxWidth(animada).fillMaxHeight().background(color, CircleShape))
+    }
+}
+
+/** Kilos o libras, a la vista: la elección vale en toda la app (a la API siempre van kilos). */
+@Composable
+internal fun SelectorUnidad(unidad: Unidad, onElegir: (Unidad) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.clip(RoundedCornerShape(12.dp)).background(PaletaMovil.Campo).padding(3.dp).selectableGroup()) {
+        Unidad.entries.forEach { opcion ->
+            val activa = opcion == unidad
+            Box(
+                Modifier.clip(RoundedCornerShape(10.dp))
+                    .background(if (activa) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .selectable(activa, role = Role.RadioButton) { onElegir(opcion) }
+                    .semantics { contentDescription = opcion.hablada.replaceFirstChar { it.uppercase() } }
+                    .heightIn(min = 42.dp).widthIn(min = 56.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    opcion.simbolo, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                    color = if (activa) MaterialTheme.colorScheme.onPrimary else PaletaMovil.TextoSecundario,
+                    modifier = Modifier.clearAndSetSemantics {}
+                )
             }
         }
     }
