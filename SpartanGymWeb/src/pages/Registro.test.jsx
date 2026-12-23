@@ -21,6 +21,9 @@ const escribir = (etiqueta, valor) => fireEvent.change(screen.getByLabelText(eti
 const enviar = () => act(async () => { fireEvent.submit(document.querySelector('form')); });
 const invalidos = () => [...document.querySelectorAll('[aria-invalid="true"]')].map(({ id }) => id);
 
+/** Los nombres de la barra de avance; el paso actual lleva un asterisco. */
+const avance = () => [...document.querySelectorAll('.acceso-avance li')].map((paso) => paso.textContent + (paso.getAttribute('aria-current') === 'step' ? '*' : ''));
+
 const abrir = async (ruta = '/registro?gimnasio=iron-norte') => {
   await act(async () => { render(<MemoryRouter initialEntries={[ruta]}><Registro /></MemoryRouter>); });
 };
@@ -47,7 +50,11 @@ describe('registro por pasos', () => {
     await abrir();
     expect(mocks.listarDisponibles).toHaveBeenCalledWith('iron-norte');
     expect(screen.getByText('Paso 1 de 3')).toBeInTheDocument();
+    expect(avance()).toEqual(['Tus datos*', 'Sucursal', 'Tu cuenta']);
+    const foto = document.querySelector('.acceso-foto').src;
     await pasarDatos();
+    expect(avance()).toEqual(['Tus datos', 'Sucursal*', 'Tu cuenta']);
+    expect(document.querySelector('.acceso-foto').src).not.toBe(foto);
     fireEvent.click(screen.getByLabelText('Norte'));
     await enviar();
     await pasarCuenta();
@@ -63,6 +70,7 @@ describe('registro por pasos', () => {
     await abrir();
     await pasarDatos();
     expect(screen.getByText('Paso 2 de 2')).toBeInTheDocument();
+    expect(avance()).toEqual(['Tus datos', 'Tu cuenta*']);
     await pasarCuenta();
     expect(mocks.registerSocio.mock.calls[0][0].sucursalId).toBe('s1');
   });

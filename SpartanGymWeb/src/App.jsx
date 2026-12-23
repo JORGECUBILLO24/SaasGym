@@ -4,7 +4,7 @@ import Portada from './pages/Producto/Portada.jsx';
 import { authStorage } from './services/api';
 import { ROL_PLATAFORMA, rutaInicio } from './utils/rutasPorRol';
 import { obtenerNombreGimnasio, sincronizarConfiguracionRemota, useConfiguracionApp } from './utils/configuracionApp';
-import { NOMBRE_PRODUCTO, esPaginaDeGimnasio, esPaginaDelProducto } from './utils/marcaProducto';
+import { LEGALES_ACTIVAS, NOMBRE_PRODUCTO, esPaginaDeGimnasio, esPaginaDelProducto } from './utils/marcaProducto';
 
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Registro = lazy(() => import('./pages/Registro.jsx'));
@@ -118,7 +118,8 @@ const ProtectedRoute = ({ children, allowedRoles, acceso = '/login' }) => {
 function RestablecerScroll() {
   const { pathname } = useLocation();
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    // Con #sección, la página baja sola hasta ella.
+    if (!window.location.hash) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [pathname]);
   return null;
 }
@@ -158,6 +159,9 @@ function BeneficioAnterior() {
   return <Navigate to={`/g/${slug}`} replace />;
 }
 
+/** Sin publicar, las direcciones legales llevan al inicio. */
+const legal = (pagina) => (LEGALES_ACTIVAS ? pagina : <Navigate to="/" replace />);
+
 function App() {
   return (
     <Router>
@@ -167,9 +171,9 @@ function App() {
         <Suspense fallback={<PantallaCarga />}>
           <Routes>
             <Route path="/" element={<Portada />} />
-            <Route path="/privacidad" element={<Privacidad />} />
-            <Route path="/terminos" element={<Terminos />} />
-            <Route path="/cookies" element={<Cookies />} />
+            <Route path="/privacidad" element={legal(<Privacidad />)} />
+            <Route path="/terminos" element={legal(<Terminos />)} />
+            <Route path="/cookies" element={legal(<Cookies />)} />
             <Route path="/g/:slug" element={<PaginaGimnasio />}>
               <Route index element={<PortadaGimnasio />} />
             </Route>

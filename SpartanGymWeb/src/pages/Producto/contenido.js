@@ -5,10 +5,11 @@ import inventarioClaro from './capturas/inventario-claro.webp';
 import inventarioOscuro from './capturas/inventario-oscuro.webp';
 import qrClaro from './capturas/qr-claro.webp';
 import qrOscuro from './capturas/qr-oscuro.webp';
-import rutinasClaro from './capturas/rutinas-claro.webp';
-import rutinasOscuro from './capturas/rutinas-oscuro.webp';
+import appClaro from './capturas/app-claro.webp';
+import appOscuro from './capturas/app-oscuro.webp';
 import sociosClaro from './capturas/socios-claro.webp';
 import sociosOscuro from './capturas/socios-oscuro.webp';
+import { FOTOS } from '../../utils/fotosGimnasio';
 
 export const CAPTURA_INICIO = {
   claro: inicioClaro,
@@ -47,7 +48,8 @@ export const FUNCIONES = [
       'Cobros en la moneda de tu gimnasio, con su factura',
       'Transferencias con comprobante, para que las apruebes',
     ],
-    captura: { claro: sociosClaro, oscuro: sociosOscuro, ancho: 1200, alto: 945, alt: 'Ficha de un socio con su membresía, su racha de asistencia y sus últimas entradas' },
+    captura: { claro: sociosClaro, oscuro: sociosOscuro, ancho: 1200, alto: 979, alt: 'Ficha de un socio con su membresía, su racha de asistencia y sus últimas entradas' },
+    foto: FOTOS.mancuernas.src,
   },
   {
     id: 'entrada',
@@ -59,6 +61,7 @@ export const FUNCIONES = [
       'Quien no lleva teléfono entra por su nombre',
     ],
     captura: { claro: qrClaro, oscuro: qrOscuro, ancho: 1200, alto: 849, alt: 'Pantalla de recepción con el código QR y el tiempo que le queda' },
+    foto: FOTOS.salon.src,
   },
   {
     id: 'ventas',
@@ -70,6 +73,7 @@ export const FUNCIONES = [
       'Pedidos que el socio hace en la app y retira en recepción',
     ],
     captura: { claro: inventarioClaro, oscuro: inventarioOscuro, ancho: 1200, alto: 874, alt: 'Catálogo de productos con categoría, sucursal, existencias y precio' },
+    foto: FOTOS.manos.src,
   },
   {
     id: 'app',
@@ -80,7 +84,9 @@ export const FUNCIONES = [
       'El socio registra lo que hizo y ve su asistencia',
       'Mensajes entre el socio y su entrenador',
     ],
-    captura: { claro: rutinasClaro, oscuro: rutinasOscuro, ancho: 1200, alto: 1019, alt: 'Ejercicio de una rutina con series, repeticiones, peso y descanso' },
+    captura: { claro: appClaro, oscuro: appOscuro, ancho: 540, alto: 1170, alt: 'La app en un teléfono, con la rutina del socio y sus ejercicios' },
+    foto: FOTOS.piso.src,
+    enTelefono: true,
   },
 ];
 

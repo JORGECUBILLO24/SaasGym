@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowUp, Menu, X } from 'lucide-react';
 import PiePagina from '../../components/PiePagina';
-import { CONTACTO_PRODUCTO, LEMA_PRODUCTO, NOMBRE_PRODUCTO, mediosDeContacto } from '../../utils/marcaProducto';
+import { CONTACTO_PRODUCTO, LEMA_PRODUCTO, NOMBRE_PRODUCTO, enlacesLegales, mediosDeContacto } from '../../utils/marcaProducto';
 import './producto.css';
 
 /** El símbolo no lleva letras: si cambia el nombre, sigue sirviendo. */
@@ -31,7 +31,7 @@ const Pie = ({ contacto }) => {
     { titulo: 'Funciones', enlaces: [['Socios y membresías', '/#socios'], ['Entrada con QR', '/#entrada'], ['Ventas e inventario', '/#ventas'], ['Rutinas', '/#app']] },
     // Sin contacto puesto no llevan a nada: se ven atenuados hasta que se llene CONTACTO_PRODUCTO.
     { titulo: 'Soporte', enlaces: [['Preguntas frecuentes', '/#preguntas'], ['Contacto', medios.length > 0 && '/#contacto'], ['WhatsApp', enlaceDe('WhatsApp')], ['Correo', enlaceDe('Correo')]] },
-    { titulo: 'Legal', enlaces: [['Privacidad', '/privacidad'], ['Términos y condiciones', '/terminos'], ['Cookies', '/cookies']] },
+    { titulo: 'Legal', enlaces: enlacesLegales() },
   ];
 
   return (

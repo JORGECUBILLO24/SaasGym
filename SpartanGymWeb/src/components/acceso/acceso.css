@@ -2,6 +2,7 @@
    (variables en .acceso), que puede no ser la guardada en el navegador. */
 .acceso{
 	--acceso-fondo:#0e0f11;
+	--acceso-avance:var(--accent-color);
 	min-height:100dvh;
 	display:grid;
 	grid-template-columns:minmax(18rem,5fr) minmax(0,8fr);
@@ -11,18 +12,32 @@
 	line-height:1.5;
 }
 :root[data-theme="light"] .acceso{ --acceso-fondo:#ffffff; }
+/* El color del gimnasio, ajustado para que la barra de avance se vea sobre el fondo. */
+@supports (color:oklch(from red l c h)){
+	.acceso{ --acceso-avance:oklch(from var(--accent-color) max(l,.65) c h); }
+	:root[data-theme="light"] .acceso{ --acceso-avance:oklch(from var(--accent-color) min(l,.6) c h); }
+}
 
 .acceso-banda{
+	position:relative;
+	isolation:isolate;
+	overflow:hidden;
 	display:flex;
 	flex-direction:column;
 	justify-content:space-between;
 	gap:2rem;
 	padding:clamp(2rem,4vw,3.5rem);
-	/* Un cuarto de acento sobre casi negro: el texto blanco se lee con cualquier color de gimnasio. */
+	/* El color del gimnasio, aclarado un poco para que un acento muy oscuro no se coma la foto. */
 	background:#1d1f23;
-	background:color-mix(in srgb,var(--accent-color) 26%,#0f1012);
+	background:color-mix(in srgb,var(--accent-color) 82%,#aab4c0);
+	background:oklch(from var(--accent-color) max(l,.58) c h);
 	color:#fff;
 }
+/* La foto en grises multiplica el color: las luces toman el acento y las sombras quedan negras. */
+.acceso-foto{ position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover; object-position:var(--encuadre,50% 50%); filter:grayscale(1); mix-blend-mode:multiply; }
+.acceso-foto[data-propia]{ filter:none; mix-blend-mode:normal; }
+/* Sombra detrás del logo y de la frase: el texto blanco se lee con cualquier color y cualquier foto. */
+.acceso-banda::after{ content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg,rgb(9 10 12 / .66),rgb(9 10 12 / .08) 28%,rgb(9 10 12 / .2) 52%,rgb(9 10 12 / .84) 82%); }
 .acceso-banda > p{ max-width:18ch; font-family:var(--font-display); font-size:clamp(2.25rem,3.6vw,3.5rem); font-weight:700; line-height:1.02; text-wrap:balance; }
 .acceso-marca{ display:inline-flex; align-items:center; gap:.75rem; font-size:1.375rem; font-weight:800; line-height:1.2; overflow-wrap:anywhere; }
 .acceso-marca svg{ flex:none; }
@@ -34,7 +49,12 @@
 .acceso h1{ font-size:1.875rem; font-weight:800; line-height:1.15; letter-spacing:-.02em; }
 .acceso h1:focus{ outline:none; }
 .acceso-descripcion{ margin-top:.5rem; color:var(--sp-texto-2); }
-.acceso-paso{ margin-bottom:.75rem; color:var(--sp-texto-2); font-size:.9375rem; font-weight:600; }
+.acceso-avance{ font-size:.9375rem; }
+.acceso-avance > p{ margin-bottom:.625rem; color:var(--sp-texto-2); font-weight:600; }
+.acceso-avance ol{ display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:.375rem; }
+.acceso-avance li{ padding-top:.5rem; border-top:4px solid var(--sp-borde-campo); color:var(--sp-texto-2); font-size:.875rem; font-weight:500; line-height:1.3; }
+.acceso-avance li[data-listo="true"]{ border-color:var(--acceso-avance); }
+.acceso-avance li[aria-current]{ color:var(--sp-texto); font-weight:700; }
 .acceso-cuerpo form,.acceso-pila{ display:grid; gap:1.125rem; margin-top:1.75rem; }
 .acceso-pila{ margin-top:1.25rem; }
 
@@ -88,7 +108,7 @@
 	color:var(--accent-sobre);
 	font-weight:700;
 }
-.acceso-boton:not(:disabled):hover{ text-decoration:underline; text-underline-offset:.25em; }
+.acceso-boton:not(:disabled):hover{ box-shadow:0 0 0 3px color-mix(in srgb,var(--accent-color) 40%,transparent); }
 .acceso-boton:disabled{ background:var(--sp-campo); color:var(--sp-texto-2); cursor:default; }
 .acceso-acciones{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:.75rem; }
 .acceso-enlace{ display:inline-flex; align-items:center; justify-content:center; gap:.375rem; min-height:2.75rem; color:var(--sp-texto); font-size:.9375rem; font-weight:650; text-decoration:underline; text-underline-offset:.25em; }
@@ -103,7 +123,8 @@
 
 @media (max-width:899px){
 	.acceso{ grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr; }
-	.acceso-banda{ padding:1rem clamp(1.25rem,3vw,2.5rem); }
+	.acceso-banda{ justify-content:flex-end; min-height:10rem; padding:1rem clamp(1.25rem,3vw,2.5rem); }
+	.acceso-foto:not([data-propia]){ object-position:var(--encuadre-banda); }
 	.acceso-banda > p{ display:none; }
 	.acceso-marca img{ max-height:3.5rem; }
 	.acceso-cuerpo{ margin-block:0 auto; }

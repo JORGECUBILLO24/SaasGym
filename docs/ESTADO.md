@@ -4,22 +4,11 @@ Actualizado: 22-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Dónde estamos
 
-`main` está en `95c5df78`, con los PR hasta el #79: suscripciones de los gimnasios (V29), panel de plataforma y Finanzas. Falta confirmar en el log de Render que producción aplicó hasta la V29.
+`main` está en `8749fd5f`, con los PR hasta el #88. Falta confirmar en el log de Render que producción aplicó hasta la V29.
 
-Todo lo que sigue está listo para mergear, **en este orden**. Cada rama ya trae la anterior, así que no hay choques. Las ocho juntas se probaron en local: API, web y recorrido en navegador.
+Abierto: `feat/portada-visual`, solo de la web. Trae fotos y videos en la portada, fotos y barra de avance en el registro, y la captura real de la app. Fuentes y licencias en `SpartanGymWeb/DESIGN-REVIEW.md`.
 
-| Orden | PR | Rama | Qué trae |
-|---|---|---|---|
-| 1 | #87 | `fix/finanzas-membresias` | Finanzas suma los pagos de membresía; fechas con la hora del gimnasio |
-| 2 | #80 | `feat/portada-saasgym` | Portada de SaasGym, pie y legales; la de cada gimnasio pasa a `/g/:slug` |
-| 3 | #85 | `feat/pagina-gimnasio` | Página pública de cada gimnasio |
-| 4 | #81 | `feat/diseno-acceso` | Diseño de inicio de sesión, registro y contraseña |
-| 5 | #83 | `feat/diseno-admin` | Diseño de las pantallas del administrador |
-| 6 | #84 | `feat/estados-pantalla` | Estados de carga, vacío y error |
-| 7 | #82 | `feat/menu-admin` | Menú de diez opciones, con «Finanzas y reportes» |
-| Aparte | #86 | `feat/datos-demo` | Comando para cargar un «Gimnasio Demo». Guía: `docs/datos-demo.md` de esa rama |
-
-El #82 va después del #87: el selector de sucursal de su pantalla de Finanzas necesita esa API.
+Privacidad, Términos y Cookies están sin publicar: en los pies se ven sin enlace y sus direcciones llevan al inicio. Cuando los revise un abogado se activan con `LEGALES_ACTIVAS = true` en `SpartanGymWeb/src/utils/marcaProducto.js`.
 
 ### `fix/finanzas-membresias`
 
@@ -52,10 +41,25 @@ El #82 va después del #87: el selector de sucursal de su pantalla de Finanzas n
 ## Pendiente
 
 - Suscripciones: falta probarlas en un celular.
-- Textos legales del #80: son un borrador y lo dicen. Falta el definitivo.
+- Textos legales: son un borrador. Falta la revisión de un abogado y activarlos.
 - Entrenamiento: probar #70 en un celular, y programar el PR 6 `feat/app-record-historial`. El PR 5 (descanso en segundo plano) quedó fuera de alcance.
 - Roles: confirmar que se completaron los pasos de la sección 7 de su plan, incluida la variable `PLATAFORMA_ADMIN_EMAIL` en Render.
 - El soporte abierto de Spring Boot 4.0.x termina el 31-dic-2026: planear el paso a 4.1.x.
+
+### Fallos de la app, recorrida en un emulador el 22-dic-2026
+
+Se probó con Android 36, contra la API local y con una cuenta inventada. Entrar, ver la rutina, «Entrenar» con y sin conexión, el chat y el perfil funcionan: las series guardadas sin conexión subieron solas al volver, sin duplicarse. Falta corregir:
+
+1. Chat: al abrir el teclado, la conversación y su encabezado se salen de la pantalla por arriba. No se lee lo anterior mientras se escribe.
+2. Chat: el botón «atrás» del teléfono dentro de una conversación cierra la app en vez de volver a la lista.
+3. Rutina por días: «Tu plan de hoy» y «Entrenar» muestran los ejercicios de toda la semana, mezclados y sin decir de qué día son.
+4. Rutina: con 3 de 4 series guardadas y el entrenamiento terminado, «Progreso» siguió en 0 %. Falta ver si sube al completar todas las series o solo al marcar el ejercicio a mano.
+5. Barra de abajo: el botón del QR tapa el número de avisos nuevos, y Avisos y Mensajes usan el mismo icono.
+6. Inicio sin conexión: saluda con el correo en vez del nombre, y el título del plan casi no se lee porque la foto no carga.
+7. Avisos: en modo claro, el filtro elegido lleva letra negra sobre el azul.
+8. Perfil e inicio de sesión: la hora y los iconos del teléfono salen negros sobre la foto oscura. En el perfil, además, el correo se pierde en el degradado.
+9. Inicio de sesión: en una instalación nueva el código viene lleno con `spartan-gym`, y el logo sigue en rojo.
+10. Rutina: «Entrenar» y «Ver plan completo» salen pegados.
 
 ### Detalles menores que quedaron de los PR de la web
 

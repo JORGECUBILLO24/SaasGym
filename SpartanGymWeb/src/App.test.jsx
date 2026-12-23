@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import temaInicial from '../public/tema-inicial.js?raw';
 
 const fetchMock = vi.fn();
 
@@ -88,6 +89,25 @@ describe('la plataforma no lleva la marca de ningún gimnasio', () => {
     expect(document.title).toBe('Plataforma SaasGym');
   });
 
+  // El script que corre antes de pintar la página, con un gimnasio guardado en el navegador.
+  it.each([
+    ['/plataforma', '/favicon.svg'],
+    ['/plataforma/acceso', '/favicon.svg'],
+    ['/', '/favicon.svg'],
+    ['/login', 'data:image/svg+xml'],
+  ])('al cargar %s el icono es %s', (ruta, esperado) => {
+    const icono = Object.assign(document.createElement('link'), { rel: 'icon', href: '/favicon.svg' });
+    document.head.append(icono);
+    localStorage.setItem('saasGym.settings', JSON.stringify({ gymName: 'Iron Norte' }));
+    window.history.replaceState(null, '', ruta);
+    try {
+      new Function(temaInicial)();
+      expect(icono.getAttribute('href')).toContain(esperado);
+    } finally {
+      icono.remove();
+    }
+  });
+
   it('fuera de ella carga la marca del gimnasio que recuerda el navegador', async () => {
     localStorage.setItem('saasgym_gym_slug', 'iron-norte');
     abrir('/login');
@@ -111,6 +131,21 @@ describe('la portada es la del producto y cada gimnasio tiene la suya', () => {
     expect(document.title).toBe('SaasGym');
     expect(screen.queryByText(/Iron Norte/)).not.toBeInTheDocument();
     expect(configuracionPedida()).toBe(false);
+  });
+
+  it.each(['/privacidad', '/terminos', '/cookies'])('%s lleva al inicio mientras no esté publicada', async (ruta) => {
+    abrir(ruta);
+    expect(await screen.findByRole('heading', { level: 1, name: /Mira quién entra/ })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/');
+  });
+
+  it('un enlace a una sección no se queda arriba: solo sin sección se vuelve al inicio de la página', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    abrir('/#funciones');
+    await screen.findByRole('heading', { level: 1 });
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    delete Element.prototype.scrollIntoView;
   });
 
   it('al pasar de /login a la portada, el icono de la pestaña también es el del producto', async () => {
