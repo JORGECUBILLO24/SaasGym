@@ -97,7 +97,8 @@ class GimnasioPublicoIntegracionTest extends SuscripcionesPostgresBase {
                 .andExpect(jsonPath("$.planes").doesNotExist());
 
         jdbc.update("UPDATE gimnasios SET activo = FALSE WHERE id = ?", gimnasio);
-        pedirDe(gimnasio).andExpect(status().isNotFound()).andExpect(jsonPath("$.codigo").value("GIMNASIO_NO_ENCONTRADO"));
+        // Suspendido a mano responde igual: no dice que no existe.
+        pedirDe(gimnasio).andExpect(status().isForbidden()).andExpect(jsonPath("$.codigo").value("GIMNASIO_NO_DISPONIBLE"));
     }
 
     @Test

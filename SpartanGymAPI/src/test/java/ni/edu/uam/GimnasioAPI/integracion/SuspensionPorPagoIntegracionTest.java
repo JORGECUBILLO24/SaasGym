@@ -200,9 +200,9 @@ class SuspensionPorPagoIntegracionTest extends SuscripcionesPostgresBase {
         UUID gimnasio = gimnasioSuspendidoPorPago();
 
         conSlug(get("/api/configuracion"), gimnasio).andExpect(status().isOk());
-        // Suspendido a mano sigue como siempre: ni la marca.
+        // Suspendido a mano no da ni la marca.
         suspenderAMano(gimnasio);
-        conSlug(get("/api/configuracion"), gimnasio).andExpect(status().isNotFound());
+        sinHablarDePagos(conSlug(get("/api/configuracion"), gimnasio).andExpect(status().isForbidden()));
     }
 
     @Test
@@ -211,8 +211,7 @@ class SuspensionPorPagoIntegracionTest extends SuscripcionesPostgresBase {
         Cuenta dueno = conClave(gimnasio, "ROLE_ADMIN");
         suspenderAMano(gimnasio);
 
-        entrar(gimnasio, dueno, CLAVE).andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.codigo").value("GIMNASIO_NO_ENCONTRADO"));
+        sinHablarDePagos(entrar(gimnasio, dueno, CLAVE).andExpect(status().isForbidden()));
         sinHablarDePagos(personal(dueno).andExpect(status().isUnauthorized()));
     }
 

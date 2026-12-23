@@ -138,6 +138,11 @@ public class TenantContextFilter extends OncePerRequestFilter {
                 return null;
             }
         }
+        if (gimnasioId == null && tenantLookupService.suspendidoAMano(slug)) {
+            respuestaError.escribir(response, HttpStatus.FORBIDDEN, GimnasioSuspendidoException.CODIGO_GENERAL,
+                    GimnasioSuspendidoException.MENSAJE_GENERAL, request);
+            return null;
+        }
         if (gimnasioId == null) {
             respuestaError.escribir(response, HttpStatus.NOT_FOUND,
                     "GIMNASIO_NO_ENCONTRADO", "No se encontró un gimnasio activo con ese slug.", request);

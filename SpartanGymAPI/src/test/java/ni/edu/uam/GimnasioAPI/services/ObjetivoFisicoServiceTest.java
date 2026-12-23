@@ -154,5 +154,8 @@ class ObjetivoFisicoServiceTest {
         nueva.setFechaAsignacion(LocalDateTime.now());
         when(rutinas.findBySocioUsuarioIdOrderByFechaAsignacionDesc(eq(SOCIO_ID))).thenReturn(List.of(nueva, vieja));
         assertThat(servicio.paraEntrenador(SOCIO_ID).rutinaAsignada()).isTrue();
+        // La fecha sale con la hora del gimnasio, no con la del servidor.
+        assertThat(String.valueOf(servicio.paraEntrenador(SOCIO_ID).fechaUltimaRutina()))
+                .isEqualTo(ni.edu.uam.GimnasioAPI.util.FechaNegocio.enElGimnasio(nueva.getFechaAsignacion()).toString());
     }
 }

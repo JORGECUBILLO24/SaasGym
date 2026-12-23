@@ -61,7 +61,7 @@ public class RedisQrWebSessionStore implements QrWebSessionStore {
         // Tambien acepta el formato anterior (hashToken|expiraMillis) de sesiones ya guardadas.
         String[] partes = data.split("\\|", -1);
         if ((partes.length != 2 && partes.length != 3) || partes[0].isEmpty() || partes[partes.length - 1].isEmpty()) {
-            throw new IllegalStateException("Estado QR invalido en Redis");
+            throw new IllegalStateException("Estado QR inválido en Redis");
         }
         String creador = partes.length == 3 && !partes[1].isEmpty() ? partes[1] : null;
         try {
@@ -70,7 +70,7 @@ public class RedisQrWebSessionStore implements QrWebSessionStore {
                     Instant.ofEpochMilli(Long.parseLong(partes[partes.length - 1])),
                     creador));
         } catch (NumberFormatException e) {
-            throw new IllegalStateException("Expiracion QR invalida en Redis", e);
+            throw new IllegalStateException("Expiración QR inválida en Redis", e);
         }
     }
 }
