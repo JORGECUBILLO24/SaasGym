@@ -1,5 +1,6 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.ui.test.assertIsDisplayed
 import android.app.Application
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -171,6 +172,13 @@ class ObjetivoEstimacionTest {
         pantalla.esperarTexto("Sí, son 99.8 kg").performScrollTo().performClick()
         guardar()
         assertEquals(99.8, enviado!!.pesoKg, 0.001)
+    }
+
+    @Test
+    fun laPreguntaDeLasLibrasQuedaALaVista() {
+        datos("175", "220")
+        pantalla.waitForIdle()
+        pantalla.onNodeWithText("No, son kilos").assertIsDisplayed()
     }
 
     @Test

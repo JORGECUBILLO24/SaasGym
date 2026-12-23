@@ -1,5 +1,12 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material.icons.rounded.Calculate
 import com.saasgym.app.network.codigoDeError
 import com.saasgym.app.network.SessionStore
@@ -162,6 +169,19 @@ private fun dudaDePeso(altura: String, peso: String, error: String?): DudaDePeso
     if (imc in 16.0..40.0) return null
     val convertido = Math.round(p * 0.45359237 * 10) / 10.0
     return DudaDePeso(convertido.takeIf { it in 30.0..300.0 }, error)
+}
+
+/** Lo que aparece en lugar del botón se trae a la vista, con sitio para la barra de abajo. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ALaVista(contenido: @Composable () -> Unit) {
+    val pedido = remember { BringIntoViewRequester() }
+    var tamano by remember { mutableStateOf(IntSize.Zero) }
+    val barra = with(LocalDensity.current) { 140.dp.toPx() }
+    Box(Modifier.bringIntoViewRequester(pedido).onSizeChanged { tamano = it }) { contenido() }
+    LaunchedEffect(tamano) {
+        if (tamano != IntSize.Zero) pedido.bringIntoView(Rect(0f, 0f, tamano.width.toFloat(), tamano.height + barra))
+    }
 }
 
 /** De dónde sale la grasa mostrada, en palabras del socio. */
@@ -366,6 +386,7 @@ internal fun ObjetivoFisicoUsuario(
                         if (duda == null && error == null) paso = 1
                     }
                 } else {
+                    ALaVista {
                     Tarjeta {
                         Text("¿El peso eran libras?", color = PaletaMovil.Texto, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text("Con $peso kg y $altura cm el resultado sale muy fuera de lo común.",
@@ -383,6 +404,7 @@ internal fun ObjetivoFisicoUsuario(
                             mensaje = pregunta.error
                             if (pregunta.error == null) paso = 1
                         }
+                    }
                     }
                 }
             }
