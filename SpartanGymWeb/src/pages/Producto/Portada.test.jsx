@@ -56,7 +56,7 @@ describe('portada del producto', () => {
       Producto: ['Cómo funciona', 'Cómo empezar', 'App para Android', 'Iniciar sesión'],
       Funciones: ['Socios y membresías', 'Entrada con QR', 'Ventas e inventario', 'Rutinas'],
       Soporte: ['Preguntas frecuentes', 'Contacto', 'WhatsApp', 'Correo'],
-      Legal: ['Privacidad', 'Términos', 'Cookies'],
+      Legal: ['Privacidad', 'Términos y condiciones', 'Cookies'],
     });
     expect(pie.getByText(`© ${new Date().getFullYear()} SaasGym. Todos los derechos reservados.`)).toBeInTheDocument();
     expect(pie.getByRole('link', { name: 'Volver arriba' })).toBeInTheDocument();

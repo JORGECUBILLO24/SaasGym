@@ -31,7 +31,7 @@ const Pie = ({ contacto }) => {
     { titulo: 'Funciones', enlaces: [['Socios y membresías', '/#socios'], ['Entrada con QR', '/#entrada'], ['Ventas e inventario', '/#ventas'], ['Rutinas', '/#app']] },
     // Sin contacto puesto no llevan a nada: se ven atenuados hasta que se llene CONTACTO_PRODUCTO.
     { titulo: 'Soporte', enlaces: [['Preguntas frecuentes', '/#preguntas'], ['Contacto', medios.length > 0 && '/#contacto'], ['WhatsApp', enlaceDe('WhatsApp')], ['Correo', enlaceDe('Correo')]] },
-    { titulo: 'Legal', enlaces: [['Privacidad', '/privacidad'], ['Términos', '/terminos'], ['Cookies', '/cookies']] },
+    { titulo: 'Legal', enlaces: [['Privacidad', '/privacidad'], ['Términos y condiciones', '/terminos'], ['Cookies', '/cookies']] },
   ];
 
   return (

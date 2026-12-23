@@ -62,7 +62,7 @@ export const Privacidad = () => (
 );
 
 export const Terminos = () => (
-  <Legal titulo="Términos">
+  <Legal titulo="Términos y condiciones">
     <h2>Qué es {NOMBRE_PRODUCTO}</h2>
     <p>
       Un sistema web y una app para Android con los que un gimnasio lleva sus socios, membresías,

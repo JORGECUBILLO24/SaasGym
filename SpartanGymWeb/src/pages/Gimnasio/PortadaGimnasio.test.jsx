@@ -1,13 +1,19 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../App?raw';
 import { estiloDeMarca } from '../../utils/marcaGimnasio';
 import fuente from './PortadaGimnasio?raw';
+import secciones from './SeccionesGimnasio?raw';
 import PortadaGimnasio from './PortadaGimnasio';
 
-const { listarDisponibles } = vi.hoisted(() => ({ listarDisponibles: vi.fn() }));
-vi.mock('../../services/api', () => ({ sucursalesApi: { listarDisponibles }, imagenApi: (n) => `/imagenes/${n}`, configuracionApi: {} }));
+const { obtenerDe } = vi.hoisted(() => ({ obtenerDe: vi.fn() }));
+vi.mock('../../services/api', () => ({ gimnasioPublicoApi: { obtenerDe }, imagenApi: (n) => `/imagenes/${n}`, configuracionApi: {} }));
+
+const VACIO = { planes: [], horario: null, sucursales: [] };
+// Semana del lunes 21 al domingo 27 de diciembre de 2026; hoy es jueves 24.
+const dia = (n, estado = 'ABIERTO') => ({ fecha: `2026-12-${n}`, estado, apertura: estado === 'ABIERTO' ? '05:00' : null, cierre: estado === 'ABIERTO' ? '21:00' : null });
+const HORARIO = { hoy: '2026-12-24', abierto: true, semana: [dia(21), dia(22), dia(23), dia(24), dia(25, 'CERRADO'), dia(26), dia(27, 'SIN_HORARIO')] };
 
 const mostrar = async (configuracion = {}) => {
   const contexto = { slug: 'ejemplo', configuracion: { gymName: 'Gimnasio de Ejemplo', ...configuracion } };
@@ -17,12 +23,12 @@ const mostrar = async (configuracion = {}) => {
     </MemoryRouter>,
   );
   await act(async () => {});
-  expect(listarDisponibles.mock.calls).toEqual([['ejemplo']]);
+  expect(obtenerDe.mock.calls).toEqual([['ejemplo']]);
   return vista;
 };
 
 describe('página pública de un gimnasio', () => {
-  beforeEach(() => { listarDisponibles.mockReset().mockResolvedValue([]); });
+  beforeEach(() => { obtenerDe.mockReset().mockResolvedValue(VACIO); });
 
   it('dice qué gimnasio es y deja crear la cuenta en él', async () => {
     await mostrar();
@@ -39,7 +45,7 @@ describe('página pública de un gimnasio', () => {
     const enlaces = (name) => within(pie.getByRole('navigation', { name })).getAllByRole('link').map((e) => [e.textContent, e.getAttribute('href')]);
     expect(pie.getByText('Gimnasio de Ejemplo')).toBeInTheDocument();
     expect(enlaces('Contacto')).toEqual([['+505 1111 2222', 'tel:+50511112222'], ['hola@ejemplo.com', 'mailto:hola@ejemplo.com']]);
-    expect(enlaces('Legal')).toEqual([['Privacidad', '/privacidad'], ['Términos', '/terminos'], ['Cookies', '/cookies']]);
+    expect(enlaces('Legal')).toEqual([['Privacidad', '/privacidad'], ['Términos y condiciones', '/terminos'], ['Cookies', '/cookies']]);
     expect(pie.getByText(`© ${new Date().getFullYear()} Gimnasio de Ejemplo`)).toBeInTheDocument();
     expect(pie.getByRole('link', { name: 'Hecho con SaasGym' })).toHaveAttribute('href', '/');
   });
@@ -72,23 +78,79 @@ describe('página pública de un gimnasio', () => {
   it('sin logo ni foto usa el nombre, sin imágenes ajenas', async () => {
     const { container } = await mostrar();
     expect(container.querySelector('img')).toBeNull();
-    expect(fuente).not.toMatch(/imagenApi|spartan/i);
+    expect(fuente + secciones).not.toMatch(/imagenApi|spartan/i);
+    expect(container.querySelector('.gx-disco')).not.toBeNull();
   });
 
   it('muestra su logo y su foto si los tiene', async () => {
     const { container } = await mostrar({ logoPrincipal: '/logo.png', logoPrincipalNombre: 'Gimnasio de Ejemplo', fondoLogin: '/foto.jpg' });
     expect(screen.getByRole('img', { name: 'Gimnasio de Ejemplo' })).toHaveAttribute('src', '/logo.png');
     expect(container.querySelector('.gx-foto')).toHaveAttribute('src', '/foto.jpg');
+    expect(container.querySelector('.gx-disco')).toBeNull();
+    // Una foto que ya no carga no deja el hueco: queda como quien no puso foto.
+    fireEvent.error(container.querySelector('.gx-foto'));
+    expect(container.querySelector('.gx-foto')).toBeNull();
+    expect(container.querySelector('.gx-disco')).not.toBeNull();
   });
 
   it('nombra las sucursales solo si hay varias', async () => {
-    listarDisponibles.mockResolvedValue([{ id: '1', nombre: 'Centro' }, { id: '2', nombre: 'Norte' }]);
+    obtenerDe.mockResolvedValue({ ...VACIO, sucursales: [
+      { nombre: 'Centro', direccion: 'Frente al parque', telefono: '2255 0101' },
+      { nombre: 'Norte', direccion: 'Km 10', telefono: '+505 0000 0000' },
+    ] });
     await mostrar();
-    expect(await screen.findByText('Norte')).toBeInTheDocument();
+    const sedes = within(screen.getByRole('region', { name: 'Sucursales' }));
+    expect(sedes.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Centro', 'Norte']);
+    expect(sedes.getByText('Km 10')).toBeInTheDocument();
+    // El teléfono de relleno no se muestra.
+    expect(sedes.getAllByRole('link').map((e) => e.getAttribute('href'))).toEqual(['tel:22550101']);
   });
 
-  it('si las sucursales fallan, la página sigue', async () => {
-    listarDisponibles.mockRejectedValue(new Error('sin red'));
+  it('con una sola sucursal da la dirección, sin su nombre', async () => {
+    obtenerDe.mockResolvedValue({ ...VACIO, sucursales: [{ nombre: 'Principal', direccion: 'Frente al parque', telefono: null }] });
+    await mostrar();
+    expect(within(screen.getByRole('region', { name: 'Dónde estamos' })).getByText('Frente al parque')).toBeInTheDocument();
+    expect(screen.queryByText('Principal')).not.toBeInTheDocument();
+  });
+
+  it('muestra cada plan con su precio en la moneda del gimnasio y su duración', async () => {
+    obtenerDe.mockResolvedValue({ ...VACIO, planes: [
+      { nombre: 'Pase', precio: 5, duracionDias: 1 }, { nombre: 'Mensual', precio: 1200, duracionDias: 30 },
+    ] });
+    await mostrar({ currency: 'USD' });
+    const [pase, mensual] = within(screen.getByRole('region', { name: 'Planes' })).getAllByRole('listitem');
+    expect(pase).toHaveTextContent('PaseUS$ 5.001 día');
+    expect(mensual).toHaveTextContent('MensualUS$ 1,200.0030 días');
+    expect(within(mensual).getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute('href', '/registro?gimnasio=ejemplo');
+  });
+
+  it('el horario marca el día de hoy y dice si está abierto', async () => {
+    obtenerDe.mockResolvedValue({ ...VACIO, horario: HORARIO });
+    await mostrar();
+    const horario = within(screen.getByRole('region', { name: 'Horario' }));
+    expect(horario.getByText('Abierto ahora, hasta las 09:00 PM')).toBeInTheDocument();
+    const dias = horario.getAllByRole('listitem');
+    expect(dias.filter((d) => d.hasAttribute('aria-current')).map((d) => d.textContent)).toEqual(['JuevesHoy05:00 AM a 09:00 PM']);
+    expect(dias[4]).toHaveTextContent('ViernesCerrado');
+    expect(dias[6]).toHaveTextContent('DomingoSin horario');
+  });
+
+  it('fuera de hora dice que está cerrado', async () => {
+    obtenerDe.mockResolvedValue({ ...VACIO, horario: { ...HORARIO, abierto: false } });
+    await mostrar();
+    expect(screen.getByText('Cerrado ahora')).toBeInTheDocument();
+  });
+
+  it('lo que el gimnasio no tiene no deja sección, y los pasos para empezar están siempre', async () => {
+    await mostrar();
+    expect(screen.getAllByRole('region').map((r) => r.querySelector('h2')?.textContent).filter(Boolean))
+      .toEqual(['Cómo empezar', 'Con tu cuenta, en la app para Android']);
+    expect(within(screen.getByRole('region', { name: 'Cómo empezar' })).getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
+      .toEqual(['Crea tu cuenta', 'Activa tu plan en recepción', 'Entra con el QR']);
+  });
+
+  it('si esos datos fallan, la página sigue', async () => {
+    obtenerDe.mockRejectedValue(new Error('sin red'));
     await mostrar();
     expect(screen.queryByText('Sucursales')).not.toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Crear cuenta' })).not.toHaveLength(0);
