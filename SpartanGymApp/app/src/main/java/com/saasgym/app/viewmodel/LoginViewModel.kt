@@ -63,7 +63,11 @@ class LoginViewModel @JvmOverloads constructor(
                 false
             }
             if (respondio) return null
-            if (!hayInternet()) return SIN_INTERNET
+            // Con mala señal la red desaparece un instante: solo cuenta si sigue sin estar.
+            if (!hayInternet()) {
+                delay(CORTE_MS)
+                if (!hayInternet()) return SIN_INTERNET
+            }
             if (SystemClock.elapsedRealtime() >= limite) return "El servidor no respondió. Inténtalo de nuevo en un momento."
             delay(PAUSA_MS)
         }
@@ -380,6 +384,7 @@ class LoginViewModel @JvmOverloads constructor(
 private const val ESPERA_MAXIMA_MS = 5 * 60_000L
 private const val INTENTO_MS = 10_000L
 private const val PAUSA_MS = 3_000L
+private const val CORTE_MS = 1_500L
 private const val SIN_INTERNET = "No hay conexión a internet. Revisa tu conexión."
 
 private fun tieneInternet(contexto: Context): Boolean {

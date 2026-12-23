@@ -54,7 +54,8 @@ class EsperaDelServidorTest {
             else -> error("No se esperaba ${metodo.name}")
         }
     } as SaasGymApi
-    private val login by lazy { LoginViewModel(app, api) { hayInternet } }
+    private var cortesDeRed = 0
+    private val login by lazy { LoginViewModel(app, api) { if (cortesDeRed > 0) { cortesDeRed--; false } else hayInternet } }
 
     @Before
     fun preparar() {
@@ -127,6 +128,19 @@ class EsperaDelServidorTest {
         assertFalse(login.isLoading)
         assertEquals("No hay conexión a internet. Revisa tu conexión.", login.errorMessage)
         assertEquals(0, ingresos)
+    }
+
+    @Test
+    fun unCorteDeUnInstanteNoInterrumpeLaEspera() {
+        fallosAntesDeDespertar = 3
+        cortesDeRed = 1
+
+        ingresar()
+        pasan(30)
+        terminar()
+
+        assertEquals(1, ingresos)
+        assertEquals(null, login.errorMessage)
     }
 
     @Test
