@@ -1,5 +1,11 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.material3.TextButton
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material.icons.rounded.CheckCircle
+import com.saasgym.app.util.fechaLegible
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.lifecycle.repeatOnLifecycle
@@ -175,6 +181,19 @@ private data class RutinaSocio(
 ) {
     fun deHoy(hoy: Int) = delDia(ejercicios, hoy) { it.dia }
     fun sigue(hoy: Int) = proximoDia(ejercicios, hoy) { it.dia }
+
+    /**
+     * Qué decir cuando lo de hoy ya está marcado; null si falta algo. El check es semanal, así
+     * que solo se afirma «hoy» si todo lo marcado es del día de hoy.
+     */
+    fun hecho(hoy: Int): String? {
+        val deHoy = deHoy(hoy)
+        return when {
+            deHoy.isEmpty() || deHoy.any { !it.completado } -> null
+            deHoy.all { it.dia == hoy } -> "Completado hoy"
+            else -> "Completado esta semana"
+        }
+    }
 }
 
 /** Qué día de la semana es hoy en el gimnasio; cambia solo si la app sigue abierta a medianoche. */
@@ -207,6 +226,28 @@ private fun EjercicioRutinaResponse.detalleTexto(): String {
         )
     }
     return partes.joinToString(" · ").ifBlank { "—" }
+}
+
+/**
+ * El nombre con el que se ve cada rutina. Si dos se llaman igual se les agrega la fecha; si
+ * tampoco así se distinguen, el entrenador, y en último caso un número.
+ */
+internal fun nombresDeRutinas(rutinas: List<RutinaResumenResponse>): List<String> {
+    val nombres = rutinas.mapIndexed { i, r ->
+        r.nombre?.ifBlank { null } ?: r.objetivo?.ifBlank { null } ?: "Rutina ${i + 1}"
+    }
+    val marcas = listOf<(RutinaResumenResponse) -> String?>(
+        { fechaLegible(it.fechaAsignacion ?: it.fechaInicio) },
+        { it.entrenador?.ifBlank { null } }
+    )
+    return nombres.mapIndexed { i, nombre ->
+        val iguales = nombres.indices.filter { nombres[it] == nombre }
+        if (iguales.size == 1) return@mapIndexed nombre
+        val marca = marcas.firstNotNullOfOrNull { marcaDe ->
+            iguales.map { marcaDe(rutinas[it]) }.takeIf { m -> null !in m && m.distinct().size == m.size }
+        }
+        "$nombre · ${marca?.get(iguales.indexOf(i)) ?: (iguales.indexOf(i) + 1)}"
+    }
 }
 
 private fun RutinaResumenResponse.toRutinaSocio(index: Int): RutinaSocio {
@@ -375,7 +416,8 @@ fun PantallaUsuario(
             .catch { erroresCarga["Rutinas"] = "No se pudo leer lo guardado en el celular." }
             .collect { datos ->
                 rutinas.clear()
-                rutinas.addAll(datos.rutinas.mapIndexed { i, rutina -> rutina.toRutinaSocio(i) })
+                val nombres = nombresDeRutinas(datos.rutinas)
+                rutinas.addAll(datos.rutinas.mapIndexed { i, rutina -> rutina.toRutinaSocio(i).copy(nombre = nombres[i]) })
                 subida = datos.copy(rutinas = emptyList())
                 if (rutinas.isNotEmpty()) cargadoUnaVez = true
             }
@@ -653,7 +695,7 @@ fun PantallaUsuario(
                         onRenovado = { refreshKey++ },
                         onVolver = { subPantalla = "" }
                     )
-                    else -> when (seccionActual) {
+                    else -> AparecePestana(seccionActual) { when (seccionActual) {
                         0 -> TabInicio(
                             nombre = nombreMostrar,
                             desplazamiento = { scrollPantalla.value.toFloat() },
@@ -762,7 +804,7 @@ fun PantallaUsuario(
                             }
                         )
                         else -> {}
-                    }
+                    } }
                     }
                 }
             }
@@ -947,7 +989,7 @@ private fun TabRutinas(
                 BarraProgreso(rutina.progreso)
                 Spacer(Modifier.height(16.dp))
                 if (deHoy.isNotEmpty()) {
-                    BotonEntrenar { onEntrenar(rutina.id) }
+                    EntrenarOHecho(rutina.hecho(hoy)) { onEntrenar(rutina.id) }
                     Spacer(Modifier.height(12.dp))
                 }
                 OutlinedButton(
@@ -1265,6 +1307,25 @@ private fun BotonEntrenar(onClick: () -> Unit) {
     }
 }
 
+/** Con lo de hoy terminado ya no se invita a entrenar: se dice, y repetir queda a un toque. */
+@Composable
+private fun EntrenarOHecho(hecho: String?, onEntrenar: () -> Unit) {
+    if (hecho == null) {
+        BotonEntrenar(onEntrenar)
+        return
+    }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 40.dp)) {
+            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = VerdeEstado, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(hecho, color = VerdeEstado, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+        TextButton(onClick = onEntrenar, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("Repetir entrenamiento", color = GrisTexto, fontSize = 13.sp)
+        }
+    }
+}
+
 private const val HOY_NO_TOCA = "Hoy no te toca entrenar."
 
 /** «Hoy, martes», «Jueves» o «Cualquier día». */
@@ -1314,7 +1375,7 @@ private fun DetalleRutinaUsuario(
 
         if (rutina.deHoy(hoy).isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            BotonEntrenar(onEntrenar)
+            EntrenarOHecho(rutina.hecho(hoy), onEntrenar)
         }
         AvisoSubida(subida, onReintentarSubida, onDescartarSubida)
 
@@ -2183,6 +2244,7 @@ private fun ItemEjercicio(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 7.dp)
+            .escalaAlPresionar(interaccion)
             .clip(RoundedCornerShape(16.dp))
             .background(if (ejercicio.completado) PaletaMovil.VerdeFondo else SuperficieOscura)
             .clickable(interactionSource = interaccion, indication = null, role = Role.Button, onClick = onOpen)
@@ -2207,12 +2269,13 @@ private fun ItemEjercicio(
         }
         Spacer(Modifier.width(11.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(ejercicio.nombre, color = PaletaMovil.Texto, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(ejercicio.nombre, color = PaletaMovil.Texto, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(ejercicio.detalle, color = GrisTexto, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (ejercicio.zona.isNotBlank()) {
-            Surface(shape = RoundedCornerShape(8.dp), color = tinteAcento()) {
-                Text(ejercicio.zona, color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+            // Neutro: el acento encima del verde de «hecho» chocaba.
+            Surface(shape = RoundedCornerShape(8.dp), color = PaletaMovil.Campo) {
+                Text(ejercicio.zona, color = PaletaMovil.TextoSecundario, fontSize = 9.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -2253,15 +2316,7 @@ private fun BarraProgreso(progreso: Float) {
             Text("${(progreso * 100).toInt()}%", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Black)
         }
         Spacer(Modifier.height(6.dp))
-        Box(
-            modifier = Modifier.fillMaxWidth().height(4.dp)
-                .background(BordeSutil, RoundedCornerShape(2.dp))
-        ) {
-            Box(
-                modifier = Modifier.fillMaxWidth(progreso).height(4.dp)
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp))
-            )
-        }
+        BarraAvance(progreso, MaterialTheme.colorScheme.primary, Modifier.height(5.dp), "Progreso de la semana")
     }
 }
 
@@ -2269,10 +2324,14 @@ private fun BarraProgreso(progreso: Float) {
 private fun RingProgreso(progreso: Float, modifier: Modifier = Modifier) {
     val colorPrincipal = MaterialTheme.colorScheme.primary
     val pista = PaletaMovil.Borde
+    val reducir = movimientoReducido()
+    var meta by remember { mutableFloatStateOf(if (reducir) progreso else 0f) }
+    LaunchedEffect(progreso) { meta = progreso }
+    val avance by animateFloatAsState(meta, tween(if (reducir) 0 else 600), label = "anillo")
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawArc(pista, -90f, 360f, false, style = Stroke(8f, cap = StrokeCap.Round))
-            drawArc(colorPrincipal, -90f, 360f * progreso, false, style = Stroke(8f, cap = StrokeCap.Round))
+            drawArc(colorPrincipal, -90f, 360f * avance, false, style = Stroke(8f, cap = StrokeCap.Round))
         }
         Text("${(progreso * 100).toInt()}%", color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.Black)
     }
