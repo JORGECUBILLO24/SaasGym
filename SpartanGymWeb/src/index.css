@@ -2299,3 +2299,6 @@ fieldset[aria-invalid="true"] .campo-dias{
 	outline:2px solid var(--sp-rojo);
 	outline-offset:4px;
 }
+
+/* La hoja de la factura es papel: la sombra que el tema da a cada sección no va dentro. */
+.hoja-factura :is(section, div){ box-shadow:none !important; }
