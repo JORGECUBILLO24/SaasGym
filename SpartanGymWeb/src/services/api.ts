@@ -621,6 +621,25 @@ export const sucursalesApi = {
   marcarPrincipal: (id: string) => apiRequest<Sucursal>(`/sucursales/${id}/principal`, { method: 'PATCH' }),
 };
 
+/** Lo que cualquiera ve de un gimnasio en /g/:slug, sin iniciar sesión. `horario` es null si no lo puso. */
+export interface GimnasioPublico {
+  planes: { nombre: string; precio: number; duracionDias: number }[];
+  horario: {
+    hoy: string;
+    abierto: boolean;
+    /** De lunes a domingo; las horas van en 24 h y solo si abre. */
+    semana: { fecha: string; estado: 'ABIERTO' | 'CERRADO' | 'SIN_HORARIO'; apertura: string | null; cierre: string | null }[];
+  } | null;
+  sucursales: { nombre: string; direccion: string; telefono: string | null }[];
+}
+
+export const gimnasioPublicoApi = {
+  obtenerDe: (slug: string) => apiRequest<GimnasioPublico>('/gimnasio-publico', {
+    skipAuth: true,
+    headers: { 'X-Gimnasio-Slug': slug },
+  }),
+};
+
 /** Un gimnasio visto desde la plataforma: solo cifras. Las fechas llegan en UTC. */
 export interface GimnasioPlataforma {
   id: string;

@@ -1,0 +1,110 @@
+import { Link } from 'react-router-dom';
+import { Mail, MapPin, Phone } from 'lucide-react';
+import { formatearMoneda } from '../../utils/configuracionApp';
+import { obtenerContacto } from '../../utils/contacto';
+import { DIAS_SEMANA, a12 } from '../../utils/horario';
+
+export const enlaceTelefono = (telefono) => `tel:${telefono.replace(/[^\d+]/g, '')}`;
+
+export const Planes = ({ planes, moneda, registro }) => (
+  <section aria-labelledby="gx-planes">
+    <div className="gx-ancho">
+      <h2 id="gx-planes">Planes</h2>
+      <p className="gx-bajada">Crea tu cuenta y elige tu plan en recepción.</p>
+      <ul className="gx-planes">
+        {planes.map(({ nombre, precio, duracionDias }, indice) => (
+          <li key={nombre}>
+            <h3 id={`gx-plan-${indice}`}>{nombre}</h3>
+            <p className="gx-precio">{formatearMoneda(precio, moneda)}</p>
+            <p>{duracionDias === 1 ? '1 día' : `${duracionDias} días`}</p>
+            <Link className="gx-boton gx-boton--color" to={registro} aria-describedby={`gx-plan-${indice}`}>Crear cuenta</Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+);
+
+const PASOS = [
+  { titulo: 'Crea tu cuenta', texto: 'En línea, con tu correo.' },
+  { titulo: 'Activa tu plan en recepción', texto: 'Ahí lo eliges y lo pagas.' },
+  { titulo: 'Entra con el QR', texto: 'Escanea con la app el código de recepción.' },
+];
+
+export const ComoEmpezar = () => (
+  <section aria-labelledby="gx-empezar">
+    <div className="gx-ancho">
+      <h2 id="gx-empezar">Cómo empezar</h2>
+      <ol className="gx-pasos">
+        {PASOS.map(({ titulo, texto }) => (
+          <li key={titulo}>
+            <h3>{titulo}</h3>
+            <p>{texto}</p>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+);
+
+const textoDelDia = ({ estado, apertura, cierre }) => {
+  if (estado === 'ABIERTO') return `${a12(apertura)} a ${a12(cierre)}`;
+  return estado === 'CERRADO' ? 'Cerrado' : 'Sin horario';
+};
+
+/** «Hoy» y «abierto» los dice la API, en la hora de Nicaragua: el teléfono puede tener otra. */
+export const Horario = ({ horario: { hoy, abierto, semana } }) => {
+  const deHoy = semana.find(({ fecha }) => fecha === hoy);
+  return (
+    <section aria-labelledby="gx-horario">
+      <h2 id="gx-horario">Horario</h2>
+      <p className="gx-estado" data-abierto={abierto ? '' : undefined}>
+        {abierto ? `Abierto ahora, hasta las ${a12(deHoy.cierre)}` : 'Cerrado ahora'}
+      </p>
+      <ul className="gx-horario">
+        {semana.map((dia, indice) => (
+          <li key={dia.fecha} aria-current={dia.fecha === hoy ? 'date' : undefined}>
+            <span>{DIAS_SEMANA[indice].largo}{dia.fecha === hoy && <b>Hoy</b>}</span>
+            <span>{textoDelDia(dia)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="gx-nota">Hora de Nicaragua.</p>
+    </section>
+  );
+};
+
+export const Sucursales = ({ sucursales }) => {
+  // Con una sola, su nombre no le dice nada a quien visita la página.
+  const varias = sucursales.length > 1;
+  return (
+    <section aria-labelledby="gx-sucursales">
+      <h2 id="gx-sucursales">{varias ? 'Sucursales' : 'Dónde estamos'}</h2>
+      <ul className="gx-lista">
+        {sucursales.map(({ nombre, direccion, telefono }) => {
+          const numero = obtenerContacto({ phone: telefono }).telefono;
+          return (
+            <li key={`${nombre}-${direccion}`}>
+              <MapPin size={20} aria-hidden="true" />
+              <div>
+                {varias && <h3>{nombre}</h3>}
+                {direccion && <p>{direccion}</p>}
+                {numero && <a href={enlaceTelefono(numero)}>{numero}</a>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+};
+
+export const Contacto = ({ telefono, correo }) => (
+  <section id="contacto" aria-labelledby="gx-contacto">
+    <h2 id="gx-contacto">Contacto</h2>
+    <ul className="gx-lista">
+      {telefono && <li><Phone size={20} aria-hidden="true" /> <a href={enlaceTelefono(telefono)}>{telefono}</a></li>}
+      {correo && <li><Mail size={20} aria-hidden="true" /> <a href={`mailto:${correo}`}>{correo}</a></li>}
+    </ul>
+  </section>
+);
