@@ -342,7 +342,7 @@ internal fun TarjetaHorarioHoy(onClick: () -> Unit) {
         Icon(Icons.Rounded.Schedule, null, tint = if (abierto) PaletaMovil.Verde else PaletaMovil.Error, modifier = Modifier.size(21.dp))
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Text("Horario", color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Text(if (!listo) "Cargando…" else mensajeDia(dia, esHoy = true), color = PaletaMovil.TextoSecundario, fontSize = 12.sp, maxLines = 1)
+            Text(if (!listo) "Cargando…" else mensajeDia(dia, esHoy = true), color = PaletaMovil.TextoSecundario, fontSize = 12.sp, maxLines = 2)
             dia?.nota?.let { Text(it, color = PaletaMovil.Ambar, fontSize = 12.sp, maxLines = 1) }
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = PaletaMovil.TextoSecundario, modifier = Modifier.size(16.dp))

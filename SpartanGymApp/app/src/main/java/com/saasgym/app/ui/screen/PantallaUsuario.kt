@@ -1890,6 +1890,7 @@ internal fun TabQrAsistencia(appConfig: AppConfigResponse) {
     var validacion by remember { mutableStateOf<AsistenciaQrValidationResponse?>(null) }
     var ultimoTokenEnviado by rememberSaveable { mutableStateOf("") }
     var intentoEscaneo by remember { mutableStateOf(0) }
+    var conCamara by remember { mutableStateOf(false) }
 
     fun validarTokenQrWeb(token: String) {
         val tokenLimpio = token.trim()
@@ -1979,6 +1980,7 @@ internal fun TabQrAsistencia(appConfig: AppConfigResponse) {
                     buscando = tokenEscaneado.isBlank(),
                     activo = !validando && validacion == null,
                     intento = intentoEscaneo,
+                    onPermiso = { conCamara = it },
                     onTokenDetectado = { token ->
                         val tokenLimpio = token.trim()
                         tokenEscaneado = tokenLimpio
@@ -2041,46 +2043,49 @@ internal fun TabQrAsistencia(appConfig: AppConfigResponse) {
                     }
                 }
 
-                Spacer(Modifier.height(18.dp))
+                // Sin cámara no hay nada que esperar ni que volver a escanear.
+                if (conCamara || tokenEscaneado.isNotBlank()) {
+                    Spacer(Modifier.height(18.dp))
 
-                Button(
-                    onClick = {
-                        val token = tokenEscaneado.trim()
-                        validarTokenQrWeb(token)
-                    },
-                    enabled = !validando && validacion == null && tokenEscaneado.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    if (validando) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(10.dp))
-                    }
-                    Text(
-                        when {
-                            validando -> "Validando asistencia"
-                            tokenEscaneado.isBlank() -> "Esperando QR"
-                            else -> "Reintentar validación"
+                    Button(
+                        onClick = {
+                            val token = tokenEscaneado.trim()
+                            validarTokenQrWeb(token)
                         },
-                        color = PaletaMovil.Texto,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                        enabled = !validando && validacion == null && tokenEscaneado.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        if (validando) {
+                            CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(10.dp))
+                        }
+                        Text(
+                            when {
+                                validando -> "Validando asistencia"
+                                tokenEscaneado.isBlank() -> "Esperando QR"
+                                else -> "Reintentar validación"
+                            },
+                            color = PaletaMovil.Texto,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
 
-                TextButton(
-                    onClick = {
-                        tokenEscaneado = ""
-                        validacion = null
-                        mensajeQr = null
-                        errorQr = null
-                        ultimoTokenEnviado = ""
-                        intentoEscaneo++
-                    },
-                    enabled = !validando,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Escanear otro QR", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    TextButton(
+                        onClick = {
+                            tokenEscaneado = ""
+                            validacion = null
+                            mensajeQr = null
+                            errorQr = null
+                            ultimoTokenEnviado = ""
+                            intentoEscaneo++
+                        },
+                        enabled = !validando,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Escanear otro QR", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -2092,6 +2097,7 @@ private fun QrScannerCamera(
     buscando: Boolean,
     activo: Boolean,
     intento: Int,
+    onPermiso: (Boolean) -> Unit,
     onTokenDetectado: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -2107,6 +2113,7 @@ private fun QrScannerCamera(
     val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
         tienePermiso = concedido
     }
+    LaunchedEffect(tienePermiso) { onPermiso(tienePermiso) }
     val previewView = remember(context) {
         PreviewView(context).apply {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
