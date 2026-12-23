@@ -427,6 +427,26 @@ fun PantallaUsuario(
         }
     }
 
+    // Por debajo y sin avisos: si falla, queda lo que ya se veía.
+    RefrescarRutinaYPlan(seccionActual, cargado = cargadoUnaVez && !cargando) {
+        suspend fun intentar(pedir: suspend () -> Unit) = try {
+            withTimeoutOrNull(30_000) { pedir() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        coroutineScope {
+            launch { intentar { if (cuenta != null) repositorio.actualizar(cuenta) } }
+            launch {
+                intentar {
+                    val r = RetrofitClient.apiService.obtenerDashboardSocio(socioId)
+                    r.body()?.takeIf { r.isSuccessful }?.let { dashboard = it }
+                }
+            }
+        }
+    }
+
     // El botón atrás del teléfono vuelve a la pantalla anterior en vez de cerrar la app.
     BackHandler(enabled = subPantalla.isNotEmpty() || seccionActual != 0) {
         when {
