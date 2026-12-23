@@ -80,7 +80,7 @@ private val SEL_GRIS: Color @Composable @ReadOnlyComposable get() = PaletaMovil.
 
 /**
  * Hoja para elegir un ejercicio de la biblioteca: buscador (sin tildes, en cualquier orden, por
- * sinónimo o nombre en inglés), filtro opcional por grupo y miniatura del GIF de cada uno.
+ * sinónimo o nombre en inglés), filtro opcional por grupo y miniatura de cada uno.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -307,12 +307,12 @@ private fun FilaEjercicio(ejercicio: EjercicioCatalogoResponse, elegido: Boolean
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Miniatura fija (primer cuadro): animar decenas de GIF a la vez gasta batería y memoria.
+        // Miniatura fija: animar decenas de ejercicios a la vez gasta batería y memoria.
         Box(
-            Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).background(PaletaMovil.Texto),
+            Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).background(PaletaMovil.Campo),
             contentAlignment = Alignment.Center
         ) {
-            val url = urlDeGif(ejercicio.gifUrl)
+            val url = urlFija(ejercicio.gifUrl)
             if (url != null) {
                 AsyncImage(
                     model = url, contentDescription = null, contentScale = ContentScale.Fit,

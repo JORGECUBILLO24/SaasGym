@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Button
@@ -69,18 +71,17 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.ImageLoader
 import coil.compose.SubcomposeAsyncImage
-import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import com.saasgym.app.BuildConfig
 import com.saasgym.app.ui.theme.FuenteTitulo
 
-/** Dato que se muestra bajo el GIF: "4" / "series". */
+/** Dato que se muestra bajo la animación: "4" / "series". */
 internal data class DatoEjercicio(val valor: String, val etiqueta: String)
 
 private const val PASOS_VISIBLES = 3
 
 /**
- * Hoja con el GIF de demostración que sirve la API (/gifs/<codigo>.gif), los datos
+ * Hoja con la animación que sirve la API (/animaciones/<codigo>.webp), los datos
  * que asignó el entrenador, la técnica paso a paso y el check para confirmar el ejercicio.
  * El check queda fijo abajo para no tener que desplazarse en pleno entrenamiento.
  */
@@ -95,10 +96,10 @@ internal fun DemostracionEjercicio(
     onToggleCompletado: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
-    val cargadorGif = rememberCargadorGif()
+    val cargador = rememberCargador()
     val urlCompleta = remember(gifUrl) { urlDeGif(gifUrl) }
     val pasos = remember(instrucciones) { pasosUtiles(instrucciones) }
-    var gifAmpliado by remember { mutableStateOf(false) }
+    var ampliada by remember { mutableStateOf(false) }
     var verTodosLosPasos by remember { mutableStateOf(false) }
     val acento = MaterialTheme.colorScheme.primary
 
@@ -129,22 +130,23 @@ internal fun DemostracionEjercicio(
                     fontWeight = FontWeight.Bold
                 )
 
-                // Los GIF de la biblioteca son cuadrados y con fondo blanco.
+                // Las animaciones son cuadradas y traen su propio fondo claro.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(1f)
+                        .aspectRatio(if (urlCompleta == null) 2.4f else 1f)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(PaletaMovil.Texto)
-                        .clickable(enabled = urlCompleta != null, onClickLabel = "Ampliar demostración") { gifAmpliado = true },
+                        .background(PaletaMovil.Campo)
+                        .border(1.dp, PaletaMovil.Borde, RoundedCornerShape(16.dp))
+                        .clickable(enabled = urlCompleta != null, onClickLabel = "Ampliar demostración") { ampliada = true },
                     contentAlignment = Alignment.Center
                 ) {
                     if (urlCompleta == null) {
                         SinDemostracion()
                     } else {
-                        GifEjercicio(urlCompleta, cargadorGif, "Demostración de $nombre", Modifier.fillMaxSize())
+                        AnimacionEjercicio(urlCompleta, cargador, "Demostración de $nombre", Modifier.fillMaxSize())
                         IconButton(
-                            onClick = { gifAmpliado = true },
+                            onClick = { ampliada = true },
                             modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
                             colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.55f))
                         ) {
@@ -236,8 +238,8 @@ internal fun DemostracionEjercicio(
         }
     }
 
-    if (gifAmpliado && urlCompleta != null) {
-        GifPantallaCompleta(nombre, urlCompleta, cargadorGif) { gifAmpliado = false }
+    if (ampliada && urlCompleta != null) {
+        AnimacionPantallaCompleta(nombre, urlCompleta, cargador) { ampliada = false }
     }
 }
 
@@ -268,9 +270,9 @@ internal fun BotonCompletado(completado: Boolean, onClick: () -> Unit, modifier:
     }
 }
 
-/** GIF a pantalla completa: pellizcar para acercar, arrastrar para mover, doble toque para acercar o restablecer. */
+/** Animación a pantalla completa: pellizcar para acercar, arrastrar para mover, doble toque para acercar o restablecer. */
 @Composable
-private fun GifPantallaCompleta(nombre: String, url: String, cargador: ImageLoader, onCerrar: () -> Unit) {
+private fun AnimacionPantallaCompleta(nombre: String, url: String, cargador: ImageLoader, onCerrar: () -> Unit) {
     var escala by remember { mutableFloatStateOf(1f) }
     var desplazamiento by remember { mutableStateOf(Offset.Zero) }
 
@@ -281,7 +283,7 @@ private fun GifPantallaCompleta(nombre: String, url: String, cargador: ImageLoad
         Box(
             Modifier
                 .fillMaxSize()
-                .background(PaletaMovil.Texto)
+                .background(PaletaMovil.Fondo)
                 .pointerInput(Unit) {
                     detectTransformGestures { _, paneo, zoom, _ ->
                         escala = (escala * zoom).coerceIn(1f, 4f)
@@ -299,7 +301,7 @@ private fun GifPantallaCompleta(nombre: String, url: String, cargador: ImageLoad
                     })
                 }
         ) {
-            GifEjercicio(
+            AnimacionEjercicio(
                 url,
                 cargador,
                 "Demostración ampliada de $nombre",
@@ -321,7 +323,7 @@ private fun GifPantallaCompleta(nombre: String, url: String, cargador: ImageLoad
             ) {
                 Text(
                     nombre,
-                    color = Color(0xFF111114),
+                    color = PaletaMovil.Texto,
                     fontSize = 22.sp,
                     fontFamily = FuenteTitulo,
                     fontWeight = FontWeight.Bold,
@@ -329,14 +331,14 @@ private fun GifPantallaCompleta(nombre: String, url: String, cargador: ImageLoad
                 )
                 IconButton(
                     onClick = onCerrar,
-                    colors = IconButtonDefaults.iconButtonColors(containerColor = Color(0xFF111114))
+                    colors = IconButtonDefaults.iconButtonColors(containerColor = PaletaMovil.Campo)
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Cerrar", tint = Color.White)
+                    Icon(Icons.Rounded.Close, contentDescription = "Cerrar", tint = PaletaMovil.Texto)
                 }
             }
             Text(
                 "Pellizca para acercar · doble toque para restablecer",
-                color = Color(0xFFA1A1AA),
+                color = PaletaMovil.TextoSecundario,
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp)
@@ -346,7 +348,7 @@ private fun GifPantallaCompleta(nombre: String, url: String, cargador: ImageLoad
 }
 
 @Composable
-private fun GifEjercicio(url: String, cargador: ImageLoader, descripcion: String, modifier: Modifier) {
+private fun AnimacionEjercicio(url: String, cargador: ImageLoader, descripcion: String, modifier: Modifier) {
     SubcomposeAsyncImage(
         model = url,
         imageLoader = cargador,
@@ -362,25 +364,25 @@ private fun GifEjercicio(url: String, cargador: ImageLoader, descripcion: String
     )
 }
 
-/** Android anima GIF de forma nativa desde la API 28; antes se usa el decodificador de Coil. */
+/** Android anima WebP desde la versión 9 (API 28); antes se muestra la imagen fija. */
 @Composable
-private fun rememberCargadorGif(): ImageLoader {
+private fun rememberCargador(): ImageLoader {
     val context = LocalContext.current
     return remember(context) {
         ImageLoader.Builder(context)
-            .components {
-                if (Build.VERSION.SDK_INT >= 28) add(ImageDecoderDecoder.Factory()) else add(GifDecoder.Factory())
-            }
+            .components { if (Build.VERSION.SDK_INT >= 28) add(ImageDecoderDecoder.Factory()) }
             .build()
     }
 }
 
 @Composable
-private fun SinDemostracion(texto: String = "Este ejercicio no tiene demostración. Pide a tu entrenador que lo cambie por uno de la biblioteca.") {
-    Box(
-        Modifier.fillMaxSize().background(PaletaMovil.Campo).padding(24.dp),
-        contentAlignment = Alignment.Center
+private fun SinDemostracion(texto: String = "Sin animación") {
+    Column(
+        Modifier.fillMaxSize().background(PaletaMovil.Campo).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
     ) {
+        Icon(Icons.Rounded.FitnessCenter, contentDescription = null, tint = PaletaMovil.TextoSecundario, modifier = Modifier.size(36.dp))
         Text(texto, color = PaletaMovil.TextoSecundario, fontSize = 14.sp, textAlign = TextAlign.Center)
     }
 }
@@ -401,10 +403,21 @@ internal fun pasosUtiles(instrucciones: List<String>): List<String> {
     return if (esRelleno) limpios.dropLast(1) else limpios
 }
 
-/** La API devuelve rutas relativas ("/gifs/0025.gif"); se completan con la URL base del build. */
-internal fun urlDeGif(gifUrl: String?): String? = urlArchivoApi(gifUrl)
+/**
+ * La API devuelve rutas relativas ("/animaciones/0025.webp"); se completan con la URL base del build.
+ * Una rutina guardada sin conexión puede traer un GIF retirado ("/gifs/..."): cuenta como sin animación.
+ */
+internal fun urlDeGif(gifUrl: String?, version: Int = Build.VERSION.SDK_INT): String? = when {
+    gifUrl?.trim()?.trimStart('/')?.startsWith("gifs/") == true -> null
+    version < 28 -> urlFija(gifUrl)
+    else -> urlArchivoApi(gifUrl)
+}
 
-/** Archivo que sirve la API ("/gifs/...", "/imagenes/..."): se completa con la URL base del build. */
+/** Primer cuadro de la animación, para miniaturas y para los Android que no animan WebP. */
+internal fun urlFija(gifUrl: String?): String? =
+    urlDeGif(gifUrl, version = 28)?.replace("/animaciones/", "/animaciones/fijas/")
+
+/** Archivo que sirve la API ("/animaciones/...", "/imagenes/..."): se completa con la URL base del build. */
 internal fun urlArchivoApi(ruta: String?, base: String = BuildConfig.API_BASE_URL): String? {
     val valor = ruta?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     if (valor.startsWith("http://") || valor.startsWith("https://")) return valor

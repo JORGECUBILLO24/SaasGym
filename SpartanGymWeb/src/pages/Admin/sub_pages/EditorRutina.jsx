@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { Dumbbell, Trash2, UserRound, Users } from 'lucide-react';
 import BuscadorSocio from '../../../components/BuscadorSocio';
+import MiniaturaEjercicio from '../../../components/MiniaturaEjercicio';
 import SelectorEjercicio from '../../../components/SelectorEjercicio';
 import { CampoFecha } from '../../../components/SelectorFechaHora';
 import { Aviso, Boton, Campo, enfocarPrimerError, ErrorCampo, Formulario, Opciones, Seccion } from '../../../components/pantalla/Pantalla';
-import { urlArchivoApi } from '../../../services/api';
 import { ETIQUETAS_ROL, textoVisible } from '../../../utils/textos';
 import {
   cambiarSugeridos, camposDeTipo, copiarDetalle, crearDetalle, DIAS, ETIQUETAS_CAMPO, faltantes, PUBLICOS, revisar, TIPOS_EJERCICIO, TIPOS_RUTINA,
@@ -219,11 +219,10 @@ const FilaEjercicio = ({ detalle, ejercicio, marcar, onCambio, onQuitar }) => {
   const { requeridos, opcionales } = camposDeTipo(detalle.tipoEjercicio);
   const sinLlenar = marcar ? faltantes(detalle) : [];
   const nombre = ejercicio?.nombre || detalle.ejercicioNombre;
-  const gif = urlArchivoApi(ejercicio?.gifUrl);
   return (
     <li className="rutina-ejercicio">
       <div className="rutina-ejercicio-nombre">
-        <span className="exercise-picker-thumb">{gif ? <img src={gif} alt="" loading="lazy" /> : <Dumbbell size={16} aria-hidden="true" />}</span>
+        <MiniaturaEjercicio ejercicio={ejercicio} />
         <div className="min-w-0 flex-1">
           <strong>{nombre}</strong>
           <small>{[ejercicio?.grupoMuscular?.nombre, ejercicio?.equipo].filter(Boolean).join(' · ')}</small>
