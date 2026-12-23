@@ -1,5 +1,15 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.automirrored.rounded.Assignment
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -204,6 +214,25 @@ private fun IconoPestana(item: ItemNavegacion, relleno: Boolean, color: Color, t
 }
 
 /** La misma en la barra del socio y en la del entrenador. */
+internal fun itemsSocio(noLeidos: Int) = listOf(
+    ItemNavegacion("Inicio", Icons.Outlined.Home, Icons.Rounded.Home, 0),
+    ItemNavegacion("Rutina", Icons.AutoMirrored.Outlined.Assignment, Icons.AutoMirrored.Rounded.Assignment, 1),
+    ItemNavegacion("QR", Icons.Rounded.QrCodeScanner, Icons.Rounded.QrCodeScanner, 3, descripcion = "Mi QR de entrada"),
+    itemMensajes(noLeidos),
+    ItemNavegacion("Perfil", Icons.Outlined.Person, Icons.Rounded.Person, 5)
+)
+
+internal fun itemsEntrenador(noLeidos: Int) = listOf(
+    ItemNavegacion("Inicio", Icons.Outlined.Home, Icons.Rounded.Home, 0),
+    ItemNavegacion("Socios", Icons.Outlined.People, Icons.Rounded.People, 1),
+    ItemNavegacion("Rutinas", Icons.Rounded.FitnessCenter, Icons.Rounded.FitnessCenter, 3),
+    itemMensajes(noLeidos),
+    ItemNavegacion("Perfil", Icons.Outlined.Person, Icons.Rounded.Person, 4)
+)
+
+/** La pestaña de Mensajes: no es una sección de la pantalla principal. */
+internal const val SECCION_MENSAJES = 6
+
 internal fun itemMensajes(noLeidos: Int) = ItemNavegacion(
     "Mensajes", Icons.Outlined.ChatBubbleOutline, Icons.Rounded.ChatBubble, 6, aviso = noLeidos,
     descripcion = if (noLeidos > 0) "Mensajes, $noLeidos sin leer" else "Mensajes"

@@ -14,6 +14,10 @@ import com.saasgym.app.ui.screen.PantallaInicio
 import com.saasgym.app.ui.screen.PantallaUsuario
 import com.saasgym.app.ui.screen.PantallaEntrenar
 import com.saasgym.app.ui.screen.MensajeriaScreen
+import com.saasgym.app.ui.screen.BarraInferior
+import com.saasgym.app.ui.screen.SECCION_MENSAJES
+import com.saasgym.app.ui.screen.itemsEntrenador
+import com.saasgym.app.ui.screen.itemsSocio
 import com.saasgym.app.ui.screen.RutinasSinConexion
 import com.saasgym.app.ui.screen.alSalirDeEntrenar
 import com.saasgym.app.ui.screen.contadorDeMensajes
@@ -167,6 +171,7 @@ fun SaasGymNavigation(
     var usuarioIdActual by rememberSaveable { mutableStateOf(sesionGuardada?.userId.orEmpty()) }
     var mensajesNoLeidos by contadorDeMensajes(usuarioIdActual, rolActual)
     var rutinaEntrenar by rememberSaveable { mutableStateOf("") }
+    var pestanaElegida by rememberSaveable { mutableIntStateOf(-1) }
     var entrenaSinConexion by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     // Ir a entrenar y volver deja cada pantalla como estaba.
@@ -252,7 +257,9 @@ fun SaasGymNavigation(
             onCerrarSesion = ::cerrarSesion,
             onEntrenar = { rutinaEntrenar = it; entrenaSinConexion = false; pantallaActual = "entrenar" },
             onAbrirMensajes = { pantallaActual = "mensajeria" },
-            mensajesNoLeidos = mensajesNoLeidos
+            mensajesNoLeidos = mensajesNoLeidos,
+            irA = pestanaElegida,
+            onFue = { pestanaElegida = -1 }
         )
 
         "entrenador" -> PantallaEntrenador(
@@ -260,15 +267,28 @@ fun SaasGymNavigation(
             appConfig = appConfig,
             onCerrarSesion = ::cerrarSesion,
             onAbrirMensajes = { pantallaActual = "mensajeria" },
-            mensajesNoLeidos = mensajesNoLeidos
+            mensajesNoLeidos = mensajesNoLeidos,
+            irA = pestanaElegida,
+            onFue = { pestanaElegida = -1 }
         )
-        "mensajeria" -> MensajeriaScreen(
-            esEntrenador = rolActual.contains("ENTRENADOR", ignoreCase = true),
-            onLeidos = { mensajesNoLeidos = it },
-            onVolver = {
-                pantallaActual = if (rolActual.contains("ENTRENADOR", ignoreCase = true)) "entrenador" else "usuario"
-            }
-        )
+        "mensajeria" -> {
+            val esEntrenador = rolActual.contains("ENTRENADOR", ignoreCase = true)
+            val anterior = if (esEntrenador) "entrenador" else "usuario"
+            MensajeriaScreen(
+                esEntrenador = esEntrenador,
+                onLeidos = { mensajesNoLeidos = it },
+                onVolver = { pantallaActual = anterior },
+                barra = {
+                    BarraInferior(
+                        items = if (esEntrenador) itemsEntrenador(mensajesNoLeidos) else itemsSocio(mensajesNoLeidos),
+                        seleccionado = SECCION_MENSAJES,
+                        onSeleccionar = { destino ->
+                            if (destino != SECCION_MENSAJES) { pestanaElegida = destino; pantallaActual = anterior }
+                        }
+                    )
+                }
+            )
+        }
     }
     }
     }

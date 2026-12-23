@@ -127,10 +127,14 @@ fun PantallaEntrenador(
     appConfig: AppConfigResponse,
     onCerrarSesion: () -> Unit = {},
     onAbrirMensajes: () -> Unit = {},
-    mensajesNoLeidos: Int = 0
+    mensajesNoLeidos: Int = 0,
+    /** La pestaña elegida en la barra de Mensajes; -1 si no se vino de ahí. */
+    irA: Int = -1,
+    onFue: () -> Unit = {}
 ) {
     var seccion     by rememberSaveable { mutableIntStateOf(0) }
     var subPantalla by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(irA) { if (irA >= 0) { seccion = irA; subPantalla = ""; onFue() } }
     var rutinaSeleccionada by remember { mutableStateOf<RutinaResumenResponse?>(null) }
     // Rutina nueva desde la ficha del socio: ya va con el socio y su objetivo físico.
     var socioParaRutina by rememberSaveable { mutableStateOf<String?>(null) }
@@ -251,13 +255,7 @@ fun PantallaEntrenador(
         bottomBar = {
             BarraInferior(
                 // Vender y «Crear rutina» se abren desde el inicio; crear, también desde Rutinas.
-                items = listOf(
-                    ItemNavegacion("Inicio", Icons.Outlined.Home, Icons.Rounded.Home, 0),
-                    ItemNavegacion("Socios", Icons.Outlined.People, Icons.Rounded.People, 1),
-                    ItemNavegacion("Rutinas", Icons.Rounded.FitnessCenter, Icons.Rounded.FitnessCenter, 3),
-                    itemMensajes(mensajesNoLeidos),
-                    ItemNavegacion("Perfil", Icons.Outlined.Person, Icons.Rounded.Person, 4)
-                ),
+                items = itemsEntrenador(mensajesNoLeidos),
                 seleccionado = if (seccion == 2) 0 else seccion,
                 onSeleccionar = { destino ->
                     if (destino == 6) onAbrirMensajes() else { seccion = destino; subPantalla = "" }

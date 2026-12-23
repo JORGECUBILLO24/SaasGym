@@ -282,12 +282,16 @@ fun PantallaUsuario(
     appConfig: AppConfigResponse,
     onEntrenar: (rutinaId: String) -> Unit = {},
     onAbrirMensajes: () -> Unit = {},
-    mensajesNoLeidos: Int = 0
+    mensajesNoLeidos: Int = 0,
+    /** La pestaña elegida en la barra de Mensajes; -1 si no se vino de ahí. */
+    irA: Int = -1,
+    onFue: () -> Unit = {}
 ) {
     var seccionActual by rememberSaveable { mutableStateOf(0) }
     var subPantalla by rememberSaveable { mutableStateOf("") }
     // Día que se abre en Comidas cuando se llega desde el archivo de Progreso.
     var fechaComidas by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(irA) { if (irA >= 0) { seccionActual = irA; subPantalla = ""; onFue() } }
     // El id y no la posición: la lista puede cambiar por detrás.
     var rutinaElegida by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -532,13 +536,7 @@ fun PantallaUsuario(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         bottomBar = {
             BarraInferior(
-                items = listOf(
-                    ItemNavegacion("Inicio", Icons.Outlined.Home, Icons.Rounded.Home, 0),
-                    ItemNavegacion("Rutina", Icons.AutoMirrored.Outlined.Assignment, Icons.AutoMirrored.Rounded.Assignment, 1),
-                    ItemNavegacion("QR", Icons.Rounded.QrCodeScanner, Icons.Rounded.QrCodeScanner, 3, descripcion = "Mi QR de entrada"),
-                    itemMensajes(mensajesNoLeidos),
-                    ItemNavegacion("Perfil", Icons.Outlined.Person, Icons.Rounded.Person, 5)
-                ),
+                items = itemsSocio(mensajesNoLeidos),
                 // Pagos y Avisos se abren desde el inicio.
                 seleccionado = if (seccionActual == 2 || seccionActual == 4) 0 else seccionActual,
                 onSeleccionar = { destino ->
