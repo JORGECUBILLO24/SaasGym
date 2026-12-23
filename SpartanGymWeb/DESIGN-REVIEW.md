@@ -24,19 +24,32 @@ Se conservó la identidad negra/roja, las rutas y las operaciones existentes. La
 
 La revisión visual no recorrió individualmente todos los formularios, modales y estados de cada módulo ni todos los tamaños de pantalla. Persisten estilos utilitarios antiguos de movimiento/contraste en páginas individuales que requieren una revisión de interacción por flujo. El alcance entregado no equivale a certificar accesibilidad completa del producto.
 
-## Fotografías
+## Fotos y videos
 
-- Portada: [Marvin Cors](https://unsplash.com/photos/a-woman-lifting-a-black-dumbbell-in-a-gym-O1iH3EmWvbM).
-- Equipamiento: [Samuel Girven](https://unsplash.com/photos/gym-with-weightlifting-equipment-fqMu99l8sqo).
+Actualizado el 22 de diciembre de 2026. Son los únicos medios de terceros de la web. Están en `src/assets/gimnasio`, recortados, comprimidos y con tono azul acero. La licencia se comprobó en la página de cada uno.
 
-Ambas se sirven como archivos WebP locales y están disponibles bajo la [licencia de Unsplash](https://unsplash.com/license).
+Videos, con la [licencia gratuita de Mixkit para video](https://mixkit.co/license/#videoFree):
 
-## Video de portada y galería
+| Archivo | Dónde se ve | Origen |
+|---|---|---|
+| `inicio.mp4`, `inicio.webp`, `inicio-movil.webp` | Inicio de la portada | [Mixkit 100544](https://mixkit.co/free-stock-video/man-lifting-weights-in-the-gym-100544/) |
+| `franja.mp4`, `franja.webp`, `franja-movil.webp` | Franja antes de «Lo que ya hace» | [Mixkit 52094](https://mixkit.co/free-stock-video/a-shirtless-young-man-does-repetitions-lifting-the-heavy-barbell-52094/) |
 
-- [Levantamiento con barra de Ketut Subiyanto](https://www.pexels.com/video/man-lifting-the-barbell-up-4745811/)
-- [Entrenamiento con barra de Tima Miroshnichenko](https://www.pexels.com/video/a-man-working-out-using-barbell-5319095/)
+Fotos, con la [licencia de Unsplash](https://unsplash.com/license):
 
-Los clips se sirven localmente con fotogramas WebP como portada.
+| Archivo | Autor |
+|---|---|
+| `mancuernas.webp` | [Danielle Cerullo](https://unsplash.com/photos/woman-standing-surrounded-by-exercise-equipment-CQfNt66ttZM) |
+| `salon.webp` | [Samuel Girven](https://unsplash.com/photos/gym-with-weightlifting-equipment-fqMu99l8sqo) |
+| `manos.webp` | [Anastase Maragos](https://unsplash.com/photos/person-in-gray-shirt-holding-black-dumbbell-FP7cfYPPUKM) |
+| `piso.webp` | [Victor Freitas](https://unsplash.com/photos/man-holding-black-barbell-hOuJYX2K5DA) |
+| `sentadilla.webp` | [Sven Mieke](https://unsplash.com/photos/woman-lifting-barbell-jO6vBWX9h9Y) |
+| `acceso.webp` | [Edgar Chaparro](https://unsplash.com/photos/grayscale-photo-of-man-working-out-sHfo3WOgGTU) |
+
+- La barra de «Cómo se empieza» es un dibujo propio (`BarraPasos.jsx`).
+- La captura del teléfono es de la app real, con una cuenta inventada en una base local.
+- No se usan los videos anteriores (`gym-campaign`, `gym-barbell`, `gym-dumbbells`) ni `barra-discos.png`: no se pudo confirmar su origen.
+- Los originales no se guardan en el repositorio.
 
 ## Galería simplificada y prueba adversarial — 9 de noviembre de 2026
 
