@@ -31,6 +31,20 @@ class VistaEjercicioTest {
     }
 
     @Test
+    fun noSeSugiereLoQueLasSeriesYaDicen() {
+        assertNull(vistaDe(press, datos(antes = emptyList()), null) { null }.sugerida)
+        // Solo repeticiones, y las filas ya van con esas.
+        val soloReps = press.copy(pesoSugeridoKg = null, repeticiones = 10)
+        assertNull(vistaDe(soloReps, datos(antes = listOf(Marca(4000, 10))), null) { null }.sugerida)
+    }
+
+    @Test
+    fun conTodasHechasNoQuedaSugerencia() {
+        val hechas = datos(serie("a", 1, 4000, 10), serie("b", 2, 4000, 10), serie("c", 3, 4000, 8))
+        assertNull(vistaDe(press, hechas, null) { null }.sugerida)
+    }
+
+    @Test
     fun lasGuardadasSeRenumeranSinHuecos() {
         val vista = vistaDe(press, datos(serie("a", 1, 4000, 10), serie("c", 3, 4250, 9), serie("otra", 1, 1, 1, ejercicio = 30)), null) { null }
         assertEquals(listOf("a", "c", null), vista.filas.map { it.serie?.id })

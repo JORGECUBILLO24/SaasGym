@@ -1,5 +1,31 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import java.util.Locale
+import kotlin.math.roundToLong
 import android.app.Activity
 import android.os.Build
 import android.os.SystemClock
@@ -145,10 +171,14 @@ internal fun PantallaEntrenar(
 
     val datos = vm.datos
     val ejercicios = remember(vm.plan) { vm.plan?.ejercicios.orEmpty().filter { it.ejercicioId != null }.distinctBy { it.ejercicioId } }
+    // Al terminar se ve lo que se hizo antes de salir.
+    var resumen by remember { mutableStateOf<ResumenFinal?>(null) }
     // Sin contar el teclado: solo se abre sobre un diálogo, y achicar la pantalla movería los controles que lo abrieron.
     val sinTeclado = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     Box(Modifier.fillMaxSize().background(PaletaMovil.Fondo).pantallaEncendida(vm.deshacer).windowInsetsPadding(sinTeclado), contentAlignment = Alignment.TopCenter) {
+        val terminado = resumen
         when {
+            terminado != null -> ResumenDelEntrenamiento(terminado, datos?.unidad ?: Unidad.KG, onSalir)
             vm.falloAlLeer -> AvisoCompleto("No se pudo leer lo guardado en el celular", "Tus series siguen ahí. Prueba de nuevo.", onSalir) { intento++ }
             datos == null -> PantallaCargando("Abriendo tu rutina…")
             // Con la rutina en el celular pero sin nada para hoy: se dice, y cuál sigue.
@@ -159,7 +189,7 @@ internal fun PantallaEntrenar(
                 )
             }
             ejercicios.isEmpty() -> AvisoCompleto("Esta rutina ya no está en tu celular", "Vuelve a tus rutinas y elige otra.", onSalir)
-            else -> Entrenamiento(vm, datos, ejercicios, reloj, onSalir)
+            else -> Entrenamiento(vm, datos, ejercicios, reloj, onSalir) { resumen = it }
         }
     }
     if (vm.falloAlGuardar) AlertDialog(
@@ -202,7 +232,8 @@ private fun AvisoCompleto(titulo: String, detalle: String, onSalir: () -> Unit, 
 
 @Composable
 private fun Entrenamiento(
-    vm: EntrenarViewModel, datos: DatosEntrenamiento, ejercicios: List<EjercicioRutinaResponse>, reloj: () -> Long, onSalir: () -> Unit
+    vm: EntrenarViewModel, datos: DatosEntrenamiento, ejercicios: List<EjercicioRutinaResponse>, reloj: () -> Long, onSalir: () -> Unit,
+    onTerminado: (ResumenFinal) -> Unit
 ) {
     val context = LocalContext.current
     val vista = LocalView.current
@@ -227,6 +258,7 @@ private fun Entrenamiento(
     /** Lo que lee TalkBack cuando pasa algo; no se ve. */
     var anuncio by remember { mutableStateOf("") }
     var finDescanso by rememberSaveable { mutableLongStateOf(0L) }
+    var duracionDescanso by rememberSaveable { mutableIntStateOf(0) }
     var ahora by remember { mutableLongStateOf(reloj()) }
     LaunchedEffect(finDescanso) {
         if (finDescanso == 0L) return@LaunchedEffect
@@ -266,13 +298,33 @@ private fun Entrenamiento(
         ahora = inicio
         val descanso = Descanso.empezar(ejercicio.tiempoDescansoSegundos, inicio)
         finDescanso = descanso?.fin ?: 0L
+        duracionDescanso = descanso?.quedan(inicio) ?: 0
         anuncio = "Serie ${fila.numero} guardada, ${marcaHablada(marca, unidad)}." +
             descanso?.let { " Descanso de ${it.quedan(inicio)} segundos." }.orEmpty()
     }
 
-    fun terminar() = vm.terminar { finDescanso = 0L; elegido = null; onSalir() }
+    fun terminar() {
+        val hecho = resumenDe(datos, ejercicios, System.currentTimeMillis())
+        vm.terminar { finDescanso = 0L; elegido = null; if (hecho.ejercicios > 0) onTerminado(hecho) else onSalir() }
+    }
 
     val siguiente = (ejercicios.drop(indice + 1) + ejercicios.take(indice)).firstOrNull { it.ejercicioId !in datos.hechos }
+
+    val reducir = movimientoReducido()
+    val paginas = rememberPagerState(initialPage = indice) { ejercicios.size }
+    var deslizado by remember { mutableStateOf(false) }
+    val lista by rememberUpdatedState(ejercicios)
+    LaunchedEffect(indice) {
+        if (paginas.currentPage != indice) { if (reducir) paginas.scrollToPage(indice) else paginas.animateScrollToPage(indice) }
+    }
+    LaunchedEffect(paginas) { paginas.interactionSource.interactions.collect { if (it is DragInteraction.Start) deslizado = true } }
+    LaunchedEffect(paginas) {
+        snapshotFlow { paginas.settledPage }.collect { pagina ->
+            if (deslizado) { deslizado = false; lista.getOrNull(pagina)?.ejercicioId?.let { elegido = it } }
+        }
+    }
+    // El botón grande ya termina cuando no queda nada: ahí sobra el menú.
+    val botonTermina = siguiente == null && (if (ejercicio.anotaSeries) series.actual == null else id in datos.hechos)
 
     BoxWithConstraints(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
         // Con poca altura o letra muy grande los controles van con el resto: fijos taparían las series.
@@ -294,32 +346,47 @@ private fun Entrenamiento(
             }
         }
         Column(Modifier.fillMaxSize()) {
-            Cabecera(ejercicio, nombreDia(datos.dia), indice, ejercicios.size, puedeTerminar = datos.sesionId != null, onSalir, { viendoLista = true }) { terminando = true }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Cabecera(ejercicio, nombreDia(datos.dia), indice, ejercicios.size, puedeTerminar = datos.sesionId != null && !botonTermina, onSalir, { viendoLista = true }) { terminando = true }
+            val completados = ejercicios.count { it.ejercicioId in datos.hechos }
+            BarraAvance(
+                completados.toFloat() / ejercicios.size, PaletaMovil.Verde, Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                descripcion = "$completados de ${ejercicios.size} ejercicios completados"
+            )
+            HorizontalPager(
+                state = paginas, modifier = Modifier.weight(1f).fillMaxWidth().testTag("ejercicios"),
+                key = { ejercicios.getOrNull(it)?.ejercicioId ?: -1L - it }, verticalAlignment = Alignment.Top
+            ) { pagina ->
+                val este = ejercicios.getOrNull(pagina) ?: return@HorizontalPager
+                val suId = este.ejercicioId ?: return@HorizontalPager
+                val susSeries = vm.vista(suId) ?: return@HorizontalPager
                 Column(
                     // Desde arriba en cada ejercicio.
-                    Modifier.fillMaxSize().verticalScroll(remember(id) { androidx.compose.foundation.ScrollState(0) }).padding(horizontal = 20.dp),
+                    Modifier.fillMaxSize().verticalScroll(remember(suId) { androidx.compose.foundation.ScrollState(0) }).padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (vencida) Aviso("Tu sesión venció. Tus series quedan en este celular; inicia sesión al terminar.", PaletaMovil.Ambar)
-                    Navegacion(ejercicios.getOrNull(indice - 1), ejercicios.getOrNull(indice + 1), { elegido = it }) { viendoDemostracion = true }
-                    if (ejercicio.anotaSeries) {
-                        Referencias(series, unidad)
-                        ListaDeSeries(series, datos, id, unidad, onUnidad = vm::elegirUnidad, onCorregir = { corrigiendo = it.id }) { vm.agregarSerie(id) }
-                    } else DatosDelEjercicio(ejercicio)
-                    if (!controlesFijos) controles()
+                    Navegacion(este, ejercicios.getOrNull(pagina - 1), ejercicios.getOrNull(pagina + 1), { elegido = it }) { viendoDemostracion = true }
+                    if (este.anotaSeries) {
+                        Referencias(susSeries, unidad)
+                        ListaDeSeries(susSeries, datos, suId, unidad, activa = pagina == paginas.settledPage, onUnidad = vm::elegirUnidad, onCorregir = { corrigiendo = it.id }) { vm.agregarSerie(suId) }
+                    } else DatosDelEjercicio(este)
+                    if (!controlesFijos && suId == id) controles()
                     Subida(datos, trabajo, puedeReintentar = !vencida, vm::reintentarSubida)
-                    Spacer(Modifier.height(if (controlesFijos && vm.deshacer != null) 72.dp else 12.dp))
+                    Spacer(Modifier.height(12.dp))
                 }
-                if (controlesFijos) deshacer(Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 8.dp))
             }
             HorizontalDivider(color = PaletaMovil.Borde)
             Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // «Deshacer» va aquí, con su lugar: encima de la lista tapaba «Agregar serie».
                 // Sin lugar para los dos, unos segundos se ve solo «Deshacer»; el descanso sigue corriendo.
-                if (!controlesFijos && vm.deshacer != null) deshacer(Modifier)
-                else if (finDescanso != 0L) BarraDescanso(
-                    Descanso(finDescanso).quedan(ahora), letraGrande,
-                    onMover = { segundos -> ahora = reloj(); finDescanso = Descanso(finDescanso).mover(segundos, ahora).fin }
+                if (vm.deshacer != null) deshacer(Modifier)
+                if (finDescanso != 0L && (controlesFijos || vm.deshacer == null)) BarraDescanso(
+                    Descanso(finDescanso).quedan(ahora), duracionDescanso, letraGrande,
+                    onMover = { segundos ->
+                        ahora = reloj()
+                        finDescanso = Descanso(finDescanso).mover(segundos, ahora).fin
+                        duracionDescanso = maxOf(duracionDescanso, Descanso(finDescanso).quedan(ahora))
+                    }
                 ) { finDescanso = 0L }
                 if (controlesFijos) controles()
                 BotonPrincipal(
@@ -385,14 +452,22 @@ private fun Cabecera(
             )
             Text("$dia · ${indice + 1} de $total · Ver todos", color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
         }
-        if (puedeTerminar) TextButton(onClick = onTerminar, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text("Terminar", color = PaletaMovil.TextoSuave, fontWeight = FontWeight.Bold)
+        if (puedeTerminar) Box {
+            var abierto by remember { mutableStateOf(false) }
+            IconButton(onClick = { abierto = true }, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Rounded.MoreVert, contentDescription = "Más opciones", tint = PaletaMovil.Texto)
+            }
+            DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }, containerColor = PaletaMovil.Tarjeta) {
+                DropdownMenuItem(text = { Text("Terminar antes", color = PaletaMovil.Texto) }, onClick = { abierto = false; onTerminar() })
+            }
         }
     }
 }
 
 @Composable
-private fun Navegacion(anterior: EjercicioRutinaResponse?, siguiente: EjercicioRutinaResponse?, onIr: (Long?) -> Unit, onDemostracion: () -> Unit) {
+private fun Navegacion(
+    actual: EjercicioRutinaResponse, anterior: EjercicioRutinaResponse?, siguiente: EjercicioRutinaResponse?, onIr: (Long?) -> Unit, onDemostracion: () -> Unit
+) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         IconButton(onClick = { onIr(anterior?.ejercicioId) }, enabled = anterior != null, modifier = Modifier.size(48.dp)) {
             Icon(
@@ -400,8 +475,8 @@ private fun Navegacion(anterior: EjercicioRutinaResponse?, siguiente: EjercicioR
                 contentDescription = anterior?.let { "Ejercicio anterior: ${it.ejercicio}" }
             )
         }
-        OutlinedButton(onClick = onDemostracion, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, PaletaMovil.Borde)) {
-            Text("Ver cómo se hace", color = PaletaMovil.TextoSuave, textAlign = TextAlign.Center)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            MiniaturaDemostracion(actual.ejercicio.orEmpty(), actual.gifUrl, onDemostracion)
         }
         IconButton(onClick = { onIr(siguiente?.ejercicioId) }, enabled = siguiente != null, modifier = Modifier.size(48.dp)) {
             Icon(
@@ -420,18 +495,15 @@ private fun Referencias(series: VistaEjercicio, unidad: Unidad) {
 
 @Composable
 private fun ListaDeSeries(
-    series: VistaEjercicio, datos: DatosEntrenamiento, ejercicioId: Long, unidad: Unidad,
+    series: VistaEjercicio, datos: DatosEntrenamiento, ejercicioId: Long, unidad: Unidad, activa: Boolean,
     onUnidad: (Unidad) -> Unit, onCorregir: (SerieLocal) -> Unit, onAgregar: () -> Unit
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Series", color = PaletaMovil.TextoSecundario, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        val otra = if (unidad == Unidad.KG) Unidad.LB else Unidad.KG
-        TextButton(onClick = { onUnidad(otra) }, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text("Cambiar a ${otra.simbolo}", color = PaletaMovil.TextoSuave, modifier = Modifier.clearAndSetSemantics { contentDescription = "Cambiar a ${otra.hablada}" })
-        }
+        SelectorUnidad(unidad, onUnidad)
     }
     series.filas.forEach { fila ->
-        FilaDeSerie(fila, esAhora = fila.numero == series.actual?.numero, unidad) { fila.serie?.let(onCorregir) }
+        FilaDeSerie(fila, esAhora = fila.numero == series.actual?.numero, unidad, activa) { fila.serie?.let(onCorregir) }
     }
     datos.borradasEnOtro.filter { it.ejercicioId == ejercicioId }.forEach {
         Text("La serie de ${textoMarca(it.marca, unidad)} se borró en otro celular.", color = PaletaMovil.Ambar, fontSize = 13.sp)
@@ -440,11 +512,18 @@ private fun ListaDeSeries(
 }
 
 @Composable
-private fun FilaDeSerie(fila: FilaSerie, esAhora: Boolean, unidad: Unidad, onTocar: () -> Unit) {
+private fun FilaDeSerie(fila: FilaSerie, esAhora: Boolean, unidad: Unidad, activa: Boolean, onTocar: () -> Unit) {
     val serie = fila.serie
     // Al pasar de serie, la que toca queda a la vista.
     val aLaVista = remember { BringIntoViewRequester() }
-    LaunchedEffect(esAhora) { if (esAhora) aLaVista.bringIntoView() }
+    // Solo en la página que se ve: en la vecina movería el deslizamiento.
+    LaunchedEffect(esAhora, activa) { if (esAhora && activa) aLaVista.bringIntoView() }
+    val reducir = movimientoReducido()
+    val lleno by animateFloatAsState(if (serie != null) 1f else 0f, tween(if (reducir) 0 else 350), label = "serie")
+    val borde by animateColorAsState(
+        if (esAhora) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f) else Color.Transparent, tween(if (reducir) 0 else 300), label = "foco"
+    )
+    val verde = PaletaMovil.VerdeFondo
     val texto = textoPropuesta(fila.propuesta, unidad)
     val hablado = when {
         serie != null -> "Serie ${fila.numero}, ${marcaHablada(serie.marca, unidad)}, guardada"
@@ -452,7 +531,9 @@ private fun FilaDeSerie(fila: FilaSerie, esAhora: Boolean, unidad: Unidad, onToc
     }
     Column(
         Modifier.fillMaxWidth().bringIntoViewRequester(aLaVista).clip(RoundedCornerShape(12.dp))
-            .background(if (serie != null) PaletaMovil.VerdeFondo else if (esAhora) PaletaMovil.Campo else PaletaMovil.Fondo)
+            .background(if (esAhora) PaletaMovil.Campo else PaletaMovil.Fondo)
+            .drawBehind { if (lleno > 0f) drawRect(verde, size = Size(size.width * lleno, size.height)) }
+            .border(1.5.dp, borde, RoundedCornerShape(12.dp))
             .then(if (serie != null) Modifier.clickable(onClickLabel = "Corregir o borrar", onClick = onTocar) else Modifier)
             .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(hablado, serie?.motivo).joinToString(". ") }
             .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
@@ -464,8 +545,10 @@ private fun FilaDeSerie(fila: FilaSerie, esAhora: Boolean, unidad: Unidad, onToc
                 texto, color = if (serie != null || esAhora) PaletaMovil.Texto else PaletaMovil.TextoSecundario, fontSize = 17.sp,
                 fontWeight = if (esAhora) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f)
             )
-            if (serie != null) Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = PaletaMovil.Verde)
-            else if (esAhora) Text("← ahora", color = PaletaMovil.TextoSuave, fontSize = 13.sp)
+            AnimatedVisibility(serie != null, enter = if (reducir) EnterTransition.None else scaleIn(tween(250)) + fadeIn(tween(250)), exit = ExitTransition.None) {
+                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = PaletaMovil.Verde)
+            }
+            if (serie == null && esAhora) Text("← ahora", color = PaletaMovil.TextoSuave, fontSize = 13.sp)
         }
         serie?.motivo?.let { Text(it, color = PaletaMovil.Error, fontSize = 13.sp, modifier = Modifier.clearAndSetSemantics {}) }
     }
@@ -518,16 +601,18 @@ private fun Aviso(texto: String, color: androidx.compose.ui.graphics.Color) {
 
 @Composable
 private fun BarraDeshacer(texto: String, modifier: Modifier, onDeshacer: () -> Unit) {
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = PaletaMovil.Texto, shadowElevation = 6.dp) {
+    Surface(
+        modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = PaletaMovil.Tarjeta, border = BorderStroke(1.dp, PaletaMovil.Borde)
+    ) {
         Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(texto, color = PaletaMovil.Fondo, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            TextButton(onClick = onDeshacer, modifier = Modifier.heightIn(min = 48.dp)) { Text("Deshacer", color = PaletaMovil.Fondo, fontWeight = FontWeight.Black) }
+            Text(texto, color = PaletaMovil.Texto, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            TextButton(onClick = onDeshacer, modifier = Modifier.heightIn(min = 48.dp)) { Text("Deshacer", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black) }
         }
     }
 }
 
 @Composable
-private fun BarraDescanso(quedan: Int, enDosLineas: Boolean, onMover: (Int) -> Unit, onCerrar: () -> Unit) {
+private fun BarraDescanso(quedan: Int, total: Int, enDosLineas: Boolean, onMover: (Int) -> Unit, onCerrar: () -> Unit) {
     // Se anuncia al empezar y al terminar, no cada segundo.
     val texto: @Composable (Modifier) -> Unit = {
         Text(
@@ -535,6 +620,10 @@ private fun BarraDescanso(quedan: Int, enDosLineas: Boolean, onMover: (Int) -> U
             color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = it
         )
     }
+    BarraAvance(
+        if (quedan == 0) 1f else quedan.toFloat() / maxOf(total, 1),
+        if (quedan == 0) PaletaMovil.Verde else MaterialTheme.colorScheme.primary, alEntrar = false
+    )
     if (enDosLineas) texto(Modifier)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (!enDosLineas) texto(Modifier.weight(1f))
@@ -666,4 +755,67 @@ private fun CorregirSerie(
         },
         containerColor = PaletaMovil.Tarjeta
     )
+}
+
+private data class ResumenFinal(val ejercicios: Int, val series: Int, val pesoCentesimas: Long, val minutos: Long?)
+
+private fun resumenDe(datos: DatosEntrenamiento, ejercicios: List<EjercicioRutinaResponse>, ahora: Long): ResumenFinal {
+    val conSeries = datos.series.map { it.ejercicioId }
+    val marcados = ejercicios.filter { !it.anotaSeries && it.ejercicioId in datos.hechos }.mapNotNull { it.ejercicioId }
+    return ResumenFinal(
+        ejercicios = (conSeries + marcados).distinct().size,
+        series = datos.series.size,
+        pesoCentesimas = datos.series.sumOf { it.pesoCentesimas.toLong() * it.repeticiones },
+        minutos = datos.series.minOfOrNull { it.realizadaEn }?.let { ((ahora - it) / 60_000).coerceAtLeast(1) }
+    )
+}
+
+/** Lo que se hizo, con una celebración corta que no se repite. */
+@Composable
+private fun ResumenDelEntrenamiento(resumen: ResumenFinal, unidad: Unidad, onListo: () -> Unit) {
+    val reducir = movimientoReducido()
+    val celebracion = remember { Animatable(if (reducir) 1f else 0f) }
+    LaunchedEffect(Unit) { celebracion.animateTo(1f, tween(700)) }
+    val verde = PaletaMovil.Verde
+    Column(
+        Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
+    ) {
+        Box(
+            Modifier.size(140.dp).drawBehind {
+                // Un aro que se abre y se apaga.
+                val avance = celebracion.value
+                drawCircle(verde.copy(alpha = 1f - avance), radius = size.minDimension / 2 * avance, style = Stroke(6.dp.toPx()))
+            },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Rounded.CheckCircle, contentDescription = null, tint = verde,
+                modifier = Modifier.size(96.dp).graphicsLayer { val escala = 0.6f + 0.4f * celebracion.value; scaleX = escala; scaleY = escala }
+            )
+        }
+        Text(
+            "Entrenamiento terminado", color = PaletaMovil.Texto, fontSize = 28.sp, lineHeight = 32.sp, fontFamily = FuenteTitulo,
+            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
+        )
+        val kilos = resumen.pesoCentesimas / 100.0
+        val peso = if (unidad == Unidad.KG) kilos else kilos / 0.45359237
+        listOfNotNull(
+            "Ejercicios" to if (resumen.ejercicios == 1) "1 ejercicio" else "${resumen.ejercicios} ejercicios",
+            ("Series" to if (resumen.series == 1) "1 serie" else "${resumen.series} series").takeIf { resumen.series > 0 },
+            ("Peso levantado" to String.format(Locale.US, "%,d ${unidad.simbolo}", peso.roundToLong())).takeIf { resumen.pesoCentesimas > 0 },
+            resumen.minutos?.let { "Tiempo" to "$it min" }
+        ).forEach { (etiqueta, valor) ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(PaletaMovil.Campo).semantics(mergeDescendants = true) {}.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(etiqueta, color = PaletaMovil.TextoSecundario, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text(valor, color = PaletaMovil.Texto, fontSize = 22.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
+            }
+        }
+        Button(onClick = onListo, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Text("Listo", fontSize = 18.sp, fontWeight = FontWeight.Black)
+        }
+    }
 }

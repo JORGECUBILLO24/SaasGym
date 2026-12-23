@@ -1,5 +1,7 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.os.Build
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -240,6 +242,35 @@ internal fun DemostracionEjercicio(
 
     if (ampliada && urlCompleta != null) {
         AnimacionPantallaCompleta(nombre, urlCompleta, cargador) { ampliada = false }
+    }
+}
+
+/** La animación en pequeño, moviéndose; al tocarla se abre la hoja con los pasos. */
+@Composable
+internal fun MiniaturaDemostracion(nombre: String, gifUrl: String?, onClick: () -> Unit) {
+    val cargador = rememberCargador()
+    // Con las animaciones apagadas en el teléfono se ve el primer cuadro.
+    val quieta = movimientoReducido()
+    val url = remember(gifUrl, quieta) { if (quieta) urlFija(gifUrl) else urlDeGif(gifUrl) }
+    val icono: @Composable () -> Unit = {
+        Box(Modifier.fillMaxSize().background(PaletaMovil.Campo), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.FitnessCenter, contentDescription = null, tint = PaletaMovil.TextoSecundario, modifier = Modifier.size(32.dp))
+        }
+    }
+    Box(
+        Modifier.size(96.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, PaletaMovil.Borde, RoundedCornerShape(16.dp))
+            .clickable(onClickLabel = "Ver los pasos", onClick = onClick)
+            .semantics { contentDescription = "Ver cómo se hace: $nombre" }
+    ) {
+        if (url == null) icono()
+        else SubcomposeAsyncImage(
+            model = url, imageLoader = cargador, contentDescription = null, contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(), loading = { icono() }, error = { icono() }
+        )
+        Icon(
+            Icons.Rounded.OpenInFull, contentDescription = null, tint = Color.White,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).size(22.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape).padding(4.dp)
+        )
     }
 }
 
