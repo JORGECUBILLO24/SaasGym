@@ -49,6 +49,7 @@ class AsistenciaQrConsultaTest {
     void preparar() {
         when(usuarios.findByEmailIgnoreCase(RECEPCION_A)).thenReturn(Optional.of(usuario(UUID.randomUUID())));
         when(usuarios.findByEmailIgnoreCase(RECEPCION_B)).thenReturn(Optional.of(usuario(UUID.randomUUID())));
+        when(usuarios.existsById(any())).thenReturn(true);
         Usuario cuentaSocio = usuario(ID_SOCIO);
         cuentaSocio.setFotoUrl(FOTO);
         when(usuarios.findByEmailIgnoreCase(CORREO_SOCIO)).thenReturn(Optional.of(cuentaSocio));
