@@ -33,6 +33,16 @@ vi.mock('../../../services/api', () => ({
 
 vi.mock('../../../utils/imagen', () => ({ prepararImagen: mocks.prepararImagen }));
 
+const abrirRegistro = async () => {
+  // Con la lista vacía, el botón para empezar está en el centro y no arriba.
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Registrar (personal|a la primera persona)$/ })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: /^Registrar (personal|a la primera persona)$/ }));
+};
+const gestionar = async (accion) => {
+  fireEvent.click(await screen.findByRole('button', { name: 'Gestionar la cuenta de Carla Ruiz' }));
+  fireEvent.click(screen.getByRole('button', { name: accion }));
+};
+
 describe('registro de foto del personal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -44,7 +54,8 @@ describe('registro de foto del personal', () => {
 
   it('abre el selector y prepara la imagen seleccionada', async () => {
     render(<Usuarios />);
-    const selector = await screen.findByLabelText('Seleccionar foto del personal');
+    await abrirRegistro();
+    const selector = screen.getByLabelText('Seleccionar foto del personal');
     const selectorClick = vi.spyOn(selector, 'click').mockImplementation(() => {});
     const abrirFoto = screen.getByRole('button', { name: 'Subir foto del personal' });
 
@@ -77,7 +88,7 @@ describe('HU-74: desbloquear una cuenta', () => {
 
   it('el administrador levanta la espera y ve la confirmación', async () => {
     render(<Usuarios />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Desbloquear la cuenta de Carla Ruiz' }));
+    await gestionar('Desbloquear');
 
     await waitFor(() => expect(mocks.usuariosDesbloquear).toHaveBeenCalledWith('p1'));
     expect(await screen.findByText('Carla Ruiz ya puede volver a iniciar sesión.')).toBeInTheDocument();
@@ -97,7 +108,7 @@ describe('desactivar una cuenta del personal', () => {
   it('pregunta con el diálogo propio y solo desactiva al confirmar', async () => {
     const confirmNavegador = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<Usuarios />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Desactivar Carla Ruiz' }));
+    await gestionar('Desactivar');
 
     expect(confirmNavegador).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: '¿Desactivar a Carla Ruiz?' })).toBeInTheDocument();
@@ -107,5 +118,48 @@ describe('desactivar una cuenta del personal', () => {
     await waitFor(() => expect(mocks.personalEliminar).toHaveBeenCalledWith('p1'));
     expect(await screen.findByText('Carla Ruiz fue desactivado correctamente.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('registrar y cambiar la contraseña', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.personalListar.mockResolvedValue([
+      { id: 'p1', nombres: 'Carla', apellidos: 'Ruiz', email: 'carla@ejemplo.com', rol: 'ROLE_RECEPCIONISTA', activo: true },
+    ]);
+    mocks.sucursalesListar.mockResolvedValue([{ id: 'sucursal-1', nombre: 'Central' }]);
+    mocks.personalRegistrar.mockResolvedValue({});
+    mocks.usuariosCambiarPassword.mockResolvedValue({});
+  });
+
+  it('señala lo que falta y, completo, envía los mismos datos de siempre', async () => {
+    render(<Usuarios />);
+    await abrirRegistro();
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
+    expect(screen.getByLabelText('Nombres del empleado')).toHaveAccessibleDescription('Escribe los nombres.');
+    await waitFor(() => expect(screen.getByLabelText('Nombres del empleado')).toHaveFocus());
+    expect(mocks.personalRegistrar).not.toHaveBeenCalled();
+
+    [['Nombres del empleado', 'Noel'], ['Apellidos', 'Prado'], ['Correo electrónico (usuario)', 'noel@ejemplo.com'], ['Rol en el sistema', 'Entrenador'], ['Contraseña de acceso', 'clave-larga']]
+      .forEach(([etiqueta, value]) => fireEvent.change(screen.getByLabelText(etiqueta), { target: { value } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
+    expect(await screen.findByText('Noel Prado ya puede iniciar sesión con noel@ejemplo.com.')).toBeInTheDocument();
+    expect(mocks.personalRegistrar).toHaveBeenCalledWith({
+      nombres: 'Noel', apellidos: 'Prado', email: 'noel@ejemplo.com', telefono: '', password: 'clave-larga',
+      rol: 'ROLE_ENTRENADOR', especialidad: 'Entrenador', sucursalId: 'sucursal-1', fotoUrl: '',
+    });
+  });
+
+  it('una contraseña corta no se envía', async () => {
+    render(<Usuarios />);
+    await gestionar('Cambiar contraseña');
+    const campo = screen.getByLabelText('Nueva contraseña');
+    expect(campo).toHaveFocus();
+    fireEvent.change(campo, { target: { value: 'corta' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
+    expect(campo).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(campo, { target: { value: 'mas-larga-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
+    await waitFor(() => expect(mocks.usuariosCambiarPassword).toHaveBeenCalledWith('p1', 'mas-larga-1'));
   });
 });

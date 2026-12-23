@@ -1,11 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { AlertCircle, Building2, CheckCircle2, KeyRound, Mail, Phone, RefreshCw, Save, ShieldCheck, User } from 'lucide-react';
+import { AlertCircle, CheckCircle2, KeyRound, Mail, Phone, RefreshCw, Save, ShieldCheck, User } from 'lucide-react';
 import { guardarCuentaActual, leerCuentaActual } from '../../../utils/cuentaActual';
 import { prepararImagen } from '../../../utils/imagen';
 import { ETIQUETAS_ROL } from '../../../utils/textos';
 import Avatar from '../../../components/Avatar';
-import { authApi, authStorage, cerrarSesionServidor, operacionApi, personalApi, sucursalesApi } from '../../../services/api';
-import { useSucursalGlobal } from '../../../context/SucursalContext';
+import { authApi, authStorage, cerrarSesionServidor, operacionApi, personalApi } from '../../../services/api';
 
 // Datos personales que versiones anteriores dejaban en el navegador. Ya nadie los lee.
 const CLAVES_ANTIGUAS = ['saasGym.adminProfile', 'saasgym_personal'];
@@ -151,7 +150,6 @@ const PerfilAdmin = () => {
 
       <FormularioDatos perfil={perfil} onGuardado={setPerfil} />
       <FormularioContrasena />
-      <SucursalMostrada />
     </div>
   );
 };
@@ -297,52 +295,6 @@ const FormularioContrasena = () => {
         </button>
       </PieFormulario>
     </Tarjeta>
-  );
-};
-
-/** El único lugar del panel donde se elige la sucursal que filtra el inicio y los reportes. */
-const SucursalMostrada = () => {
-  const { sucursalActivaId, setSucursalActivaId } = useSucursalGlobal();
-  const [sucursales, setSucursales] = useState(null);
-  const [error, setError] = useState(false);
-  const id = useId();
-
-  useEffect(() => {
-    let vigente = true;
-    sucursalesApi.listar()
-      .then((lista) => { if (vigente) setSucursales(lista); })
-      .catch(() => { if (vigente) setError(true); });
-    return () => { vigente = false; };
-  }, []);
-
-  const fueraDeLaLista = sucursalActivaId && !sucursales?.some((sucursal) => sucursal.id === sucursalActivaId);
-
-  return (
-    <section className="tarjeta-perfil rounded-2xl border border-white/10 bg-[#090909] p-5 sm:p-6">
-      <label htmlFor={id} className="flex items-center gap-2 text-lg font-black text-white">
-        <Building2 size={18} className="shrink-0 text-red-500" aria-hidden="true" />
-        Sucursal que se muestra
-      </label>
-      <p id={`${id}-detalle`} className="mt-1 text-sm text-gray-400">
-        Filtra los reportes y, en el inicio, las cifras de socios, ingresos y pendientes. Solo cambia lo que ves en este navegador.
-      </p>
-      <select
-        id={id}
-        aria-describedby={`${id}-detalle`}
-        value={sucursalActivaId}
-        onChange={(evento) => setSucursalActivaId(evento.target.value)}
-        className="campo-sistema select-legible mt-4 w-full rounded-xl border border-white/10 bg-[#111] px-4 py-3 text-white outline-none transition-colors focus:border-red-600 sm:max-w-sm"
-      >
-        <option value="">Todas las sucursales</option>
-        {fueraDeLaLista && (
-          <option value={sucursalActivaId}>
-            {sucursales ? 'La sucursal elegida ya no está en la lista' : 'La sucursal elegida antes'}
-          </option>
-        )}
-        {sucursales?.map((sucursal) => <option key={sucursal.id} value={sucursal.id}>{sucursal.nombre}</option>)}
-      </select>
-      {error && <p role="alert" className="mt-3 text-sm text-(--sp-rojo)">No se pudieron cargar las sucursales.</p>}
-    </section>
   );
 };
 

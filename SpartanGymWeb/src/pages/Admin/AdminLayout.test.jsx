@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +11,7 @@ vi.mock('../../services/api', () => ({
   cerrarSesionServidor: vi.fn(),
   suscripcionApi: { aviso: () => Promise.resolve({ avisar: true, estado: 'POR_VENCER', enPrueba: false, venceEl: '2027-03-15', diasRestantes: 5, seSuspendeEl: '2027-03-19' }) },
   operacionApi: { perfil: () => Promise.resolve({ fotoUrl: '' }) },
+  sucursalesApi: { listar: () => Promise.resolve([{ id: 's1', nombre: 'Centro' }, { id: 's2', nombre: 'Norte' }]) },
 }));
 vi.mock('../../utils/logosApp', () => ({ useLogosApp: () => ({ principal: '' }) }));
 vi.mock('../../utils/configuracionApp', () => ({
@@ -18,11 +20,19 @@ vi.mock('../../utils/configuracionApp', () => ({
 }));
 vi.mock('../../components/ControlSesion', () => ({ default: () => null }));
 
+const montajes = vi.fn();
+const PaginaInicio = () => {
+  useEffect(() => { montajes(window.localStorage.getItem('global_sucursal_id')); }, []);
+  return <p>Página de inicio</p>;
+};
+
 const renderizar = (ruta = '/admin') => render(
   <MemoryRouter initialEntries={[ruta]}>
     <Routes>
       <Route path="/admin" element={<AdminLayout />}>
-        <Route index element={<p>Inicio</p>} />
+        <Route index element={<PaginaInicio />} />
+        <Route path="socios" element={<p>Página de socios</p>} />
+        <Route path="socios/registrar" element={<p>Registro</p>} />
         <Route path="perfil" element={<p>Página de perfil</p>} />
         <Route path="*" element={<p>Otra página</p>} />
       </Route>
@@ -33,19 +43,19 @@ const renderizar = (ruta = '/admin') => render(
 describe('navegación del panel de administración', () => {
   beforeEach(() => {
     mocks.rol = 'ROLE_ADMIN';
+    montajes.mockClear();
+    window.localStorage.clear();
   });
 
-  it('agrupa el menú por áreas y ya no duplica opciones en «Accesos rápidos»', () => {
+  it('tiene diez opciones y ninguna repetida', () => {
     renderizar();
-    const menu = screen.getByRole('navigation');
+    const enlaces = within(screen.getByRole('navigation', { name: 'Principal' })).getAllByRole('link');
 
-    ['Socios', 'Equipo', 'Dinero', 'Comunicación'].forEach((grupo) => {
-      expect(within(menu).getByText(grupo)).toBeInTheDocument();
-    });
-    expect(within(menu).getAllByText('Tienda').length).toBeGreaterThanOrEqual(2);
-    expect(within(menu).queryByText('Accesos rápidos')).not.toBeInTheDocument();
-    const enlaces = within(menu).getAllByRole('link').map((enlace) => enlace.getAttribute('href'));
-    expect(new Set(enlaces).size).toBe(enlaces.length);
+    expect(enlaces.map((enlace) => enlace.textContent.trim())).toEqual([
+      'Inicio', 'Socios', 'Membresías', 'Entrada QR', 'Rutinas',
+      'Personal', 'Tienda', 'Finanzas y reportes', 'Mensajes', 'Configuración',
+    ]);
+    expect(new Set(enlaces.map((enlace) => enlace.getAttribute('href'))).size).toBe(10);
   });
 
   it('avisa al dueño que su suscripción está por vencer', async () => {
@@ -53,41 +63,45 @@ describe('navegación del panel de administración', () => {
     expect(await screen.findByText(/Tu suscripción vence el 15 mar 2027/)).toBeInTheDocument();
   });
 
-  it('registrar socio y la validación QR tienen su propia entrada', () => {
-    renderizar();
-    const menu = screen.getByRole('navigation');
-    expect(within(menu).getByRole('link', { name: 'Registrar socio' })).toHaveAttribute('href', '/admin/registrar-socio');
-    expect(within(menu).getByRole('link', { name: 'Validación QR' })).toHaveAttribute('href', '/admin/check-in');
-    expect(within(menu).getByRole('link', { name: 'Personal' })).toHaveAttribute('href', '/admin/usuarios');
-  });
-
   it.each([
     ['/admin/membresias/planes', 'Membresías'], ['/admin/membresias/renovaciones', 'Membresías'], ['/admin/membresias/transferencias', 'Membresías'],
-    ['/admin/tienda/inventario', 'Tienda'], ['/admin/tienda/pedidos', 'Tienda'], ['/admin/finanzas', 'Finanzas'],
+    ['/admin/tienda/inventario', 'Tienda'], ['/admin/tienda/pedidos', 'Tienda'], ['/admin/configuracion/rachas', 'Configuración'],
+    ['/admin/finanzas', 'Finanzas y reportes'], ['/admin/reportes', 'Finanzas y reportes'],
   ])('en %s queda marcado «%s»', (ruta, nombre) => {
     renderizar(ruta);
-    const marcados = within(screen.getByRole('navigation')).getAllByRole('link', { current: 'page' })
-      .filter((enlace) => !/ir al inicio/.test(enlace.getAttribute('aria-label') || '')); // el logo
+    const marcados = within(screen.getByRole('navigation', { name: 'Principal' })).getAllByRole('link', { current: 'page' });
     expect(marcados.map((enlace) => enlace.textContent.trim())).toEqual([nombre]);
   });
 
-  it('Finanzas se llama igual en el menú y en el encabezado', () => {
-    renderizar('/admin/finanzas');
-    expect(screen.queryByText('Reportes Financieros')).not.toBeInTheDocument();
-    expect(screen.getAllByText('Finanzas').length).toBe(2);
+  it('al registrar a un socio sigue marcada la opción Socios', () => {
+    renderizar('/admin/socios/registrar');
+    const menu = screen.getByRole('navigation', { name: 'Principal' });
+    expect(within(menu).getByRole('link', { name: 'Socios' })).toHaveAttribute('aria-current', 'page');
+    expect(within(menu).getByRole('link', { name: 'Inicio' })).not.toHaveAttribute('aria-current');
   });
 
-  it('perfil y configuración van en el menú del avatar, no en el lateral', () => {
+  it('la sucursal se elige en la barra superior del inicio y vuelve a pedir sus cifras', async () => {
     renderizar();
-    const menu = screen.getByRole('navigation');
-    expect(within(menu).queryByRole('link', { name: 'Mi perfil' })).not.toBeInTheDocument();
-    expect(within(menu).queryByRole('link', { name: 'Configuración' })).not.toBeInTheDocument();
+    fireEvent.change(await screen.findByLabelText('Sucursal que se muestra'), { target: { value: 's2' } });
+    expect(montajes.mock.calls).toEqual([[null], ['s2']]);
+  });
 
+  it.each(['/admin', '/admin/finanzas', '/admin/reportes'])('en %s se puede elegir la sucursal', async (ruta) => {
+    renderizar(ruta);
+    expect(await screen.findByLabelText('Sucursal que se muestra')).toBeInTheDocument();
+  });
+
+  it('donde la sucursal no cambia nada, no se ofrece', async () => {
+    window.localStorage.setItem('global_sucursal_id', 's2');
+    renderizar('/admin/socios');
+    expect(await screen.findByText('Página de socios')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Sucursal que se muestra')).not.toBeInTheDocument();
+  });
+
+  it('el perfil va en el menú del avatar', () => {
+    renderizar();
     fireEvent.click(screen.getByRole('button', { name: 'Menú de la cuenta' }));
-    const cuenta = screen.getByRole('menu', { name: 'Cuenta' });
-    expect(within(cuenta).getByRole('menuitem', { name: /Configuración/ })).toHaveAttribute('href', '/admin/configuracion');
-
-    fireEvent.click(within(cuenta).getByRole('menuitem', { name: /Mi perfil/ }));
+    fireEvent.click(within(screen.getByRole('menu', { name: 'Cuenta' })).getByRole('menuitem', { name: /Mi perfil/ }));
     expect(screen.getByText('Página de perfil')).toBeInTheDocument();
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });

@@ -15,7 +15,7 @@ export const CAPTURA_INICIO = {
   oscuro: inicioOscuro,
   ancho: 1600,
   alto: 1000,
-  alt: 'Inicio del administrador: socios activos, ingresos del mes, membresías por vencer y pendientes',
+  alt: 'Inicio del administrador: pendientes, membresías por vencer y productos por reponer',
 };
 
 export const PROBLEMAS = [

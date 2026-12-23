@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import MensajesGlobales from './MensajesGlobales';
 import Sucursales from './Sucursales';
@@ -12,31 +12,39 @@ vi.mock('../../../services/api', () => ({
   usuariosApi: {},
 }));
 
+const abrir = async (nombre) => {
+  const boton = screen.getByRole('button', { name: nombre });
+  await waitFor(() => expect(boton).toBeEnabled());
+  fireEvent.click(boton);
+};
+
 describe('cada campo se encuentra por su etiqueta', () => {
   it('mensajes globales, y las categorías se leen con tilde sin cambiar su valor', async () => {
     render(<MensajesGlobales />);
+    await screen.findByText('Aviso');
+    expect(screen.queryByText('Promocion')).not.toBeInTheDocument();
+    await abrir('Nuevo mensaje');
     expect(screen.getByLabelText('Asunto')).toBeRequired();
     expect(screen.getByLabelText('Mensaje')).toBeRequired();
     const categoria = screen.getByLabelText('Categoría');
     expect([...categoria.options].map((o) => [o.value, o.text])).toEqual([
       ['General', 'General'], ['Promocion', 'Promoción'], ['Pagos', 'Pagos'], ['Membresias', 'Membresías'], ['Emergencia', 'Emergencia'],
     ]);
-    await screen.findByText('Aviso');
-    expect(screen.queryByText('Promocion')).not.toBeInTheDocument();
   });
 
   it('sucursales, con el estado en su color', async () => {
     render(<Sucursales />);
-    ['Nombre de la sucursal', 'Dirección / Ubicación', 'Teléfono de contacto', 'Capacidad máxima (aforo)', 'Estado inicial']
+    expect(await screen.findByText('Próximamente')).toHaveClass('text-aviso');
+    await abrir('Nueva sucursal');
+    ['Nombre de la sucursal', 'Dirección / Ubicación', /^Teléfono de contacto/, 'Capacidad máxima (aforo)', 'Estado inicial']
       .forEach((etiqueta) => expect(screen.getByLabelText(etiqueta)).toHaveAttribute('name'));
-    const proxima = (await screen.findAllByText('Próximamente')).find((nodo) => nodo.tagName !== 'OPTION');
-    expect(proxima).toHaveClass('text-aviso');
   });
 
   it('personal', async () => {
     render(<Usuarios />);
-    ['Nombres del empleado', 'Apellidos', 'Correo electrónico (usuario)', 'Teléfono', 'Rol en el sistema', 'Contraseña de acceso', 'Sucursal asignada']
+    await screen.findByText('Todavía no hay personal registrado');
+    await abrir('Registrar a la primera persona');
+    ['Nombres del empleado', 'Apellidos', 'Correo electrónico (usuario)', /^Teléfono/, 'Rol en el sistema', 'Contraseña de acceso', 'Sucursal asignada']
       .forEach((etiqueta) => expect(screen.getByLabelText(etiqueta)).toHaveAttribute('name'));
-    await screen.findByText('0 usuarios');
   });
 });

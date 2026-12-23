@@ -49,19 +49,18 @@ describe('horario del gimnasio', () => {
     expect(mocks.consultar).toHaveBeenCalledWith('2026-11-29', '2027-01-09');
     expect(screen.getByRole('button', { name: /25 de diciembre de 2026: cerrado. Nota: Navidad/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /21 de diciembre de 2026: abierto de 06:00 AM a 09:00 PM/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar horario general' }));
     expect(screen.getByLabelText('Hora de apertura')).toHaveTextContent('06:00 AM');
   });
 
   it('el horario general se aplica en los meses que se eligen', async () => {
     render(<Horario />);
     await screen.findByText(/Lu a Sa/);
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar horario general' }));
     fireEvent.click(screen.getByRole('button', { name: 'Domingo' }));   // ahora también abre domingo
-    fireEvent.click(screen.getByRole('button', { name: /Elegir meses y aplicar/ }));
-
-    const dialogo = screen.getByRole('dialog', { name: /En qué meses se aplica/ });
-    fireEvent.click(within(dialogo).getByRole('button', { name: 'Año siguiente' }));
-    fireEvent.click(within(dialogo).getByRole('button', { name: 'Todos los meses de 2027' }));
-    fireEvent.click(within(dialogo).getByRole('button', { name: 'Aplicar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Año siguiente' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Todos los meses de 2027' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar horario' }));
 
     await waitFor(() => expect(mocks.guardarGeneral).toHaveBeenCalledOnce());
     const enviado = mocks.guardarGeneral.mock.calls[0][0];
@@ -70,6 +69,16 @@ describe('horario del gimnasio', () => {
     expect(enviado.meses).toHaveLength(13);   // diciembre de 2026 y todo 2027
     expect(enviado.meses[0]).toBe('2026-12');
     expect(await screen.findByText(/Horario aplicado en 13 meses/)).toBeInTheDocument();
+  });
+
+  it('sin meses no guarda y lo dice', async () => {
+    render(<Horario />);
+    await screen.findByText(/Lu a Sa/);
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar horario general' }));
+    fireEvent.click(screen.getByRole('button', { name: 'diciembre de 2026' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar horario' }));
+    expect(screen.getByText('Elige al menos un mes.')).toBeInTheDocument();
+    expect(mocks.guardarGeneral).not.toHaveBeenCalled();
   });
 
   it('un día se marca cerrado con una nota', async () => {

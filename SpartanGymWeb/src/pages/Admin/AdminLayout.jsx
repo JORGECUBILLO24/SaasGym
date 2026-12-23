@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Users, CreditCard, DollarSign,
-  BarChart3, Settings, Bell, UserPlus, ShoppingCart,
-  Menu, X, Building2, UserCircle, LogOut, Dumbbell,
-  PanelLeftClose, PanelLeftOpen, IdCard, QrCode, Flame, CalendarClock,
+  LayoutDashboard, Users, CreditCard,
+  BarChart3, Settings, Bell, ShoppingCart,
+  Menu, X, UserCircle, LogOut, Dumbbell,
+  PanelLeftClose, PanelLeftOpen, IdCard, QrCode,
 } from 'lucide-react';
 
 import AvisoSuscripcion from '../../components/AvisoSuscripcion';
 import ControlSesion from '../../components/ControlSesion';
 import Avatar from '../../components/Avatar';
+import SelectorSucursal from '../../components/SelectorSucursal';
 import {
   cerrarSesionActual,
   EVENTO_CUENTA_ACTUAL,
@@ -17,9 +18,38 @@ import {
   leerCuentaActual,
 } from '../../utils/cuentaActual';
 import { useLogosApp } from '../../utils/logosApp';
-import { SucursalProvider } from '../../context/SucursalContext';
+import { SucursalProvider, useSucursalGlobal } from '../../context/SucursalContext';
 import { cerrarSesionServidor, operacionApi } from '../../services/api';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../../utils/configuracionApp';
+
+// El menú lateral. Lo que se hace de vez en cuando se abre desde dentro: registrar a un socio, en
+// Socios; sucursales, horario y rachas, en Configuración.
+const OPCIONES_MENU = [
+  { to: '/admin', etiqueta: 'Inicio', icono: LayoutDashboard, exact: true },
+  { to: '/admin/socios', etiqueta: 'Socios', icono: IdCard },
+  { to: '/admin/membresias', etiqueta: 'Membresías', icono: CreditCard },
+  { to: '/admin/check-in', etiqueta: 'Entrada QR', icono: QrCode },
+  { to: '/admin/rutinas', etiqueta: 'Rutinas', icono: Dumbbell },
+  { to: '/admin/usuarios', etiqueta: 'Personal', icono: Users },
+  { to: '/admin/tienda', etiqueta: 'Tienda', icono: ShoppingCart },
+  { to: '/admin/finanzas', tambien: '/admin/reportes', etiqueta: 'Finanzas y reportes', icono: BarChart3 },
+  { to: '/admin/mensajes', etiqueta: 'Mensajes', icono: Bell },
+  { to: '/admin/configuracion', etiqueta: 'Configuración', icono: Settings },
+];
+
+/** Donde la sucursal elegida cambia las cifras. En las demás pantallas no hace nada, así que no se ofrece. */
+const PAGINAS_POR_SUCURSAL = ['/admin', '/admin/finanzas', '/admin/reportes'];
+
+/** La página abierta. Al cambiar de sucursal se vuelve a montar, para pedir las cifras de la nueva. */
+const PaginaAbierta = ({ ruta }) => {
+  const { sucursalActivaId } = useSucursalGlobal();
+  const porSucursal = PAGINAS_POR_SUCURSAL.includes(ruta);
+  return (
+    <div key={porSucursal ? `${ruta} ${sucursalActivaId}` : ruta} className="page-transition-shell sp-workspace-content">
+      <Outlet context={{ unaSucursal: porSucursal && Boolean(sucursalActivaId) }} />
+    </div>
+  );
+};
 
 const AdminLayout = () => {
   const [menuAbierto, setMenuAbierto] = useState(false);
@@ -65,29 +95,27 @@ const AdminLayout = () => {
 
   const obtenerTituloPagina = () => {
     switch (ubicacionActual.pathname) {
-      case '/admin': return 'Panel de administrador';
+      case '/admin': return 'Inicio';
       case '/admin/usuarios': return 'Personal';
-      case '/admin/check-in': return 'Validación QR';
+      case '/admin/check-in': return 'Entrada QR';
       case '/admin/finanzas': return 'Finanzas';
-      case '/admin/inventario': return 'Tienda';
       case '/admin/tienda/inventario': return 'Tienda · Inventario';
       case '/admin/tienda/ventas': return 'Tienda · Ventas';
       case '/admin/tienda/pedidos': return 'Tienda · Pedidos';
-      case '/admin/reportes': return 'Reportes Estadísticos';
-      case '/admin/configuracion': return 'Ajustes del Sistema';
-      case '/admin/sucursales': return 'Gestión de Sucursales';
+      case '/admin/reportes': return 'Reportes';
+      case '/admin/configuracion': return 'Configuración';
+      case '/admin/configuracion/sucursales': return 'Configuración · Sucursales';
       case '/admin/membresias': return 'Membresías';
       case '/admin/membresias/planes': return 'Membresías · Planes';
       case '/admin/membresias/renovaciones': return 'Membresías · Renovaciones';
       case '/admin/membresias/transferencias': return 'Membresías · Transferencias';
-      case '/admin/rachas': return 'Rachas y recompensas';
-      case '/admin/horario': return 'Horario del gimnasio';
-      case '/admin/registrar-socio': return 'Registro de Socio';
-      case '/admin/socios': return 'Ficha del socio';
-      case '/admin/mensajes': return 'Mensajes Globales';
-      case '/admin/perfil': return 'Perfil del Administrador';
-      case '/admin/rutinas': return 'Gestión de Rutinas';
-      case '/admin/ventas': return 'Venta de Productos';
+      case '/admin/configuracion/rachas': return 'Configuración · Rachas';
+      case '/admin/configuracion/horario': return 'Configuración · Horario';
+      case '/admin/socios/registrar': return 'Socios · Registrar';
+      case '/admin/socios': return 'Socios';
+      case '/admin/mensajes': return 'Mensajes';
+      case '/admin/perfil': return 'Mi perfil';
+      case '/admin/rutinas': return 'Rutinas';
       default: return 'Administración';
     }
   };
@@ -131,35 +159,13 @@ const AdminLayout = () => {
         </div>
 
         <nav
+          aria-label="Principal"
           className={`custom-scrollbar flex-1 space-y-1 overflow-y-auto px-4 py-2 ${menuCompacto ? 'lg:px-2' : ''}`}
           onClick={(event) => {
             if (event.target.closest('a')) setMenuAbierto(false);
           }}
         >
-          <ElementoNavegacion compacto={menuCompacto} to="/admin" icono={<LayoutDashboard size={18} />} etiqueta="Inicio" exact />
-
-          <GrupoNavegacion compacto={menuCompacto} titulo="Socios" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/registrar-socio" icono={<UserPlus size={18} />} etiqueta="Registrar socio" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/socios" icono={<IdCard size={18} />} etiqueta="Fichas de socios" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/membresias" icono={<CreditCard size={18} />} etiqueta="Membresías" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/rachas" icono={<Flame size={18} />} etiqueta="Rachas" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/check-in" icono={<QrCode size={18} />} etiqueta="Validación QR" />
-
-          <GrupoNavegacion compacto={menuCompacto} titulo="Equipo" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/usuarios" icono={<Users size={18} />} etiqueta="Personal" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/rutinas" icono={<Dumbbell size={18} />} etiqueta="Rutinas" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/sucursales" icono={<Building2 size={18} />} etiqueta="Sucursales" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/horario" icono={<CalendarClock size={18} />} etiqueta="Horario" />
-
-          <GrupoNavegacion compacto={menuCompacto} titulo="Tienda" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/tienda" icono={<ShoppingCart size={18} />} etiqueta="Tienda" />
-
-          <GrupoNavegacion compacto={menuCompacto} titulo="Dinero" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/finanzas" icono={<DollarSign size={18} />} etiqueta="Finanzas" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/reportes" icono={<BarChart3 size={18} />} etiqueta="Reportes" />
-
-          <GrupoNavegacion compacto={menuCompacto} titulo="Comunicación" />
-          <ElementoNavegacion compacto={menuCompacto} to="/admin/mensajes" icono={<Bell size={18} />} etiqueta="Mensajes" />
+          {OPCIONES_MENU.map((opcion) => <ElementoNavegacion key={opcion.to} compacto={menuCompacto} {...opcion} />)}
 
           <div className="mt-4 border-t border-white/5 pt-4">
             <BotonCerrarSesion compacto={menuCompacto} onClick={cerrarSesion} />
@@ -168,8 +174,8 @@ const AdminLayout = () => {
       </aside>
 
       <div className="flex min-h-dvh min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="admin-header z-30 flex min-h-16 items-center justify-between gap-3 border-b border-white/5 bg-[#050505]/80 px-3 py-3 backdrop-blur-md sm:min-h-20 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+        <header className="admin-header z-30 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-white/5 bg-[#050505]/80 px-3 py-3 backdrop-blur-md sm:min-h-20 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
             <button
               onClick={() => setMenuAbierto(true)}
               className="shrink-0 rounded-lg p-2 text-white transition-colors hover:bg-white/10 lg:hidden"
@@ -183,6 +189,9 @@ const AdminLayout = () => {
             <h1 className="min-w-0 truncate text-[15px] font-bold tracking-tight sm:text-lg">{obtenerTituloPagina()}</h1>
           </div>
 
+          {PAGINAS_POR_SUCURSAL.includes(ubicacionActual.pathname) && (
+            <SelectorSucursal className="order-last flex w-full md:order-none md:ml-auto md:w-auto" />
+          )}
           <div className="flex shrink-0 items-center gap-3 sm:gap-4">
             <Link to="/admin/mensajes" aria-label="Ver mensajes" className="rounded-lg p-2 text-gray-400 transition-all hover:bg-white/5 hover:text-white">
               <Bell size={20} />
@@ -193,9 +202,7 @@ const AdminLayout = () => {
         <AvisoSuscripcion />
 
         <main id="contenido-admin" tabIndex={-1} className="admin-main min-w-0 flex-1 overflow-y-auto bg-[#050505]">
-          <div key={ubicacionActual.pathname} className="page-transition-shell sp-workspace-content">
-            <Outlet />
-          </div>
+          <PaginaAbierta ruta={ubicacionActual.pathname} />
         </main>
       </div>
       <ControlSesion />
@@ -204,27 +211,20 @@ const AdminLayout = () => {
   );
 };
 
-const ElementoNavegacion = ({ icono, etiqueta, to, exact, compacto }) => (
+// `tambien`: otra dirección de la misma sección. Estando en ella, el enlace la usa para quedar marcado.
+const ElementoNavegacion = ({ icono: Icono, etiqueta, to, tambien, exact, compacto }) => (
   <NavLink
-    to={to}
+    to={useLocation().pathname === tambien ? tambien : to}
     end={exact}
     aria-label={etiqueta}
     title={compacto ? etiqueta : undefined}
     className={({ isActive }) => `flex w-full items-center gap-3 rounded-xl p-3 text-sm font-medium transition-colors duration-150 ${compacto ? 'lg:justify-center lg:px-0' : ''} ${isActive ? 'bg-red-600 text-white shadow-lg shadow-red-900/40' : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}
   >
-    {icono} <span className={compacto ? 'lg:sr-only' : ''}>{etiqueta}</span>
+    <Icono size={18} aria-hidden="true" /> <span className={compacto ? 'lg:sr-only' : ''}>{etiqueta}</span>
   </NavLink>
 );
 
-// Título de sección del menú. Con el menú compacto queda una línea divisoria en su lugar.
-const GrupoNavegacion = ({ titulo, compacto }) => (
-  <div className="px-3 pb-1 pt-5">
-    <p className={`text-xs font-bold uppercase tracking-widest text-gray-500 ${compacto ? 'lg:sr-only' : ''}`}>{titulo}</p>
-    {compacto && <div className="hidden border-t border-white/10 lg:block" aria-hidden="true" />}
-  </div>
-);
-
-// Menú del avatar: lo personal de la cuenta (perfil, ajustes y salir) fuera del menú lateral.
+// Menú del avatar: lo personal de la cuenta (perfil y salir).
 const MenuCuenta = ({ cuenta, onCerrarSesion }) => {
   const [abierto, setAbierto] = useState(false);
   const contenedor = useRef(null);
@@ -270,7 +270,6 @@ const MenuCuenta = ({ cuenta, onCerrarSesion }) => {
           </div>
           <div className="pt-1.5">
             <Link role="menuitem" to="/admin/perfil" onClick={cerrar} className={opcion}><UserCircle size={16} /> Mi perfil</Link>
-            <Link role="menuitem" to="/admin/configuracion" onClick={cerrar} className={opcion}><Settings size={16} /> Configuración</Link>
             <button role="menuitem" type="button" onClick={onCerrarSesion} className={`${opcion} text-red-400 hover:text-red-300`}>
               <LogOut size={16} /> Cerrar sesión
             </button>
