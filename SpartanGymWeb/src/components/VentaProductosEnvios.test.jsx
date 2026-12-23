@@ -67,4 +67,16 @@ describe('envíos repetidos en ventas', () => {
 
     expect(await screen.findByText(/Esa venta ya estaba guardada \(factura VTA-7\): no se registró otra\./)).toBeInTheDocument();
   });
+
+  it('lleva el aviso a la vista', async () => {
+    const acercar = vi.fn();
+    Element.prototype.scrollIntoView = acercar;
+    mocks.vender.mockRejectedValueOnce(new Error('No hubo respuesta del servidor.'));
+    await armarVenta();
+    facturar();
+    await screen.findByText('No hubo respuesta del servidor.');
+
+    expect(acercar).toHaveBeenCalledWith({ block: 'nearest' });
+    delete Element.prototype.scrollIntoView;
+  });
 });

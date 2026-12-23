@@ -105,6 +105,19 @@ describe('movimientos', () => {
     expect(await screen.findByText(/Ese movimiento ya estaba guardado: no se anotó otro\./)).toBeInTheDocument();
   });
 
+  it('lleva el aviso de error a la vista', async () => {
+    const acercar = vi.fn();
+    Element.prototype.scrollIntoView = acercar;
+    mocks.crear.mockRejectedValue(new Error('No hubo respuesta del servidor.'));
+    render(<Finanzas />);
+    await screen.findByText('Concepto 1');
+    guardarGasto();
+    await screen.findByText('No hubo respuesta del servidor.');
+
+    expect(acercar).toHaveBeenCalledWith({ block: 'nearest' });
+    delete Element.prototype.scrollIntoView;
+  });
+
   it('no deja anotar membresías a mano: ya entran desde Renovaciones', async () => {
     render(<Finanzas />);
     await screen.findByText('Concepto 1');

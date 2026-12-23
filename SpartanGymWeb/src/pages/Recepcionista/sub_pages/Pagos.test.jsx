@@ -224,4 +224,18 @@ describe('pagos de recepción', () => {
 
     expect(await screen.findByText(/Ese cobro ya estaba guardado: no se cobró otra vez\./)).toBeInTheDocument();
   });
+
+  it('lleva el aviso a la vista, que en el teléfono queda muy arriba del botón', async () => {
+    const acercar = vi.fn();
+    Element.prototype.scrollIntoView = acercar;
+    mocks.renovar.mockRejectedValueOnce(new Error('No hubo respuesta del servidor.'));
+    render(<Pagos />);
+    const selects = await screen.findAllByRole('combobox');
+    fireEvent.change(selects[0], { target: { value: 'socio-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar pago' }));
+    await screen.findByText('No hubo respuesta del servidor.');
+
+    expect(acercar).toHaveBeenCalledWith({ block: 'nearest' });
+    delete Element.prototype.scrollIntoView;
+  });
 });

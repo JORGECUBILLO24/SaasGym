@@ -18,6 +18,7 @@ import { finanzasApi } from '../../../services/api';
 import { resumirFinanzas, tipoDeMovimiento } from '../../../utils/finanzas';
 import CuentasBancarias from '../../../components/CuentasBancarias';
 import { useEnvios } from '../../../utils/envios';
+import { useALaVista } from '../../../utils/useALaVista';
 
 const categoriasFinancieras = ['Membresía', 'Suplemento', 'Servicios', 'Mantenimiento'];
 // Las membresías se cobran en Renovaciones y ya entran al balance: anotarlas aquí las contaría dos veces.
@@ -39,6 +40,7 @@ const Finanzas = () => {
   const [actualizando, setActualizando] = useState(false);
   const [errorApi, setErrorApi] = useState('');
   const [avisoRepetido, setAvisoRepetido] = useState('');
+  const refAviso = useALaVista(errorApi || avisoRepetido);
 
   const { ingresos, egresos, balance, ingresosCount, porCategoria } = useMemo(
     () => resumirFinanzas(transacciones, categoriasFinancieras),
@@ -146,8 +148,12 @@ const Finanzas = () => {
         </div>
       </section>
 
-      {errorApi && <Aviso tipo="error" texto={errorApi} />}
-      {avisoRepetido && <Aviso tipo="exito" texto={avisoRepetido} />}
+      {(errorApi || avisoRepetido) && (
+        <div ref={refAviso} className="scroll-mt-20">
+          {errorApi && <Aviso tipo="error" texto={errorApi} />}
+          {avisoRepetido && <Aviso tipo="exito" texto={avisoRepetido} />}
+        </div>
+      )}
 
       <section className="finance-categories" aria-labelledby="finance-category-title">
         <h2 id="finance-category-title">Balance por categoría</h2>
