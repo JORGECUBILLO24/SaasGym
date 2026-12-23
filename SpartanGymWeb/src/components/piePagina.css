@@ -1,0 +1,37 @@
+/* Pie de las páginas públicas: oscuro también en tema claro. La página pone --pie-acento. */
+.pie{
+	--pie-tramo:var(--pie-acento);
+	background:#08090b;
+	color:#aeb5bd;
+	font-size:1rem;
+	line-height:1.4;
+}
+/* Un acento muy oscuro no se vería sobre el fondo: se aclara sin cambiar de tono. */
+@supports (color:oklch(from red l c h)){
+	.pie{ --pie-tramo:oklch(from var(--pie-acento) max(l,.62) c h); }
+}
+.pie-ancho{ width:100%; max-width:80rem; margin-inline:auto; padding:clamp(2.5rem,5vw,4rem) clamp(1.25rem,4vw,2.5rem) 1.25rem; }
+.pie-principal{ position:relative; display:grid; grid-template-columns:minmax(0,20rem) minmax(0,1fr); gap:3rem clamp(3rem,7vw,7rem); padding-block:2.5rem; border-top:1px solid #2c3035; }
+.pie-principal::before{ content:""; position:absolute; top:-2px; left:0; width:5rem; height:4px; background:var(--pie-tramo); }
+.pie .pie-nombre{ display:inline-block; color:#fff; font-size:1.625rem; font-weight:650; font-stretch:106%; letter-spacing:-.01em; line-height:1.2; overflow-wrap:anywhere; }
+.pie .pie-lema{ margin-top:.75rem; color:#fff; font-size:1.1875rem; font-weight:600; }
+.pie .pie-texto{ margin-top:.625rem; line-height:1.6; }
+.pie-marca .pg-boton{ margin-top:1.5rem; }
+.pie-columnas{ display:grid; grid-auto-flow:column; grid-auto-columns:auto; gap:2rem 1.75rem; }
+.pie .pie-titulo{ margin-bottom:.5rem; color:#fff; font-size:1rem; font-weight:700; font-stretch:100%; letter-spacing:0; line-height:1.4; }
+.pie li :is(a,span),.pie-final a{ display:inline-flex; align-items:center; min-height:2.25rem; overflow-wrap:anywhere; }
+.pie .pie-apagado{ color:#737a82; cursor:default; }
+.pie :is(a.pie-nombre,li a,.pie-final a):hover{ color:#fff; text-decoration:underline; text-decoration-color:var(--pie-tramo); text-decoration-thickness:2px; text-underline-offset:.3em; }
+footer.pie a:focus-visible{ outline:3px solid #fff; outline-offset:3px; border-radius:.25rem; }
+.pie-final{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.25rem 1.5rem; padding-top:1rem; border-top:1px solid #2c3035; font-size:.9375rem; }
+.pie-final a{ gap:.45rem; color:#fff; font-weight:600; }
+
+@media (max-width:1023px){
+	.pie-principal{ grid-template-columns:minmax(0,1fr); gap:2.5rem; }
+	.pie-marca{ max-width:28rem; }
+}
+@media (max-width:599px){
+	.pie-columnas{ grid-auto-flow:row dense; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2rem 1.25rem; }
+	.pie-columnas [data-ancha]{ grid-column:1/-1; }
+	.pie li :is(a,span),.pie-final a{ min-height:2.75rem; }
+}
