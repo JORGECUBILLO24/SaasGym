@@ -3,8 +3,9 @@ package ni.edu.uam.GimnasioAPI.dto;
 import lombok.Builder;
 import lombok.Data;
 import ni.edu.uam.GimnasioAPI.models.ControlBiometrico;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
@@ -16,7 +17,7 @@ import java.util.UUID;
 public class ControlBiometricoResponse {
     private UUID id;
     private UUID socioId;
-    private LocalDateTime fechaRegistro;
+    private OffsetDateTime fechaRegistro;
     private Double pesoKg;
     private String medidasNotas;
 
@@ -24,7 +25,7 @@ public class ControlBiometricoResponse {
         return ControlBiometricoResponse.builder()
                 .id(control.getId())
                 .socioId(control.getSocio().getUsuarioId())
-                .fechaRegistro(control.getFechaRegistro())
+                .fechaRegistro(FechaNegocio.enElGimnasio(control.getFechaRegistro()))
                 .pesoKg(control.getPesoKg())
                 .medidasNotas(control.getMedidasNotas())
                 .build();

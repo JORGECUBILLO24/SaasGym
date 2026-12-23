@@ -206,7 +206,7 @@ public class ReporteService {
                 ),
                 List.of(ReporteTablaResponse.builder()
                         .titulo("Movimientos recientes")
-                        .headers(List.of("Concepto", "Tipo", "Metodo", "Monto", "Sucursal"))
+                        .headers(List.of("Concepto", "Tipo", "Método", "Monto", "Sucursal"))
                         .rows(movimientos.stream()
                                 .map(m -> List.of(
                                         valor(m.getConcepto()),
@@ -248,9 +248,9 @@ public class ReporteService {
                         .titulo("Detalles de socios y retención")
                         .headers(List.of("Métrica", "Cantidad / valor", "Descripción"))
                         .rows(List.of(
-                                List.of("Altas de nuevos socios", String.valueOf(totalSocios), "Socios inscritos historicamente"),
+                                List.of("Altas de nuevos socios", String.valueOf(totalSocios), "Socios inscritos históricamente"),
                                 List.of("Membresías renovadas", String.valueOf(renovadas), "Membresías procesadas como renovación"),
-                                List.of("Abandonos", String.valueOf(abandonos), "Suma de membresias vencidas o canceladas"),
+                                List.of("Abandonos", String.valueOf(abandonos), "Suma de membresías vencidas o canceladas"),
                                 List.of("Tasas de asistencia", tasaAsistencia, "Promedio de check-ins vs Total de socios")
                         ))
                         .build())

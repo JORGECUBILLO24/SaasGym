@@ -101,12 +101,14 @@ public class InventarioService {
 
     @Transactional
     public void eliminar(UUID id) {
+        ProductoInventario producto = repository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Producto no encontrado"));
         List<String> usan = componenteRepository.nombresQueUsan(id);
         if (!usan.isEmpty()) {
             throw new ReglaNegocioException("No se puede eliminar: es insumo de " + String.join(", ", usan)
                     + ". Quítalo primero de esas recetas.");
         }
-        repository.deleteById(id);
+        repository.delete(producto);
     }
 
     private void aplicar(ProductoInventario producto, ProductoInventarioRequest request, boolean nuevo) {

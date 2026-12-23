@@ -112,7 +112,7 @@ public class ConfiguracionAppService {
         } catch (Exception e) {
             // Antes esto quedaba en total silencio: la config guardada (nombre del gym, logo)
             // se perdía sin dejar ningún rastro de por qué. Ahora al menos queda en el log.
-            log.warn("No se pudo leer la configuracion guardada, se usan los valores por defecto: {}",
+            log.warn("No se pudo leer la configuración guardada, se usan los valores por defecto: {}",
                     e.getMessage(), e);
             return new LinkedHashMap<>();
         }
@@ -122,7 +122,7 @@ public class ConfiguracionAppService {
         try {
             return objectMapper.writeValueAsString(configuracion);
         } catch (Exception e) {
-            throw new RuntimeException("No se pudo serializar la configuracion", e);
+            throw new RuntimeException("No se pudo serializar la configuración", e);
         }
     }
 }

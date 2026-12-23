@@ -77,7 +77,9 @@ public class MembresiaService {
 
     @Transactional
     public void eliminarTipo(Integer id) {
-        tipoMembresiaRepository.deleteById(id);
+        // findById solo ve los de este gimnasio; deleteById callaba con los ajenos y respondía 204.
+        tipoMembresiaRepository.delete(tipoMembresiaRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Plan de membresía no encontrado")));
     }
 
     static String validarMetodoPago(String metodoPago) {

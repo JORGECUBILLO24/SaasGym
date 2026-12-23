@@ -329,7 +329,7 @@ class SuscripcionesIntegracionTest extends SuscripcionesPostgresBase {
         assertThat(fila.get("suspendidoManual").asBoolean()).isTrue();
         assertThat(fila.get("activo").asBoolean()).isFalse();
         assertThat(fila.get("suscripcion").get("estado").asString()).isEqualTo("AL_DIA");
-        entrar(gimnasio, conClave(gimnasio, "ROLE_ADMIN"), CLAVE).andExpect(status().isNotFound());
+        entrar(gimnasio, conClave(gimnasio, "ROLE_ADMIN"), CLAVE).andExpect(status().isForbidden());
 
         suspenderAMano(gimnasio, true);
         entrar(gimnasio, conClave(gimnasio, "ROLE_ADMIN"), CLAVE).andExpect(status().isOk());

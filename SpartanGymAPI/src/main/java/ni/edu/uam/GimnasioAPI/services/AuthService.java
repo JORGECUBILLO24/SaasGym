@@ -20,13 +20,19 @@ import ni.edu.uam.GimnasioAPI.security.UserDetailsImpl;
 import ni.edu.uam.GimnasioAPI.util.ValidacionCuenta;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Set;
+
 @Service
 @RequiredArgsConstructor
 public class AuthService {
+
+    private static final Set<String> ROLES_QUE_REGISTRAN = Set.of("ROLE_ADMIN", "ROLE_RECEPCIONISTA", "ROLE_SUPERADMIN");
 
     private final UsuarioRepository usuarioRepository;
     private final SocioRepository socioRepository;
@@ -59,6 +65,12 @@ public class AuthService {
         return register(request, false);
     }
 
+    private static boolean registraElPersonal() {
+        Authentication sesion = SecurityContextHolder.getContext().getAuthentication();
+        return sesion != null && sesion.getAuthorities().stream().anyMatch(permiso ->
+                ROLES_QUE_REGISTRAN.contains(permiso.getAuthority()));
+    }
+
     /**
      * @param autoRegistro la persona crea su propia cuenta: el correo queda sin verificar, se le
      *                     envía un código de 6 dígitos y no recibe sesión hasta confirmarlo.
@@ -76,6 +88,10 @@ public class AuthService {
             throw new CedulaDuplicadaException();
         }
         if (tenantLookupService.correoUsuarioEnUso(email)) {
+            // Al personal se le puede decir que el correo ya está; a quien crea su cuenta, no.
+            if (!autoRegistro && registraElPersonal()) {
+                throw new ConflictoException("Ese correo ya está en uso. Si el socio ya está registrado, búscalo en Socios; si no, usa otro correo.");
+            }
             throw new ConflictoException("No pudimos crear la cuenta con esos datos. Si ya tienes una cuenta, inicia sesión o recupera tu contraseña.");
         }
 

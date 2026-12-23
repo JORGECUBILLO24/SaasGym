@@ -3,6 +3,7 @@ package ni.edu.uam.GimnasioAPI.services;
 import ni.edu.uam.GimnasioAPI.dto.ProgresoSemana;
 import ni.edu.uam.GimnasioAPI.models.Rutina;
 import ni.edu.uam.GimnasioAPI.models.RutinaDetalle;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import org.springframework.stereotype.Component;
 
 import java.util.Comparator;
@@ -23,7 +24,7 @@ public class RutinaResponseMapper {
         data.put("socio", rutina.getSocio().getNombres() + " " + rutina.getSocio().getApellidos());
         data.put("entrenadorId", rutina.getEntrenador().getUsuarioId());
         data.put("entrenador", rutina.getEntrenador().getNombres() + " " + rutina.getEntrenador().getApellidos());
-        data.put("fechaAsignacion", rutina.getFechaAsignacion());
+        data.put("fechaAsignacion", FechaNegocio.enElGimnasio(rutina.getFechaAsignacion()));
         data.put("nombre", rutina.getNombre());
         data.put("imagenUrl", rutina.getImagenUrl());
         data.put("tipoRutina", rutina.getTipoRutina());
