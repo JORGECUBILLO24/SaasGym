@@ -113,12 +113,11 @@ internal fun TabAvisos(
     var soloNuevos by rememberSaveable { mutableStateOf(false) }
     val nuevos = contarAvisosNoLeidos(avisos)
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 20.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         BotonVolver(onVolver)
-        Text("Avisos", color = PaletaMovil.Texto, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Text("Comunicados, rutinas y novedades de tu gimnasio", color = PaletaMovil.TextoSecundario, fontSize = 14.sp)
+        Column { SeccionHeader("Avisos", "Comunicados, rutinas y novedades de tu gimnasio") }
         mensajeAccion?.let { Mensaje(it, esError = true) }
 
         when {

@@ -1,5 +1,8 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import com.saasgym.app.entrenamiento.enUnidad
 import kotlinx.coroutines.flow.flowOf
 import com.saasgym.app.network.SessionStore
@@ -163,8 +166,16 @@ private val AIRE_SOBRE_ICONO = 10.dp
 internal fun BarraInferior(items: List<ItemNavegacion>, seleccionado: Int, onSeleccionar: (Int) -> Unit) {
     // Lo que pasa por detrás se apaga hacia abajo: sin esto asomaría texto suelto bajo la barra.
     val apagado = Brush.verticalGradient(0f to Color.Transparent, 0.6f to PaletaMovil.Fondo.copy(alpha = 0.92f), 1f to PaletaMovil.Fondo)
+    val fondo = PaletaMovil.Fondo
+    val botones = WindowInsets.navigationBars.getBottom(LocalDensity.current)
     Box(
-        Modifier.fillMaxWidth().background(apagado).windowInsetsPadding(WindowInsets.navigationBars)
+        Modifier.fillMaxWidth().background(apagado)
+            // Debajo de la placa (el aire y los botones de Android) nada se transparenta.
+            .drawBehind {
+                val alto = botones + AIRE_BARRA.toPx()
+                drawRect(fondo, Offset(0f, size.height - alto), Size(size.width, alto))
+            }
+            .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = AIRE_BARRA),
         contentAlignment = Alignment.BottomCenter
     ) {

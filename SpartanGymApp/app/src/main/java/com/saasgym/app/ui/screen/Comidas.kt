@@ -321,7 +321,7 @@ private fun SelectorFecha(fecha: String, hoy: String, dias: Map<String, DiaComid
                 ) {
                     Icon(Icons.Rounded.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    AnimatedContent(targetState = tituloFecha(fecha, hoy), transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) }, label = "titulo") {
+                    AnimatedContent(targetState = fechaBreve(fecha, hoy), transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) }, label = "titulo") {
                         Text(it, color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }

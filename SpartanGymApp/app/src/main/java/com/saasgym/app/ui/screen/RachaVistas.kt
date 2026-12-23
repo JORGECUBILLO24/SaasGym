@@ -12,11 +12,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -102,8 +98,7 @@ internal fun RecompensasRacha(racha: Int, recompensas: List<RecompensaSocioRespo
     var iniciado by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { iniciado = true }
     val avance by animateFloatAsState(if (iniciado) avanceRuta(racha, paradas) else 0f, tween(1100, easing = FastOutSlowInEasing), label = "ruta")
-    val latido = rememberInfiniteTransition(label = "latido")
-    val pulso by latido.animateFloat(1f, 1.25f, infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulso")
+    val pulso = vaivenAlEntrar(1f, 1.25f, reposo = 1f, duracionMs = 800, vueltas = 4)
 
     var verGanadas by rememberSaveable { mutableStateOf(false) }
     val giro by animateFloatAsState(if (verGanadas) 180f else 0f, tween(250), label = "giro")
@@ -266,8 +261,7 @@ internal fun CalendarioAsistencia(asistencia: Set<String>, hoy: String, metaSema
     val visitasMes = asistencia.count { it.take(7) == hoy.take(7) }
     var iniciado by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { iniciado = true }
-    val latido = rememberInfiniteTransition(label = "hoy")
-    val anillo by latido.animateFloat(0.35f, 1f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "anillo")
+    val anillo = vaivenAlEntrar(0.35f, 1f, reposo = 1f, duracionMs = 900, vueltas = 4)
     val cumplida = visitasSemana >= metaSemanal
 
     Tarjeta {
