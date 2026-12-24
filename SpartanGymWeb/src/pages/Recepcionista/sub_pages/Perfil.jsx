@@ -1,17 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Building2,
-  Mail,
-  MapPin,
-  Phone,
-  ShieldCheck,
-  User,
-  Users,
-} from 'lucide-react';
-import { obtenerInicialesCuenta } from '../../../utils/cuentaActual';
+import { Trash2 } from 'lucide-react';
+import { Aviso, Boton, Encabezado, Estado, Pantalla } from '../../../components/pantalla/Pantalla';
 import { prepararImagen } from '../../../utils/imagen';
 import Avatar from '../../../components/Avatar';
 import { operacionApi, personalApi } from '../../../services/api';
+import { plural } from '../../../utils/textos';
+import './perfil.css';
 
 const perfilRecepcionBase = {
   nombre: 'Recepcionista',
@@ -149,90 +143,48 @@ const Perfil = () => {
   const activos = recepcionistasVisibles.filter((persona) => persona.estado === 'Activo').length;
 
   return (
-    <div className="workspace-page mx-auto w-full max-w-7xl pb-4 text-white">
-      <section className="tarjeta-sistema overflow-hidden rounded-2xl border border-white/10 bg-[#0d0d0d] p-5 shadow-2xl sm:p-6 lg:p-8">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0">
-            <p className="text-xs font-black uppercase tracking-[0.24em] text-red-400">Perfil de recepción</p>
-            <h2 className="mt-2 break-words text-2xl font-black text-white sm:text-3xl">Equipo de recepcionistas</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-400">
-              Consulta tu perfil y la lista de recepcionistas asignados a este gimnasio.
-            </p>
-          </div>
+    <Pantalla>
+      <Encabezado titulo="Perfil de recepción" detalle="Consulta tu perfil y la lista de recepcionistas asignados a este gimnasio." />
+      {errorApi && <Aviso tipo="error">{errorApi}</Aviso>}
 
-          <div className="sm:min-w-[160px]">
-            <IndicadorPerfil titulo="Recepcionistas" valor={recepcionistasVisibles.length} />
-          </div>
-        </div>
-      </section>
-
-      <section className="workspace-grid workspace-grid--split-wide">
-        <article className="tarjeta-sistema flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-[#0d0d0d] p-6 text-center shadow-2xl sm:p-8">
-          <Avatar fotoUrl={fotoUrl} nombre={perfilActual.nombre} email={perfilActual.correo} tamano={112} respaldo="RC" />
-          <div className="mt-3 flex items-center gap-2">
-            <label className={`rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-bold text-gray-200 transition hover:bg-white/10 ${
-              subiendoFoto ? 'pointer-events-none cursor-wait opacity-50' : 'cursor-pointer'
-            }`}>
-              {subiendoFoto ? 'Guardando...' : 'Cambiar foto'}
-              <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={subiendoFoto} onChange={cambiarFoto} />
-            </label>
-            {fotoUrl && (
-              <button
-                type="button"
-                onClick={quitarFoto}
-                disabled={subiendoFoto}
-                className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-bold text-gray-400 transition hover:text-white disabled:cursor-wait disabled:opacity-50 disabled:hover:text-gray-400"
-              >
-                Quitar foto
-              </button>
-            )}
-          </div>
-          {errorFoto && <p className="mt-2 text-xs text-error">{errorFoto}</p>}
-          <h2 className="mt-5 max-w-full break-words text-xl font-black text-white">{perfilActual.nombre}</h2>
-          <p className="mt-1 text-xs font-black uppercase tracking-[0.22em] text-red-500">Recepcionista</p>
-          <div className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-gray-400">
-            <Building2 size={14} className="shrink-0 text-red-500" />
-            <span className="truncate">{perfilActual.gimnasio}</span>
-          </div>
-        </article>
-
-        <article className="tarjeta-sistema rounded-2xl border border-white/10 bg-[#0d0d0d] p-5 shadow-2xl sm:p-6 lg:p-8">
-          <div className="mb-6 flex items-center gap-3">
-            <span className="rounded-xl bg-red-600/10 p-3 text-red-500">
-              <ShieldCheck size={22} />
-            </span>
-            <h3 className="text-lg font-black text-white">Datos del perfil</h3>
-          </div>
-
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <DetallePerfil icono={User} etiqueta="Nombre completo" valor={perfilActual.nombre} />
-            <DetallePerfil icono={Mail} etiqueta="Correo electrónico" valor={perfilActual.correo} />
-            <DetallePerfil icono={Phone} etiqueta="Teléfono" valor={perfilActual.telefono || 'Sin teléfono'} />
-            <DetallePerfil icono={Building2} etiqueta="Gimnasio asignado" valor={perfilActual.gimnasio} />
-            <DetallePerfil icono={MapPin} etiqueta="Ubicación" valor={perfilActual.ubicacion || perfilActual.gimnasio} />
-            <DetallePerfil icono={ShieldCheck} etiqueta="Estado" valor={perfilActual.estado || 'Sin dato'} />
-          </div>
-        </article>
-      </section>
-
-      <section className="tarjeta-sistema rounded-2xl border border-white/10 bg-[#0d0d0d] p-5 shadow-2xl sm:p-6 lg:p-8">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <section className="pantalla-panel perfil-propio" aria-label="Tu perfil">
+        <div className="perfil-persona">
+          <Avatar fotoUrl={fotoUrl} nombre={perfilActual.nombre} email={perfilActual.correo} tamano={96} respaldo="RC" />
           <div>
-            <p className="text-xs font-black uppercase tracking-[0.22em] text-gray-500">Listado completo</p>
-            <h2 className="mt-1 text-xl font-black text-white">Todos los recepcionistas</h2>
+            <h3>{perfilActual.nombre}</h3>
+            <p className="pantalla-nota">{['Recepcionista', perfilActual.gimnasio].filter(Boolean).join(' · ')}</p>
+            <div className="pantalla-acciones">
+              <label className="pantalla-boton perfil-foto" aria-disabled={subiendoFoto}>
+                {subiendoFoto ? 'Guardando...' : 'Cambiar foto'}
+                <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={subiendoFoto} onChange={cambiarFoto} />
+              </label>
+              {fotoUrl && <Boton icono={Trash2} onClick={quitarFoto} disabled={subiendoFoto}>Quitar foto</Boton>}
+            </div>
           </div>
-          <span className="inline-flex w-fit items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-xs font-black uppercase text-red-500">
-            <Users size={14} />
-            {activos} {activos === 1 ? 'activo' : 'activos'}
-          </span>
         </div>
-        {errorApi && (
-          <div className="mb-4 rounded-xl border border-error/30 bg-error/10 p-3 text-xs font-bold text-error">
-            {errorApi}
-          </div>
-        )}
+        {errorFoto && <Aviso tipo="error">{errorFoto}</Aviso>}
 
-        <div className="workspace-grid--cards">
+        <h3>Datos del perfil</h3>
+        <dl className="perfil-datos">
+          <Dato etiqueta="Nombre completo" valor={perfilActual.nombre} />
+          <Dato etiqueta="Correo electrónico" valor={perfilActual.correo} />
+          <Dato etiqueta="Teléfono" valor={perfilActual.telefono || 'Sin teléfono'} />
+          <Dato etiqueta="Gimnasio asignado" valor={perfilActual.gimnasio} />
+          <Dato etiqueta="Ubicación" valor={perfilActual.ubicacion || perfilActual.gimnasio} />
+          <Dato etiqueta="Estado" valor={perfilActual.estado || 'Sin dato'} />
+        </dl>
+      </section>
+
+      <section className="pantalla-panel" aria-labelledby="perfil-equipo">
+        <div className="perfil-equipo-titulo">
+          <h3 id="perfil-equipo">Equipo de recepcionistas</h3>
+          <p className="pantalla-nota">
+            <span>{plural(recepcionistasVisibles.length, 'recepcionista', 'recepcionistas')}</span>
+            {' · '}
+            <span>{plural(activos, 'activo', 'activos')}</span>
+          </p>
+        </div>
+        <div className="perfil-equipo">
           {recepcionistasVisibles.map((recepcionista) => (
             <TarjetaRecepcionista
               key={recepcionista.id || recepcionista.correo}
@@ -242,65 +194,28 @@ const Perfil = () => {
           ))}
         </div>
       </section>
-    </div>
+    </Pantalla>
   );
 };
 
-const IndicadorPerfil = ({ titulo, valor }) => (
-  <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-    <p className="text-xs font-black uppercase tracking-tight text-gray-500 sm:tracking-widest">{titulo}</p>
-    <p className="mt-1 text-2xl font-black text-white">{valor}</p>
-  </div>
-);
-
-const DetallePerfil = ({ icono: Icono, etiqueta, valor }) => (
-  <div className="min-w-0 rounded-xl border border-white/10 bg-white/5 p-4">
-    <div className="mb-2 flex items-center gap-2 text-gray-500">
-      <Icono size={15} className="shrink-0 text-red-500" />
-      <p className="truncate text-xs font-black uppercase tracking-widest">{etiqueta}</p>
-    </div>
-    <p className="break-words border-b border-white/10 pb-2 text-sm font-bold text-white">{valor}</p>
-  </div>
-);
+const Dato = ({ etiqueta, valor }) => <div><dt>{etiqueta}</dt><dd>{valor}</dd></div>;
 
 const TarjetaRecepcionista = ({ recepcionista, esActual }) => {
   const nombre = [recepcionista.nombre, recepcionista.apellido].filter(Boolean).join(' ') || recepcionista.nombre;
 
   return (
-    <article className={`rounded-2xl border p-4 shadow-xl ${
-      esActual
-        ? 'border-red-500/40 bg-red-500/10'
-        : 'border-white/10 bg-white/5'
-    }`}>
-      <div className="flex items-start gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-[#111111] text-sm font-black text-red-500">
-          {obtenerInicialesCuenta({ name: nombre, email: recepcionista.correo }, 'RC')}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="min-w-0 break-words text-sm font-black text-white">{nombre}</h3>
-            {esActual && (
-              <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-black uppercase text-white">Tu perfil</span>
-            )}
-          </div>
-          <p className="mt-1 break-all text-xs font-medium text-gray-500">{recepcionista.correo || 'Sin correo'}</p>
-        </div>
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 gap-2">
-        <MiniDato icono={Building2} valor={recepcionista.gimnasio} />
-        <MiniDato icono={Phone} valor={recepcionista.telefono || 'Sin teléfono'} />
-        <MiniDato icono={ShieldCheck} valor={recepcionista.estado} />
+    <article className={esActual ? 'es-actual' : ''}>
+      <Avatar nombre={nombre} email={recepcionista.correo} tamano={44} respaldo="RC" />
+      <div>
+        <h4>{nombre}</h4>
+        {esActual && <p className="perfil-tuyo">Tu perfil</p>}
+        <p>{recepcionista.correo || 'Sin correo'}</p>
+        <p>{recepcionista.telefono || 'Sin teléfono'}</p>
+        {recepcionista.gimnasio && <p>{recepcionista.gimnasio}</p>}
+        <Estado>{recepcionista.estado}</Estado>
       </div>
     </article>
   );
 };
-
-const MiniDato = ({ icono: Icono, valor }) => (
-  <div className="flex min-w-0 items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs font-bold text-gray-400">
-    <Icono size={14} className="shrink-0 text-red-500" />
-    <span className="min-w-0 truncate">{valor}</span>
-  </div>
-);
 
 export default Perfil;

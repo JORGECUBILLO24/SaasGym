@@ -72,7 +72,7 @@ describe('Finanzas es su propia pantalla', () => {
 
   it.each([
     ['ROLE_ADMIN', '/admin/membresias/renovaciones', { mostrarTransferencias: false, conBuscador: true, conFactura: true }],
-    ['ROLE_RECEPCIONISTA', '/recepcion/membresias/renovaciones', { mostrarTransferencias: false, conBuscador: false, conFactura: false }],
+    ['ROLE_RECEPCIONISTA', '/recepcion/membresias/renovaciones', { mostrarTransferencias: false, conBuscador: true, conFactura: false }],
   ])('%s: Renovaciones lleva lo suyo', async (rol, ruta, opciones) => {
     abrir(ruta, rol);
     expect(JSON.parse((await screen.findByTestId('opciones')).textContent)).toEqual(opciones);
