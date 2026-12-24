@@ -20,6 +20,7 @@ La próxima migración libre es la V35.
 
 ## Hecho
 
+- Panel de recepción con la estructura del de administración: acciones primero en Inicio, QR y resultado grandes en Check-in, búsqueda por nombre y resumen antes de cobrar en Renovaciones. Check-in y Renovaciones cambian también en administración. No toca la API.
 - #101: la factura de membresía ya no repite «Membresía» en el concepto.
 - #100, app 1.2 tras probarla en un teléfono: texto legible en oscuro, espera del servidor dormido, «Entrenar» con movimiento y calorías como estimación.
 - #99, tras probar la web en un teléfono: reintentar un envío no lo duplica, «Quitar rutina», ejercicios y facturas corregidos y regla de bajo peso (V32 a V34).
