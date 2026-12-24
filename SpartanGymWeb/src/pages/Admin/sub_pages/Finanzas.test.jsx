@@ -93,7 +93,29 @@ describe('movimientos', () => {
     guardarGasto();
     await waitFor(() => expect(mocks.crear).toHaveBeenCalledWith({
       tipo: 'gasto', concepto: 'Luz', monto: 12.5, metodo: 'Efectivo', categoria: 'Suplemento',
-    }));
+    }, expect.any(String)));
+  });
+
+  it('si ese movimiento ya estaba guardado, avisa que no se anotó otro', async () => {
+    mocks.crear.mockResolvedValue({ repetido: true });
+    render(<Finanzas />);
+    await screen.findByText('Concepto 1');
+    guardarGasto();
+
+    expect(await screen.findByText(/Ese movimiento ya estaba guardado: no se anotó otro\./)).toBeInTheDocument();
+  });
+
+  it('lleva el aviso de error a la vista', async () => {
+    const acercar = vi.fn();
+    Element.prototype.scrollIntoView = acercar;
+    mocks.crear.mockRejectedValue(new Error('No hubo respuesta del servidor.'));
+    render(<Finanzas />);
+    await screen.findByText('Concepto 1');
+    guardarGasto();
+    await screen.findByText('No hubo respuesta del servidor.');
+
+    expect(acercar).toHaveBeenCalledWith({ block: 'nearest' });
+    delete Element.prototype.scrollIntoView;
   });
 
   it('no deja anotar membresías a mano: ya entran desde Renovaciones', async () => {

@@ -74,3 +74,25 @@ describe.each(SALIDAS)('contacto en la factura de %s', (_, resto, lineas) => {
     expect(await lineas({ gymName: GIMNASIO, currency: 'NIO', ...contacto })).toEqual([...esperadas, ...resto]);
   });
 });
+
+describe.each([
+  ['membresía, impresión', (c) => new DOMParser().parseFromString(crearHtmlFacturaMembresia(membresia, c, monto), 'text/html').body.textContent],
+  ['membresía, PDF', async (c) => { pdf.textos.length = 0; await descargarFacturaMembresiaPdf(membresia, c, monto); return pdf.textos.map((t) => t.texto).join('\n'); }],
+  ['membresía, pantalla', (c) => render(<FacturaMembresiaModal factura={membresia} configuracion={c} formatearMonto={monto} onClose={nada} onPrint={nada} onDownload={nada} />).container.textContent],
+  ['venta, impresión', (c) => new DOMParser().parseFromString(crearHtmlFactura(venta, c, monto, monto), 'text/html').body.textContent],
+  ['venta, PDF', async (c) => { pdf.textos.length = 0; await descargarFacturaPdf(venta, c, monto, monto); return pdf.textos.map((t) => t.texto).join('\n'); }],
+  ['venta, pantalla', (c) => render(<FacturaComercialVista factura={venta} configuracion={c} formatearMonto={monto} formatearMontoConMoneda={monto} />).container.textContent],
+])('factura de %s sin logo', (_, texto) => {
+  it('escribe el nombre del gimnasio una sola vez', async () => {
+    expect((await texto({ gymName: GIMNASIO, currency: 'NIO' })).split(GIMNASIO)).toHaveLength(2);
+  });
+});
+
+describe('factura en pantalla sin logo', () => {
+  it('no dibuja un recuadro vacío', () => {
+    const { container } = render(<FacturaMembresiaModal factura={membresia} configuracion={{ gymName: GIMNASIO }} formatearMonto={monto} onClose={nada} onPrint={nada} onDownload={nada} />);
+    expect([...container.querySelectorAll('article header div')].filter((div) => !div.childNodes.length)).toEqual([]);
+    const venta2 = render(<FacturaComercialVista factura={venta} configuracion={{ gymName: GIMNASIO }} formatearMonto={monto} formatearMontoConMoneda={monto} />);
+    expect([...venta2.container.querySelectorAll('article header div')].filter((div) => !div.childNodes.length)).toEqual([]);
+  });
+});

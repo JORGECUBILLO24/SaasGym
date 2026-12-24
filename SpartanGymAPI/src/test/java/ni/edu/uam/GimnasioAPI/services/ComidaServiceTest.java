@@ -260,4 +260,30 @@ class ComidaServiceTest {
         c.setGrasasG(10.0);
         return c;
     }
+
+    private void objetivoGuardado(double imc, int meta) {
+        ni.edu.uam.GimnasioAPI.models.ObjetivoFisico o = new ni.edu.uam.GimnasioAPI.models.ObjetivoFisico();
+        o.setObjetivo("BAJAR_PESO");
+        o.setImc(imc);
+        o.setGastoDiarioKcal(1940); o.setCaloriasObjetivoKcal(meta); o.setProteinaG(100); o.setCarbohidratosG(180); o.setGrasasG(46);
+        when(objetivos.findFirstBySocioIdOrderByFechaDesc(SOCIO_ID)).thenReturn(Optional.of(o));
+    }
+
+    @Test
+    void conImcMenorDe16ElDiarioNoMuestraMetas() {
+        objetivoGuardado(14.7, 1940);
+        var dia = servicio.resumen(null, auth);
+        assertThat(dia.metaKcal()).isNull();
+        assertThat(dia.metaProteinaG()).isNull();
+        assertThat(dia.metaCarbohidratosG()).isNull();
+        assertThat(dia.metaGrasasG()).isNull();
+    }
+
+    @Test
+    void conBajoPesoElDiarioUsaElMantenimientoYNoElDeficitGuardado() {
+        objetivoGuardado(17.0, 1650);
+        var dia = servicio.resumen(null, auth);
+        assertThat(dia.metaKcal()).isEqualTo(1940);
+        assertThat(dia.metaGrasasG()).isEqualTo(54);
+    }
 }

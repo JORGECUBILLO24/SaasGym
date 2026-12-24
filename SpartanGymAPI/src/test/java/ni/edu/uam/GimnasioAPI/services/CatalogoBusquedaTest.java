@@ -87,6 +87,19 @@ class CatalogoBusquedaTest {
     }
 
     @Test
+    void losQueNoTienenImagenVanDespuesAunqueElNombreCoincidaMejor() {
+        Ejercicio sin = ejercicio("Curl bíceps", null, null, null, null, List.of());
+        Ejercicio con = ejercicio("Curl de bíceps con mancuerna", null, null, null, null, List.of());
+        con.setGifUrl("/animaciones/0294.webp");
+        when(ejercicios.findAll()).thenReturn(List.of(sin, con));
+
+        for (String consulta : new String[]{"curl biceps", ""}) {
+            assertThat(nombres(servicio.buscarEjercicios(consulta, null, null, null, 30)))
+                    .containsExactly("Curl de bíceps con mancuerna", "Curl bíceps");
+        }
+    }
+
+    @Test
     void sinCoincidencias_listaVacia() {
         assertThat(servicio.buscarEjercicios("sentadilla", null, null, null, 30)).isEmpty();
     }

@@ -4,11 +4,16 @@ Actualizado: 23-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Dónde estamos
 
-`main` tiene los PR hasta el #97. Falta confirmar en el log de Render hasta qué migración aplicó producción.
+`main` tiene los PR hasta el #98. Falta confirmar en el log de Render hasta qué migración aplicó producción.
 
-En camino: #98, `fix/detalles-v1`, la última tanda antes de la 1.0. No trae migraciones ni cambia la app, así que el APK actual sigue sirviendo. La próxima migración libre es la V32.
+En camino, tras probar la web y el APK en un teléfono:
 
-Antes de la 1.0: mergear el #98, respaldar Neon y sincronizar producción.
+1. #99 `fix/envios-rutinas` (API y web): envíos repetidos, quitar rutina, ejercicios y facturas. Trae V32 a V34.
+2. #100 `fix/app-telefono` (solo Android, versión 1.2): acceso, mensajes, «Entrenar» y las demás pantallas. Se mergea después del #99. El APK está en el borrador `apk-prueba` del fork; no se publica. Falta probarlo en un teléfono físico.
+
+La próxima migración libre es la V35.
+
+Antes de la 1.0: mergear los dos, respaldar Neon y sincronizar producción.
 
 ## Orden que hay que respetar
 
@@ -42,6 +47,12 @@ Antes de la 1.0: mergear el #98, respaldar Neon y sincronizar producción.
 ### Función nueva
 
 - Cerrar caja: hay balance y movimientos, pero no un cierre.
+
+### Caché y Redis
+
+- Guardar en la memoria de la API la biblioteca de ejercicios y la configuración de cada gimnasio, que se leen de la base en cada pedido. Con la clave por gimnasio y limpiando al editar. Sin Redis mientras haya una sola instancia.
+- Redis entra al pasar a dos o más instancias: sesiones del QR (la opción ya existe, ver `docs/ARCHITECTURE.md`), esos datos en memoria, chat al instante y que las tareas programadas corran una sola vez.
+- Las claves de envío (`Idempotency-Key`) se quedan en PostgreSQL, en la misma transacción que el cobro. No moverlas a Redis.
 
 ### Pendiente
 

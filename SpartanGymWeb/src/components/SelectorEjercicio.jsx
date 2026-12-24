@@ -90,7 +90,7 @@ const SelectorEjercicio = ({ ejercicios, grupoMuscularId, seleccionado, onSelecc
             onFocus={abrir}
             onBlur={() => setAbierto(false)}
             onKeyDown={alTeclear}
-            placeholder="Busca: sentadilla, curl bíceps, bench press…"
+            placeholder="Busca: remo, curl…"
             className="campo-sistema w-full rounded-xl border border-white/10 bg-[#050505] py-3 pl-10 pr-4 text-sm text-white outline-none transition-all focus:border-red-600"
           />
 

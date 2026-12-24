@@ -20,6 +20,9 @@ La API aplica sola los cambios de base de datos al arrancar. Ya no se corre SQL 
 | `V10__sucursal_principal_existente.sql` | A cada gimnasio que no tenía sucursal principal le marca una (la operativa con más socios). |
 | `V11__lecturas_notificaciones_por_usuario.sql` | Guarda por usuario quién leyó cada notificación global. |
 | `V12__plan_membresia_siguiente.sql` | Permite elegir un plan para el siguiente período y almacenar renovaciones pagadas como programadas. |
+| `V34__ejercicios_y_nombres_de_rutina.sql` | Animación para cinco ejercicios antiguos, quita la de `0179`, seis nombres con menos paréntesis y «Definición» con tilde en los nombres de rutinas. No borra ni une nada. |
+| `V33__rutinas_quitadas.sql` | `rutinas.quitada_en`: una rutina quitada deja de verse sin borrar su historial. |
+| `V32__envios_procesados.sql` | Claves de envío (`Idempotency-Key`) para que un reintento no se guarde dos veces. |
 | `V31__pagina_gimnasio.sql` | Lo que cada gimnasio cambia de su página pública. No crea filas: las páginas que ya existen quedan igual. |
 | `V30__animaciones_ejercicios.sql` | Cambia los GIF de la biblioteca por animaciones CC0. Solo toca `ejercicios.gif_url`; ver `ANIMACIONES.md`. |
 | `V29__suscripciones.sql` | Lo que cada gimnasio paga a la plataforma: precio, extras, pagos, movimientos del vencimiento e historial. No crea filas: los que ya existen quedan sin cobro. |

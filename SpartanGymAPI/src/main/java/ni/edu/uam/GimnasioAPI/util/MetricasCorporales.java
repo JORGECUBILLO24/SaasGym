@@ -22,7 +22,42 @@ import java.util.Locale;
  */
 public final class MetricasCorporales {
 
+    /** Bajo este IMC no hay déficit: la meta para bajar de peso se vuelve de mantenimiento. */
+    private static final double IMC_BAJO_PESO = 18.5;
+
+    /** Bajo este IMC no se muestra ninguna meta. */
+    public static final double IMC_SIN_METAS = 16;
+
+    public static final String VE_A_UN_PROFESIONAL = "Con un IMC menor de 16 no calculamos calorías ni macros: "
+            + "habla con un médico o nutricionista antes de cambiar tu alimentación o tu entrenamiento.";
+
+    public static final String AVISO_BAJO_PESO = "Tu peso está por debajo de lo saludable, así que no calculamos "
+            + "una meta para bajar de peso: estas calorías son para mantenerlo.";
+
+    /** Lo que se puede mostrar al socio y usar en Comidas. */
+    public record Metas(Integer caloriasKcal, Integer proteinaG, Integer carbohidratosG, Integer grasasG) {
+    }
+
     private MetricasCorporales() {
+    }
+
+    /**
+     * Las metas guardadas, pasadas por la regla del bajo peso (también las calculadas antes de que
+     * existiera): null bajo 16, y bajo 18,5 nunca menos que el gasto diario.
+     */
+    public static Metas metas(double imc, int gastoDiarioKcal, Metas guardadas) {
+        if (imc < IMC_SIN_METAS) return null;
+        if (imc < IMC_BAJO_PESO && guardadas.caloriasKcal() < gastoDiarioKcal) {
+            return repartir(gastoDiarioKcal, guardadas.proteinaG());
+        }
+        return guardadas;
+    }
+
+    /** Un cuarto de las calorías en grasa, la proteína que toca y el resto en carbohidratos. */
+    private static Metas repartir(double kcal, int proteinaG) {
+        int grasas = (int) Math.round(kcal * 0.25 / 9);
+        int carbohidratos = (int) Math.max(0, Math.round((kcal - proteinaG * 4 - grasas * 9) / 4));
+        return new Metas((int) Math.round(kcal), proteinaG, carbohidratos, grasas);
     }
 
     public enum Sexo { MASCULINO, FEMENINO }
@@ -119,13 +154,18 @@ public final class MetricasCorporales {
         double tmb = 10 * e.pesoKg() + 6.25 * e.alturaCm() - 5 * e.edad() + (e.sexo() == Sexo.MASCULINO ? 5 : -161);
         double gasto = tmb * e.actividad().factor();
         double minimo = Math.max(tmb, e.sexo() == Sexo.MASCULINO ? 1500 : 1200);
+        boolean bajoPeso = imc < IMC_BAJO_PESO;
+        boolean sinDeficit = menor || bajoPeso;
+        if (!menor && bajoPeso && e.objetivo() != Objetivo.GANAR_MUSCULO) {
+            avisos.add(AVISO_BAJO_PESO);
+        }
         double objetivoKcal = switch (e.objetivo()) {
             // Déficit moderado (15 %): nunca por debajo del metabolismo basal ni del mínimo prudente.
-            case BAJAR_PESO -> menor ? gasto : Math.max(gasto * 0.85, minimo);
+            case BAJAR_PESO -> sinDeficit ? gasto : Math.max(gasto * 0.85, minimo);
             // Superávit pequeño (10 %): más músculo con la menor grasa posible.
             case GANAR_MUSCULO -> gasto * 1.10;
             // Recomposición: déficit leve (5 %) con proteína alta.
-            case CUERPO_ATLETICO -> menor ? gasto : Math.max(gasto * 0.95, minimo);
+            case CUERPO_ATLETICO -> sinDeficit ? gasto : Math.max(gasto * 0.95, minimo);
         };
 
         // Con IMC de 30 o más la proteína se calcula sobre el peso de un IMC 25.
@@ -136,16 +176,15 @@ public final class MetricasCorporales {
             case CUERPO_ATLETICO -> 2.0;
         };
         int proteina = (int) Math.round(pesoReferencia * proteinaPorKg);
-        int grasas = (int) Math.round(objetivoKcal * 0.25 / 9);
-        int carbohidratos = (int) Math.max(0, Math.round((objetivoKcal - proteina * 4 - grasas * 9) / 4));
+        Metas metas = repartir(objetivoKcal, proteina);
 
         return new Resultado(
                 imc, categoriaImc,
                 redondear(18.5 * alturaM * alturaM, 1), redondear(24.9 * alturaM * alturaM, 1),
                 ict, riesgo,
                 grasa, metodo, categoriaGrasa(grasa, e.sexo()), masaMagra,
-                (int) Math.round(tmb), (int) Math.round(gasto), (int) Math.round(objetivoKcal),
-                proteina, carbohidratos, grasas,
+                (int) Math.round(tmb), (int) Math.round(gasto), metas.caloriasKcal(),
+                proteina, metas.carbohidratosG(), metas.grasasG(),
                 menor, List.copyOf(avisos));
     }
 

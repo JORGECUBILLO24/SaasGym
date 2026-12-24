@@ -78,8 +78,8 @@ const Membresias = () => {
       await membresiasApi.eliminarTipo(id);
       await cargarMembresias();
       setMensaje({ tipo: 'exito', texto: 'Membresía eliminada.' });
-    } catch {
-      setMensaje({ tipo: 'error', texto: 'No se pudo eliminar. Puede tener pagos o socios asociados.' });
+    } catch (error) {
+      setMensaje({ tipo: 'error', texto: error?.sinRespuesta ? error.message : 'No se pudo eliminar. Puede tener pagos o socios asociados.' });
     }
   };
 

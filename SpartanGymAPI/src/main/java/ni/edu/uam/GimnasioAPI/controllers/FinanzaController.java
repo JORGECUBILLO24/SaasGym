@@ -27,6 +27,7 @@ public class FinanzaController {
     private final MovimientoFinancieroRepository repository;
     private final PagoRepository pagoRepository;
     private final SucursalRepository sucursalRepository;
+    private final ni.edu.uam.GimnasioAPI.services.EnviosUnicos enviosUnicos;
 
     /** Movimientos y pagos de membresía confirmados: con la misma sucursal suman lo mismo que Reportes. */
     @GetMapping
@@ -46,9 +47,15 @@ public class FinanzaController {
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<MovimientoFinanciero> crear(
+    public ResponseEntity<Object> crear(
             @RequestBody MovimientoFinancieroRequest request, Authentication auth,
             @RequestHeader(value = "X-Sucursal-Id", required = false) String sucursalHeader) {
+        // La sucursal elegida en la pantalla también es parte de lo que se envía.
+        return enviosUnicos.unaVez(java.util.Arrays.asList(request, sucursalHeader),
+                () -> anotar(request, auth, sucursalHeader));
+    }
+
+    private MovimientoFinanciero anotar(MovimientoFinancieroRequest request, Authentication auth, String sucursalHeader) {
         MovimientoFinanciero movimiento = new MovimientoFinanciero();
         movimiento.setConcepto(request.getConcepto());
         movimiento.setMonto(request.getMonto());
@@ -62,6 +69,6 @@ public class FinanzaController {
             movimiento.setSucursal(sucursalRepository.findById(sucursalId)
                     .orElseThrow(() -> new RecursoNoEncontradoException("Sucursal no encontrada")));
         }
-        return ResponseEntity.ok(repository.save(movimiento));
+        return repository.save(movimiento);
     }
 }

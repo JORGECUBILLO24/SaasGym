@@ -20,6 +20,7 @@ import Avatar from './Avatar';
 import EditarSocioModal from './EditarSocioModal';
 import { claseEstado, textoVisible, plural } from '../utils/textos';
 import { formatearMoneda, useConfiguracionApp } from '../utils/configuracionApp';
+import { useEnvios } from '../utils/envios';
 
 const formularioInicial = {
   nombres: '',
@@ -42,6 +43,7 @@ const RegistroSocioCompartido = ({
 }) => {
   const configuracion = useConfiguracionApp();
   const [formulario, setFormulario] = useState(formularioInicial);
+  const enviar = useEnvios('alta-socio');
   const [planesMembresia, setPlanesMembresia] = useState([]);
   const [socios, setSocios] = useState([]);
   const [sucursales, setSucursales] = useState([]);
@@ -101,14 +103,17 @@ const RegistroSocioCompartido = ({
 
       if (datosEnvio.tipoMembresiaId) {
         try {
-          await pagosApi.renovar({
+          await enviar(socioCreado.id, (clave) => pagosApi.renovar({
             idSocio: socioCreado.id,
             idTipoMembresia: Number(formulario.tipoMembresiaId),
             metodoPago: formulario.metodoPago,
-          });
+          }, clave));
         } catch (errorMembresia) {
           const msg = errorMembresia?.message || '';
-          if (msg.includes('403') || msg.includes('401')) {
+          // Sin respuesta no se sabe si el cobro entró, y este formulario se limpia: hay que mirar antes.
+          if (errorMembresia?.sinRespuesta || [502, 503, 504].includes(errorMembresia?.status)) {
+            setErrorRegistro('Socio registrado, pero no hubo respuesta al cobrar la membresía. Revisa en Pagos si quedó registrada antes de cobrarla otra vez.');
+          } else if (msg.includes('403') || msg.includes('401')) {
             setErrorRegistro('Socio registrado, pero no se pudo asignar la membresía porque la sesión expiró. Inicia sesión de nuevo y asigna la membresía manualmente.');
           } else {
             setErrorRegistro('Socio registrado, pero falló la asignación de membresía. Asígnala manualmente desde Pagos.');
@@ -133,8 +138,6 @@ const RegistroSocioCompartido = ({
       const msg = error?.message || '';
       if (msg.includes('403') || msg.includes('401')) {
         setErrorRegistro('Tu sesión expiró. Cierra sesión e inicia de nuevo para registrar socios.');
-      } else if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
-        setErrorRegistro('Error de conexión. Verifica que el servidor API esté activo.');
       } else {
         setErrorRegistro(msg || 'No se pudo registrar el socio. Verifica que el correo no esté en uso y que tu sesión siga activa.');
       }

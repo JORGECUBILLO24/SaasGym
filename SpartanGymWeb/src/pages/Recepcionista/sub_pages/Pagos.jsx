@@ -23,6 +23,8 @@ import {
 } from '../../../components/FacturaMembresia';
 import { formatearMoneda, useConfiguracionApp } from '../../../utils/configuracionApp';
 import { etiquetaEstadoPago, resumirPagos } from '../../../utils/pagos';
+import { useEnvios } from '../../../utils/envios';
+import { useALaVista } from '../../../utils/useALaVista';
 
 const pagoVacio = {
   idSocio: '',
@@ -48,12 +50,14 @@ const precioConDescuento = (precio, porcentaje) => {
  */
 const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura = false }) => {
   const [historialPagos, setHistorialPagos] = useState([]);
+  const enviar = useEnvios('cobros');
   const [socios, setSocios] = useState([]);
   const [tiposMembresia, setTiposMembresia] = useState([]);
   const [datosPago, setDatosPago] = useState(pagoVacio);
   const [terminoBusqueda, setTerminoBusqueda] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
+  const refAviso = useALaVista(mensaje);
   const [descuento, setDescuento] = useState(null);
   const [factura, setFactura] = useState(null);
   const [facturaAbierta, setFacturaAbierta] = useState(false);
@@ -112,11 +116,11 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
     setMensaje(null);
 
     try {
-      const cobro = await pagosApi.renovar({
+      const cobro = await enviar(datosPago.idSocio, (clave) => pagosApi.renovar({
         idSocio: datosPago.idSocio,
         idTipoMembresia: Number(datosPago.idTipoMembresia),
         metodoPago: datosPago.metodoPago,
-      });
+      }, clave));
       setDatosPago(pagoVacio);
       setDescuento(null);
       const conDescuento = cobro?.descuento != null && Number(cobro.descuento) > 0
@@ -128,7 +132,9 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
         setFacturaAbierta(true);
         conNumero = ` Factura ${cobro.numeroFactura} generada.`;
       }
-      const hecho = `Pago registrado y membresía renovada.${conNumero}${conDescuento}`;
+      const hecho = cobro?.repetido
+        ? 'Ese cobro ya estaba guardado: no se cobró otra vez. Si es un cobro nuevo, regístralo de nuevo.'
+        : `Pago registrado y membresía renovada.${conNumero}${conDescuento}`;
       setMensaje({ tipo: 'exito', texto: hecho });
       // El cobro ya entró: si la lista no carga, no puede parecer que falló, o se cobraría otra vez.
       await cargarDatos().catch(() => setMensaje({
@@ -191,13 +197,15 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
       </div>
 
       {mensaje && (
-        <div className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
-          mensaje.tipo === 'exito'
-            ? 'border-green-500/20 bg-green-500/10 text-green-400'
-            : 'border-error/30 bg-error/10 text-error'
-        }`}>
-          {mensaje.tipo === 'exito' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
-          {mensaje.texto}
+        <div ref={refAviso} className="scroll-mt-20">
+          <div className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
+            mensaje.tipo === 'exito'
+              ? 'border-green-500/20 bg-green-500/10 text-green-400'
+              : 'border-error/30 bg-error/10 text-error'
+          }`}>
+            {mensaje.tipo === 'exito' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
+            {mensaje.texto}
+          </div>
         </div>
       )}
 

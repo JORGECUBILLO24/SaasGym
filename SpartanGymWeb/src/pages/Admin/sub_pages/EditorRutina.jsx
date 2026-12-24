@@ -7,7 +7,8 @@ import { CampoFecha } from '../../../components/SelectorFechaHora';
 import { Aviso, Boton, Campo, enfocarPrimerError, ErrorCampo, Formulario, Opciones, Seccion } from '../../../components/pantalla/Pantalla';
 import { ETIQUETAS_ROL, textoVisible } from '../../../utils/textos';
 import {
-  cambiarSugeridos, camposDeTipo, copiarDetalle, crearDetalle, DIAS, ETIQUETAS_CAMPO, faltantes, PUBLICOS, revisar, TIPOS_EJERCICIO, TIPOS_RUTINA,
+  cambiarSugeridos, camposDeTipo, conTipo, copiarDetalle, crearDetalle, DIAS, ETIQUETAS_CAMPO, faltantes, PUBLICOS, revisar, tipoCorresponde,
+  tipoSugerido, TIPOS_EJERCICIO, TIPOS_RUTINA,
 } from './rutinasFormulario';
 
 /**
@@ -32,6 +33,7 @@ const EditorRutina = ({ formulario, onCambio, socios, entrenadores, ejercicios, 
     return [...mapa].sort((a, b) => a[1].localeCompare(b[1], 'es'));
   }, [ejercicios]);
 
+  const malPuestos = formulario.detalles.filter((d) => !tipoCorresponde(d, porId.get(d.idEjercicio)));
   const cuantos = (valor) => formulario.detalles.filter((d) => d.diaSemana === valor).length;
   const delDia = formulario.detalles.filter((d) => d.diaSemana === dia);
   const diaActual = DIAS.find((d) => d.valor === dia);
@@ -153,6 +155,20 @@ const EditorRutina = ({ formulario, onCambio, socios, entrenadores, ejercicios, 
           </div>
           {errores.detalles && <ErrorCampo>{errores.detalles}</ErrorCampo>}
           {!ejercicios.length && <Aviso tipo="error">No hay ejercicios en el catálogo, así que todavía no se puede armar una rutina.</Aviso>}
+
+          {malPuestos.map((detalle) => {
+            const ejercicio = porId.get(detalle.idEjercicio);
+            const sugerido = tipoSugerido(ejercicio);
+            const enQueDia = DIAS.find((d) => d.valor === detalle.diaSemana)?.largo.toLowerCase();
+            return (
+              <div key={detalle.clave} role="status" className="rutina-tipo-aviso">
+                <p>{ejercicio.nombre} está como {detalle.tipoEjercicio} ({enQueDia}) y le corresponde {sugerido}.</p>
+                <Boton aria-label={`Cambiar ${ejercicio.nombre} a ${sugerido}`} onClick={() => cambiarDetalle(detalle.clave, conTipo(detalle, sugerido))}>
+                  Cambiar a {sugerido}
+                </Boton>
+              </div>
+            );
+          })}
 
           {delDia.length > 0 ? (
             <ol className="rutina-lista" aria-label={`Ejercicios del ${diaActual.largo.toLowerCase()}`}>

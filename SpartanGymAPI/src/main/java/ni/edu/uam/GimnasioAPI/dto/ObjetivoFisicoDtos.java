@@ -51,10 +51,10 @@ public final class ObjetivoFisicoDtos {
             double masaMagraKg,
             int metabolismoBasalKcal,
             int gastoDiarioKcal,
-            int caloriasObjetivoKcal,
-            int proteinaG,
-            int carbohidratosG,
-            int grasasG,
+            Integer caloriasObjetivoKcal,
+            Integer proteinaG,
+            Integer carbohidratosG,
+            Integer grasasG,
             boolean conFoto,
             AnalisisFoto analisisFoto,
             List<String> avisos,
@@ -66,7 +66,9 @@ public final class ObjetivoFisicoDtos {
     public record EstadoObjetivoResponse(
             boolean iaDisponible,
             ObjetivoFisicoResponse ultimo,
-            boolean rutinaAsignada
+            boolean rutinaAsignada,
+            /** En lugar de `ultimo`, cuando con ese peso no corresponde ninguna meta. */
+            String recomendacion
     ) {
     }
 

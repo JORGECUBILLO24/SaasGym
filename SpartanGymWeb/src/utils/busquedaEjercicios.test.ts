@@ -36,6 +36,15 @@ describe('busquedaEjercicios', () => {
     expect(buscarEjercicios(biblioteca, 'mancuerna', { grupoMuscularId: 1 })).toHaveLength(2);
   });
 
+  it('los que no tienen imagen van después, aunque el nombre coincida mejor', () => {
+    const lista = [
+      { id: 1, nombre: 'Curl bíceps' },
+      { id: 2, nombre: 'Curl de bíceps con mancuerna', gifUrl: '/animaciones/0294.webp' },
+    ];
+    expect(nombres(buscarEjercicios(lista, 'curl biceps'))).toEqual(['Curl de bíceps con mancuerna', 'Curl bíceps']);
+    expect(nombres(buscarEjercicios(lista, ''))).toEqual(['Curl de bíceps con mancuerna', 'Curl bíceps']);
+  });
+
   it('sin coincidencias devuelve una lista vacía', () => {
     expect(buscarEjercicios(biblioteca, 'sentadilla')).toEqual([]);
   });

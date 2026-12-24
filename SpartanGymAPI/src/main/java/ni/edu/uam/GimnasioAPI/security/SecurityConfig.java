@@ -104,8 +104,9 @@ public class SecurityConfig {
         configuration.setAllowedOrigins(java.util.Arrays.asList(allowedOrigins.split("\\s*,\\s*")));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of(
-                "Authorization", "Content-Type", "X-Sucursal-Id", "X-Gimnasio-Slug", "X-Requested-With", "Accept"
+                "Authorization", "Content-Type", "Idempotency-Key", "X-Sucursal-Id", "X-Gimnasio-Slug", "X-Requested-With", "Accept"
         ));
+        configuration.setExposedHeaders(List.of("Idempotency-Replayed"));
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
