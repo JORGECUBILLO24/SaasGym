@@ -47,6 +47,8 @@ Antes de la 1.0: mergear los dos, respaldar Neon y sincronizar producción.
 ### Función nueva
 
 - Cerrar caja: hay balance y movimientos, pero no un cierre.
+- Volver a abrir, imprimir y descargar una factura ya emitida (membresía y productos).
+- Anular una venta con motivo, devolviendo el stock.
 
 ### Caché y Redis
 
