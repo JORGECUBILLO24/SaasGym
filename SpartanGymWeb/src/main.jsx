@@ -1,3 +1,4 @@
+// SaasGym. Código de Jorge Cubillo (@JORGECUBILLO24) y Gabriel García (@THEGABOALE).
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
