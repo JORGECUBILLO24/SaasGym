@@ -9,6 +9,7 @@ import androidx.compose.ui.test.swipeDown
 import com.saasgym.app.datos.DatosLocales
 import com.saasgym.app.datos.baseEnMemoria
 import com.saasgym.app.network.AppConfigResponse
+import com.saasgym.app.network.ConversacionResponse
 import com.saasgym.app.network.DashboardResponse
 import com.saasgym.app.network.EntrenadorDashboardResponse
 import com.saasgym.app.network.EntrenadorPerfilResponse
@@ -57,7 +58,9 @@ class EsperaEnPantallasTest {
             "obtenerPerfilActual" -> Response.success(PerfilActualResponse(nombres = "Ana", apellidos = "Pérez", email = "ana@ejemplo.test"))
             "obtenerDashboardEntrenador" -> { cargas++; Response.success(EntrenadorDashboardResponse(clientesAsignados = 4, rutinasCreadas = 2)) }
             "obtenerPerfilEntrenador" -> Response.success(EntrenadorPerfilResponse(nombres = "Luis", activo = true))
-            "obtenerClientesEntrenador", "listarRutinas", "listarEjercicios" -> Response.success(emptyList<Any>())
+            "obtenerClientesEntrenador", "listarRutinas", "listarEjercicios",
+            "listarProductosCatalogo", "listarSocios" -> Response.success(emptyList<Any>())
+            "listarConversaciones" -> { cargas++; Response.success(listOf(ConversacionResponse(id = "c1", socioNombre = "Ana Pérez"))) }
             else -> throw IOException("fuera de la prueba")
         }
     }
@@ -188,6 +191,46 @@ class EsperaEnPantallasTest {
         despierto = true
         llega("4 socios a tu cargo")
         assertFalse(pantalla.hay("El servidor se está activando"))
+    }
+
+    @Test
+    fun venderNoDiceQueNoHayProductosMientrasElServidorDuerme() {
+        despierto = false
+        entrenador(pestana = 2)
+        pasan(40)
+        assertFalse(pantalla.hay("aún no tiene productos"))
+
+        despierto = true
+        llega("Tu sucursal aún no tiene productos.")
+    }
+
+    private fun mensajes() = pantalla.setContent {
+        SaasGymAppTheme { MensajeriaScreen(esEntrenador = true, onVolver = {}, api = api) }
+    }
+
+    @Test
+    fun mensajesEsperaAlServidorYCargaLaListaSola() {
+        despierto = false
+        mensajes()
+        llega("El servidor se está activando")
+
+        despierto = true
+        llega("Ana Pérez")
+        assertFalse(pantalla.hay("El servidor se está activando") || pantalla.hay("Conectando"))
+    }
+
+    @Test
+    fun laListaDeMensajesSeRecargaDeslizando() {
+        mensajes()
+        llega("Ana Pérez")
+        deslizar()
+        pasan(5)
+        assertEquals(2, cargas)
+
+        hayInternet = false
+        deslizar()
+        llega("No hay conexión a internet")
+        llega("Ana Pérez")
     }
 
     @Test

@@ -36,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import retrofit2.Response
 
 /** Lo que se pone en el lugar de un dato mientras la API todavía no lo confirmó. */
 internal const val CARGANDO = "Cargando…"
@@ -50,7 +51,7 @@ internal class EsperaPantalla {
     val activando: Boolean get() = lleva != null
 
     /** Null cuando el servidor respondió; si no, por qué se dejó de esperar. */
-    suspend fun esperar(): String? = withContext(Dispatchers.Main) {
+    suspend fun esperar(salud: suspend () -> Response<*> = { RetrofitClient.apiService.salud() }): String? = withContext(Dispatchers.Main) {
         val inicio = SystemClock.elapsedRealtime()
         val reloj = launch {
             while (true) {
@@ -59,7 +60,7 @@ internal class EsperaPantalla {
             }
         }
         try {
-            EsperaServidor.esperar({ RetrofitClient.apiService.salud() }, RetrofitClient::hayInternet)
+            EsperaServidor.esperar(salud, RetrofitClient::hayInternet)
         } finally {
             reloj.cancel()
             segundos = null

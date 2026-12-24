@@ -325,7 +325,7 @@ fun PantallaEntrenador(
                                     generoParaRutina = if (o.sexo == "FEMENINO") "Mujeres" else if (o.sexo == "MASCULINO") "Hombres" else null
                                     subPantalla = "crear_rutina"
                                 }
-                                2 -> TabVenderEntrenador(appConfig, ap.accent)
+                                2 -> TabVenderEntrenador(appConfig, ap.accent, vuelta, espera.activando)
                                 3 -> TabRutinas(rutinas, sinDato, { subPantalla = "crear_rutina" }, ::abrirRutina)
                                 4 -> TabPerfil(perfil, appConfig, ap, { confirmarSalida = true }, ::recargar, dash, clientes?.size, sinDato)
                             } }

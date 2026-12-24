@@ -70,6 +70,9 @@ fun MensajeriaScreen(
     var borradores by rememberSaveable { mutableStateOf(emptyMap<String, String>()) }
     var enviando by remember { mutableStateOf(emptySet<String>()) }
     val scope = rememberCoroutineScope()
+    val espera = remember { EsperaPantalla() }
+    var jalado by remember { mutableStateOf(false) }
+    var ocupado by remember { mutableStateOf(false) } // una sola carga a la vez, también mientras espera
 
     fun enviar(chatId: String, alEnviarse: (MensajeConversacionResponse) -> Unit) {
         val texto = borradores[chatId].orEmpty().trim()
@@ -95,7 +98,9 @@ fun MensajeriaScreen(
         }
     }
 
-    suspend fun cargarLista() {
+    /** Devuelve true si el servidor no contestó: entonces conviene esperarlo. */
+    suspend fun pedirLista(): Boolean {
+        var sinServidor = false
         try {
             cargando = true
             sinEntrenador = null
@@ -103,13 +108,14 @@ fun MensajeriaScreen(
                 val response = api.listarConversaciones()
                 if (response.isSuccessful) { conversaciones = response.body().orEmpty(); mensajeEstado = null }
                 else if (response.code() == 400) mensajeEstado = "Datos inválidos"
-                else mensajeEstado = if (response.code() in 500..599) "Conectando…" else "No se pudo cargar"
+                else { sinServidor = response.code() in 500..599; mensajeEstado = if (sinServidor) "Conectando…" else "No se pudo cargar" }
             } else {
                 val abierta = api.abrirConversacion()
                 if (abierta.isSuccessful && abierta.body() != null) {
                     conversaciones = listOf(abierta.body()!!)
                     mensajeEstado = null
                 } else if (abierta.code() in 500..599) {
+                    sinServidor = true
                     mensajeEstado = "Conectando…"
                 } else {
                     val motivo = detalleDeError(abierta.errorBody()?.string())
@@ -121,9 +127,23 @@ fun MensajeriaScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            sinServidor = true
             mensajeEstado = "Conectando…"
         } finally {
             cargando = false
+        }
+        return sinServidor
+    }
+
+    suspend fun cargarLista() {
+        try {
+            ocupado = true
+            if (!pedirLista()) return
+            val fallo = espera.esperar(api::salud)
+            if (fallo == null) pedirLista() else mensajeEstado = fallo
+        } finally {
+            jalado = false
+            ocupado = false
         }
     }
 
@@ -150,15 +170,24 @@ fun MensajeriaScreen(
         }
         mensajeEstado?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp)) }
         if (seleccionada == null) {
+            espera.lleva?.let { AvisoActivando(it) }
             if (cargando && conversaciones.isEmpty()) Text("Conectando…")
-            sinEntrenador?.let { motivo ->
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Todavía no puedes escribir", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    Text(motivo, color = PaletaMovil.TextoSecundario, textAlign = TextAlign.Center)
+            Recargable(
+                activo = true,
+                recargando = jalado,
+                onRecargar = { if (!ocupado) { jalado = true; scope.launch { cargarLista() } } },
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            ) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize()) {
+                sinEntrenador?.let { motivo ->
+                    item {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Todavía no puedes escribir", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(6.dp))
+                            Text(motivo, color = PaletaMovil.TextoSecundario, textAlign = TextAlign.Center)
+                        }
+                    }
                 }
-            }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                 items(conversaciones, key = { it.id }) { c ->
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable {
@@ -174,6 +203,7 @@ fun MensajeriaScreen(
                         }
                     }
                 }
+            }
             }
         } else {
             val conversacion = seleccionada!!
