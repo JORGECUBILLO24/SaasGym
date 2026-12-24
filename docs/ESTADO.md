@@ -1,19 +1,17 @@
 # Estado del trabajo
 
-Actualizado: 23-dic-2026. Resumen para retomar el trabajo desde cero. El detalle está en cada plan.
+Actualizado: 24-dic-2026. Resumen para retomar el trabajo desde cero. El detalle está en cada plan.
 
 ## Dónde estamos
 
-`main` tiene los PR hasta el #98. Falta confirmar en el log de Render hasta qué migración aplicó producción.
+`main` tiene el #99 y el #100, y producción está en la V34, confirmado en el log de Render del 23-dic a las 23:36. Antes se hizo un respaldo en Neon.
 
-En camino, tras probar la web y el APK en un teléfono:
+Falta:
 
-1. #99 `fix/envios-rutinas` (API y web): envíos repetidos, quitar rutina, ejercicios y facturas. Trae V32 a V34.
-2. #100 `fix/app-telefono` (solo Android, versión 1.2): acceso, mensajes, «Entrenar» y las demás pantallas. Se mergea después del #99. El APK está en el borrador `apk-prueba` del fork; no se publica. Falta probarlo en un teléfono físico.
+- Probar el APK 1.2 en un teléfono físico. Está en el borrador `apk-prueba` del fork; no se publica.
+- Crear la etiqueta v1.0.
 
 La próxima migración libre es la V35.
-
-Antes de la 1.0: mergear los dos, respaldar Neon y sincronizar producción.
 
 ## Orden que hay que respetar
 
@@ -22,6 +20,9 @@ Antes de la 1.0: mergear los dos, respaldar Neon y sincronizar producción.
 
 ## Hecho
 
+- #101: la factura de membresía ya no repite «Membresía» en el concepto.
+- #100, app 1.2 tras probarla en un teléfono: texto legible en oscuro, espera del servidor dormido, «Entrenar» con movimiento y calorías como estimación.
+- #99, tras probar la web en un teléfono: reintentar un envío no lo duplica, «Quitar rutina», ejercicios y facturas corregidos y regla de bajo peso (V32 a V34).
 - #98, detalles para la 1.0: fecha del peso y de las rutinas con la hora del gimnasio; letra oscura sobre colores claros; aviso propio de gimnasio no disponible; mensajes de recepción, de entrada sin socio y al borrar algo que no existe; gimnasio en prueba sin «C$ 0.00», plurales y tildes; `docs/ARCHITECTURE.md` al día.
 - #97: README para la 1.0. #96: errores de la prueba completa del 23-dic. #95: el dueño edita la página pública de su gimnasio (V31). #94: animaciones de ejercicios con licencia CC0 (V30). #93: barra de abajo de la app con el QR que sobresale.
 - Finanzas suma los pagos de membresía confirmados y las fechas salen con la hora del gimnasio.
@@ -58,7 +59,8 @@ Antes de la 1.0: mergear los dos, respaldar Neon y sincronizar producción.
 
 ### Pendiente
 
-- Probar en un celular: «Entrenar» (#70), el chat, las suscripciones y el mensaje de suspensión.
+- Probar en un celular, ya con el APK 1.2: «Entrenar» (#70 y #100), el chat, las suscripciones y el mensaje de suspensión.
+- En Android, no repetir «Membresía» en el resultado del QR ni en la tarjeta de Perfil.
 - Textos legales (Privacidad, Términos y Cookies): son un borrador sin publicar; en los pies se ven sin enlace y sus direcciones llevan al inicio. Cuando los revise un abogado se activan con `LEGALES_ACTIVAS = true` en `SpartanGymWeb/src/utils/marcaProducto.js`.
 - Ver la web en un iPhone real (#72).
 - Entrenamiento: programar el PR 6 `feat/app-record-historial`. El PR 5 (descanso en segundo plano) quedó fuera de alcance.
@@ -71,7 +73,7 @@ Antes de la 1.0: mergear los dos, respaldar Neon y sincronizar producción.
 
 ### Sin probar
 
-En la prueba completa del 23-dic no se pudo probar: producción, Redis en local, Google, correo por Brevo ni un teléfono físico.
+En la prueba completa del 23-dic no se pudo probar: producción, Redis en local, Google, correo por Brevo ni un teléfono físico. Después, la web y el APK anterior se probaron en un teléfono; de ahí salieron el #99 y el #100.
 
 ### Límites de la app que quedan a propósito
 
