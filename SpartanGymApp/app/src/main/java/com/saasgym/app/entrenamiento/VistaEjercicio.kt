@@ -52,8 +52,12 @@ fun vistaDe(ejercicio: EjercicioRutinaResponse, datos: DatosEntrenamiento, objet
     }
     val actual = filas.firstOrNull { it.serie == null }
     val antes = vezPasada.getOrNull((actual ?: filas.last()).numero - 1) ?: vezPasada.lastOrNull()
-    return VistaEjercicio(filas, actual, antes, sugerenciaDistinta(ejercicio.sugerencia, antes))
-}
+    // La sugerencia solo se dice si alguna de las series que faltan no la dice ya.
+    val sugerida = sugerenciaDistinta(ejercicio.sugerencia, antes)?.takeIf { s -> filas.any { it.serie == null && s.aportaSobre(it.propuesta) } }
+    return VistaEjercicio(filas, actual, antes, sugerida)}
+
+private fun Propuesta.aportaSobre(fila: Propuesta) =
+    (pesoCentesimas != null && pesoCentesimas != fila.pesoCentesimas) || (repeticiones != null && repeticiones != fila.repeticiones)
 
 /** Por dónde empezar: el primero sin completar esta semana o, si están todos, el primero. */
 fun primerPendiente(ejercicios: List<EjercicioRutinaResponse>, hechos: Set<Long>): Long? =

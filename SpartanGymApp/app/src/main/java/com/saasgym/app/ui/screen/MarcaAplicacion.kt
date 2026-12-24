@@ -1,5 +1,8 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -29,7 +33,11 @@ import androidx.compose.ui.unit.sp
 import com.saasgym.app.R
 import com.saasgym.app.network.AppConfigResponse
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+
+private const val INTENTOS_IMAGEN = 40
+private const val PAUSA_IMAGEN_MS = 5_000L
 
 @Composable
 internal fun ImagenMarca(
@@ -38,18 +46,25 @@ internal fun ImagenMarca(
     respaldo: String?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.Crop
+    contentScale: ContentScale = ContentScale.Crop,
+    cargar: (String?) -> android.graphics.Bitmap? = ::cargarImagenConfiguracion
 ) {
     var bitmap by remember(source, respaldo) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
 
     LaunchedEffect(source, respaldo) {
-        bitmap = withContext(Dispatchers.IO) {
-            (cargarImagenConfiguracion(source) ?: cargarImagenConfiguracion(respaldo))?.asImageBitmap()
+        if (source.isNullOrBlank() && respaldo.isNullOrBlank()) return@LaunchedEffect
+        // Con la API dormida el primer pedido no llega: se repite mientras pueda estar despertando.
+        repeat(INTENTOS_IMAGEN) {
+            bitmap = withContext(Dispatchers.IO) { (cargar(source) ?: cargar(respaldo))?.asImageBitmap() }
+            if (bitmap != null) return@LaunchedEffect
+            delay(PAUSA_IMAGEN_MS)
         }
     }
 
+    // La foto aparece con una transición corta sobre el fondo que ya está.
+    val aparece by animateFloatAsState(if (bitmap == null) 0f else 1f, tween(if (movimientoReducido()) 0 else 350), label = "foto")
     bitmap?.let {
-        Image(bitmap = it, contentDescription = contentDescription, contentScale = contentScale, modifier = modifier)
+        Image(bitmap = it, contentDescription = contentDescription, contentScale = contentScale, modifier = modifier.alpha(aparece))
     }
 }
 
@@ -68,31 +83,18 @@ internal fun MarcaAplicacion(
         appConfig.logoAccesoActual() ?: appConfig.logoPrincipalActual()
     } else null
     var bitmap by remember(source) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-    // El logo viene de la API; el del APK (el mismo del ícono del lanzador) solo aparece sin conexión.
-    var sinConexion by remember(source) { mutableStateOf(false) }
-
     LaunchedEffect(source) {
         bitmap = withContext(Dispatchers.IO) {
             (cargarImagenConfiguracion(source) ?: cargarImagenConfiguracion(IMAGEN_LOGO_SISTEMA))?.asImageBitmap()
         }
-        sinConexion = bitmap == null
     }
 
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        when {
-            bitmap != null -> Image(
-                bitmap = bitmap!!,
-                contentDescription = contentDescription,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().height(alturaLogo)
-            )
-            !sinConexion -> Spacer(Modifier.fillMaxWidth().height(alturaLogo))
-            else -> Image(
-                painter = painterResource(R.drawable.logo_marca_sistema),
-                contentDescription = contentDescription,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().height(alturaLogo)
-            )
+        // El logo del APK sale al instante; el del gimnasio entra encima cuando llega de la API.
+        Crossfade(bitmap, animationSpec = tween(if (movimientoReducido()) 0 else 300), label = "logo") { delGimnasio ->
+            val tamano = Modifier.fillMaxWidth().height(alturaLogo)
+            if (delGimnasio != null) Image(delGimnasio, contentDescription, tamano, contentScale = ContentScale.Fit)
+            else Image(painterResource(R.drawable.logo_marca_sistema), contentDescription, tamano, contentScale = ContentScale.Fit)
         }
 
         if (mostrarNombre) {

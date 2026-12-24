@@ -346,6 +346,17 @@ internal fun diaCorto(iso: String): String = DIAS_CORTOS[calendarioDe(iso).get(C
 
 internal fun numeroDia(iso: String): String = calendarioDe(iso).get(Calendar.DAY_OF_MONTH).toString()
 
+/** «Hoy, 23 dic»: para donde no cabe el título completo. */
+internal fun fechaBreve(iso: String, hoy: String = hoyIso()): String {
+    val c = calendarioDe(iso)
+    val diaMes = "${c.get(Calendar.DAY_OF_MONTH)} ${MESES[c.get(Calendar.MONTH)].take(3)}"
+    return when (iso) {
+        hoy -> "Hoy, $diaMes"
+        sumarDias(hoy, -1) -> "Ayer, $diaMes"
+        else -> "${diaCorto(iso)} $diaMes"
+    }
+}
+
 /** "Hoy · sábado 19 de diciembre", "Ayer · viernes 18 de diciembre" o "Jueves 17 de diciembre". */
 internal fun tituloFecha(iso: String, hoy: String = hoyIso()): String {
     val c = calendarioDe(iso)

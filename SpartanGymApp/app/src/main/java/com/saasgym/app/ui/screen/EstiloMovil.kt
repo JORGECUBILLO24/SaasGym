@@ -1,5 +1,15 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.animation.core.repeatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Easing
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Column
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import android.app.Activity
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -30,6 +40,35 @@ internal fun movimientoReducido(): Boolean {
     val context = LocalContext.current
     return remember(context) {
         runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
+    }
+}
+
+/**
+ * Un adorno que va de [de] a [a] y vuelve unas pocas veces al entrar en la pantalla, y después se
+ * queda en [reposo]: nada en bucle.
+ */
+@Composable
+internal fun vaivenAlEntrar(
+    de: Float, a: Float, reposo: Float, duracionMs: Int, curva: Easing = FastOutSlowInEasing, vueltas: Int = 6
+): Float {
+    val reducir = movimientoReducido()
+    val valor = remember { Animatable(if (reducir) reposo else de) }
+    LaunchedEffect(Unit) {
+        if (reducir) return@LaunchedEffect
+        valor.animateTo(a, repeatable(vueltas, tween(duracionMs, easing = curva), RepeatMode.Reverse))
+        valor.animateTo(reposo, tween(200))
+    }
+    return valor.value
+}
+
+/** El contenido de una pestaña entra con un fundido corto y un leve ascenso al cambiar. */
+@Composable
+internal fun AparecePestana(pestana: Int, contenido: @Composable () -> Unit) {
+    val reducir = movimientoReducido()
+    key(pestana) {
+        val entrada = remember { Animatable(if (reducir) 1f else 0f) }
+        LaunchedEffect(Unit) { entrada.animateTo(1f, tween(220)) }
+        Column(Modifier.graphicsLayer { alpha = entrada.value; translationY = (1f - entrada.value) * 16.dp.toPx() }) { contenido() }
     }
 }
 

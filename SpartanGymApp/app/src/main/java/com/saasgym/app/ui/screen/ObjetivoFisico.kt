@@ -1,5 +1,19 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.material.icons.rounded.Calculate
+import com.saasgym.app.network.codigoDeError
+import com.saasgym.app.network.SessionStore
+import com.saasgym.app.entrenamiento.enUnidad
+import com.saasgym.app.entrenamiento.aKilos
+import com.saasgym.app.entrenamiento.Unidad
+import com.saasgym.app.datos.DatosLocales
 import androidx.compose.runtime.ReadOnlyComposable
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -7,10 +21,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -97,6 +107,7 @@ import com.saasgym.app.network.EstadoObjetivoResponse
 import com.saasgym.app.network.ObjetivoFisicoRequest
 import com.saasgym.app.network.ObjetivoFisicoResponse
 import com.saasgym.app.network.RetrofitClient
+import com.saasgym.app.network.SaasGymApi
 import com.saasgym.app.network.mensajeDeError
 import com.saasgym.app.ui.theme.FuenteTitulo
 import com.saasgym.app.util.prepararFotoParaAnalisis
@@ -129,11 +140,13 @@ internal fun nombreObjetivo(valor: String?): String = OBJETIVOS.firstOrNull { it
  * Valida los datos iniciales antes de pasar al objetivo, con los mismos rangos que el
  * servidor. Devuelve el mensaje de error o null si todo está bien.
  */
-internal fun validarDatosIniciales(altura: String, peso: String, edad: String, sexo: String?, brazo: String, cintura: String): String? {
+internal fun validarDatosIniciales(
+    altura: String, peso: String, edad: String, sexo: String?, brazo: String, cintura: String, unidad: Unidad = Unidad.KG
+): String? {
     val a = leerNumero(altura) ?: return "Escribe tu altura en centímetros."
     if (a < 120 || a > 230) return "La altura debe estar entre 120 y 230 cm."
-    val p = leerNumero(peso) ?: return "Escribe tu peso en kilos."
-    if (p < 30 || p > 300) return "El peso debe estar entre 30 y 300 kg."
+    val p = leerNumero(peso)?.let { aKilos(it, unidad) } ?: return "Escribe tu peso en ${unidad.hablada}."
+    if (p < 30 || p > 300) return "El peso debe estar entre ${if (unidad == Unidad.KG) "30 y 300 kg" else "66 y 661 lb"}."
     val e = edad.trim().toIntOrNull() ?: return "Escribe tu edad."
     if (e < 14 || e > 100) return "La edad debe estar entre 14 y 100 años."
     val imc = p / ((a / 100) * (a / 100))
@@ -142,6 +155,33 @@ internal fun validarDatosIniciales(altura: String, peso: String, edad: String, s
     if (brazo.isNotBlank() && (leerNumero(brazo) ?: 0.0) !in 15.0..70.0) return "El brazo debe estar entre 15 y 70 cm."
     if (cintura.isNotBlank() && (leerNumero(cintura) ?: 0.0) !in 40.0..200.0) return "La cintura debe estar entre 40 y 200 cm."
     return null
+}
+
+/** Lo que habría pesado si el número escrito eran libras; null dentro del IMC esperable. */
+private data class DudaDePeso(val convertido: Double?, val error: String?)
+
+/** Con IMC menor de 16 o mayor de 40 se pregunta antes de seguir: lo típico es haber escrito libras. */
+private fun dudaDePeso(altura: String, peso: String, error: String?): DudaDePeso? {
+    if (error != null && !error.startsWith("Revisa tu peso")) return null
+    val a = leerNumero(altura) ?: return null
+    val p = leerNumero(peso) ?: return null
+    val imc = p / ((a / 100) * (a / 100))
+    if (imc in 16.0..40.0) return null
+    val convertido = Math.round(p * 0.45359237 * 10) / 10.0
+    return DudaDePeso(convertido.takeIf { it in 30.0..300.0 }, error)
+}
+
+/** Lo que aparece en lugar del botón se trae a la vista, con sitio para la barra de abajo. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ALaVista(contenido: @Composable () -> Unit) {
+    val pedido = remember { BringIntoViewRequester() }
+    var tamano by remember { mutableStateOf(IntSize.Zero) }
+    val barra = with(LocalDensity.current) { 140.dp.toPx() }
+    Box(Modifier.bringIntoViewRequester(pedido).onSizeChanged { tamano = it }) { contenido() }
+    LaunchedEffect(tamano) {
+        if (tamano != IntSize.Zero) pedido.bringIntoView(Rect(0f, 0f, tamano.width.toFloat(), tamano.height + barra))
+    }
 }
 
 /** De dónde sale la grasa mostrada, en palabras del socio. */
@@ -156,7 +196,12 @@ internal fun textoMetodoGrasa(metodo: String?): String = when (metodo) {
  * entrenador (sin la foto) para armar la rutina.
  */
 @Composable
-internal fun ObjetivoFisicoUsuario(onVolver: () -> Unit, onRegistrado: () -> Unit) {
+internal fun ObjetivoFisicoUsuario(
+    onVolver: () -> Unit,
+    onRegistrado: () -> Unit,
+    conEntrenador: Boolean = false,
+    api: SaasGymApi = RetrofitClient.apiService
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var estado by remember { mutableStateOf<EstadoObjetivoResponse?>(null) }
@@ -175,10 +220,21 @@ internal fun ObjetivoFisicoUsuario(onVolver: () -> Unit, onRegistrado: () -> Uni
     var precargado by rememberSaveable { mutableStateOf(false) }
     var enviando by remember { mutableStateOf(false) }
     var mensaje by remember { mutableStateOf<String?>(null) }
+    var duda by remember { mutableStateOf<DudaDePeso?>(null) }
+    val unidad = unidadDelSocio()
+    fun cambiarUnidad(nueva: Unidad) {
+        if (nueva == unidad) return
+        // Lo ya escrito se convierte, no se reinterpreta.
+        leerNumero(peso)?.let { peso = numeroCorto(enUnidad(aKilos(it, unidad), nueva)) }
+        duda = null
+        val cuenta = SessionStore.ultimaCuenta(context) ?: return
+        val datos = DatosLocales.de(context)
+        datos.alcance.launch { datos.registro.elegirUnidad(cuenta, nueva) }
+    }
 
     LaunchedEffect(recarga) {
         try {
-            val r = RetrofitClient.apiService.estadoObjetivoFisico()
+            val r = api.estadoObjetivoFisico()
             if (r.isSuccessful) estado = r.body() else mensaje = mensajeDeError(r.errorBody()?.string()) ?: motivoFallo(r.code())
         } catch (_: Exception) {
             mensaje = motivoFallo(null)
@@ -186,9 +242,15 @@ internal fun ObjetivoFisicoUsuario(onVolver: () -> Unit, onRegistrado: () -> Uni
         cargado = true
     }
     val ultimo = estado?.ultimo
+    // Con IMC menor de 16 no hay números: solo la recomendación (la API la manda en lugar del objetivo).
+    val sinNumeros = estado?.recomendacion ?: ultimo?.takeIf { (it.imc ?: 99.0) < 16 }?.let { VE_A_UN_PROFESIONAL }
+    val hayResumen = ultimo != null || sinNumeros != null
+    val sinIa = estado?.iaDisponible == false
+    val totalPasos = if (sinIa) 2 else 3
     // Sin objetivo previo se empieza directo por los datos.
     LaunchedEffect(cargado, ultimo?.id) {
-        if (cargado && ultimo == null && paso == -1) paso = 0
+        // Se mira `estado` aquí dentro: un valor calculado antes puede ser el de antes de cargar.
+        if (cargado && estado?.ultimo == null && estado?.recomendacion == null && paso == -1) paso = 0
         if (ultimo != null && !precargado) {
             altura = ultimo.alturaCm?.let(::numeroCorto).orEmpty()
             edad = ultimo.edad?.toString().orEmpty()
@@ -211,9 +273,9 @@ internal fun ObjetivoFisicoUsuario(onVolver: () -> Unit, onRegistrado: () -> Uni
                     mensaje = "No se pudo leer la foto. Tómala de nuevo."
                     return@launch
                 }
-                val r = RetrofitClient.apiService.registrarObjetivoFisico(
+                val r = api.registrarObjetivoFisico(
                     ObjetivoFisicoRequest(
-                        alturaCm = leerNumero(altura)!!, pesoKg = leerNumero(peso)!!, edad = edad.trim().toInt(),
+                        alturaCm = leerNumero(altura)!!, pesoKg = aKilos(leerNumero(peso)!!, unidad), edad = edad.trim().toInt(),
                         sexo = sexo!!, actividad = actividad, brazoCm = leerNumero(brazo), cinturaCm = leerNumero(cintura),
                         objetivo = objetivo!!, foto = dataUrl
                     )
@@ -224,7 +286,16 @@ internal fun ObjetivoFisicoUsuario(onVolver: () -> Unit, onRegistrado: () -> Uni
                     recarga++
                     onRegistrado()
                 } else {
-                    mensaje = mensajeDeError(r.errorBody()?.string()) ?: motivoFallo(r.code())
+                    val cuerpo = r.errorBody()?.string()
+                    if (codigoDeError(cuerpo) == "PESO_MUY_BAJO") {
+                        // El peso quedó guardado; al recargar llega la recomendación.
+                        paso = -1
+                        peso = ""
+                        recarga++
+                        onRegistrado()
+                    } else {
+                        mensaje = mensajeDeError(cuerpo) ?: motivoFallo(r.code())
+                    }
                 }
             } catch (_: Exception) {
                 mensaje = motivoFallo(null)
@@ -236,16 +307,16 @@ internal fun ObjetivoFisicoUsuario(onVolver: () -> Unit, onRegistrado: () -> Uni
     }
     val camara = rememberCamara(onFoto = { enviar(it) }, onError = { mensaje = it })
     // Atrás del teléfono vuelve al paso anterior del asistente, no sale de la pantalla.
-    BackHandler(enabled = !enviando && (paso > 0 || (paso == 0 && ultimo != null))) {
+    BackHandler(enabled = !enviando && (paso > 0 || (paso == 0 && hayResumen))) {
         mensaje = null
         if (paso > 0) paso-- else paso = -1
     }
 
     Column(Modifier.padding(horizontal = 20.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        BotonVolver { if (paso > 0) paso-- else if (paso == 0 && ultimo != null) paso = -1 else onVolver() }
-        SeccionHeader("Mi objetivo", if (paso >= 0) listOf("Tus datos", "Tu objetivo", "Tu foto")[paso.coerceIn(0, 2)] + " · paso ${paso + 1} de 3" else "Lo ve tu entrenador para tu rutina")
+        BotonVolver { if (paso > 0) paso-- else if (paso == 0 && hayResumen) paso = -1 else onVolver() }
+        SeccionHeader("Mi objetivo", if (paso >= 0) listOf("Tus datos", "Tu objetivo", "Tu foto")[paso.coerceIn(0, 2)] + " · paso ${paso + 1} de $totalPasos" else if (conEntrenador) "Lo ve tu entrenador para tu rutina" else "Sirve para armar tu rutina")
         if (!cargado) { Cargando("Cargando…"); return@Column }
-        if (paso >= 0) PasosAsistente(paso)
+        if (paso >= 0) PasosAsistente(paso, totalPasos)
 
         // Cada paso entra deslizándose desde el lado hacia el que se avanza.
         AnimatedContent(
@@ -259,8 +330,16 @@ internal fun ObjetivoFisicoUsuario(onVolver: () -> Unit, onRegistrado: () -> Uni
         ) { pasoActual ->
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         when (pasoActual) {
-            -1 -> if (ultimo != null) {
-                ResultadoObjetivo(ultimo, estado?.rutinaAsignada == true)
+            -1 -> if (hayResumen) {
+                if (sinNumeros != null) {
+                    Tarjeta {
+                        Text("Habla con un profesional", color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(sinNumeros, color = PaletaMovil.Texto, fontSize = 15.sp, lineHeight = 22.sp)
+                    }
+                } else if (ultimo != null) {
+                    ResultadoObjetivo(ultimo, estado?.rutinaAsignada == true, conEntrenador, unidad)
+                    PrimerAvisoEstimacion()
+                }
                 BotonSecundario("Actualizar mi objetivo", Icons.Rounded.Refresh) { paso = 0 }
             }
             0 -> {
@@ -269,8 +348,12 @@ internal fun ObjetivoFisicoUsuario(onVolver: () -> Unit, onRegistrado: () -> Uni
                         Text("Tu cuerpo", color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             CampoNumero("Altura cm", altura, { altura = it }, Modifier.weight(1f))
-                            CampoNumero("Peso kg", peso, { peso = it }, Modifier.weight(1f))
+                            CampoNumero("Peso ${unidad.simbolo}", peso, { peso = it; duda = null }, Modifier.weight(1f))
                             CampoNumero("Edad", edad, { edad = it }, Modifier.weight(0.8f), decimal = false)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Peso en", color = PaletaMovil.TextoSecundario, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            SelectorUnidad(unidad, ::cambiarUnidad)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             TarjetaSexo("Hombre", Icons.Rounded.Male, sexo == "MASCULINO", Modifier.weight(1f)) { sexo = "MASCULINO" }
@@ -294,17 +377,50 @@ internal fun ObjetivoFisicoUsuario(onVolver: () -> Unit, onRegistrado: () -> Uni
                     }
                 }
                 mensaje?.let { Mensaje(it, esError = true) }
-                BotonPrincipal("Siguiente", null) {
-                    mensaje = validarDatosIniciales(altura, peso, edad, sexo, brazo, cintura)
-                    if (mensaje == null) paso = 1
+                val pregunta = duda
+                if (pregunta == null) {
+                    BotonPrincipal("Siguiente", null) {
+                        val error = validarDatosIniciales(altura, peso, edad, sexo, brazo, cintura, unidad)
+                        duda = if (unidad == Unidad.KG) dudaDePeso(altura, peso, error) else null
+                        mensaje = if (duda == null) error else null
+                        if (duda == null && error == null) paso = 1
+                    }
+                } else {
+                    ALaVista {
+                    Tarjeta {
+                        Text("¿El peso eran libras?", color = PaletaMovil.Texto, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("Con $peso kg y $altura cm el resultado sale muy fuera de lo común.",
+                            color = PaletaMovil.TextoSuave, fontSize = 14.sp, lineHeight = 20.sp)
+                        pregunta.convertido?.let { kilos ->
+                            BotonPrincipal("Sí, son ${numeroCorto(kilos)} kg", null) {
+                                peso = numeroCorto(kilos)
+                                duda = null
+                                mensaje = validarDatosIniciales(altura, peso, edad, sexo, brazo, cintura)
+                                if (mensaje == null) paso = 1
+                            }
+                        }
+                        BotonSecundario("No, son kilos", null) {
+                            duda = null
+                            mensaje = pregunta.error
+                            if (pregunta.error == null) paso = 1
+                        }
+                    }
+                    }
                 }
             }
             1 -> {
                 Text("¿Cuál es tu objetivo?", color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 OBJETIVOS.forEachIndexed { i, o -> Entrada(i) { TarjetaObjetivo(o, objetivo == o.valor) { objetivo = o.valor } } }
                 mensaje?.let { Mensaje(it, esError = true) }
-                BotonPrincipal("Siguiente", null) {
-                    if (objetivo == null) mensaje = "Elige tu objetivo." else { mensaje = null; paso = 2 }
+                // Sin IA no hay foto que tomar: el objetivo es el último paso.
+                when {
+                    enviando -> Cargando("Guardando…")
+                    sinIa -> BotonPrincipal("Guardar mi objetivo", null) {
+                        if (objetivo == null) mensaje = "Elige tu objetivo." else enviar(null)
+                    }
+                    else -> BotonPrincipal("Siguiente", null) {
+                        if (objetivo == null) mensaje = "Elige tu objetivo." else { mensaje = null; paso = 2 }
+                    }
                 }
             }
             else -> {
@@ -323,10 +439,6 @@ internal fun ObjetivoFisicoUsuario(onVolver: () -> Unit, onRegistrado: () -> Uni
                 mensaje?.let { Mensaje(it, esError = true) }
                 when {
                     enviando -> Cargando("Analizando y guardando…")
-                    estado?.iaDisponible == false -> {
-                        Mensaje("La IA no está activa en tu gimnasio: se calculará con tus medidas.", esError = false)
-                        BotonPrincipal("Guardar mi objetivo", null) { enviar(null) }
-                    }
                     else -> BotonPrincipal("Tomar foto y enviar", Icons.Rounded.CameraAlt, onClick = camara)
                 }
             }
@@ -338,9 +450,9 @@ internal fun ObjetivoFisicoUsuario(onVolver: () -> Unit, onRegistrado: () -> Uni
 
 /** Indicador de los 3 pasos: el tramo activo se llena con animación. */
 @Composable
-private fun PasosAsistente(paso: Int) {
+private fun PasosAsistente(paso: Int, total: Int) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        repeat(3) { i ->
+        repeat(total) { i ->
             val lleno by animateFloatAsState(if (i <= paso) 1f else 0f, tween(400), label = "paso$i")
             Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(PaletaMovil.Borde)) {
                 Box(Modifier.fillMaxWidth(lleno).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.primary))
@@ -452,7 +564,10 @@ private fun SelectorActividad(actividad: String, onElegir: (String) -> Unit) {
 }
 
 @Composable
-private fun ResultadoObjetivo(o: ObjetivoFisicoResponse, rutinaAsignada: Boolean) {
+private fun ResultadoObjetivo(o: ObjetivoFisicoResponse, rutinaAsignada: Boolean, conEntrenador: Boolean, unidad: Unidad) {
+    val meta = metaVisible(o)
+    val mantiene = sinDeficit(o)
+    fun peso(kg: Double?) = kg?.let { "${numeroCorto(enUnidad(it, unidad))} ${unidad.simbolo}" } ?: "—"
     val acento = MaterialTheme.colorScheme.primary
     val opcion = OBJETIVOS.firstOrNull { it.valor == o.objetivo }
 
@@ -466,12 +581,7 @@ private fun ResultadoObjetivo(o: ObjetivoFisicoResponse, rutinaAsignada: Boolean
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Mientras espera la rutina el ícono "respira": el panel no se siente estático.
-                    val pulso = rememberInfiniteTransition(label = "pulso")
-                    val escala by pulso.animateFloat(1f, if (rutinaAsignada) 1f else 1.12f,
-                        infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "escalaPulso")
-                    Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(56.dp).graphicsLayer { scaleX = escala; scaleY = escala }.clip(CircleShape).background(acento.copy(alpha = 0.22f)))
+                    Box(Modifier.size(56.dp).clip(CircleShape).background(acento.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
                         Icon(opcion?.icono ?: Icons.Rounded.Flag, null, tint = PaletaMovil.Texto, modifier = Modifier.size(28.dp))
                     }
                     Spacer(Modifier.width(14.dp))
@@ -480,7 +590,7 @@ private fun ResultadoObjetivo(o: ObjetivoFisicoResponse, rutinaAsignada: Boolean
                         Text(nombreObjetivo(o.objetivo), color = PaletaMovil.Texto, fontSize = 28.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
                     }
                 }
-                EstadoRutina(rutinaAsignada)
+                EstadoRutina(rutinaAsignada, conEntrenador, conFoto = o.conFoto == true)
             }
         }
     }
@@ -491,10 +601,11 @@ private fun ResultadoObjetivo(o: ObjetivoFisicoResponse, rutinaAsignada: Boolean
             MiniTarjeta(Modifier.weight(1f)) {
                 Text("Meta diaria", color = PaletaMovil.TextoSecundario, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                NumeroAnimado(o.caloriasObjetivoKcal ?: 0, TextStyle(fontSize = 38.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold))
-                Text("kcal al día", color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
+                Text(meta?.let { kcalAprox(it.kcal).conMayuscula() } ?: "—", color = PaletaMovil.Texto, fontSize = 26.sp,
+                    lineHeight = 30.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
+                Text("al día", color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
                 Spacer(Modifier.weight(1f))
-                Text(estrategiaCorta(o.objetivo), color = PaletaMovil.TextoSuave, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(estrategiaCorta(o.objetivo, mantiene), color = PaletaMovil.TextoSuave, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             MiniTarjeta(Modifier.weight(1f), centrada = true) {
                 AnilloGrasa(o.grasaCorporalPct ?: 0.0, o.categoriaGrasa?.let { colorGrasa(it) } ?: acento)
@@ -503,16 +614,22 @@ private fun ResultadoObjetivo(o: ObjetivoFisicoResponse, rutinaAsignada: Boolean
         }
     }
 
+    // El porqué de no bajar calorías y el aviso van junto a los números, a la vista.
+    if (mantiene) Tarjeta {
+        Text(if ((o.edad ?: 99) < 18) AVISO_MENOR else AVISO_BAJO_PESO, color = PaletaMovil.Texto, fontSize = 14.sp, lineHeight = 20.sp)
+    }
+    AvisoEstimacion(o.imc)
+
     // 3. Peso e IMC juntos: la escala explica el número sin más texto.
     Entrada(2) {
         Tarjeta {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(numeroCorto(o.pesoKg), color = PaletaMovil.Texto, fontSize = 30.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
+                Text(numeroCorto(o.pesoKg?.let { enUnidad(it, unidad) }), color = PaletaMovil.Texto, fontSize = 30.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(4.dp))
-                Text("kg", color = PaletaMovil.TextoSecundario, fontSize = 14.sp, modifier = Modifier.padding(bottom = 5.dp))
+                Text(unidad.simbolo, color = PaletaMovil.TextoSecundario, fontSize = 14.sp, modifier = Modifier.padding(bottom = 5.dp))
                 Spacer(Modifier.weight(1f))
                 if (o.pesoSaludableMinKg != null && o.pesoSaludableMaxKg != null) {
-                    Text("Saludable: ${numeroCorto(o.pesoSaludableMinKg)}–${numeroCorto(o.pesoSaludableMaxKg)} kg",
+                    Text("Saludable: ${numeroCorto(enUnidad(o.pesoSaludableMinKg, unidad))}–${peso(o.pesoSaludableMaxKg)}",
                         color = PaletaMovil.TextoSecundario, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
                 }
             }
@@ -523,27 +640,28 @@ private fun ResultadoObjetivo(o: ObjetivoFisicoResponse, rutinaAsignada: Boolean
     // 4. El detalle, en una sola tarjeta con filas que se abren.
     val filas = mutableListOf<@Composable () -> Unit>()
     filas += {
-        FilaPlegable("Tus medidas", "IMC ${numeroCorto(o.imc)} · masa magra ${numeroCorto(o.masaMagraKg)} kg", Icons.Rounded.Straighten) {
+        FilaPlegable("Tus medidas", "IMC ${numeroCorto(o.imc)} · masa magra ${peso(o.masaMagraKg)}", Icons.Rounded.Straighten) {
             FilaDato("Altura", "${numeroCorto(o.alturaCm)} cm")
-            FilaDato("Peso", "${numeroCorto(o.pesoKg)} kg")
+            FilaDato("Peso", peso(o.pesoKg))
             o.brazoCm?.let { FilaDato("Brazo", "${numeroCorto(it)} cm") }
             o.cinturaCm?.let { FilaDato("Cintura", "${numeroCorto(it)} cm") }
             FilaDato("IMC", "${numeroCorto(o.imc)} · ${o.categoriaImc ?: ""}")
             if (o.pesoSaludableMinKg != null && o.pesoSaludableMaxKg != null) {
-                FilaDato("Peso saludable", "${numeroCorto(o.pesoSaludableMinKg)}–${numeroCorto(o.pesoSaludableMaxKg)} kg")
+                FilaDato("Peso saludable", "${numeroCorto(enUnidad(o.pesoSaludableMinKg, unidad))}–${peso(o.pesoSaludableMaxKg)}")
             }
             FilaDato("Grasa", "${numeroCorto(o.grasaCorporalPct)} %")
-            FilaDato("Masa magra", "${numeroCorto(o.masaMagraKg)} kg")
+            FilaDato("Masa magra", peso(o.masaMagraKg))
             Text("La grasa está ${textoMetodoGrasa(o.metodoGrasa)}.", color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
         }
     }
     filas += {
-        FilaPlegable("Tus macros del día", "${o.proteinaG ?: "—"} g de proteína · ${o.carbohidratosG ?: "—"} g de carbos", Icons.Rounded.Restaurant) {
-            FilaDato("Proteína", "${o.proteinaG ?: "—"} g")
-            FilaDato("Carbohidratos", "${o.carbohidratosG ?: "—"} g")
-            FilaDato("Grasas", "${o.grasasG ?: "—"} g")
-            FilaDato("Gasto diario", "${o.gastoDiarioKcal ?: "—"} kcal")
-            FilaDato("Metabolismo basal", "${o.metabolismoBasalKcal ?: "—"} kcal")
+        FilaPlegable("Tus macros del día", "${gramosAprox(meta?.proteinaG)} de proteína · ${gramosAprox(meta?.carbohidratosG)} de carbos", Icons.Rounded.Restaurant) {
+            FilaDato("Proteína", gramosAprox(meta?.proteinaG))
+            FilaDato("Carbohidratos", gramosAprox(meta?.carbohidratosG))
+            FilaDato("Grasas", gramosAprox(meta?.grasasG))
+            FilaDato("Gasto diario", o.gastoDiarioKcal?.let(::kcalAprox) ?: "—")
+            FilaDato("Metabolismo basal", o.metabolismoBasalKcal?.let(::kcalAprox) ?: "—")
+            Text(AVISO_ESTIMACION, color = PaletaMovil.Texto, fontSize = 14.sp, lineHeight = 20.sp)
         }
     }
     o.analisisFoto?.takeIf { !it.observaciones.isNullOrBlank() || !it.zonasPrioritarias.isNullOrEmpty() }?.let { a ->
@@ -568,6 +686,11 @@ private fun ResultadoObjetivo(o: ObjetivoFisicoResponse, rutinaAsignada: Boolean
             }
         }
     }
+    filas += {
+        FilaPlegable("¿Cómo se calcula?", "Las fórmulas y por qué puede variar", Icons.Rounded.Calculate) {
+            COMO_SE_CALCULA.forEach { Text(it, color = PaletaMovil.TextoSuave, fontSize = 14.sp, lineHeight = 20.sp) }
+        }
+    }
     Entrada(3) { GrupoPlegable("Detalles", filas) }
     o.descargo?.let { Descargo(it) }
 }
@@ -585,8 +708,18 @@ private fun MiniTarjeta(modifier: Modifier, centrada: Boolean = false, contenido
     }
 }
 
+/** Las fórmulas de MetricasCorporales (API), en palabras del socio. */
+private val COMO_SE_CALCULA = listOf(
+    "Metabolismo basal (Mifflin-St Jeor): 10 × peso en kg + 6.25 × altura en cm − 5 × edad, más 5 en hombres o menos 161 en mujeres.",
+    "Gasto diario: el basal por tu actividad, de 1.2 (sedentaria) a 1.9 (muy intensa).",
+    "Meta: para bajar de peso, 85 % del gasto; cuerpo atlético, 95 %; ganar músculo, 110 %. " +
+        "Nunca se baja del basal ni de 1,500 kcal en hombres o 1,200 en mujeres, y no hay déficit con bajo peso ni antes de los 18.",
+    "Macros: proteína de 1.8 a 2 g por kg, un cuarto de las calorías en grasas y el resto en carbohidratos.",
+    "Puede variar: son promedios de mucha gente. Tu cuerpo, tu actividad de cada semana y la precisión de las medidas cambian el resultado."
+)
+
 /** La estrategia en 2 o 3 palabras, para la tarjeta angosta de la meta. */
-internal fun estrategiaCorta(objetivo: String?): String = when (objetivo) {
+internal fun estrategiaCorta(objetivo: String?, mantiene: Boolean = false): String = if (mantiene) "Mantenimiento" else when (objetivo) {
     "BAJAR_PESO" -> "Déficit moderado"
     "GANAR_MUSCULO" -> "Superávit ligero"
     "CUERPO_ATLETICO" -> "Recomposición"
@@ -657,7 +790,7 @@ private fun EscalaImc(imc: Double, categoria: String) {
 
 /** Estado de la rutina con color e ícono (nunca solo color). */
 @Composable
-private fun EstadoRutina(asignada: Boolean) {
+internal fun EstadoRutina(asignada: Boolean, conEntrenador: Boolean, conFoto: Boolean = true) {
     val color = if (asignada) PaletaMovil.Verde else PaletaMovil.Ambar
     Surface(shape = RoundedCornerShape(14.dp), color = PaletaMovil.Fondo.copy(alpha = 0.55f)) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -665,8 +798,14 @@ private fun EstadoRutina(asignada: Boolean) {
             Spacer(Modifier.width(10.dp))
             Column {
                 Text(if (asignada) "Rutina lista" else "Esperando tu rutina", color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text(if (asignada) "Ya tienes una para este objetivo." else "Tu entrenador ya ve tus datos, no tu foto.",
-                    color = PaletaMovil.TextoSuave, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    when {
+                        asignada -> "Ya tienes una para este objetivo."
+                        conEntrenador -> if (conFoto) "Tu entrenador ya ve tus datos, no tu foto." else "Tu entrenador ya ve tus datos."
+                        else -> if (conFoto) "Tus datos quedaron guardados; tu foto, no." else "Tus datos quedaron guardados."
+                    },
+                    color = PaletaMovil.TextoSuave, fontSize = 13.sp
+                )
             }
         }
     }

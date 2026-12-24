@@ -61,7 +61,9 @@ data class ObjetivoFisicoResponse(
 data class EstadoObjetivoResponse(
     val iaDisponible: Boolean? = null,
     val ultimo: ObjetivoFisicoResponse? = null,
-    val rutinaAsignada: Boolean? = null
+    val rutinaAsignada: Boolean? = null,
+    /** En lugar de `ultimo`, cuando con ese peso no corresponde ninguna meta. */
+    val recomendacion: String? = null
 )
 
 data class ObjetivoSocioEntrenadorResponse(

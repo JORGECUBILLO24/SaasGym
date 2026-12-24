@@ -1,5 +1,13 @@
 package com.saasgym.app.ui.screen
 
+import com.saasgym.app.util.enviarSinRepetir
+import com.saasgym.app.entrenamiento.Unidad
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.material3.TextButton
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material.icons.rounded.CheckCircle
+import com.saasgym.app.util.fechaLegible
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.lifecycle.repeatOnLifecycle
@@ -175,6 +183,19 @@ private data class RutinaSocio(
 ) {
     fun deHoy(hoy: Int) = delDia(ejercicios, hoy) { it.dia }
     fun sigue(hoy: Int) = proximoDia(ejercicios, hoy) { it.dia }
+
+    /**
+     * Qué decir cuando lo de hoy ya está marcado; null si falta algo. El check es semanal, así
+     * que solo se afirma «hoy» si todo lo marcado es del día de hoy.
+     */
+    fun hecho(hoy: Int): String? {
+        val deHoy = deHoy(hoy)
+        return when {
+            deHoy.isEmpty() || deHoy.any { !it.completado } -> null
+            deHoy.all { it.dia == hoy } -> "Completado hoy"
+            else -> "Completado esta semana"
+        }
+    }
 }
 
 /** Qué día de la semana es hoy en el gimnasio; cambia solo si la app sigue abierta a medianoche. */
@@ -188,7 +209,7 @@ private fun diaDeHoy(): Int {
 }
 
 
-private fun EjercicioRutinaResponse.detalleTexto(): String {
+private fun EjercicioRutinaResponse.detalleTexto(unidad: Unidad): String {
     val partes = if (tipoEjercicio == "Cardio") {
         listOfNotNull(
             duracionSegundos?.let { formatoTiempo(it) },
@@ -201,7 +222,7 @@ private fun EjercicioRutinaResponse.detalleTexto(): String {
         listOfNotNull(
             series?.let { "$it series" },
             repeticiones?.let { "$it reps" },
-            pesoSugeridoKg?.let { "${it}kg" },
+            pesoSugeridoKg?.let { pesoEn(it, unidad) },
             duracionSegundos?.let { formatoTiempo(it) },
             tiempoDescansoSegundos?.let { "${it}s descanso" }
         )
@@ -209,17 +230,39 @@ private fun EjercicioRutinaResponse.detalleTexto(): String {
     return partes.joinToString(" · ").ifBlank { "—" }
 }
 
-private fun RutinaResumenResponse.toRutinaSocio(index: Int): RutinaSocio {
+/**
+ * El nombre con el que se ve cada rutina. Si dos se llaman igual se les agrega la fecha; si
+ * tampoco así se distinguen, el entrenador, y en último caso un número.
+ */
+internal fun nombresDeRutinas(rutinas: List<RutinaResumenResponse>): List<String> {
+    val nombres = rutinas.mapIndexed { i, r ->
+        r.nombre?.ifBlank { null } ?: r.objetivo?.ifBlank { null } ?: "Rutina ${i + 1}"
+    }
+    val marcas = listOf<(RutinaResumenResponse) -> String?>(
+        { fechaLegible(it.fechaAsignacion ?: it.fechaInicio) },
+        { it.entrenador?.ifBlank { null } }
+    )
+    return nombres.mapIndexed { i, nombre ->
+        val iguales = nombres.indices.filter { nombres[it] == nombre }
+        if (iguales.size == 1) return@mapIndexed nombre
+        val marca = marcas.firstNotNullOfOrNull { marcaDe ->
+            iguales.map { marcaDe(rutinas[it]) }.takeIf { m -> null !in m && m.distinct().size == m.size }
+        }
+        "$nombre · ${marca?.get(iguales.indexOf(i)) ?: (iguales.indexOf(i) + 1)}"
+    }
+}
+
+private fun RutinaResumenResponse.toRutinaSocio(index: Int, unidad: Unidad): RutinaSocio {
     val ejerciciosMapeados = ejercicios.orEmpty().mapNotNull { e ->
         val ejercicioId = e.ejercicioId ?: return@mapNotNull null
         EjercicioSocio(
             ejercicioId = ejercicioId,
             nombre = e.ejercicio ?: "Ejercicio ${index + 1}",
-            detalle = e.detalleTexto(),
+            detalle = e.detalleTexto(unidad),
             zona = e.grupoMuscular ?: "General",
             completado = e.completadoEstaSemana ?: false,
             gifUrl = e.gifUrl,
-            datos = datosEjercicio(e.tipoEjercicio, e.series, e.repeticiones, e.pesoSugeridoKg, e.duracionSegundos, e.tiempoDescansoSegundos),
+            datos = datosEjercicio(e.tipoEjercicio, e.series, e.repeticiones, e.pesoSugeridoKg, e.duracionSegundos, e.tiempoDescansoSegundos, unidad),
             instrucciones = e.instrucciones.orEmpty(),
             dia = e.dia
         )
@@ -246,6 +289,12 @@ private fun Double?.apiValor(unit: String = "") =
     this?.let { "$it$unit" } ?: "—"
 
 private fun Int?.apiValor() = this?.toString() ?: "—"
+
+/** La API solo manda vencimiento si hay una membresía activa. Sin dashboard no se sabe. */
+private fun DashboardResponse?.sinPlan() = this != null && fechaVencimiento.isNullOrBlank()
+
+/** Quien armó la última rutina; la API manda «N/A» si no hay ninguna. */
+private fun DashboardResponse?.entrenador() = this?.nombreEntrenador?.takeUnless { it.isBlank() || it == "N/A" }
 
 /** Motivo para personas cuando una sección no carga (nada de "Error HTTP 500"). */
 internal fun motivoFallo(codigo: Int?): String = when (codigo) {
@@ -282,12 +331,16 @@ fun PantallaUsuario(
     appConfig: AppConfigResponse,
     onEntrenar: (rutinaId: String) -> Unit = {},
     onAbrirMensajes: () -> Unit = {},
-    mensajesNoLeidos: Int = 0
+    mensajesNoLeidos: Int = 0,
+    /** La pestaña elegida en la barra de Mensajes; -1 si no se vino de ahí. */
+    irA: Int = -1,
+    onFue: () -> Unit = {}
 ) {
     var seccionActual by rememberSaveable { mutableStateOf(0) }
     var subPantalla by rememberSaveable { mutableStateOf("") }
     // Día que se abre en Comidas cuando se llega desde el archivo de Progreso.
     var fechaComidas by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(irA) { if (irA >= 0) { seccionActual = irA; subPantalla = ""; onFue() } }
     // El id y no la posición: la lista puede cambiar por detrás.
     var rutinaElegida by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -299,6 +352,7 @@ fun PantallaUsuario(
     var notificaciones by remember { mutableStateOf<List<NotificacionResponse>>(emptyList()) }
     var productos by remember { mutableStateOf<List<ProductoCatalogoResponse>>(emptyList()) }
     var progreso by remember { mutableStateOf<List<ControlBiometricoResponse>>(emptyList()) }
+    var conComidas by rememberSaveable { mutableStateOf(true) }
     var tiposMembresia by remember { mutableStateOf<List<TipoMembresiaResponse>>(emptyList()) }
     var errorMarcarAviso by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableStateOf(0) }
@@ -365,13 +419,15 @@ fun PantallaUsuario(
 
     // Primero lo guardado en el celular: si hay rutina, no se espera a la API. Con refreshKey,
     // «Reintentar» también vuelve a abrir la lectura si había fallado.
-    LaunchedEffect(cuenta, refreshKey) {
+    val unidad = unidadDelSocio()
+    LaunchedEffect(cuenta, refreshKey, unidad) {
         if (cuenta == null) { rutinas.clear(); subida = DatosSocio(); return@LaunchedEffect }
         repositorio.observar(cuenta)
             .catch { erroresCarga["Rutinas"] = "No se pudo leer lo guardado en el celular." }
             .collect { datos ->
                 rutinas.clear()
-                rutinas.addAll(datos.rutinas.mapIndexed { i, rutina -> rutina.toRutinaSocio(i) })
+                val nombres = nombresDeRutinas(datos.rutinas)
+                rutinas.addAll(datos.rutinas.mapIndexed { i, rutina -> rutina.toRutinaSocio(i, unidad).copy(nombre = nombres[i]) })
                 subida = datos.copy(rutinas = emptyList())
                 if (rutinas.isNotEmpty()) cargadoUnaVez = true
             }
@@ -420,6 +476,7 @@ fun PantallaUsuario(
             launch { cargar("Tienda", { RetrofitClient.apiService.listarProductosCatalogo() }) { productos = it } }
             launch { cargar("Progreso", { RetrofitClient.apiService.obtenerProgresoSocio(socioId) }) { progreso = it } }
             launch { cargar("Membresías", { RetrofitClient.apiService.listarTiposMembresia() }) { tiposMembresia = it } }
+            launch { conComidas = withTimeoutOrNull(30_000) { hayComidasQueMostrar(RetrofitClient.apiService) } ?: true }
         }
         } finally {
             cargando = false
@@ -532,13 +589,7 @@ fun PantallaUsuario(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         bottomBar = {
             BarraInferior(
-                items = listOf(
-                    ItemNavegacion("Inicio", Icons.Outlined.Home, Icons.Rounded.Home, 0),
-                    ItemNavegacion("Rutina", Icons.AutoMirrored.Outlined.Assignment, Icons.AutoMirrored.Rounded.Assignment, 1),
-                    ItemNavegacion("QR", Icons.Rounded.QrCodeScanner, Icons.Rounded.QrCodeScanner, 3, descripcion = "Mi QR de entrada"),
-                    itemMensajes(mensajesNoLeidos),
-                    ItemNavegacion("Perfil", Icons.Outlined.Person, Icons.Rounded.Person, 5)
-                ),
+                items = itemsSocio(mensajesNoLeidos),
                 // Pagos y Avisos se abren desde el inicio.
                 seleccionado = if (seccionActual == 2 || seccionActual == 4) 0 else seccionActual,
                 onSeleccionar = { destino ->
@@ -587,6 +638,7 @@ fun PantallaUsuario(
                                 tipoMembresiaSiguiente = actualizado?.tipoMembresia
                             )
                         },
+                        onRenovar = { subPantalla = "renovar_membresia" },
                         onVolver = { subPantalla = "" }
                     )
                     subPantalla == "rutina_detalle" && indiceElegida in rutinas.indices ->
@@ -628,7 +680,8 @@ fun PantallaUsuario(
                     subPantalla == "objetivo" -> ObjetivoFisicoUsuario(
                         onVolver = { subPantalla = "" },
                         // El objetivo también registra el peso: se recarga para el "Peso reciente".
-                        onRegistrado = { refreshKey++ }
+                        onRegistrado = { refreshKey++ },
+                        conEntrenador = dashboard.entrenador() != null
                     )
                     subPantalla == "productos" -> ProductosUsuario(
                         productos = productos,
@@ -655,7 +708,7 @@ fun PantallaUsuario(
                         onRenovado = { refreshKey++ },
                         onVolver = { subPantalla = "" }
                     )
-                    else -> when (seccionActual) {
+                    else -> AparecePestana(seccionActual) { when (seccionActual) {
                         0 -> TabInicio(
                             nombre = nombreMostrar,
                             desplazamiento = { scrollPantalla.value.toFloat() },
@@ -672,6 +725,7 @@ fun PantallaUsuario(
                             onPago = { seccionActual = 2; subPantalla = "" },
                             onProductos = { subPantalla = "productos" },
                             onComidas = { subPantalla = "comidas" },
+                            conComidas = conComidas,
                             onObjetivo = { subPantalla = "objetivo" },
                             onHorario = { subPantalla = "horario" }
                         )
@@ -745,7 +799,7 @@ fun PantallaUsuario(
                             rol = perfilActual?.rol.apiValor(),
                             estado = (perfilActual?.estadoAcceso ?: dashboard?.estadoAcceso).apiValor(),
                             membresia = (dashboard?.tipoMembresia ?: perfilActual?.tipo).apiValor(),
-                            vencimiento = dashboard?.fechaVencimiento.apiValor(),
+                            vencimiento = if (dashboard.sinPlan()) "" else dashboard?.fechaVencimiento.apiValor(),
                             entrenador = dashboard?.nombreEntrenador.apiValor(),
                             ejercicios = dashboard?.totalEjercicios.apiValor(),
                             sucursal = perfilActual?.sucursal.apiValor(sucursalPrincipalTexto(appConfig)),
@@ -764,7 +818,7 @@ fun PantallaUsuario(
                             }
                         )
                         else -> {}
-                    }
+                    } }
                     }
                 }
             }
@@ -791,6 +845,7 @@ private fun TabInicio(
     onPago: () -> Unit,
     onProductos: () -> Unit,
     onComidas: () -> Unit,
+    conComidas: Boolean,
     onObjetivo: () -> Unit,
     onHorario: () -> Unit
 ) {
@@ -833,7 +888,7 @@ private fun TabInicio(
         }
         ResumenMetricas(listOf(
             "Ejercicios" to dashboard?.totalEjercicios.apiValor(),
-            "Peso reciente" to dashboard?.ultimoPesoKg.apiValor(" kg")
+            "Peso reciente" to (dashboard?.ultimoPesoKg?.let { pesoEn(it, unidadDelSocio()) } ?: "—")
         ))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AccionRapida("Mi plan", Icons.Rounded.CreditCard, Modifier.weight(1f), onMembresia)
@@ -844,16 +899,17 @@ private fun TabInicio(
             AccionRapida("Tienda", Icons.Rounded.ShoppingCart, Modifier.weight(1f), onProductos)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AccionRapida("Comidas", Icons.Rounded.Restaurant, Modifier.weight(1f), onComidas)
+            if (conComidas) AccionRapida("Comidas", Icons.Rounded.Restaurant, Modifier.weight(1f), onComidas)
             AccionRapida("Mi objetivo", Icons.Rounded.Flag, Modifier.weight(1f), onObjetivo)
         }
         TarjetaHorarioHoy(onHorario)
-        ResumenMembresia(dashboard?.tipoMembresia.apiValor(), fechaMovil(dashboard?.fechaVencimiento), dashboard?.nombreEntrenador.apiValor(), onMembresia)
+        ResumenMembresia(dashboard, onMembresia)
     }
 }
 
 @Composable
-private fun ResumenMembresia(tipo: String, vencimiento: String, entrenador: String, onClick: () -> Unit) {
+internal fun ResumenMembresia(dashboard: DashboardResponse?, onClick: () -> Unit) {
+    val sinPlan = dashboard.sinPlan()
     val interaccion = remember { MutableInteractionSource() }
     Surface(
         modifier = Modifier.fillMaxWidth().escalaAlPresionar(interaccion)
@@ -874,11 +930,11 @@ private fun ResumenMembresia(tipo: String, vencimiento: String, entrenador: Stri
             }
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
-                Text(tipo.ifBlank { "Membresía" }, color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (sinPlan) "Sin plan activo" else dashboard?.tipoMembresia.apiValor("Membresía"), color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(
-                        vencimiento.takeIf { it.isNotBlank() && it != "N/A" }?.let { "Vence $it" },
-                        entrenador.takeIf { it.isNotBlank() && it != "N/A" }?.let { "Entrena con $it" }
+                    if (sinPlan) "Renuévalo en Pagos o en recepción" else listOfNotNull(
+                        dashboard?.fechaVencimiento?.takeIf { it.isNotBlank() }?.let { "Vence ${fechaMovil(it)}" },
+                        dashboard.entrenador()?.let { "Entrena con $it" }
                     ).joinToString(" · ").ifBlank { "Consulta los datos de tu plan" },
                     color = GrisTexto,
                     fontSize = 11.sp,
@@ -949,7 +1005,7 @@ private fun TabRutinas(
                 BarraProgreso(rutina.progreso)
                 Spacer(Modifier.height(16.dp))
                 if (deHoy.isNotEmpty()) {
-                    BotonEntrenar { onEntrenar(rutina.id) }
+                    EntrenarOHecho(rutina.hecho(hoy)) { onEntrenar(rutina.id) }
                     Spacer(Modifier.height(12.dp))
                 }
                 OutlinedButton(
@@ -1068,7 +1124,7 @@ private fun TabPagos(
 
 // ─── Sub-pantallas ─────────────────────────────────────────────────────────
 @Composable
-private fun DetalleMembresiaUsuario(
+internal fun DetalleMembresiaUsuario(
     appConfig: AppConfigResponse,
     dashboard: DashboardResponse?,
     plan: TipoMembresiaResponse?,
@@ -1076,6 +1132,7 @@ private fun DetalleMembresiaUsuario(
     tipoMembresiaSiguienteId: Int?,
     tipoMembresiaSiguiente: String?,
     onPlanSiguienteActualizado: (PlanSiguienteResponse?) -> Unit,
+    onRenovar: () -> Unit,
     onVolver: () -> Unit
 ) {
     val beneficios = plan?.beneficios.orEmpty().lines().map { it.trim() }.filter { it.isNotBlank() }
@@ -1166,13 +1223,26 @@ private fun DetalleMembresiaUsuario(
             }
         }
         Spacer(Modifier.height(16.dp))
-        FilaDato("Entrenador", dashboard?.nombreEntrenador.apiValor())
+        FilaDato("Entrenador", dashboard.entrenador() ?: "Sin asignar")
         FilaDato("Rutina objetivo", dashboard?.objetivoRutina.apiValor())
         Spacer(Modifier.height(20.dp))
+        val sinPlan = dashboard.sinPlan()
+        if (sinPlan) {
+            Text("No tienes un plan activo. Toca «Renovar plan» para pagar por transferencia, o pasa por recepción.",
+                color = PaletaMovil.Texto, fontSize = 14.sp, lineHeight = 20.sp)
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onRenovar, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = RoundedCornerShape(16.dp)) {
+                Text("Renovar plan", fontWeight = FontWeight.SemiBold)
+            }
+            // Sin plan solo queda algo que mostrar abajo si ya había elegido el próximo.
+            if (planSiguienteNombre == null) return@Column
+            Spacer(Modifier.height(20.dp))
+        }
         Text("Plan para el próximo período", color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Text(
-            "Tu plan actual seguirá vigente hasta su vencimiento. El plan elegido se aplicará cuando pagues la próxima membresía.",
+            if (sinPlan) "El plan elegido se aplicará cuando pagues la próxima membresía."
+            else "Tu plan actual seguirá vigente hasta su vencimiento. El plan elegido se aplicará cuando pagues la próxima membresía.",
             color = GrisTexto,
             fontSize = 13.sp,
             lineHeight = 19.sp
@@ -1267,6 +1337,25 @@ private fun BotonEntrenar(onClick: () -> Unit) {
     }
 }
 
+/** Con lo de hoy terminado ya no se invita a entrenar: se dice, y repetir queda a un toque. */
+@Composable
+private fun EntrenarOHecho(hecho: String?, onEntrenar: () -> Unit) {
+    if (hecho == null) {
+        BotonEntrenar(onEntrenar)
+        return
+    }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 40.dp)) {
+            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = VerdeEstado, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(hecho, color = VerdeEstado, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+        TextButton(onClick = onEntrenar, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("Repetir entrenamiento", color = GrisTexto, fontSize = 13.sp)
+        }
+    }
+}
+
 private const val HOY_NO_TOCA = "Hoy no te toca entrenar."
 
 /** «Hoy, martes», «Jueves» o «Cualquier día». */
@@ -1316,7 +1405,7 @@ private fun DetalleRutinaUsuario(
 
         if (rutina.deHoy(hoy).isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            BotonEntrenar(onEntrenar)
+            EntrenarOHecho(rutina.hecho(hoy), onEntrenar)
         }
         AvisoSubida(subida, onReintentarSubida, onDescartarSubida)
 
@@ -1678,6 +1767,7 @@ private fun ProductosUsuario(
     onVolver: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val acento = MaterialTheme.colorScheme.primary
     var mensaje by remember { mutableStateOf<String?>(null) }
     var consulta by rememberSaveable { mutableStateOf("") }
@@ -1713,13 +1803,12 @@ private fun ProductosUsuario(
         enviando = true; mensaje = null
         scope.launch {
             try {
-                val resp = RetrofitClient.apiService.crearPedido(
-                    PedidoSocioRequest(
-                        metodoPago = metodo,
-                        referenciaPago = referencia,
-                        detalles = carrito.mapNotNull { (p, n) -> p.id?.let { CompraProductoAppRequest(it, n) } }
-                    )
+                val pedido = PedidoSocioRequest(
+                    metodoPago = metodo,
+                    referenciaPago = referencia,
+                    detalles = carrito.mapNotNull { (p, n) -> p.id?.let { CompraProductoAppRequest(it, n) } }
                 )
+                val resp = enviarSinRepetir(context, pedido) { clave -> RetrofitClient.apiService.crearPedido(clave, pedido) }
                 val cuerpo = resp.body()
                 if (!resp.isSuccessful || cuerpo == null) {
                     mensaje = mensajeDeError(resp.errorBody()?.string()) ?: "No se pudo generar el pedido (${resp.code()})."
@@ -1732,7 +1821,7 @@ private fun ProductosUsuario(
                     cargarPedidos()
                 }
             } catch (e: Exception) {
-                mensaje = "No se pudo generar el pedido. ${motivoFallo(null)}"
+                mensaje = "No hubo respuesta. Tu carrito sigue aquí: puedes intentarlo de nuevo sin que se duplique el pedido."
             } finally { enviando = false }
         }
     }
@@ -1792,7 +1881,7 @@ private fun ProductosUsuario(
 
 // ─── Barra de navegación ──────────────────────────────────────────────────
 @Composable
-private fun TabQrAsistencia(appConfig: AppConfigResponse) {
+internal fun TabQrAsistencia(appConfig: AppConfigResponse) {
     val scope = rememberCoroutineScope()
     var tokenEscaneado by rememberSaveable { mutableStateOf("") }
     var validando by remember { mutableStateOf(false) }
@@ -1801,6 +1890,7 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
     var validacion by remember { mutableStateOf<AsistenciaQrValidationResponse?>(null) }
     var ultimoTokenEnviado by rememberSaveable { mutableStateOf("") }
     var intentoEscaneo by remember { mutableStateOf(0) }
+    var conCamara by remember { mutableStateOf(false) }
 
     fun validarTokenQrWeb(token: String) {
         val tokenLimpio = token.trim()
@@ -1887,8 +1977,10 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
                 Spacer(Modifier.height(20.dp))
 
                 QrScannerCamera(
+                    buscando = tokenEscaneado.isBlank(),
                     activo = !validando && validacion == null,
                     intento = intentoEscaneo,
+                    onPermiso = { conCamara = it },
                     onTokenDetectado = { token ->
                         val tokenLimpio = token.trim()
                         tokenEscaneado = tokenLimpio
@@ -1901,11 +1993,7 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
 
                 Spacer(Modifier.height(16.dp))
 
-                if (tokenEscaneado.isBlank()) {
-                    EstadoVacio("Buscando el código…", "Coloca el QR de recepción dentro del recuadro.")
-                } else {
-                    FilaDato("Código leído", "QR de recepción")
-                }
+                if (tokenEscaneado.isNotBlank()) FilaDato("Código leído", "QR de recepción")
 
                 validacion?.let { respuesta ->
                     Spacer(Modifier.height(10.dp))
@@ -1955,46 +2043,49 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
                     }
                 }
 
-                Spacer(Modifier.height(18.dp))
+                // Sin cámara no hay nada que esperar ni que volver a escanear.
+                if (conCamara || tokenEscaneado.isNotBlank()) {
+                    Spacer(Modifier.height(18.dp))
 
-                Button(
-                    onClick = {
-                        val token = tokenEscaneado.trim()
-                        validarTokenQrWeb(token)
-                    },
-                    enabled = !validando && validacion == null && tokenEscaneado.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    if (validando) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(10.dp))
-                    }
-                    Text(
-                        when {
-                            validando -> "Validando asistencia"
-                            tokenEscaneado.isBlank() -> "Esperando QR"
-                            else -> "Reintentar validación"
+                    Button(
+                        onClick = {
+                            val token = tokenEscaneado.trim()
+                            validarTokenQrWeb(token)
                         },
-                        color = PaletaMovil.Texto,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                        enabled = !validando && validacion == null && tokenEscaneado.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        if (validando) {
+                            CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(10.dp))
+                        }
+                        Text(
+                            when {
+                                validando -> "Validando asistencia"
+                                tokenEscaneado.isBlank() -> "Esperando QR"
+                                else -> "Reintentar validación"
+                            },
+                            color = PaletaMovil.Texto,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
 
-                TextButton(
-                    onClick = {
-                        tokenEscaneado = ""
-                        validacion = null
-                        mensajeQr = null
-                        errorQr = null
-                        ultimoTokenEnviado = ""
-                        intentoEscaneo++
-                    },
-                    enabled = !validando,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Escanear otro QR", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    TextButton(
+                        onClick = {
+                            tokenEscaneado = ""
+                            validacion = null
+                            mensajeQr = null
+                            errorQr = null
+                            ultimoTokenEnviado = ""
+                            intentoEscaneo++
+                        },
+                        enabled = !validando,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Escanear otro QR", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -2003,8 +2094,10 @@ private fun TabQrAsistencia(appConfig: AppConfigResponse) {
 
 @Composable
 private fun QrScannerCamera(
+    buscando: Boolean,
     activo: Boolean,
     intento: Int,
+    onPermiso: (Boolean) -> Unit,
     onTokenDetectado: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -2020,6 +2113,7 @@ private fun QrScannerCamera(
     val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
         tienePermiso = concedido
     }
+    LaunchedEffect(tienePermiso) { onPermiso(tienePermiso) }
     val previewView = remember(context) {
         PreviewView(context).apply {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
@@ -2114,6 +2208,10 @@ private fun QrScannerCamera(
                 .clip(RoundedCornerShape(16.dp))
                 .background(Color.Black)
         )
+        if (buscando) {
+            Spacer(Modifier.height(16.dp))
+            EstadoVacio("Buscando el código…", "Coloca el QR de recepción dentro del recuadro.")
+        }
     }
 }
 
@@ -2185,6 +2283,7 @@ private fun ItemEjercicio(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 7.dp)
+            .escalaAlPresionar(interaccion)
             .clip(RoundedCornerShape(16.dp))
             .background(if (ejercicio.completado) PaletaMovil.VerdeFondo else SuperficieOscura)
             .clickable(interactionSource = interaccion, indication = null, role = Role.Button, onClick = onOpen)
@@ -2209,12 +2308,13 @@ private fun ItemEjercicio(
         }
         Spacer(Modifier.width(11.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(ejercicio.nombre, color = PaletaMovil.Texto, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(ejercicio.nombre, color = PaletaMovil.Texto, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(ejercicio.detalle, color = GrisTexto, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (ejercicio.zona.isNotBlank()) {
-            Surface(shape = RoundedCornerShape(8.dp), color = tinteAcento()) {
-                Text(ejercicio.zona, color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+            // Neutro: el acento encima del verde de «hecho» chocaba.
+            Surface(shape = RoundedCornerShape(8.dp), color = PaletaMovil.Campo) {
+                Text(ejercicio.zona, color = PaletaMovil.TextoSecundario, fontSize = 9.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -2255,15 +2355,7 @@ private fun BarraProgreso(progreso: Float) {
             Text("${(progreso * 100).toInt()}%", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Black)
         }
         Spacer(Modifier.height(6.dp))
-        Box(
-            modifier = Modifier.fillMaxWidth().height(4.dp)
-                .background(BordeSutil, RoundedCornerShape(2.dp))
-        ) {
-            Box(
-                modifier = Modifier.fillMaxWidth(progreso).height(4.dp)
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp))
-            )
-        }
+        BarraAvance(progreso, MaterialTheme.colorScheme.primary, Modifier.height(5.dp), "Progreso de la semana")
     }
 }
 
@@ -2271,10 +2363,14 @@ private fun BarraProgreso(progreso: Float) {
 private fun RingProgreso(progreso: Float, modifier: Modifier = Modifier) {
     val colorPrincipal = MaterialTheme.colorScheme.primary
     val pista = PaletaMovil.Borde
+    val reducir = movimientoReducido()
+    var meta by remember { mutableFloatStateOf(if (reducir) progreso else 0f) }
+    LaunchedEffect(progreso) { meta = progreso }
+    val avance by animateFloatAsState(meta, tween(if (reducir) 0 else 600), label = "anillo")
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawArc(pista, -90f, 360f, false, style = Stroke(8f, cap = StrokeCap.Round))
-            drawArc(colorPrincipal, -90f, 360f * progreso, false, style = Stroke(8f, cap = StrokeCap.Round))
+            drawArc(colorPrincipal, -90f, 360f * avance, false, style = Stroke(8f, cap = StrokeCap.Round))
         }
         Text("${(progreso * 100).toInt()}%", color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.Black)
     }

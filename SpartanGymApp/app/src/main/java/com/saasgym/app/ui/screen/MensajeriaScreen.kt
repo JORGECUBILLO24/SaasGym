@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -54,12 +55,16 @@ fun MensajeriaScreen(
     esEntrenador: Boolean,
     onVolver: () -> Unit,
     onLeidos: (Int) -> Unit = {},
-    api: SaasGymApi = RetrofitClient.apiService
+    api: SaasGymApi = RetrofitClient.apiService,
+    /** La barra inferior de la app: se ve en la lista y se oculta solo dentro de un chat. */
+    barra: (@Composable () -> Unit)? = null
 ) {
     var conversaciones by remember { mutableStateOf<List<ConversacionResponse>>(emptyList()) }
     var seleccionada by remember { mutableStateOf<ConversacionResponse?>(null) }
     var cargando by remember { mutableStateOf(true) }
     var mensajeEstado by remember { mutableStateOf<String?>(null) }
+    // Que todavía no haya con quién hablar no es un fallo: se explica como una pantalla vacía.
+    var sinEntrenador by remember { mutableStateOf<String?>(null) }
     // Lo escrito en cada chat vive aquí, y se borra solo cuando el mensaje salió: volver a la lista
     // mientras se envía, o que falle, no lo pierde.
     var borradores by rememberSaveable { mutableStateOf(emptyMap<String, String>()) }
@@ -93,6 +98,7 @@ fun MensajeriaScreen(
     suspend fun cargarLista() {
         try {
             cargando = true
+            sinEntrenador = null
             if (esEntrenador) {
                 val response = api.listarConversaciones()
                 if (response.isSuccessful) { conversaciones = response.body().orEmpty(); mensajeEstado = null }
@@ -106,7 +112,10 @@ fun MensajeriaScreen(
                 } else if (abierta.code() in 500..599) {
                     mensajeEstado = "Conectando…"
                 } else {
-                    mensajeEstado = detalleDeError(abierta.errorBody()?.string()) ?: "No se pudo abrir la conversación"
+                    val motivo = detalleDeError(abierta.errorBody()?.string())
+                    // 400 es la regla del gimnasio: sin entrenador, desactivado o de otra sucursal.
+                    if (abierta.code() == 400 && motivo != null) { sinEntrenador = motivo; mensajeEstado = null }
+                    else mensajeEstado = motivo ?: "No se pudo abrir la conversación"
                 }
             }
         } catch (e: CancellationException) {
@@ -125,7 +134,11 @@ fun MensajeriaScreen(
     BackHandler(onBack = volver)
 
     // safeDrawing incluye el teclado: el encabezado y el campo de texto quedan siempre a la vista.
-    Column(modifier = Modifier.fillMaxSize().background(PaletaMovil.Fondo).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp, vertical = 8.dp)) {
+    val conBarra = barra != null && seleccionada == null
+    Column(Modifier.fillMaxSize().background(PaletaMovil.Fondo)) {
+    // Con la barra abajo, ella misma respeta los botones del teléfono.
+    val margenes = if (conBarra) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else WindowInsets.safeDrawing
+    Column(modifier = Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(margenes).padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = volver) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
@@ -138,6 +151,13 @@ fun MensajeriaScreen(
         mensajeEstado?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp)) }
         if (seleccionada == null) {
             if (cargando && conversaciones.isEmpty()) Text("Conectando…")
+            sinEntrenador?.let { motivo ->
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Todavía no puedes escribir", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    Text(motivo, color = PaletaMovil.TextoSecundario, textAlign = TextAlign.Center)
+                }
+            }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                 items(conversaciones, key = { it.id }) { c ->
                     Card(
@@ -169,6 +189,8 @@ fun MensajeriaScreen(
                 )
             }
         }
+    }
+    if (conBarra) barra?.invoke()
     }
 }
 

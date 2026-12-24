@@ -24,7 +24,7 @@ class RespaldoTest {
             assertEquals(1, incluye.length)
             assertEquals("sharedpref", (incluye.item(0) as Element).getAttribute("domain"))
             val fuera = seccion.getElementsByTagName("exclude").let { l -> (0 until l.length).map { (l.item(it) as Element).getAttribute("path") } }
-            assertTrue(fuera.containsAll(listOf("gym_session.xml", "acceso_biometrico.xml")))
+            assertTrue(fuera.containsAll(listOf("gym_session.xml", "acceso_biometrico.xml", "gym_branding.xml")))
         }
     }
 }

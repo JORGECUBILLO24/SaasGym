@@ -1,5 +1,7 @@
 package com.saasgym.app.ui.screen
 
+import com.saasgym.app.entrenamiento.enUnidad
+import com.saasgym.app.entrenamiento.Unidad
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -204,7 +206,7 @@ internal data class Comparacion(val nombre: String, val antes: Double, val ahora
  * Antes y ahora: peso, grasa y masa magra. Bajar grasa y subir masa magra siempre es bueno;
  * el peso depende del objetivo (bajar de peso: bajar; ganar músculo: subir; atlético: neutral).
  */
-internal fun comparar(primero: ObjetivoFisicoResponse, ultimo: ObjetivoFisicoResponse): List<Comparacion> {
+internal fun comparar(primero: ObjetivoFisicoResponse, ultimo: ObjetivoFisicoResponse, unidad: Unidad = Unidad.KG): List<Comparacion> {
     fun signo(delta: Double, mejorSiBaja: Boolean?): Boolean? =
         if (abs(delta) < 0.05 || mejorSiBaja == null) null else (delta < 0) == mejorSiBaja
     val pesoAntes = primero.pesoKg ?: 0.0
@@ -215,9 +217,9 @@ internal fun comparar(primero: ObjetivoFisicoResponse, ultimo: ObjetivoFisicoRes
     val magraAntes = primero.masaMagraKg ?: 0.0
     val magraAhora = ultimo.masaMagraKg ?: 0.0
     return listOf(
-        Comparacion("Peso", pesoAntes, pesoAhora, "kg", signo(pesoAhora - pesoAntes, pesoMejorSiBaja)),
+        Comparacion("Peso", enUnidad(pesoAntes, unidad), enUnidad(pesoAhora, unidad), unidad.simbolo, signo(pesoAhora - pesoAntes, pesoMejorSiBaja)),
         Comparacion("Grasa", grasaAntes, grasaAhora, "%", signo(grasaAhora - grasaAntes, true)),
-        Comparacion("Masa magra", magraAntes, magraAhora, "kg", signo(magraAhora - magraAntes, false))
+        Comparacion("Masa magra", enUnidad(magraAntes, unidad), enUnidad(magraAhora, unidad), unidad.simbolo, signo(magraAhora - magraAntes, false))
     )
 }
 
@@ -332,11 +334,11 @@ private fun AntesYAhora(ordenados: List<ObjetivoFisicoResponse>, onIrAObjetivo: 
         when {
             primero == null || ultimo == null -> Text("Registra tu objetivo para tener tu punto de partida.", color = PaletaMovil.TextoSuave, fontSize = 15.sp)
             ordenados.size == 1 -> {
-                Text("Tu punto de partida: ${numeroCorto(primero.pesoKg)} kg · grasa ${numeroCorto(primero.grasaCorporalPct)} %",
+                Text("Tu punto de partida: ${pesoEn(primero.pesoKg, unidadDelSocio())} · grasa ${numeroCorto(primero.grasaCorporalPct)} %",
                     color = PaletaMovil.TextoSuave, fontSize = 15.sp)
                 Text("Actualiza tu objetivo más adelante para ver cuánto cambiaste.", color = PaletaMovil.TextoSecundario, fontSize = 13.sp)
             }
-            else -> comparar(primero, ultimo).forEach { FilaComparacion(it) }
+            else -> comparar(primero, ultimo, unidadDelSocio()).forEach { FilaComparacion(it) }
         }
         Surface(onClick = onIrAObjetivo, color = Color.Transparent, shape = RoundedCornerShape(8.dp)) {
             Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -398,7 +400,7 @@ private fun FilaSemana(s: SemanaResumen, hoy: String) {
                         color = PaletaMovil.TextoSecundario, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
-                s.pesoCierre?.let { Text("${numeroCorto(it)} kg", color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                s.pesoCierre?.let { Text(pesoEn(it, unidadDelSocio()), color = PaletaMovil.Texto, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PuntosSemana(s.estados)
@@ -445,7 +447,7 @@ private fun ArchivoDias(
                                 (d?.porcentaje?.let { " · $it %" } ?: ""), color = PaletaMovil.TextoSuave, fontSize = 13.sp)
                             BarraAnimada((d?.porcentaje ?: 0) / 100f, alto = 6.dp)
                         }
-                        pesosPorDia[iso]?.let { Text("Peso: ${numeroCorto(it)} kg", color = PaletaMovil.TextoSecundario, fontSize = 13.sp) }
+                        pesosPorDia[iso]?.let { Text("Peso: ${pesoEn(it, unidadDelSocio())}", color = PaletaMovil.TextoSecundario, fontSize = 13.sp) }
                     }
                     Spacer(Modifier.width(8.dp))
                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Ver comidas del día", tint = PaletaMovil.TextoSecundario)
@@ -468,7 +470,7 @@ private fun ArchivoFotos(objetivos: List<ObjetivoFisicoResponse>) {
             FilaPlegable(
                 titulo = (diaDe(o.fecha)?.let { tituloFecha(it).substringAfter("· ").replaceFirstChar { c -> c.uppercase() } } ?: "Sin fecha") +
                     (com.saasgym.app.util.horaLegible(o.fecha)?.let { " · $it" } ?: ""),
-                resumen = "${nombreObjetivo(o.objetivo)} · ${numeroCorto(o.pesoKg)} kg · grasa ${numeroCorto(o.grasaCorporalPct)} %",
+                resumen = "${nombreObjetivo(o.objetivo)} · ${pesoEn(o.pesoKg, unidadDelSocio())} · grasa ${numeroCorto(o.grasaCorporalPct)} %",
                 icono = if (o.conFoto == true) Icons.Rounded.CameraAlt else Icons.Rounded.Restaurant,
                 abiertoAlInicio = i == 0
             ) {
@@ -476,11 +478,14 @@ private fun ArchivoFotos(objetivos: List<ObjetivoFisicoResponse>) {
                     o.categoriaImc?.let { EstadoSuave(it, colorImc(it)) }
                     if (o.conFoto == true) EstadoSuave("Con foto", MaterialTheme.colorScheme.primary)
                 }
-                FilaDato("Peso", "${numeroCorto(o.pesoKg)} kg")
+                FilaDato("Peso", pesoEn(o.pesoKg, unidadDelSocio()))
                 FilaDato("IMC", numeroCorto(o.imc))
                 FilaDato("Grasa", "${numeroCorto(o.grasaCorporalPct)} % · ${o.categoriaGrasa ?: ""}")
-                FilaDato("Masa magra", "${numeroCorto(o.masaMagraKg)} kg")
-                FilaDato("Meta", "${o.caloriasObjetivoKcal ?: "—"} kcal/día")
+                FilaDato("Masa magra", pesoEn(o.masaMagraKg, unidadDelSocio()))
+                metaVisible(o)?.let {
+                    FilaDato("Meta", "${kcalAprox(it.kcal).conMayuscula()} al día")
+                    Text(AVISO_ESTIMACION, color = PaletaMovil.Texto, fontSize = 14.sp, lineHeight = 20.sp)
+                }
                 o.analisisFoto?.zonasPrioritarias?.takeIf { it.isNotEmpty() }?.let {
                     Text("Priorizar: ${it.joinToString(", ")}", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }

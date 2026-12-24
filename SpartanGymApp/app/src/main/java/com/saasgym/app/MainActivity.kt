@@ -1,5 +1,10 @@
 package com.saasgym.app
 
+import com.saasgym.app.util.MarcaGuardada
+import androidx.compose.ui.Modifier
+import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.fillMaxSize
 import android.os.Bundle
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -14,6 +19,10 @@ import com.saasgym.app.ui.screen.PantallaInicio
 import com.saasgym.app.ui.screen.PantallaUsuario
 import com.saasgym.app.ui.screen.PantallaEntrenar
 import com.saasgym.app.ui.screen.MensajeriaScreen
+import com.saasgym.app.ui.screen.BarraInferior
+import com.saasgym.app.ui.screen.SECCION_MENSAJES
+import com.saasgym.app.ui.screen.itemsEntrenador
+import com.saasgym.app.ui.screen.itemsSocio
 import com.saasgym.app.ui.screen.RutinasSinConexion
 import com.saasgym.app.ui.screen.alSalirDeEntrenar
 import com.saasgym.app.ui.screen.contadorDeMensajes
@@ -56,84 +65,33 @@ class MainActivity : FragmentActivity() {
         val lifecycle = lifecycle
 
         setContent {
-            val configuracionLocal = remember {
-                getSharedPreferences("gym_branding", MODE_PRIVATE)
-            }
-            val nombreGimnasioGuardado = remember {
-                configuracionLocal.getString("gym_name", "SaasGym")?.trim().takeUnless { it.isNullOrBlank() } ?: "SaasGym"
-            }
-            val nombreAppGuardado = remember {
-                configuracionLocal.getString("app_name", null)?.trim().takeUnless { it.isNullOrBlank() } ?: nombreGimnasioGuardado
-            }
-            val appConfigInicial = remember(configuracionLocal, nombreGimnasioGuardado, nombreAppGuardado) {
-                AppConfigResponse(
-                    gymName = nombreGimnasioGuardado,
-                    appName = nombreAppGuardado,
-                    appLogo = configuracionLocal.getString("app_logo", null),
-                    appLogoNombre = configuracionLocal.getString("app_logo_nombre", null),
-                    logoPrincipal = configuracionLocal.getString("logo_principal", null),
-                    logoPrincipalNombre = configuracionLocal.getString("logo_principal_nombre", null),
-                    logoAcceso = configuracionLocal.getString("logo_acceso", null),
-                    logoAccesoNombre = configuracionLocal.getString("logo_acceso_nombre", null),
-                    fondoLogin = configuracionLocal.getString("fondo_login", null),
-                    accentColor = configuracionLocal.getString("accent_color", null),
-                    accentSoftColor = configuracionLocal.getString("accent_soft_color", null)
-                )
-            }
-            var accentColor by remember {
-                mutableStateOf(colorFromHex(configuracionLocal.getString("accent_color", null)))
-            }
-            var accentSoftColor by remember {
-                mutableStateOf(colorOpcional(configuracionLocal.getString("accent_soft_color", null)))
-            }
-            var appConfig by remember { mutableStateOf(appConfigInicial) }
-
             // Al escribir el código de otro gimnasio se pide su marca enseguida, sin esperar la próxima vuelta.
             val gimnasio by RetrofitClient.gimnasio.collectAsState()
+            // La guardada solo vale si es de este código; sin código, todo es SaasGym.
+            var appConfig by remember(gimnasio) { mutableStateOf(MarcaGuardada.leer(applicationContext, gimnasio)) }
             LaunchedEffect(lifecycle, gimnasio) {
                 if (gimnasio.isNotEmpty()) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                     while (true) {
-                    try {
-                        val response = RetrofitClient.apiService.obtenerConfiguracion()
-                        val config = response.body()
-                        if (response.isSuccessful && config != null) {
-                            val nombreRemoto = config.gymName?.trim()?.takeIf { it.isNotEmpty() }
-                            val nombreAppRemoto = config.appName?.trim()?.takeIf { it.isNotEmpty() }
-                            if (nombreRemoto != null) {
-                                configuracionLocal.edit().putString("gym_name", nombreRemoto).apply()
+                        try {
+                            val response = RetrofitClient.apiService.obtenerConfiguracion()
+                            val config = response.body()
+                            if (response.isSuccessful && config != null) {
+                                MarcaGuardada.guardar(applicationContext, gimnasio, config)
+                                appConfig = config
                             }
-                            val nombreVisible = nombreAppRemoto ?: nombreRemoto ?: nombreAppGuardado
-                            val configuracionActualizada = config.copy(
-                                gymName = nombreRemoto ?: nombreGimnasioGuardado,
-                                appName = nombreVisible
-                            )
-                            configuracionLocal.edit()
-                                .putString("gym_name", configuracionActualizada.gymName)
-                                .putString("app_name", configuracionActualizada.appName)
-                                .putString("app_logo", configuracionActualizada.appLogo)
-                                .putString("app_logo_nombre", configuracionActualizada.appLogoNombre)
-                                .putString("logo_principal", configuracionActualizada.logoPrincipal)
-                                .putString("logo_principal_nombre", configuracionActualizada.logoPrincipalNombre)
-                                .putString("logo_acceso", configuracionActualizada.logoAcceso)
-                                .putString("logo_acceso_nombre", configuracionActualizada.logoAccesoNombre)
-                                .putString("fondo_login", configuracionActualizada.fondoLogin)
-                                .putString("accent_color", configuracionActualizada.accentColor)
-                                .putString("accent_soft_color", configuracionActualizada.accentSoftColor)
-                                .apply()
-                            appConfig = configuracionActualizada
-                            config.accentColor?.takeIf { it.isNotBlank() }?.let { accentColor = colorFromHex(it) }
-                            accentSoftColor = colorOpcional(config.accentSoftColor)
+                        } catch (_: Exception) {
+                            // Sin red se queda la marca guardada.
                         }
-                    } catch (_: Exception) {
-                        // Mantiene el nombre guardado para que la app siga identificada sin red.
-                    }
                         delay(30_000L)
                     }
                 }
             }
 
-            SaasGymAppTheme(accentColor = accentColor, accentSoftColor = accentSoftColor) {
-                SaasGymNavigation(appConfig = appConfig, sesionGuardada = sesionGuardada)
+            SaasGymAppTheme(accentColor = colorFromHex(appConfig.accentColor), accentSoftColor = colorOpcional(appConfig.accentSoftColor)) {
+                // La ventana arranca oscura: las pantallas claras pintan su propio fondo encima.
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    SaasGymNavigation(appConfig = appConfig, sesionGuardada = sesionGuardada)
+                }
             }
         }
     }
@@ -167,6 +125,7 @@ fun SaasGymNavigation(
     var usuarioIdActual by rememberSaveable { mutableStateOf(sesionGuardada?.userId.orEmpty()) }
     var mensajesNoLeidos by contadorDeMensajes(usuarioIdActual, rolActual)
     var rutinaEntrenar by rememberSaveable { mutableStateOf("") }
+    var pestanaElegida by rememberSaveable { mutableIntStateOf(-1) }
     var entrenaSinConexion by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     // Ir a entrenar y volver deja cada pantalla como estaba.
@@ -252,7 +211,9 @@ fun SaasGymNavigation(
             onCerrarSesion = ::cerrarSesion,
             onEntrenar = { rutinaEntrenar = it; entrenaSinConexion = false; pantallaActual = "entrenar" },
             onAbrirMensajes = { pantallaActual = "mensajeria" },
-            mensajesNoLeidos = mensajesNoLeidos
+            mensajesNoLeidos = mensajesNoLeidos,
+            irA = pestanaElegida,
+            onFue = { pestanaElegida = -1 }
         )
 
         "entrenador" -> PantallaEntrenador(
@@ -260,15 +221,28 @@ fun SaasGymNavigation(
             appConfig = appConfig,
             onCerrarSesion = ::cerrarSesion,
             onAbrirMensajes = { pantallaActual = "mensajeria" },
-            mensajesNoLeidos = mensajesNoLeidos
+            mensajesNoLeidos = mensajesNoLeidos,
+            irA = pestanaElegida,
+            onFue = { pestanaElegida = -1 }
         )
-        "mensajeria" -> MensajeriaScreen(
-            esEntrenador = rolActual.contains("ENTRENADOR", ignoreCase = true),
-            onLeidos = { mensajesNoLeidos = it },
-            onVolver = {
-                pantallaActual = if (rolActual.contains("ENTRENADOR", ignoreCase = true)) "entrenador" else "usuario"
-            }
-        )
+        "mensajeria" -> {
+            val esEntrenador = rolActual.contains("ENTRENADOR", ignoreCase = true)
+            val anterior = if (esEntrenador) "entrenador" else "usuario"
+            MensajeriaScreen(
+                esEntrenador = esEntrenador,
+                onLeidos = { mensajesNoLeidos = it },
+                onVolver = { pantallaActual = anterior },
+                barra = {
+                    BarraInferior(
+                        items = if (esEntrenador) itemsEntrenador(mensajesNoLeidos) else itemsSocio(mensajesNoLeidos),
+                        seleccionado = SECCION_MENSAJES,
+                        onSeleccionar = { destino ->
+                            if (destino != SECCION_MENSAJES) { pestanaElegida = destino; pantallaActual = anterior }
+                        }
+                    )
+                }
+            )
+        }
     }
     }
     }
