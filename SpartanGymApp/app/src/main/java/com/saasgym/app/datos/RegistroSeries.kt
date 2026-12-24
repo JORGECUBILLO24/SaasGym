@@ -8,6 +8,7 @@ import com.saasgym.app.entrenamiento.Marca
 import com.saasgym.app.entrenamiento.Unidad
 import com.saasgym.app.entrenamiento.delDia
 import com.saasgym.app.entrenamiento.dia
+import com.saasgym.app.entrenamiento.completadosConChecks
 import com.saasgym.app.entrenamiento.diaSemanaDe
 import com.saasgym.app.entrenamiento.proximoDia
 import com.saasgym.app.network.EjercicioRutinaResponse
@@ -86,8 +87,7 @@ class RegistroSeries(
 
         val semana = lunesDe(diaDe(ahora))
         val marcados = checks.filter { it.rutinaId == rutinaId && it.fecha >= semana }
-            .groupBy { it.ejercicioId }.mapValues { (_, deEse) -> deEse.any { it.completado } }
-        val segunApi = vigente?.ejercicios.orEmpty().filter { it.completadoEstaSemana == true }.map { it.ejercicioId }.toSet()
+            .groupBy { it.ejercicioId }.mapValues { (_, deEse) -> deEse.associate { it.fecha to it.completado } }
         val ejercicios = plan?.ejercicios.orEmpty().mapNotNull { it.ejercicioId }
 
         val anteriores = sesionesAnteriores(sesiones, todas, base.resumen().de(cuenta.gimnasio, cuenta.usuarioId), abierta?.id)
@@ -100,12 +100,23 @@ class RegistroSeries(
             series = deHoy.filterNot { it.eliminada },
             borradasEnOtro = deHoy.filter { it.eliminada && it.motivo != null },
             vezPasada = ejercicios.associateWith { id -> anteriores.firstNotNullOfOrNull { it[id] }.orEmpty() }.filterValues { it.isNotEmpty() },
-            hechos = ejercicios.filter { marcados[it] ?: (it in segunApi) }.toSet(),
+            hechos = hechos(plan, vigente, marcados),
             unidad = base.resumen().unidad(cuenta.gimnasio, cuenta.usuarioId)?.let { u -> Unidad.entries.firstOrNull { it.name == u } },
             porSubir = todas.count { it.estado == SerieLocal.PENDIENTE } + checks.count { it.estado == CheckLocal.PENDIENTE },
             detenidas = todas.count { it.estado == SerieLocal.DETENIDA } + checks.count { it.estado == CheckLocal.DETENIDO }
         )
     }
+
+    /** Los ejercicios del plan de hoy ya completados. En uno que va en dos días, solo cuenta el renglón de hoy. */
+    private fun hechos(
+        plan: RutinaResumenResponse?, vigente: RutinaResumenResponse?, marcados: Map<Long, Map<String, Boolean>>
+    ): Set<Long> = plan?.ejercicios.orEmpty().mapNotNull { renglon ->
+        val id = renglon.ejercicioId ?: return@mapNotNull null
+        val suyos = vigente?.ejercicios.orEmpty().filter { it.ejercicioId == id }
+            .ifEmpty { listOf(renglon.copy(completadoEstaSemana = false)) }
+        val estado = completadosConChecks(suyos, marcados[id].orEmpty())
+        id.takeIf { estado[suyos.indexOfFirst { it.dia == renglon.dia }.coerceAtLeast(0)] }
+    }.toSet()
 
     /** La rutina guardada hoy, con el avance de esta semana. */
     private suspend fun vigente(cuenta: Cuenta, rutinaId: String): RutinaResumenResponse? =
@@ -186,7 +197,7 @@ class RegistroSeries(
         val sesion = sesionDe(cuenta, serie) ?: return@escribir true
         // Lo que ya marcó la API no se desmarca solo. Lo que solo se había pintado, sí: sin esta serie
         // la API no lo va a marcar.
-        val pedidas = seriesPedidas(plan(cuenta, sesion), serie.ejercicioId)
+        val pedidas = seriesPedidas(plan(cuenta, sesion), serie.ejercicioId, sesion.dia)
         val check = checkDelDia(cuenta, sesion, serie.ejercicioId)
         if (check?.estado == CheckLocal.AUTOMATICO && (pedidas == null || hechasEseDia(cuenta, sesion, serie.ejercicioId) < pedidas)) {
             base.checks().borrar(check)
@@ -280,7 +291,7 @@ class RegistroSeries(
     private suspend fun pintarSiSeCompleto(
         cuenta: Cuenta, sesion: SesionLocal, ejercicioId: Long, plan: RutinaResumenResponse?, esNueva: Boolean
     ) {
-        val pedidas = seriesPedidas(plan, ejercicioId) ?: return
+        val pedidas = seriesPedidas(plan, ejercicioId, sesion.dia) ?: return
         if (hechasEseDia(cuenta, sesion, ejercicioId) != pedidas) return
         val check = checkDelDia(cuenta, sesion, ejercicioId)
         // Una serie restaurada no cuenta como nueva para la API: no vuelve a marcar lo que se desmarcó.
@@ -294,8 +305,11 @@ class RegistroSeries(
     }
 
     /** Null si el ejercicio no está en la rutina. Si la rutina no dice cuántas, basta una. */
-    private fun seriesPedidas(plan: RutinaResumenResponse?, ejercicioId: Long): Int? =
-        plan?.ejercicios?.firstOrNull { it.ejercicioId == ejercicioId }?.let { it.series ?: 1 }
+    private fun seriesPedidas(plan: RutinaResumenResponse?, ejercicioId: Long, fecha: String): Int? {
+        val suyos = plan?.ejercicios.orEmpty().filter { it.ejercicioId == ejercicioId }
+        val renglon = suyos.firstOrNull { it.dia == diaSemanaDe(fecha) } ?: suyos.minByOrNull { it.dia ?: 8 }
+        return renglon?.let { it.series ?: 1 }
+    }
 
     private suspend fun hechasEseDia(cuenta: Cuenta, sesion: SesionLocal, ejercicioId: Long): Int {
         val delDia = base.series().sesionesDe(cuenta.gimnasio, cuenta.usuarioId)
