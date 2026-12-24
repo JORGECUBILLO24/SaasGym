@@ -19,6 +19,7 @@ const EditorRutina = ({ formulario, onCambio, socios, entrenadores, ejercicios, 
   const [dia, setDia] = useState(() => (formulario.detalles.length ? Math.min(...formulario.detalles.map((d) => d.diaSemana)) : 1));
   const [grupo, setGrupo] = useState('');
   const [intento, setIntento] = useState(false);
+  const [aviso, setAviso] = useState('');
   const contenido = useRef(null);
 
   const errores = intento ? revisar(formulario) : {};
@@ -39,9 +40,32 @@ const EditorRutina = ({ formulario, onCambio, socios, entrenadores, ejercicios, 
   const diaActual = DIAS.find((d) => d.valor === dia);
   const diasUsados = DIAS.filter((d) => cuantos(d.valor)).length;
 
+  const verDia = (valor) => {
+    setDia(valor);
+    setAviso('');
+  };
+  const nombreDe = (detalle) => porId.get(detalle.idEjercicio)?.nombre || detalle.ejercicioNombre;
+  const enElDia = (valor) => `en el ${DIAS.find((d) => d.valor === valor).largo.toLowerCase()}`;
+
+  // El mismo ejercicio puede ir en varios días, no dos veces en uno.
+  const anadir = (ejercicio) => {
+    if (delDia.some((d) => d.idEjercicio === String(ejercicio.id))) {
+      setAviso(`${ejercicio.nombre} ya está ${enElDia(dia)}.`);
+      return;
+    }
+    setAviso('');
+    onCambio((actual) => ({ ...actual, detalles: [...actual.detalles, crearDetalle(ejercicio, dia)] }));
+  };
+
   const copiarDia = (destino) => {
-    onCambio((actual) => ({ ...actual, detalles: [...actual.detalles, ...delDia.map((d) => copiarDetalle(d, destino))] }));
+    const yaEstan = new Set(formulario.detalles.filter((d) => d.diaSemana === destino).map((d) => d.idEjercicio));
+    const nuevos = delDia.filter((d) => !yaEstan.has(d.idEjercicio));
+    const omitidos = delDia.filter((d) => yaEstan.has(d.idEjercicio)).map(nombreDe);
+    onCambio((actual) => ({ ...actual, detalles: [...actual.detalles, ...nuevos.map((d) => copiarDetalle(d, destino))] }));
     setDia(destino);
+    setAviso(!omitidos.length ? ''
+      : omitidos.length === 1 ? `No se copió ${omitidos[0]}: ya está ${enElDia(destino)}.`
+        : `No se copiaron ${new Intl.ListFormat('es').format(omitidos)}: ya están ${enElDia(destino)}.`);
   };
 
   const enviar = (evento) => {
@@ -132,7 +156,7 @@ const EditorRutina = ({ formulario, onCambio, socios, entrenadores, ejercicios, 
             {DIAS.map(({ valor, corto, largo }) => {
               const total = cuantos(valor);
               return (
-                <button key={valor} type="button" aria-pressed={dia === valor} onClick={() => setDia(valor)}
+                <button key={valor} type="button" aria-pressed={dia === valor} onClick={() => verDia(valor)}
                   aria-label={`${largo}: ${total ? `${total} ${total === 1 ? 'ejercicio' : 'ejercicios'}` : 'sin ejercicios'}`}>
                   <span>{corto}</span>
                   <small>{total || '–'}</small>
@@ -146,7 +170,7 @@ const EditorRutina = ({ formulario, onCambio, socios, entrenadores, ejercicios, 
               etiqueta={`Añadir al ${diaActual.largo.toLowerCase()}`}
               ejercicios={ejercicios}
               grupoMuscularId={grupo}
-              onSeleccionar={(ejercicio) => onCambio((actual) => ({ ...actual, detalles: [...actual.detalles, crearDetalle(ejercicio, dia)] }))}
+              onSeleccionar={anadir}
             />
             <Campo etiqueta="Músculo" como="select" value={grupo} onChange={(e) => setGrupo(e.target.value)}>
               <option value="">Todos</option>
@@ -154,6 +178,7 @@ const EditorRutina = ({ formulario, onCambio, socios, entrenadores, ejercicios, 
             </Campo>
           </div>
           {errores.detalles && <ErrorCampo>{errores.detalles}</ErrorCampo>}
+          {aviso && <div role="status" className="rutina-tipo-aviso"><p>{aviso}</p></div>}
           {!ejercicios.length && <Aviso tipo="error">No hay ejercicios en el catálogo, así que todavía no se puede armar una rutina.</Aviso>}
 
           {malPuestos.map((detalle) => {

@@ -180,6 +180,7 @@ fun SaasGymNavigation(
                 usuarioActual = usuario
                 rolActual = rol
                 usuarioIdActual = usuarioId
+                pestanaElegida = 0 // se entra por Inicio, no por donde se salió
 
                 pantallaActual = when {
                     rol.contains("ENTRENADOR", ignoreCase = true) -> "entrenador"

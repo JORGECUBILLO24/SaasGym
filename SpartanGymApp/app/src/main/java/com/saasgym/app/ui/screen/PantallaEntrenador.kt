@@ -116,7 +116,7 @@ private fun isoACal(iso: String): Calendar {
 }
 
 /** Nombre visible de cada carga, para el aviso de "No se pudo actualizar: …". */
-private val SECCIONES_ENTRENADOR = mapOf(0 to "Inicio", 1 to "Socios", 3 to "Rutinas", 4 to "Perfil", 5 to "Biblioteca")
+private val SECCIONES_ENTRENADOR = mapOf(-1 to "Tus datos", 0 to "Inicio", 1 to "Socios", 3 to "Rutinas", 4 to "Perfil", 5 to "Biblioteca")
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  PANTALLA PRINCIPAL ENTRENADOR
@@ -142,15 +142,18 @@ fun PantallaEntrenador(
     var generoParaRutina by rememberSaveable { mutableStateOf<String?>(null) }
 
     var dash      by remember { mutableStateOf<EntrenadorDashboardResponse?>(null) }
-    var clientes  by remember { mutableStateOf<List<EntrenadorClienteResponse>>(emptyList()) }
+    // Null: la API todavía no lo confirmó. Vacío: confirmó que no hay.
+    var clientes  by remember { mutableStateOf<List<EntrenadorClienteResponse>?>(null) }
     var perfil    by remember { mutableStateOf<EntrenadorPerfilResponse?>(null) }
-    var rutinas   by remember { mutableStateOf<List<RutinaResumenResponse>>(emptyList()) }
+    var rutinas   by remember { mutableStateOf<List<RutinaResumenResponse>?>(null) }
     val ejercicios = remember { mutableStateListOf<EjercicioCatalogoResponse>() }
     var cargando  by remember { mutableStateOf(true) }
     var cargadoUnaVez by remember { mutableStateOf(false) }
     var confirmarSalida by remember { mutableStateOf(false) }
     val erroresSeccion = remember { mutableStateMapOf<Int, String>() }
-    val scope     = rememberCoroutineScope()
+    val espera    = remember { EsperaPantalla() }
+    var vuelta    by remember { mutableIntStateOf(0) }
+    var jalado    by remember { mutableStateOf(false) }
 
     // El acento sale del tema: la paleta de la web ya ajustada para leerse en el modo del teléfono.
     val acentoTema = com.saasgym.app.ui.theme.LocalSaasGymAccent.current
@@ -159,8 +162,9 @@ fun PantallaEntrenador(
         EntAp(acentoTema, entHex(appConfig.accentHoverColor, entDark(acentoTema, .22f)), suaveTema)
     }
 
-    fun recargar() {
-        scope.launch {
+    // Después de guardar algo: la carga anterior ya no vale y se empieza otra.
+    fun recargar() { vuelta++ }
+    LaunchedEffect(vuelta) {
             cargando = true; erroresSeccion.clear()
             suspend fun <T> cargar(seccion: Int, llamada: suspend () -> retrofit2.Response<T>, aplicar: (T) -> Unit) {
                 try {
@@ -177,7 +181,9 @@ fun PantallaEntrenador(
             // En paralelo y una sola vez: antes se recargaba TODO (con pantalla de carga) cada vez
             // que el entrenador tocaba una pestaña.
             try {
-            coroutineScope {
+            val sinServidor = espera.esperar()
+            if (sinServidor != null) erroresSeccion[-1] = sinServidor
+            else coroutineScope {
                 launch {
                     cargar(0, { RetrofitClient.apiService.obtenerDashboardEntrenador() }) { dash = it }
                     cargadoUnaVez = true
@@ -190,10 +196,10 @@ fun PantallaEntrenador(
             } finally {
                 cargando = false
                 cargadoUnaVez = true
+                jalado = false
             }
-        }
     }
-    LaunchedEffect(Unit) { recargar() }
+    LaunchedEffect(espera.activando) { if (espera.activando) cargadoUnaVez = true }
     // Al cambiar de pestaña se refresca por debajo, sin pantalla de carga: así lo que cambie
     // desde la web (socios nuevos, rutinas editadas) aparece sin tener que reabrir la app.
     LaunchedEffect(seccion) { if (cargadoUnaVez && !cargando) recargar() }
@@ -228,7 +234,7 @@ fun PantallaEntrenador(
         PantallaCrearRutina(
             rutinaInicial = if (subPantalla == "editar_rutina") rutinaSeleccionada else null,
             perfil     = perfil,
-            clientes   = clientes,
+            clientes   = clientes.orEmpty(),
             ejercicios = ejercicios,
             ap         = ap,
             socioInicial = if (subPantalla == "crear_rutina") socioParaRutina else null,
@@ -247,7 +253,8 @@ fun PantallaEntrenador(
 
     // En Perfil la portada sube por detrás de la barra de estado; el resto la respeta, y también Perfil
     // cuando arriba va el aviso de que algo no cargó.
-    val perfilABordes = cargadoUnaVez && seccion == 4 && subPantalla.isEmpty() && (erroresSeccion.isEmpty() || cargando)
+    val perfilABordes = cargadoUnaVez && seccion == 4 && subPantalla.isEmpty() && (erroresSeccion.isEmpty() || cargando) && !espera.activando
+    val sinDato = if (cargando) CARGANDO else "—"
     if (perfilABordes) IconosClaros()
     Scaffold(
         containerColor = ENT_BG,
@@ -269,14 +276,23 @@ fun PantallaEntrenador(
         ) {
             Column(Modifier.fillMaxWidth().widthIn(max = 640.dp).fillMaxHeight().imePadding()
                 .then(if (perfilABordes) Modifier else Modifier.statusBarsPadding())) {
+                espera.lleva?.let { AvisoActivando(it) }
                 if (cargadoUnaVez && !cargando && erroresSeccion.isNotEmpty()) {
                     AvisoCargaParcial(
                         secciones = erroresSeccion.keys.sorted().mapNotNull { SECCIONES_ENTRENADOR[it] },
                         motivo = erroresSeccion.values.first(),
-                        onReintentar = ::recargar
+                        onReintentar = { if (!cargando) recargar() }
                     )
                 }
-                Box(Modifier.weight(1f)) {
+                // Las listas se deslizan para recargar; la venta y los formularios no.
+                Recargable(
+                    activo = cargadoUnaVez && subPantalla.isEmpty() && seccion != 2,
+                    recargando = jalado,
+                    onRecargar = { jalado = true; if (!cargando) recargar() },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    bajoLaBarra = perfilABordes,
+                    contentAlignment = Alignment.TopStart
+                ) {
                     CompositionLocalProvider(LocalAltoBarra provides scaffoldPad.calculateBottomPadding()) {
                         val rutinaAbierta = rutinaSeleccionada
                         when {
@@ -292,7 +308,10 @@ fun PantallaEntrenador(
                                 0 -> TabInicio(
                                     dash = dash,
                                     perfil = perfil,
-                                    clientes = clientes.size,
+                                    clientes = clientes?.size,
+                                    sinDato = sinDato,
+                                    recarga = vuelta,
+                                    esperando = espera.activando,
                                     usuario = usuario,
                                     appConfig = appConfig,
                                     onCrearRutina = { subPantalla = "crear_rutina" },
@@ -300,15 +319,15 @@ fun PantallaEntrenador(
                                     onAbrirRutina = ::abrirRutina,
                                     onHorario = { subPantalla = "horario" }
                                 )
-                                1 -> TabClientes(clientes, ap) { socioId, o ->
+                                1 -> TabClientes(clientes, sinDato, ap) { socioId, o ->
                                     socioParaRutina = socioId
                                     objetivoParaRutina = textoObjetivoRutina(o)
                                     generoParaRutina = if (o.sexo == "FEMENINO") "Mujeres" else if (o.sexo == "MASCULINO") "Hombres" else null
                                     subPantalla = "crear_rutina"
                                 }
-                                2 -> TabVenderEntrenador(appConfig, ap.accent)
-                                3 -> TabRutinas(rutinas, { subPantalla = "crear_rutina" }, ::abrirRutina)
-                                4 -> TabPerfil(perfil, appConfig, ap, { confirmarSalida = true }, ::recargar, dash, clientes.size)
+                                2 -> TabVenderEntrenador(appConfig, ap.accent, vuelta, espera.activando)
+                                3 -> TabRutinas(rutinas, sinDato, { subPantalla = "crear_rutina" }, ::abrirRutina)
+                                4 -> TabPerfil(perfil, appConfig, ap, { confirmarSalida = true }, ::recargar, dash, clientes?.size, sinDato)
                             } }
                         }
                     }
@@ -326,7 +345,7 @@ private fun FilaRutina(r: RutinaResumenResponse, onClick: (() -> Unit)? = null) 
         titulo = r.nombre ?: r.objetivo ?: "Rutina sin nombre",
         detalle = listOfNotNull(
             r.socio?.takeIf { it.isNotBlank() } ?: if (r.esGlobal == true) "Todos los socios" else null,
-            r.tipoRutina,
+            tipoLegible(r.tipoRutina),
             if (ejercicios == 1) "1 ejercicio" else "$ejercicios ejercicios"
         ).joinToString(" · "),
         onClick = onClick,
@@ -344,7 +363,10 @@ private fun FilaRutina(r: RutinaResumenResponse, onClick: (() -> Unit)? = null) 
 private fun TabInicio(
     dash: EntrenadorDashboardResponse?,
     perfil: EntrenadorPerfilResponse?,
-    clientes: Int,
+    clientes: Int?,
+    sinDato: String,
+    recarga: Int,
+    esperando: Boolean,
     usuario: String,
     appConfig: AppConfigResponse,
     onCrearRutina: () -> Unit,
@@ -374,7 +396,7 @@ private fun TabInicio(
                 Text("Hola, $nombreCorto", color = ENT_GRIS, fontSize = 14.sp)
                 Text("Tu equipo de hoy", color = PaletaMovil.Texto, fontSize = 27.sp, lineHeight = 31.sp, letterSpacing = (-0.6).sp, fontWeight = FontWeight.Bold)
             }
-            EstadoBadge(if (perfil?.activo == false) "Inactivo" else "Activo")
+            perfil?.let { EstadoBadge(if (it.activo == false) "Inactivo" else "Activo") }
         }
         PortadaMovil(
             imagen = recientes.firstNotNullOfOrNull { it.imagenUrl?.takeIf(String::isNotBlank) } ?: appConfig.fondoLogin,
@@ -390,11 +412,12 @@ private fun TabInicio(
             }
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp).padding(top = altoEtiquetaPortada()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(
-                    when (socios) { 0 -> "Aún sin socios"; 1 -> "1 socio a tu cargo"; else -> "$socios socios a tu cargo" },
+                    when (socios) { null -> "Tus socios"; 0 -> "Aún sin socios"; 1 -> "1 socio a tu cargo"; else -> "$socios socios a tu cargo" },
                     color = PaletaMovil.Texto, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, maxLines = 2
                 )
                 Text(
-                    if (recientes.isEmpty()) "Arma un plan y aparecerá en la app de tu socio."
+                    if (dash == null) sinDato
+                    else if (recientes.isEmpty()) "Arma un plan y aparecerá en la app de tu socio."
                     else "${dash?.rutinasCreadas ?: recientes.size} rutinas creadas · ${dash?.evaluacionesPendientes ?: 0} pendientes",
                     color = Color(0xFFDEDEE3), fontSize = 13.sp
                 )
@@ -412,19 +435,20 @@ private fun TabInicio(
             }
         }
         ResumenMetricas(listOf(
-            "Socios" to (dash?.clientesAsignados?.toString() ?: clientes.toString()),
+            "Socios" to (socios?.toString() ?: "—"),
             "Rutinas" to (dash?.rutinasCreadas?.toString() ?: "—"),
             "Pendientes" to (dash?.evaluacionesPendientes?.toString() ?: "—")
         ))
         // Socios, rutinas y perfil están en la barra de abajo; aquí solo lo que no está ahí.
         AccionRapida("Vender", Icons.Rounded.ShoppingCart, Modifier.fillMaxWidth()) { onIrA(2) }
-        TarjetaHorarioHoy(onHorario)
+        TarjetaHorarioHoy(onHorario, recarga, esperando)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Rutinas recientes", color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (recientes.isNotEmpty()) Text("${recientes.size}", color = ENT_GRIS, fontSize = 12.sp)
         }
         if (recientes.isEmpty()) {
-            EstadoVacio("Aún no hay rutinas", "Crea un plan para acompañar a tus socios; lo verán en su app con cada ejercicio.")
+            if (dash == null) EstadoVacio("Rutinas", sinDato)
+            else EstadoVacio("Aún no hay rutinas", "Crea un plan para acompañar a tus socios; lo verán en su app con cada ejercicio.")
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 recientes.take(5).forEach { rutina -> FilaRutina(rutina) { onAbrirRutina(rutina) } }
@@ -437,7 +461,8 @@ private fun TabInicio(
 //  TAB CLIENTES
 // ═══════════════════════════════════════════════════════════════════════════
 @Composable
-private fun TabClientes(clientes: List<EntrenadorClienteResponse>, ap: EntAp, onCrearRutina: (String, ObjetivoFisicoResponse) -> Unit) {
+private fun TabClientes(confirmados: List<EntrenadorClienteResponse>?, sinDato: String, ap: EntAp, onCrearRutina: (String, ObjetivoFisicoResponse) -> Unit) {
+    val clientes = confirmados.orEmpty()
     var elegido by remember { mutableStateOf<EntrenadorClienteResponse?>(null) }
     var consulta by rememberSaveable { mutableStateOf("") }
     val terminos = terminosBusqueda(consulta)
@@ -449,9 +474,11 @@ private fun TabClientes(clientes: List<EntrenadorClienteResponse>, ap: EntAp, on
         Modifier.fillMaxSize().desplazable().padding(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        SeccionHeader("Mis socios", if (clientes.size == 1) "1 socio en tu sucursal" else "${clientes.size} socios en tu sucursal")
+        SeccionHeader("Mis socios", if (confirmados == null) sinDato else if (clientes.size == 1) "1 socio en tu sucursal" else "${clientes.size} socios en tu sucursal")
         Spacer(Modifier.height(8.dp))
-        if (clientes.isEmpty()) {
+        if (confirmados == null) {
+            EstadoVacio("Socios", sinDato)
+        } else if (clientes.isEmpty()) {
             EstadoVacio("Sin socios en tu sucursal", "Cuando recepción registre socios en tu sucursal aparecerán aquí.")
         } else {
             if (clientes.size > 5) {
@@ -663,8 +690,9 @@ private fun DatoObjetivo(nombre: String, valor: String) {
 //  TAB RUTINAS
 // ═══════════════════════════════════════════════════════════════════════════
 @Composable
-private fun TabRutinas(rutinas: List<RutinaResumenResponse>, onCrear: () -> Unit, onAbrir: (RutinaResumenResponse) -> Unit) {
-    var limiteVisible by remember(rutinas) { mutableIntStateOf(30) }
+private fun TabRutinas(confirmadas: List<RutinaResumenResponse>?, sinDato: String, onCrear: () -> Unit, onAbrir: (RutinaResumenResponse) -> Unit) {
+    val rutinas = confirmadas.orEmpty()
+    var limiteVisible by remember(confirmadas) { mutableIntStateOf(30) }
     Column(
         Modifier.fillMaxSize().desplazable().padding(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -683,7 +711,9 @@ private fun TabRutinas(rutinas: List<RutinaResumenResponse>, onCrear: () -> Unit
             Text("Crear rutina", fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(8.dp))
-        if (rutinas.isEmpty()) {
+        if (confirmadas == null) {
+            EstadoVacio("Rutinas", sinDato)
+        } else if (rutinas.isEmpty()) {
             EstadoVacio("Sin rutinas creadas", "Arma la primera: elige al socio, los ejercicios de la biblioteca y las series.")
         } else {
             rutinas.take(limiteVisible).forEach { r -> FilaRutina(r) { onAbrir(r) } }
@@ -726,7 +756,7 @@ private fun DetalleRutinaEntrenador(r: RutinaResumenResponse, ap: EntAp, onVolve
             Spacer(Modifier.height(8.dp))
             SeccionHeader(
                 r.nombre ?: r.objetivo ?: "Rutina sin nombre",
-                listOfNotNull(r.tipoRutina, r.generoObjetivo, if (r.esGlobal == true) "Global" else null).joinToString(" · ")
+                listOfNotNull(tipoLegible(r.tipoRutina), r.generoObjetivo, if (r.esGlobal == true) "Global" else null).joinToString(" · ")
                     .ifBlank { "Detalle de la rutina" }
             )
         }
@@ -800,7 +830,8 @@ private fun TabPerfil(
     onCerrarSesion: () -> Unit,
     onRecargar: () -> Unit,
     dash: EntrenadorDashboardResponse? = null,
-    clientesTotales: Int = 0
+    clientesTotales: Int? = null,
+    sinDato: String = "—"
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -887,33 +918,38 @@ private fun TabPerfil(
         shape = RoundedCornerShape(16.dp)
     )
     val nombre   = listOfNotNull(perfil?.nombres, perfil?.apellidos).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Entrenador" }
-    val correo   = perfil?.email?.ifBlank { null } ?: "—"
-    val sucursal = perfil?.sucursal?.ifBlank { null } ?: sucursalPrincipalTexto(appConfig)
+    // «Sin…» y «0» solo si la API lo confirmó.
+    val correo   = perfil?.let { it.email?.ifBlank { null } ?: "Sin correo registrado" } ?: sinDato
+    val sucursal = perfil?.let { it.sucursal?.ifBlank { null } ?: sucursalPrincipalTexto(appConfig) } ?: sinDato
     // Lista equivalente a la del socio: así el perfil queda equilibrado, sin huecos grandes.
     val detalles = listOf(
-        "Teléfono" to (perfil?.telefono?.takeIf { it.isNotBlank() } ?: "Sin registrar"),
-        "Rol" to rolLegible(perfil?.rol).ifBlank { "Entrenador" },
-        "Rutinas creadas" to ((dash?.rutinasCreadas ?: perfil?.rutinasCreadas)?.toString() ?: "0"),
-        "Evaluaciones por hacer" to (dash?.evaluacionesPendientes?.toString() ?: "0"),
-        "Estado de la cuenta" to (if (perfil?.activo == false) "Inactiva" else "Activa")
+        "Teléfono" to (perfil?.let { it.telefono?.takeIf(String::isNotBlank) ?: "Sin registrar" } ?: sinDato),
+        "Rol" to rolLegible(perfil?.rol ?: "ENTRENADOR"), // se sabe por la sesión
+        "Rutinas creadas" to ((dash?.rutinasCreadas ?: perfil?.rutinasCreadas)?.toString() ?: if (dash == null) sinDato else "0"),
+        "Evaluaciones por hacer" to (dash?.let { (it.evaluacionesPendientes ?: 0).toString() } ?: sinDato),
+        "Estado de la cuenta" to (perfil?.let { if (it.activo == false) "Inactiva" else "Activa" } ?: sinDato)
     )
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
       val altoVisible = maxHeight - LocalAltoBarra.current
       Column(Modifier.fillMaxSize().desplazable()) {
         CredencialSistemaCard(
             altoMinimo = altoVisible,
-            bloque2 = "Socios a cargo" to (dash?.clientesAsignados ?: clientesTotales).toString(),
+            bloque2 = "Socios a cargo" to ((dash?.clientesAsignados ?: clientesTotales)?.toString() ?: sinDato),
             nombre = nombre, correo = correo,
             bloqueTitulo = "Especialidad",
-            bloqueValor  = perfil?.especialidad?.ifBlank { null } ?: "Sin especialidad",
-            sucursal = sucursal, permisos = rolLegible(perfil?.rol),
+            bloqueValor  = perfil?.let { it.especialidad?.ifBlank { null } ?: "Sin especialidad" } ?: sinDato,
+            sucursal = sucursal, permisos = rolLegible(perfil?.rol ?: "ENTRENADOR"),
             detalles = detalles, appConfig = appConfig,
             fotoUrl = fotoLocal ?: perfil?.fotoUrl,
             subiendoFoto = subiendoFoto,
             onCambiarFoto = { foto.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             acciones = {
                 errorPerfil?.let { Text(it, color = PaletaMovil.Error, fontSize = 13.sp) }
-                AccionesPerfil("Editar perfil", { errorEdicion = null; editando = true }, onCerrarSesion)
+                AccionesPerfil("Editar perfil", {
+                    // El formulario en blanco borraría los datos que no llegaron.
+                    if (perfil != null) { errorEdicion = null; editando = true }
+                    else errorPerfil = "No se cargaron tus datos todavía."
+                }, onCerrarSesion)
             }
         )
       }
@@ -1172,10 +1208,10 @@ private fun PantallaCrearRutina(
                     EntL("TIPO")
                     Spacer(Modifier.height(6.dp))
                     Box {
-                        EntDrop(tipo, null, ap, false) { openTipo = true }
+                        EntDrop(tipoLegible(tipo).orEmpty(), null, ap, false) { openTipo = true }
                         DropdownMenu(openTipo, { openTipo = false }, Modifier.background(PaletaMovil.Tarjeta)) {
                             TIPOS_RUTINA.forEach { t ->
-                                DropdownMenuItem(text = { Text(t, color = if (t == tipo) ap.accent else PaletaMovil.Texto, fontWeight = if (t == tipo) FontWeight.Black else FontWeight.Normal) }, onClick = { tipo = t; openTipo = false })
+                                DropdownMenuItem(text = { Text(t, color = if (t == tipoLegible(tipo)) ap.accent else PaletaMovil.Texto, fontWeight = if (t == tipoLegible(tipo)) FontWeight.Black else FontWeight.Normal) }, onClick = { tipo = t; openTipo = false })
                             }
                         }
                     }

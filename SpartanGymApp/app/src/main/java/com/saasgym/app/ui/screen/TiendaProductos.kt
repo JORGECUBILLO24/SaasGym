@@ -71,6 +71,7 @@ import com.saasgym.app.network.RetrofitClient
 import com.saasgym.app.network.SocioResumenResponse
 import com.saasgym.app.network.VentaEntrenadorRequest
 import com.saasgym.app.network.mensajeDeError
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private val T_CARD: Color @Composable @ReadOnlyComposable get() = PaletaMovil.TarjetaOscura
@@ -289,11 +290,13 @@ private fun Chip(texto: String, activo: Boolean, acento: Color, onClick: () -> U
  * el cliente es un socio (buscador) o un cliente eventual. La API factura en su sucursal.
  */
 @Composable
-internal fun TabVenderEntrenador(appConfig: AppConfigResponse, acento: Color) {
+internal fun TabVenderEntrenador(appConfig: AppConfigResponse, acento: Color, recarga: Int = 0, esperando: Boolean = false) {
     val scope = rememberCoroutineScope()
     var productos by remember { mutableStateOf<List<ProductoCatalogoResponse>>(emptyList()) }
     var socios by remember { mutableStateOf<List<PersonaBuscable>>(emptyList()) }
     var cargando by remember { mutableStateOf(true) }
+    /** Sin esto, una lista vacía que nadie confirmó diría que no hay productos. */
+    var cargado by remember { mutableStateOf(false) }
     var consulta by rememberSaveable { mutableStateOf("") }
     var categoria by rememberSaveable { mutableStateOf<String?>(null) }
     val carrito = remember { mutableStateListOf<Pair<ProductoCatalogoResponse, Int>>() }
@@ -314,11 +317,15 @@ internal fun TabVenderEntrenador(appConfig: AppConfigResponse, acento: Color) {
             productos = p.body().takeIf { p.isSuccessful } ?: throw IllegalStateException("No se pudieron cargar los productos (${p.code()})")
             socios = (s.body().takeIf { s.isSuccessful } ?: throw IllegalStateException("No se pudieron cargar los socios (${s.code()})")).mapNotNull { it.comoPersona() }
             esError = false
+            cargado = true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             esError = true; mensaje = e.message ?: "No se pudieron cargar los productos."
         } finally { cargando = false }
     }
-    LaunchedEffect(Unit) { cargar() }
+    // Si el servidor está despertando no se pide: se vuelve a cargar cuando responda.
+    LaunchedEffect(recarga, esperando) { if (!esperando) cargar() }
 
     val impuesto = (appConfig.taxRate?.toDoubleOrNull() ?: 0.0) / 100.0
     val subtotal = carrito.sumOf { (p, n) -> (p.precio ?: 0.0) * n }
@@ -408,7 +415,7 @@ internal fun TabVenderEntrenador(appConfig: AppConfigResponse, acento: Color) {
         Spacer(Modifier.height(12.dp))
 
         when {
-            cargando -> CircularProgressIndicator(color = acento, strokeWidth = 2.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            cargando || (!cargado && !esError) -> CircularProgressIndicator(color = acento, strokeWidth = 2.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
             esError -> Column {
                 Text(mensaje ?: "No se pudieron cargar los datos", color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = { scope.launch { cargar() } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reintentar") }

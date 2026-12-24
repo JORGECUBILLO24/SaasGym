@@ -1,6 +1,7 @@
 package com.saasgym.app.network
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import com.saasgym.app.BuildConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -125,7 +126,21 @@ object RetrofitClient {
             .build()
     }
 
-    val apiService: SaasGymApi by lazy {
+    @Volatile private var apiDePrueba: SaasGymApi? = null
+    @Volatile private var internetDePrueba: (() -> Boolean)? = null
+
+    /** Para las pruebas: con null se vuelve a la API de verdad y a mirar la red del teléfono. */
+    @VisibleForTesting
+    fun sustituir(api: SaasGymApi?, internet: (() -> Boolean)? = null) {
+        apiDePrueba = api
+        internetDePrueba = internet
+    }
+
+    fun hayInternet(): Boolean = internetDePrueba?.invoke() ?: appContext?.let(::tieneInternet) ?: true
+
+    val apiService: SaasGymApi get() = apiDePrueba ?: apiReal
+
+    private val apiReal: SaasGymApi by lazy {
         Retrofit.Builder()
             .baseUrl(BuildConfig.API_BASE_URL)
             .client(httpClient)

@@ -104,14 +104,16 @@ private fun iconoDe(c: CategoriaAviso): ImageVector = when (c) {
 @Composable
 internal fun TabAvisos(
     onVolver: () -> Unit,
-    avisos: List<NotificacionResponse>,
+    /** Null: la API todavía no los devolvió. */
+    avisos: List<NotificacionResponse>?,
     error: String?,
     mensajeAccion: String?,
     onReintentar: () -> Unit,
-    onAbrir: (NotificacionResponse) -> Unit
+    onAbrir: (NotificacionResponse) -> Unit,
+    sinDato: String = "—"
 ) {
     var soloNuevos by rememberSaveable { mutableStateOf(false) }
-    val nuevos = contarAvisosNoLeidos(avisos)
+    val nuevos = contarAvisosNoLeidos(avisos.orEmpty())
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -131,6 +133,7 @@ internal fun TabAvisos(
                     TextButton(onClick = onReintentar) { Text("Reintentar", color = MaterialTheme.colorScheme.primary) }
                 }
             }
+            avisos == null -> AvisosVacio(sinDato)
             avisos.isEmpty() -> AvisosVacio("No tienes avisos")
             else -> {
                 if (nuevos > 0) {

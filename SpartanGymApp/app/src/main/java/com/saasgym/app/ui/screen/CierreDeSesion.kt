@@ -87,7 +87,7 @@ internal fun DialogoCerrarSesion(
                     Text("Tendrás que volver a ingresar tu correo y contraseña (o tu huella) para entrar.", color = PaletaMovil.TextoSecundario)
                     val faltan = quedan
                     val aviso = if (faltan == null) textoCierreConPendientes(series, checks)
-                    else "No se pudo subir todo: faltan $faltan. Revisa tu internet. Si cierras igual, quedan ocultos en este celular " +
+                    else "No se pudo subir todo: faltan $faltan. ${motivoFallo(null)} Si cierras igual, quedan ocultos en este celular " +
                         "y se suben cuando vuelvas a entrar con tu cuenta."
                     aviso?.let { Text(it, color = PaletaMovil.Texto) }
                 }

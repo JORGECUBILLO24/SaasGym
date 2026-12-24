@@ -251,8 +251,23 @@ public class RutinaService {
             return detalle;
         }).collect(Collectors.toList());
 
+        exigirUnaVezPorDia(detalles);
         rutina.setDetalles(detalles);
         return rutina;
+    }
+
+    /** El mismo ejercicio puede ir en varios días, no dos veces en uno. Sin día es que toca todos. */
+    private static void exigirUnaVezPorDia(List<RutinaDetalle> detalles) {
+        Map<Long, List<Integer>> diasDeCada = new LinkedHashMap<>();
+        for (RutinaDetalle detalle : detalles) {
+            List<Integer> dias = diasDeCada.computeIfAbsent(detalle.getEjercicio().getId(), id -> new ArrayList<>());
+            Integer dia = detalle.getDiaSemana();
+            if (!dias.isEmpty() && (dia == null || dias.contains(null) || dias.contains(dia))) {
+                throw new ReglaNegocioException("«" + detalle.getEjercicio().getNombre()
+                        + "» está dos veces el mismo día. Déjalo una sola vez.");
+            }
+            dias.add(dia);
+        }
     }
 
     /** El tipo viaja como "Definicion"; en un nombre que se lee se escribe con tilde. */
