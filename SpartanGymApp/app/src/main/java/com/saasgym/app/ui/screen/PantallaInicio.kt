@@ -137,7 +137,6 @@ fun PantallaInicio(
 
     fun completarAcceso() {
         mostrarDialogoHuella = false
-        Toast.makeText(context, "Bienvenido", Toast.LENGTH_SHORT).show()
         onLoginSuccess(
             loginViewModel.userEmail.ifBlank { correo },
             loginViewModel.userRole,

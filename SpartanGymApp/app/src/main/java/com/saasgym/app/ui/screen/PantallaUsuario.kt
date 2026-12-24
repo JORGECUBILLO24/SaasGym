@@ -273,7 +273,7 @@ private fun RutinaResumenResponse.toRutinaSocio(index: Int, unidad: Unidad): Rut
         id = id.orEmpty(),
         nombre = nombre?.ifBlank { null } ?: objetivo?.ifBlank { null } ?: "Rutina ${index + 1}",
         objetivo = objetivo ?: "—",
-        dificultad = tipoRutina?.ifBlank { null } ?: "Asignada",
+        dificultad = tipoLegible(tipoRutina?.ifBlank { null }) ?: "Asignada",
         dias = ejerciciosMapeados.size,
         foco = zonas.ifBlank { "—" },
         progreso = (progresoSemana ?: 0.0).toFloat(),
@@ -312,6 +312,9 @@ private fun simboloMonedaApp(appConfig: AppConfigResponse) = simboloMoneda(appCo
 
 private fun montoTexto(valor: Double?, appConfig: AppConfigResponse): String =
     valor?.let { formatoMoneda(it, appConfig.currency) } ?: "—"
+
+/** La API guarda «Definicion» sin tilde. */
+internal fun tipoLegible(tipo: String?): String? = if (tipo.equals("Definicion", ignoreCase = true)) "Definición" else tipo
 
 /** El nombre del plan bajo un título «Membresía», sin repetir la palabra. Null si no viene ninguno. */
 internal fun nombreDePlan(nombre: String?): String? {

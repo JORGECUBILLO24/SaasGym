@@ -345,7 +345,7 @@ private fun FilaRutina(r: RutinaResumenResponse, onClick: (() -> Unit)? = null) 
         titulo = r.nombre ?: r.objetivo ?: "Rutina sin nombre",
         detalle = listOfNotNull(
             r.socio?.takeIf { it.isNotBlank() } ?: if (r.esGlobal == true) "Todos los socios" else null,
-            r.tipoRutina,
+            tipoLegible(r.tipoRutina),
             if (ejercicios == 1) "1 ejercicio" else "$ejercicios ejercicios"
         ).joinToString(" · "),
         onClick = onClick,
@@ -756,7 +756,7 @@ private fun DetalleRutinaEntrenador(r: RutinaResumenResponse, ap: EntAp, onVolve
             Spacer(Modifier.height(8.dp))
             SeccionHeader(
                 r.nombre ?: r.objetivo ?: "Rutina sin nombre",
-                listOfNotNull(r.tipoRutina, r.generoObjetivo, if (r.esGlobal == true) "Global" else null).joinToString(" · ")
+                listOfNotNull(tipoLegible(r.tipoRutina), r.generoObjetivo, if (r.esGlobal == true) "Global" else null).joinToString(" · ")
                     .ifBlank { "Detalle de la rutina" }
             )
         }
@@ -1208,10 +1208,10 @@ private fun PantallaCrearRutina(
                     EntL("TIPO")
                     Spacer(Modifier.height(6.dp))
                     Box {
-                        EntDrop(tipo, null, ap, false) { openTipo = true }
+                        EntDrop(tipoLegible(tipo).orEmpty(), null, ap, false) { openTipo = true }
                         DropdownMenu(openTipo, { openTipo = false }, Modifier.background(PaletaMovil.Tarjeta)) {
                             TIPOS_RUTINA.forEach { t ->
-                                DropdownMenuItem(text = { Text(t, color = if (t == tipo) ap.accent else PaletaMovil.Texto, fontWeight = if (t == tipo) FontWeight.Black else FontWeight.Normal) }, onClick = { tipo = t; openTipo = false })
+                                DropdownMenuItem(text = { Text(t, color = if (t == tipoLegible(tipo)) ap.accent else PaletaMovil.Texto, fontWeight = if (t == tipoLegible(tipo)) FontWeight.Black else FontWeight.Normal) }, onClick = { tipo = t; openTipo = false })
                             }
                         }
                     }
