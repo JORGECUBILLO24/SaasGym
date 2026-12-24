@@ -23,23 +23,24 @@ public class PagoController {
 
     private final PagoService pagoService;
     private final TransferenciaService transferenciaService;
+    private final ni.edu.uam.GimnasioAPI.services.EnviosUnicos enviosUnicos;
 
     // Cobro hecho en mostrador a nombre de un socio: lo registra el personal, no el socio.
     // Recepción solo cobra a socios de su sucursal.
     @PostMapping("/renovar")
     @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA') "
             + "and @alcanceSucursal.puedeAtenderSocio(authentication, #request.idSocio)")
-    public ResponseEntity<FacturaMembresiaResponse> registrarPago(@RequestBody PagoRequest request) {
-        return ResponseEntity.ok(pagoService.registrarPagoYMembresia(request));
+    public ResponseEntity<Object> registrarPago(@RequestBody PagoRequest request) {
+        return enviosUnicos.unaVez(request, () -> pagoService.registrarPagoYMembresia(request));
     }
 
     // El socio reporta desde la app la transferencia que hizo: queda pendiente hasta que
     // recepción la confirme. Ya no activa la membresía por sí sola.
     @PostMapping("/mi-membresia")
     @PreAuthorize("hasAuthority('ROLE_SOCIO')")
-    public ResponseEntity<SolicitudPagoResponse> reportarTransferencia(@RequestBody SolicitudTransferenciaRequest request,
-                                                                       Authentication auth) {
-        return ResponseEntity.ok(transferenciaService.solicitar(auth.getName(), request));
+    public ResponseEntity<Object> reportarTransferencia(@RequestBody SolicitudTransferenciaRequest request,
+                                                        Authentication auth) {
+        return enviosUnicos.unaVez(request, () -> transferenciaService.solicitar(auth.getName(), request));
     }
 
     @GetMapping("/mis-solicitudes")
@@ -65,8 +66,8 @@ public class PagoController {
 
     @PostMapping("/solicitudes/{id}/aprobar")
     @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
-    public ResponseEntity<FacturaMembresiaResponse> aprobar(@PathVariable UUID id, Authentication auth) {
-        return ResponseEntity.ok(transferenciaService.aprobar(id, auth));
+    public ResponseEntity<Object> aprobar(@PathVariable UUID id, Authentication auth) {
+        return enviosUnicos.unaVez(null, () -> transferenciaService.aprobar(id, auth));
     }
 
     @PostMapping("/solicitudes/{id}/rechazar")

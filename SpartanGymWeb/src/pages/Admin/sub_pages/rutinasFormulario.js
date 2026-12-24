@@ -1,4 +1,5 @@
 // Datos del formulario de rutinas: valores iniciales, revisión y lo que se envía a la API.
+import { textoVisible } from '../../../utils/textos';
 
 export const TIPOS_RUTINA = ['Hipertrofia', 'Fuerza', 'Definicion', 'Resistencia', 'Salud'];
 export const TIPOS_EJERCICIO = ['Fuerza', 'Cardio', 'Movilidad', 'Funcional', 'Estiramiento'];
@@ -53,27 +54,60 @@ const fechaIso = (dias = 0) => {
 let siguienteClave = 0;
 const claveNueva = () => { siguienteClave += 1; return siguienteClave; };
 
-/** Un ejercicio recién elegido, listo para guardar: 3 series de 12 con un minuto de descanso. */
-export const crearDetalle = (ejercicio, diaSemana) => ({
-  clave: claveNueva(),
-  idEjercicio: String(ejercicio.id),
-  ejercicioNombre: ejercicio.nombre || '',
-  tipoEjercicio: 'Fuerza',
-  diaSemana,
-  series: 3,
-  repeticiones: 12,
-  pesoSugeridoKg: '',
-  tiempoDescansoSegundos: 60,
-  velocidadNivel: '',
-  inclinacion: '',
-  duracionSegundos: '',
-  distanciaMetros: '',
-  notas: '',
+// El tipo de cada ejercicio sale de su categoría en la biblioteca.
+const TIPO_POR_CATEGORIA = { Cardio: 'Cardio', Movilidad: 'Movilidad', Estiramiento: 'Estiramiento', 'Pliometría': 'Funcional' };
+
+// Tipos que tienen sentido para cada uno: con otro, se avisa.
+const TIPOS_COMPATIBLES = {
+  Fuerza: ['Fuerza', 'Funcional'],
+  Funcional: ['Funcional', 'Fuerza', 'Cardio'],
+  Cardio: ['Cardio', 'Funcional'],
+  Movilidad: ['Movilidad', 'Estiramiento'],
+  Estiramiento: ['Estiramiento', 'Movilidad'],
+};
+
+const DURACION_INICIAL = { Cardio: 600, Movilidad: 30, Estiramiento: 30 };
+const VALORES_INICIALES = { series: 3, repeticiones: 12 };
+
+/** Los ejercicios antiguos no tienen categoría: de ellos solo se sabe si son de cardio por su grupo. */
+export const tipoSugerido = (ejercicio) => TIPO_POR_CATEGORIA[ejercicio?.categoria]
+  || (!ejercicio?.categoria && ejercicio?.grupoMuscular?.nombre === 'Cardio' ? 'Cardio' : 'Fuerza');
+
+export const tipoCorresponde = (detalle, ejercicio) => !ejercicio
+  || TIPOS_COMPATIBLES[tipoSugerido(ejercicio)].includes(detalle.tipoEjercicio);
+
+/** El ejercicio pasado a otro tipo, con lo que ese tipo pide ya puesto. */
+export const conTipo = (detalle, tipo) => ({
+  ...detalle,
+  ...Object.fromEntries(camposDeTipo(tipo).requeridos
+    .filter((campo) => detalle[campo] === '' || detalle[campo] == null)
+    .map((campo) => [campo, campo === 'duracionSegundos' ? DURACION_INICIAL[tipo] : VALORES_INICIALES[campo]])),
+  tipoEjercicio: tipo,
 });
+
+/** Un ejercicio recién elegido, listo para guardar: en fuerza, 3 series de 12 con un minuto de descanso. */
+export const crearDetalle = (ejercicio, diaSemana) => {
+  const tipo = tipoSugerido(ejercicio);
+  return conTipo({
+    clave: claveNueva(),
+    idEjercicio: String(ejercicio.id),
+    ejercicioNombre: ejercicio.nombre || '',
+    diaSemana,
+    series: '',
+    repeticiones: '',
+    pesoSugeridoKg: '',
+    tiempoDescansoSegundos: camposDeTipo(tipo).requeridos.includes('series') ? 60 : '',
+    velocidadNivel: '',
+    inclinacion: '',
+    duracionSegundos: '',
+    distanciaMetros: '',
+    notas: '',
+  }, tipo);
+};
 
 export const copiarDetalle = (detalle, diaSemana) => ({ ...detalle, clave: claveNueva(), diaSemana });
 
-export const nombreSugerido = (publico, tipoRutina) => `${PUBLICOS[publico]?.nombre || 'Rutina'} - ${tipoRutina}`;
+export const nombreSugerido = (publico, tipoRutina) => `${PUBLICOS[publico]?.nombre || 'Rutina'} - ${textoVisible(tipoRutina)}`;
 
 export const crearFormulario = (idEntrenador = '') => ({
   alcance: 'personal',

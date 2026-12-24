@@ -37,9 +37,11 @@ const puntuar = (ejercicio, lista) => {
   return contieneTodos(resto, lista) ? 20 : 0;
 };
 
+const sinImagen = (ejercicio) => Number(!ejercicio.gifUrl);
+
 /**
  * Ejercicios que coinciden, mejor coincidencia primero. Sin texto devuelve todos (del grupo,
- * si se indica) en orden alfabético.
+ * si se indica) en orden alfabético. Los que no tienen imagen van siempre después.
  */
 export const buscarEjercicios = (ejercicios, consulta, { grupoMuscularId } = {}) => {
   const lista = terminos(consulta);
@@ -47,16 +49,16 @@ export const buscarEjercicios = (ejercicios, consulta, { grupoMuscularId } = {})
     || String(ejercicio.grupoMuscular?.id ?? '') === String(grupoMuscularId));
 
   if (!lista.length) {
-    return [...delGrupo].sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+    return [...delGrupo].sort((a, b) => sinImagen(a) - sinImagen(b)
+      || String(a.nombre).localeCompare(String(b.nombre), 'es'));
   }
 
   return delGrupo
     .map((ejercicio) => ({ ejercicio, puntos: puntuar(ejercicio, lista) }))
     .filter((resultado) => resultado.puntos > 0)
-    // En empate va primero el que tiene animación (se puede mostrar al socio) y después el nombre
-    // más corto, que suele ser la variante base del ejercicio.
-    .sort((a, b) => b.puntos - a.puntos
-      || Number(Boolean(b.ejercicio.gifUrl)) - Number(Boolean(a.ejercicio.gifUrl))
+    // En empate va primero el nombre más corto, que suele ser la variante base del ejercicio.
+    .sort((a, b) => sinImagen(a.ejercicio) - sinImagen(b.ejercicio)
+      || b.puntos - a.puntos
       || String(a.ejercicio.nombre).length - String(b.ejercicio.nombre).length
       || String(a.ejercicio.nombre).localeCompare(String(b.ejercicio.nombre), 'es'))
     .map((resultado) => resultado.ejercicio);

@@ -4,6 +4,7 @@ import { transferenciasApi } from '../services/api';
 import { formatearMoneda, useConfiguracionApp } from '../utils/configuracionApp';
 import { useFocoDialogo } from '../utils/useFocoDialogo';
 import DialogoConfirmar from './DialogoConfirmar';
+import { useEnvios } from '../utils/envios';
 
 const formatearFecha = (valor) => {
   if (!valor) return '';
@@ -19,6 +20,7 @@ const formatearFecha = (valor) => {
 const TransferenciasPendientes = ({ onAprobada }) => {
   const configuracion = useConfiguracionApp();
   const [solicitudes, setSolicitudes] = useState([]);
+  const enviar = useEnvios('transferencias');
   const [cargando, setCargando] = useState(false);
   const [porRevisar, setPorRevisar] = useState(null);
   const [mensaje, setMensaje] = useState(null);
@@ -43,7 +45,7 @@ const TransferenciasPendientes = ({ onAprobada }) => {
 
   const aprobar = async () => {
     const { solicitud } = porRevisar;
-    await transferenciasApi.aprobar(solicitud.id);
+    await enviar(solicitud.id, (clave) => transferenciasApi.aprobar(solicitud.id, clave));
     setMensaje({ tipo: 'exito', texto: `Membresía de ${solicitud.socio} activada.` });
     await cargar();
     setPorRevisar(null);

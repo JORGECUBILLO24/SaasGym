@@ -86,4 +86,39 @@ class MetricasCorporalesTest {
         assertThatThrownBy(() -> MetricasCorporales.calcular(new Entrada(165, 233, 27, Sexo.FEMENINO,
                 Actividad.MODERADA, Objetivo.GANAR_MUSCULO, null, null, null))).hasMessageContaining("IMC sería 85.6");
     }
+
+    private static Resultado bajarOAtletico(double alturaCm, double pesoKg, Objetivo objetivo) {
+        return MetricasCorporales.calcular(new Entrada(alturaCm, pesoKg, 30, Sexo.FEMENINO, Actividad.MODERADA,
+                objetivo, null, null, null));
+    }
+
+    @Test
+    void conBajoPesoNoHayMetaParaBajarYSeExplicaPorQue() {
+        for (Objetivo objetivo : new Objetivo[]{Objetivo.BAJAR_PESO, Objetivo.CUERPO_ATLETICO}) {
+            Resultado r = bajarOAtletico(175, 52, objetivo);
+            assertThat(r.imc()).isEqualTo(17.0);
+            assertThat(r.caloriasObjetivoKcal()).isEqualTo(r.gastoDiarioKcal());
+            assertThat(r.avisos()).anyMatch(a -> a.contains("no calculamos una meta para bajar de peso"));
+        }
+        // Subir sí se puede: el superávit se mantiene.
+        Resultado subir = bajarOAtletico(175, 52, Objetivo.GANAR_MUSCULO);
+        assertThat(subir.caloriasObjetivoKcal()).isGreaterThan(subir.gastoDiarioKcal());
+    }
+
+    @Test
+    void conPesoNormalSigueHabiendoDeficit() {
+        Resultado r = bajarOAtletico(175, 70, Objetivo.BAJAR_PESO);
+        assertThat(r.caloriasObjetivoKcal()).isLessThan(r.gastoDiarioKcal());
+        assertThat(r.avisos()).noneMatch(a -> a.contains("bajar de peso"));
+    }
+
+    @Test
+    void conImcMayorDe40LaMetaYLosMacrosSeSiguenCalculando() {
+        Resultado r = bajarOAtletico(170, 125, Objetivo.BAJAR_PESO);
+        assertThat(r.imc()).isGreaterThan(40);
+        assertThat(r.caloriasObjetivoKcal()).isPositive().isLessThan(r.gastoDiarioKcal());
+        assertThat(r.proteinaG()).isPositive();
+        assertThat(r.carbohidratosG()).isPositive();
+        assertThat(r.grasasG()).isPositive();
+    }
 }

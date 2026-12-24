@@ -26,6 +26,8 @@ import BuscadorSocio from './BuscadorSocio';
 import ValidarPedido from './ValidarPedido';
 import { normalizar, terminos } from '../utils/busquedaEjercicios';
 import { plural } from '../utils/textos';
+import { useEnvios } from '../utils/envios';
+import { useALaVista } from '../utils/useALaVista';
 
 const ventaInicial = {
   clienteEventual: false,
@@ -62,6 +64,7 @@ const VentaProductosCompartida = ({
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
   const formatearMontoConMoneda = (valor, moneda) => formatearMoneda(valor, moneda || configuracion.currency);
   const [productos, setProductos] = useState([]);
+  const enviar = useEnvios('ventas');
   const [socios, setSocios] = useState([]);
   const [sucursales, setSucursales] = useState([]);
   const [ventas, setVentas] = useState([]);
@@ -72,6 +75,7 @@ const VentaProductosCompartida = ({
   const [facturaModalAbierta, setFacturaModalAbierta] = useState(false);
   const [descargandoFactura, setDescargandoFactura] = useState(false);
   const [mensaje, setMensaje] = useState(null);
+  const refAviso = useALaVista(mensaje);
   const [guardando, setGuardando] = useState(false);
   const [actualizando, setActualizando] = useState(false);
   const [checkoutAbierto, setCheckoutAbierto] = useState(false);
@@ -209,7 +213,7 @@ const VentaProductosCompartida = ({
     setMensaje(null);
 
     try {
-      const venta = await ventasApi.venderProducto({
+      const datosVenta = {
         clienteEventual: formulario.clienteEventual,
         socioId: formulario.clienteEventual ? null : formulario.socioId,
         sucursalId: formulario.sucursalId,
@@ -225,7 +229,10 @@ const VentaProductosCompartida = ({
           productoId: item.producto.id,
           cantidad: item.cantidad,
         })),
-      });
+      };
+      // Cliente eventual: un solo asunto. Si se corrige el nombre antes de reintentar, no abre otra venta.
+      const venta = await enviar(datosVenta.socioId ?? 'eventual',
+        (clave) => ventasApi.venderProducto(datosVenta, clave));
 
       setFactura(venta);
       setFacturaModalAbierta(true);
@@ -236,8 +243,14 @@ const VentaProductosCompartida = ({
       }));
       setCarrito([]);
       setCheckoutAbierto(false);
-      setMensaje({ tipo: 'exito', texto: `Factura ${venta.numeroFactura} generada correctamente.` });
-      await cargarDatos();
+      const hecho = venta.repetido
+        ? `Esa venta ya estaba guardada (factura ${venta.numeroFactura}): no se registró otra. Si es una venta nueva, vuelve a registrarla.`
+        : `Factura ${venta.numeroFactura} generada correctamente.`;
+      setMensaje({ tipo: 'exito', texto: hecho });
+      // Ya se guardó: si la lista no carga, no puede parecer que falló, o se vendería dos veces.
+      await cargarDatos().catch(() => setMensaje({
+        tipo: 'exito', texto: `${hecho} La lista no se pudo actualizar. No hace falta repetirla.`,
+      }));
     } catch (error) {
       setMensaje({ tipo: 'error', texto: error.message || 'No se pudo registrar la venta.' });
     } finally {
@@ -308,7 +321,11 @@ const VentaProductosCompartida = ({
         </div>
       </section>
 
-      {mensaje && <MensajeVenta tipo={mensaje.tipo} texto={mensaje.texto} />}
+      {mensaje && (
+        <div ref={refAviso} className="scroll-mt-20">
+          <MensajeVenta tipo={mensaje.tipo} texto={mensaje.texto} />
+        </div>
+      )}
 
       <div className="workspace-grid workspace-sales-layout">
         <section className="workspace-sales-catalog sales-catalog" aria-labelledby="sales-products-title">
@@ -812,11 +829,6 @@ export const descargarFacturaPdf = async (factura, configuracion, formatearMonto
 
   if (logo) {
     agregarImagenContenida(pdf, logo, margen, y, 120, 58);
-  } else {
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(18);
-    pdf.setTextColor(18, 18, 18);
-    pdf.text(nombreGimnasio, margen, y + 30);
   }
 
   pdf.setFont('helvetica', 'bold');
@@ -916,7 +928,7 @@ export const descargarFacturaPdf = async (factura, configuracion, formatearMonto
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(9);
   pdf.setTextColor(110, 110, 110);
-  pdf.text(`Gracias por su compra. Documento generado desde ${nombreGimnasio}.`, margen, y, {
+  pdf.text('Gracias por su compra.', margen, y, {
     maxWidth: anchoTabla,
   });
 
@@ -1047,7 +1059,7 @@ export const crearHtmlFactura = (factura, configuracion, formatearMonto, formate
             </div>
           </section>
 
-          <footer>Gracias por su compra. Documento generado desde ${escaparHtml(nombreGimnasio)}.</footer>
+          <footer>Gracias por su compra.</footer>
         </main>
       </body>
     </html>
@@ -1103,8 +1115,8 @@ const FacturaComercialModal = ({
       if (evento.target === evento.currentTarget) onClose();
     }}
   >
-    <section className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#101010] shadow-2xl">
-      <header className="flex flex-col gap-4 border-b border-white/10 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+    <section className="relative flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#101010] shadow-2xl">
+      <header className="flex flex-col gap-4 border-b border-white/10 p-4 pr-12 sm:flex-row sm:items-center sm:justify-between sm:p-5 sm:pr-12">
         <div>
           <p className="text-xs font-black uppercase tracking-[0.22em] text-red-400">Documento comercial</p>
           <h2 className="mt-1 font-mono text-lg font-black text-white">{factura.numeroFactura}</h2>
@@ -1127,15 +1139,15 @@ const FacturaComercialModal = ({
             <Download size={15} />
             {descargando ? 'Generando...' : 'Descargar PDF'}
           </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 p-2 text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
-            aria-label="Cerrar factura"
-          >
-            <X size={18} />
-          </button>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-white/10 hover:text-white"
+          aria-label="Cerrar factura"
+        >
+          <X size={16} />
+        </button>
       </header>
 
       <div className="overflow-y-auto bg-neutral-200 p-3 sm:p-6">
@@ -1157,13 +1169,15 @@ export const FacturaComercialVista = ({ factura, configuracion, formatearMonto, 
   const detallesPago = crearDetallesPago(factura, configuracion, formatearMonto, formatearMontoConMoneda);
 
   return (
-    <article className="mx-auto min-h-[980px] w-full max-w-[840px] bg-white p-5 text-neutral-950 shadow-2xl sm:p-9">
+    <article className="hoja-factura mx-auto min-h-[980px] w-full max-w-[840px] bg-white p-5 text-neutral-950 shadow-2xl sm:p-9">
       <div className="mb-7 h-1 w-full bg-neutral-950" />
       <header className="flex flex-col gap-6 border-b border-neutral-200 pb-6 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          <div className="flex h-20 w-36 items-center justify-center border border-neutral-200 p-2">
-            {logoFactura && <img src={logoFactura} alt={nombreGimnasio} className="max-h-full max-w-full object-contain" />}
-          </div>
+          {logoFactura && (
+            <div className="flex h-20 w-36 items-center justify-center border border-neutral-200 p-2">
+              <img src={logoFactura} alt={nombreGimnasio} className="max-h-full max-w-full object-contain" />
+            </div>
+          )}
           <div>
             <h2 className="text-xl font-black text-neutral-950">{nombreGimnasio}</h2>
             {lineasContacto(configuracion).map((linea) => (
@@ -1252,7 +1266,7 @@ export const FacturaComercialVista = ({ factura, configuracion, formatearMonto, 
       </section>
 
       <footer className="mt-10 border-t border-neutral-200 pt-4 text-sm text-neutral-500">
-        Gracias por su compra. Documento generado desde {nombreGimnasio}.
+        Gracias por su compra.
       </footer>
     </article>
   );

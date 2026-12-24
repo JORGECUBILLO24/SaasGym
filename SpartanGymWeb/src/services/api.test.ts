@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiRequest, authApi, authStorage, configuracionApi, personalApi, plataformaApi } from './api';
+import {
+  ApiError, apiRequest, authApi, authStorage, configuracionApi, finanzasApi, pagosApi, personalApi, plataformaApi, rutinasApi,
+  transferenciasApi, ventasApi,
+} from './api';
 import { CLAVE_CUENTA_ACTUAL, CLAVE_ULTIMO_CIERRE, mensajeDelUltimoCierre } from '../utils/cuentaActual';
 
 const fetchMock = vi.fn();
@@ -362,5 +365,87 @@ describe('authApi.restablecerPassword: gimnasio del enlace', () => {
     await authApi.restablecerPassword({ token: 'abc', password: 'Clave-Segura-9' });
 
     expect(cabecerasEnviadas()['X-Gimnasio-Slug']).toBe('titan-gym');
+  });
+});
+
+describe('envíos que no se deben repetir', () => {
+  it.each([
+    ['asignar rutina', () => rutinasApi.crear({ nombre: 'Fuerza' }, 'clave-123456')],
+    ['rutina global', () => rutinasApi.crearGlobal({ nombre: 'Fuerza' }, 'clave-123456')],
+    ['cobrar membresía', () => pagosApi.renovar({ idSocio: 's', idTipoMembresia: 1, metodoPago: 'Efectivo' }, 'clave-123456')],
+    ['aprobar transferencia', () => transferenciasApi.aprobar('t1', 'clave-123456')],
+    ['vender', () => ventasApi.venderProducto({}, 'clave-123456')],
+    ['cobrar pedido', () => ventasApi.confirmarPedido('ABC', {}, 'clave-123456')],
+    ['anotar movimiento', () => finanzasApi.crear({ concepto: 'Luz' } as never, 'clave-123456')],
+  ])('%s manda la Idempotency-Key', async (_nombre, llamar) => {
+    fetchMock.mockResolvedValue(respuesta('{}', 200, 'application/json'));
+
+    await llamar();
+
+    expect(cabecerasEnviadas()['Idempotency-Key']).toBe('clave-123456');
+  });
+});
+
+describe('cuando no hay respuesta', () => {
+  const fallar = (peticion: Promise<unknown>) => peticion.then(() => { throw new Error('debía fallar'); }, (error: Error) => error);
+
+  it('con clave promete que se puede reintentar sin duplicar', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    const error = await fallar(rutinasApi.crear({}, 'clave-123456'));
+
+    expect(error.message).toBe('No hubo respuesta del servidor. Lo que escribiste sigue aquí: puedes reintentar sin que se duplique.');
+    // Sigue siendo un TypeError sin status: las pantallas lo reconocen como fallo de conexión.
+    expect(error).toBeInstanceOf(TypeError);
+    expect((error as { status?: number }).status).toBeUndefined();
+  });
+
+  it('sin clave no lo promete', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    const error = await fallar(apiRequest('/inventario', { method: 'POST', body: '{}' }));
+
+    expect(error.message).toBe('No hubo respuesta del servidor. Lo que escribiste sigue aquí; antes de reintentar, revisa si ya se guardó.');
+  });
+
+  it('al leer o al iniciar sesión solo pide revisar la conexión', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    const esperado = 'No hubo respuesta del servidor. Revisa tu conexión e inténtalo de nuevo.';
+
+    expect((await fallar(apiRequest('/socios'))).message).toBe(esperado);
+    expect((await fallar(apiRequest('/auth/login', { method: 'POST', body: '{}', skipAuth: true }))).message).toBe(esperado);
+  });
+
+  it('un 504 del reenvío es lo mismo, y conserva su status', async () => {
+    fetchMock.mockResolvedValue(respuesta('<html>ROUTER_EXTERNAL_TARGET_ERROR</html>', 504, 'text/html'));
+
+    const error = await fallar(rutinasApi.crear({}, 'clave-123456'));
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(504);
+    expect(error.message).toContain('puedes reintentar sin que se duplique');
+  });
+
+  it('una cancelación no se disfraza de fallo de red', async () => {
+    fetchMock.mockRejectedValue(new DOMException('cancelado', 'AbortError'));
+
+    expect((await fallar(apiRequest('/socios'))).name).toBe('AbortError');
+  });
+});
+
+describe('respuestas de un envío', () => {
+  it('marca la que la API repite porque ya estaba guardada', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('{"total":1}', { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response('{"total":1}', { status: 200, headers: { 'Content-Type': 'application/json', 'Idempotency-Replayed': 'true' } }));
+
+    expect(await apiRequest('/pagos/renovar', { method: 'POST', body: '{}' })).toEqual({ total: 1 });
+    expect(await apiRequest('/pagos/renovar', { method: 'POST', body: '{}' })).toEqual({ total: 1, repetido: true });
+  });
+
+  it('si la conexión se corta mientras llega, tampoco sale en inglés', async () => {
+    const cortada = new ReadableStream({ start(control) { control.error(new TypeError('network error')); } });
+    fetchMock.mockResolvedValue(new Response(cortada, { status: 200, headers: { 'Content-Type': 'application/json' } }));
+
+    await expect(rutinasApi.crear({}, 'clave-123456')).rejects.toThrow('No hubo respuesta del servidor.');
   });
 });

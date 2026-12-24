@@ -108,6 +108,27 @@ export interface ApiRequestOptions extends Omit<RequestInit, 'headers'> {
   ignoreSucursal?: boolean;
 }
 
+/**
+ * No llegó respuesta. Es un TypeError, como el de fetch, y sin `status`: así las pantallas lo siguen
+ * reconociendo como un fallo de conexión.
+ */
+export class SinRespuestaError extends TypeError {
+  readonly sinRespuesta = true;
+}
+
+/** Qué decir cuando no hay respuesta: solo con Idempotency-Key se puede prometer que no se duplica. */
+const mensajeSinRespuesta = (path: string, metodo: string, conClave: boolean): string => {
+  const inicio = typeof navigator !== 'undefined' && navigator.onLine === false
+    ? 'No hay conexión a internet.'
+    : 'No hubo respuesta del servidor.';
+  if (conClave) return `${inicio} Lo que escribiste sigue aquí: puedes reintentar sin que se duplique.`;
+  if (metodo === 'GET' || path.startsWith('/auth/')) return `${inicio} Revisa tu conexión e inténtalo de nuevo.`;
+  return `${inicio} Lo que escribiste sigue aquí; antes de reintentar, revisa si ya se guardó.`;
+};
+
+/** La cabecera que repite un reintento (ver utils/envios.js). */
+const conClave = (clave?: string): Record<string, string> => (clave ? { 'Idempotency-Key': clave } : {});
+
 interface ProblemaRespuesta {
   detail?: string;
   codigo?: string | null;
@@ -121,7 +142,10 @@ export async function apiRequest<T = unknown>(path: string, options: ApiRequestO
   const sucursalId = localStorage.getItem('global_sucursal_id');
   const { skipAuth, ignoreSucursal, ...fetchOptions } = options;
   const normalizedPath = String(path ?? '').startsWith('/') ? path : `/${String(path ?? '')}`;
-  const response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
+  const sinRespuesta = () => mensajeSinRespuesta(
+    normalizedPath, String(fetchOptions.method || 'GET').toUpperCase(), Boolean(fetchOptions.headers?.['Idempotency-Key']),
+  );
+  const pedido: RequestInit = {
     // Manda la cookie de sesión HttpOnly.
     credentials: 'include',
     ...fetchOptions,
@@ -139,7 +163,15 @@ export async function apiRequest<T = unknown>(path: string, options: ApiRequestO
       ...(sucursalId && !ignoreSucursal ? { 'X-Sucursal-Id': sucursalId } : {}),
       ...fetchOptions.headers,
     },
-  });
+  };
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${normalizedPath}`, pedido);
+  } catch (error) {
+    // Cancelar a propósito no es un fallo de red.
+    if (error instanceof TypeError) throw new SinRespuestaError(sinRespuesta());
+    throw error;
+  }
 
   if (!response.ok) {
     if (response.status === 401 && !skipAuth) {
@@ -169,6 +201,8 @@ export async function apiRequest<T = unknown>(path: string, options: ApiRequestO
         problema?.codigo ?? null,
       );
     }
+    // El reenvío se cansó de esperar (o la API está arrancando): la petición pudo haber llegado.
+    if ([502, 503, 504].includes(response.status)) throw new ApiError(sinRespuesta(), response.status);
     const errorBody = await response.text();
     throw new ApiError(errorBody || `Error ${response.status} al conectar con la API`, response.status);
   }
@@ -176,10 +210,20 @@ export async function apiRequest<T = unknown>(path: string, options: ApiRequestO
   if (response.status === 204) return null as T;
 
   const contentType = response.headers.get('content-type') || '';
-  // Cualquier variante JSON (application/json, application/*+json) se parsea como JSON.
-  if (!contentType.includes('json')) return (await response.text()) as T;
+  try {
+    // Cualquier variante JSON (application/json, application/*+json) se parsea como JSON.
+    if (!contentType.includes('json')) return (await response.text()) as T;
 
-  return (await response.json()) as T;
+    const cuerpo = await response.json();
+    // La API avisa que esa clave ya estaba guardada: la pantalla no puede decir que acaba de crearlo.
+    const repetido = response.headers.get('Idempotency-Replayed') === 'true'
+      && cuerpo !== null && typeof cuerpo === 'object' && !Array.isArray(cuerpo);
+    return (repetido ? { ...cuerpo, repetido } : cuerpo) as T;
+  } catch (error) {
+    // La conexión se cortó mientras llegaba la respuesta.
+    if (error instanceof TypeError) throw new SinRespuestaError(sinRespuesta());
+    throw error;
+  }
 }
 
 // ---------------------------------------------------------------------------------------
@@ -431,12 +475,15 @@ export const rutinasApi = {
     method: 'PATCH', body: JSON.stringify({ imagenUrl }),
   }),
   listar: () => apiRequest('/rutinas'),
-  crear: (rutina: Record<string, unknown>) => apiRequest('/rutinas', {
+  quitar: (id: string) => apiRequest(`/rutinas/${id}`, { method: 'DELETE' }),
+  crear: (rutina: Record<string, unknown>, clave?: string) => apiRequest('/rutinas', {
     method: 'POST',
+    headers: conClave(clave),
     body: JSON.stringify(rutina),
   }),
-  crearGlobal: (rutina: Record<string, unknown>) => apiRequest('/rutinas/global', {
+  crearGlobal: (rutina: Record<string, unknown>, clave?: string) => apiRequest('/rutinas/global', {
     method: 'POST',
+    headers: conClave(clave),
     body: JSON.stringify({ ...rutina, esGlobal: true, idSocio: null }),
   }),
 };
@@ -535,8 +582,9 @@ export const horarioApi = {
 };
 
 export const pagosApi = {
-  renovar: ({ idSocio, idTipoMembresia, metodoPago }: { idSocio: string; idTipoMembresia: number; metodoPago: string }) => apiRequest('/pagos/renovar', {
+  renovar: ({ idSocio, idTipoMembresia, metodoPago }: { idSocio: string; idTipoMembresia: number; metodoPago: string }, clave?: string) => apiRequest('/pagos/renovar', {
     method: 'POST',
+    headers: conClave(clave),
     body: JSON.stringify({ idSocio, idTipoMembresia, metodoPago }),
   }),
   confirmar: (idPago: string) => apiRequest(`/pagos/${encodeURIComponent(idPago)}/confirmar`, {
@@ -582,15 +630,17 @@ export const inventarioApi = {
 
 export const ventasApi = {
   listarProductos: () => apiRequest('/ventas/productos'),
-  venderProducto: (venta: Record<string, unknown>) => apiRequest('/ventas/productos', {
+  venderProducto: (venta: Record<string, unknown>, clave?: string) => apiRequest('/ventas/productos', {
     method: 'POST',
+    headers: conClave(clave),
     body: JSON.stringify(venta),
   }),
   facturaProducto: (id: string) => apiRequest(`/ventas/productos/${id}`),
   buscarPedido: (codigo: string) => apiRequest(`/ventas/productos/pedido/${encodeURIComponent(codigo.trim())}`),
-  confirmarPedido: (codigo: string, datos: { montoRecibido?: number | null; referenciaPago?: string | null } = {}) =>
+  confirmarPedido: (codigo: string, datos: { montoRecibido?: number | null; referenciaPago?: string | null } = {}, clave?: string) =>
     apiRequest(`/ventas/productos/pedido/${encodeURIComponent(codigo.trim())}/confirmar`, {
       method: 'POST',
+      headers: conClave(clave),
       body: JSON.stringify(datos),
     }),
   cancelarPedido: (codigo: string) => apiRequest(`/ventas/productos/pedido/${encodeURIComponent(codigo.trim())}/cancelar`, {
@@ -868,8 +918,9 @@ export const suscripcionApi = {
 
 export const finanzasApi = {
   listar: () => apiRequest('/finanzas'),
-  crear: (movimiento: MovimientoFinancieroRequest) => apiRequest('/finanzas', {
+  crear: (movimiento: MovimientoFinancieroRequest, clave?: string) => apiRequest('/finanzas', {
     method: 'POST',
+    headers: conClave(clave),
     body: JSON.stringify(movimiento),
   }),
 };
@@ -966,7 +1017,7 @@ export interface SolicitudPago {
 
 export const transferenciasApi = {
   listar: (estado = 'Pendiente') => apiRequest<SolicitudPago[]>(`/pagos/solicitudes${estado ? `?estado=${encodeURIComponent(estado)}` : ''}`),
-  aprobar: (id: string) => apiRequest(`/pagos/solicitudes/${id}/aprobar`, { method: 'POST' }),
+  aprobar: (id: string, clave?: string) => apiRequest(`/pagos/solicitudes/${id}/aprobar`, { method: 'POST', headers: conClave(clave) }),
   rechazar: (id: string, motivo: string) => apiRequest(`/pagos/solicitudes/${id}/rechazar`, {
     method: 'POST',
     body: JSON.stringify({ motivo }),

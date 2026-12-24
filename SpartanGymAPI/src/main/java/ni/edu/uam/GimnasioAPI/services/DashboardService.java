@@ -62,10 +62,10 @@ public class DashboardService {
         }
 
         // 4. Rutina Asignada (Optimizada en Base de Datos)
-        List<Rutina> rutinasDelSocio = rutinaRepository.findBySocioUsuarioIdOrderByFechaAsignacionDesc(socioId);
+        List<Rutina> rutinasDelSocio = Rutina.vigentesPrimero(rutinaRepository.findBySocioUsuarioIdOrderByFechaAsignacionDesc(socioId));
 
         if (!rutinasDelSocio.isEmpty()) {
-            Rutina r = rutinasDelSocio.get(0); // Tomamos la primera (la más reciente)
+            Rutina r = rutinasDelSocio.get(0); // La vigente más reciente
             response.setObjetivoRutina(r.getObjetivo());
             response.setNombreEntrenador(r.getEntrenador().getNombres() + " " + r.getEntrenador().getApellidos());
             response.setTotalEjercicios(r.getDetalles().size());

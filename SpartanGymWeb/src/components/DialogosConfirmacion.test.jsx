@@ -58,7 +58,7 @@ describe('confirmaciones con el diálogo propio, sin las ventanas del navegador'
 
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Sí, aprobar' }));
     await waitFor(() => expect(onAprobada).toHaveBeenCalledOnce());
-    expect(api.aprobar).toHaveBeenCalledWith('t1');
+    expect(api.aprobar).toHaveBeenCalledWith('t1', expect.any(String));
     expect(await screen.findByText('Membresía de Socia Prueba activada.')).toBeInTheDocument();
   });
 

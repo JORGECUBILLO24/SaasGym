@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Rutinas from './Rutinas';
 
-const mocks = vi.hoisted(() => ({ listar: vi.fn(), crear: vi.fn(), crearGlobal: vi.fn() }));
+const mocks = vi.hoisted(() => ({ listar: vi.fn(), crear: vi.fn(), crearGlobal: vi.fn(), quitar: vi.fn() }));
 
 vi.mock('../../../services/api', () => ({
   personalApi: {
@@ -16,8 +16,10 @@ vi.mock('../../../services/api', () => ({
   catalogoApi: { ejercicios: vi.fn(() => Promise.resolve([
     { id: 1, nombre: 'Sentadilla', grupoMuscular: { id: 1, nombre: 'Pierna' } },
     { id: 2, nombre: 'Remo con barra', grupoMuscular: { id: 2, nombre: 'Espalda' } },
+    { id: 3, nombre: 'Cinta de correr', categoria: 'Cardio', grupoMuscular: { id: 3, nombre: 'Cardio' } },
+    { id: 4, nombre: 'Press militar', grupoMuscular: { id: 4, nombre: 'Hombros' } },
   ])) },
-  rutinasApi: { listar: mocks.listar, crear: mocks.crear, crearGlobal: mocks.crearGlobal },
+  rutinasApi: { listar: mocks.listar, crear: mocks.crear, crearGlobal: mocks.crearGlobal, quitar: mocks.quitar },
   urlArchivoApi: (ruta) => ruta,
 }));
 
@@ -66,8 +68,18 @@ describe('armar una rutina', () => {
         pesoSugeridoKg: null, tiempoDescansoSegundos: 60, velocidadNivel: null, inclinacion: null, duracionSegundos: null, distanciaMetros: null,
         notas: null, orden: 1,
       }],
-    });
+    }, expect.any(String));
     expect(screen.queryByText(/correo/i)).not.toBeInTheDocument();
+  });
+
+  it('si esa rutina ya estaba asignada, avisa que no se creó otra', async () => {
+    mocks.crear.mockResolvedValue({ repetido: true });
+    await abrir();
+    elegirSocio();
+    anadir('Sentadilla');
+    enviar();
+
+    expect(await screen.findByText('Esa rutina ya estaba asignada: no se creó otra.')).toBeInTheDocument();
   });
 
   it('para todos no pide socio y dice a cuántos llegó', async () => {
@@ -76,7 +88,7 @@ describe('armar una rutina', () => {
     anadir('Sentadilla');
     enviar('Asignar a todos');
     expect(await screen.findByText('Rutina global asignada a 3 socios activos.')).toBeInTheDocument();
-    expect(mocks.crearGlobal).toHaveBeenCalledWith(expect.objectContaining({ idSocio: null, esGlobal: true }));
+    expect(mocks.crearGlobal).toHaveBeenCalledWith(expect.objectContaining({ idSocio: null, esGlobal: true }), expect.any(String));
   });
 
   it('si falta algo lo dice junto al campo y no envía', async () => {
@@ -159,5 +171,66 @@ describe('rutinas asignadas', () => {
       idSocio: 'c1', nombre: 'Pierna fuerte', tipoRutina: 'Fuerza', generoObjetivo: 'Mujeres',
       detalles: [{ idEjercicio: 1, diaSemana: 3, series: 5, repeticiones: 5, pesoSugeridoKg: 40, tiempoDescansoSegundos: 120, notas: 'Espalda recta' }],
     });
+  });
+});
+
+describe('la lista de rutinas asignadas', () => {
+  it('marca las vencidas', async () => {
+    mocks.listar.mockResolvedValue([{ ...GUARDADA, fechaInicio: '2020-01-01', fechaFin: '2020-02-01' }, { ...GUARDADA, id: 'r2', nombre: 'Sin final', fechaFin: null }]);
+    render(<Rutinas />);
+    const filas = await screen.findAllByRole('row');
+    expect(within(filas[1]).getByText('Vencida')).toBeInTheDocument();
+    expect(within(filas[2]).queryByText('Vencida')).not.toBeInTheDocument();
+  });
+
+  it('quitar una rutina pregunta antes y la saca de la lista', async () => {
+    mocks.listar.mockResolvedValue([GUARDADA]);
+    mocks.quitar.mockResolvedValue(undefined);
+    render(<Rutinas />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Quitar rutina Pierna fuerte de Rosa Demo' }));
+
+    const dialogo = screen.getByRole('dialog');
+    expect(dialogo).toHaveTextContent('Lo que ya entrenó con ella no se borra');
+    expect(mocks.quitar).not.toHaveBeenCalled();
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Quitar rutina' }));
+
+    expect(await screen.findByText('Rutina quitada.')).toBeInTheDocument();
+    expect(mocks.quitar).toHaveBeenCalledWith('r1');
+    expect(screen.queryByText('Pierna fuerte')).not.toBeInTheDocument();
+  });
+});
+
+describe('tipo de cada ejercicio', () => {
+  it('sale de la categoría: uno de cardio pide duración y no series', async () => {
+    await abrir();
+    elegirSocio();
+    anadir('Cinta de correr');
+    enviar();
+
+    await screen.findByText('Rutina personal asignada.');
+    expect(mocks.crear.mock.calls[0][0].detalles[0]).toMatchObject({ tipoEjercicio: 'Cardio', duracionSegundos: 600, series: null });
+  });
+
+  it('al usar de base uno que no corresponde, avisa y ofrece corregirlo', async () => {
+    mocks.listar.mockResolvedValue([{ ...GUARDADA, ejercicios: [{ ejercicioId: 4, ejercicio: 'Press militar', tipoEjercicio: 'Cardio', diaSemana: 1, duracionSegundos: 300 }] }]);
+    render(<Rutinas />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar Pierna fuerte de base' }));
+
+    expect(screen.getByText(/Press militar está como Cardio/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar Press militar a Fuerza' }));
+    expect(screen.queryByText(/está como Cardio/)).not.toBeInTheDocument();
+
+    elegirSocio();
+    enviar();
+    await screen.findByText('Rutina personal asignada.');
+    expect(mocks.crear.mock.calls[0][0].detalles[0]).toMatchObject({ tipoEjercicio: 'Fuerza', series: 3, repeticiones: 12, duracionSegundos: null });
+  });
+});
+
+describe('nombre sugerido', () => {
+  it('escribe Definición con tilde', async () => {
+    await abrir();
+    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'Definicion' } });
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Rutina mixta - Definición');
   });
 });

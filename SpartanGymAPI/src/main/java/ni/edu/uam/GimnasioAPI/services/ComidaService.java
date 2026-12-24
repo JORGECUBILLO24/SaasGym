@@ -27,6 +27,7 @@ import ni.edu.uam.GimnasioAPI.nutricion.BaseNutricional.Nutrientes100g;
 import ni.edu.uam.GimnasioAPI.repositories.ComidaRegistradaRepository;
 import ni.edu.uam.GimnasioAPI.repositories.ObjetivoFisicoRepository;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
+import ni.edu.uam.GimnasioAPI.util.MetricasCorporales.Metas;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -208,7 +209,7 @@ public class ComidaService {
         comida.setGrasasG(redondear(grasas));
         comida = comidaRepository.save(comida);
         log.info("Comida registrada por el socio {}: {} kcal", socio.getUsuarioId(), comida.getCaloriasKcal());
-        Integer meta = metaDe(socio.getUsuarioId()).map(ObjetivoFisico::getCaloriasObjetivoKcal).orElse(null);
+        Integer meta = metasDe(metaDe(socio.getUsuarioId())).map(Metas::caloriasKcal).orElse(null);
         return aRespuesta(comida, meta);
     }
 
@@ -265,7 +266,8 @@ public class ComidaService {
         Socio socio = socioDeSesion.obtener(auth);
         LocalDate dia = fecha == null ? FechaNegocio.hoy() : fecha;
         Optional<ObjetivoFisico> objetivo = metaDe(socio.getUsuarioId());
-        Integer meta = objetivo.map(ObjetivoFisico::getCaloriasObjetivoKcal).orElse(null);
+        Optional<Metas> metas = metasDe(objetivo);
+        Integer meta = metas.map(Metas::caloriasKcal).orElse(null);
         List<ComidaResponse> comidas = comidaRepository.findBySocioIdAndFechaOrderByCreadoEnAsc(socio.getUsuarioId(), dia)
                 .stream().map(c -> aRespuesta(c, meta)).toList();
         int consumidas = comidas.stream().mapToInt(ComidaResponse::caloriasKcal).sum();
@@ -273,9 +275,9 @@ public class ComidaService {
         return new ResumenDiaResponse(
                 dia, meta, consumidas, b.restantes(), b.porcentaje(), b.excedente(), b.grasaExcedenteG(),
                 objetivo.map(ObjetivoFisico::getObjetivo).orElse(null),
-                objetivo.map(ObjetivoFisico::getProteinaG).orElse(null),
-                objetivo.map(ObjetivoFisico::getCarbohidratosG).orElse(null),
-                objetivo.map(ObjetivoFisico::getGrasasG).orElse(null),
+                metas.map(Metas::proteinaG).orElse(null),
+                metas.map(Metas::carbohidratosG).orElse(null),
+                metas.map(Metas::grasasG).orElse(null),
                 redondear(comidas.stream().mapToDouble(ComidaResponse::proteinaG).sum()),
                 redondear(comidas.stream().mapToDouble(ComidaResponse::carbohidratosG).sum()),
                 redondear(comidas.stream().mapToDouble(ComidaResponse::grasasG).sum()),
@@ -294,7 +296,7 @@ public class ComidaService {
         if (inicio.plusDays(MAXIMO_DIAS_RANGO).isBefore(fin)) {
             throw new ReglaNegocioException("Consulta como máximo " + MAXIMO_DIAS_RANGO + " días a la vez.");
         }
-        Integer meta = metaDe(socio.getUsuarioId()).map(ObjetivoFisico::getCaloriasObjetivoKcal).orElse(null);
+        Integer meta = metasDe(metaDe(socio.getUsuarioId())).map(Metas::caloriasKcal).orElse(null);
         Map<LocalDate, int[]> porDia = new TreeMap<>();
         for (ComidaRegistrada c : comidaRepository.findBySocioIdAndFechaBetween(socio.getUsuarioId(), inicio, fin)) {
             int[] acumulado = porDia.computeIfAbsent(c.getFecha(), d -> new int[2]);
@@ -343,6 +345,11 @@ public class ComidaService {
 
     private Optional<ObjetivoFisico> metaDe(UUID socioId) {
         return objetivoRepository.findFirstBySocioIdOrderByFechaDesc(socioId);
+    }
+
+    /** Vacío sin objetivo, o con un peso para el que no corresponde ninguna meta. */
+    private static Optional<Metas> metasDe(Optional<ObjetivoFisico> objetivo) {
+        return objetivo.map(ObjetivoFisico::metas);
     }
 
     private static ComidaResponse aRespuesta(ComidaRegistrada c, Integer meta) {

@@ -17,6 +17,8 @@ import {
 import { finanzasApi } from '../../../services/api';
 import { resumirFinanzas, tipoDeMovimiento } from '../../../utils/finanzas';
 import CuentasBancarias from '../../../components/CuentasBancarias';
+import { useEnvios } from '../../../utils/envios';
+import { useALaVista } from '../../../utils/useALaVista';
 
 const categoriasFinancieras = ['Membresía', 'Suplemento', 'Servicios', 'Mantenimiento'];
 // Las membresías se cobran en Renovaciones y ya entran al balance: anotarlas aquí las contaría dos veces.
@@ -30,12 +32,15 @@ const Finanzas = () => {
   const monedaActual = MONEDAS_DISPONIBLES.find((moneda) => moneda.codigo === configuracion.currency) || MONEDAS_DISPONIBLES[1];
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
   const [nuevoMovimiento, setNuevoMovimiento] = useState(movimientoInicial);
+  const enviar = useEnvios('finanzas');
   const [transacciones, setTransacciones] = useState([]);
   const [filtro, setFiltro] = useState('todos');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [actualizando, setActualizando] = useState(false);
   const [errorApi, setErrorApi] = useState('');
+  const [avisoRepetido, setAvisoRepetido] = useState('');
+  const refAviso = useALaVista(errorApi || avisoRepetido);
 
   const { ingresos, egresos, balance, ingresosCount, porCategoria } = useMemo(
     () => resumirFinanzas(transacciones, categoriasFinancieras),
@@ -77,22 +82,26 @@ const Finanzas = () => {
     setIsSubmitting(true);
     setIsSaved(false);
     setErrorApi('');
+    setAvisoRepetido('');
     try {
-      await finanzasApi.crear({
+      const guardado = await enviar('movimiento', (clave) => finanzasApi.crear({
         tipo: nuevoMovimiento.tipo,
         concepto: nuevoMovimiento.concepto.trim(),
         monto: Number(nuevoMovimiento.monto),
         metodo: nuevoMovimiento.metodo,
         categoria: nuevoMovimiento.categoria,
-      });
+      }, clave));
+      if (guardado?.repetido) {
+        setAvisoRepetido('Ese movimiento ya estaba guardado: no se anotó otro. Si es uno nuevo, guárdalo de nuevo.');
+      }
       setNuevoMovimiento(movimientoInicial);
       setIsSaved(true);
       window.setTimeout(() => setIsSaved(false), 1800);
       // Ya se guardó: si la lista no carga, no puede parecer que falló, o se anotaría dos veces.
       await cargarTransacciones()
         .catch(() => setErrorApi('El movimiento se guardó, pero la lista no se pudo actualizar.'));
-    } catch {
-      setErrorApi('No se pudo guardar el movimiento. Revisa los datos e inténtalo de nuevo.');
+    } catch (error) {
+      setErrorApi(error?.message || 'No se pudo guardar el movimiento. Revisa los datos e inténtalo de nuevo.');
     } finally {
       setIsSubmitting(false);
     }
@@ -139,7 +148,12 @@ const Finanzas = () => {
         </div>
       </section>
 
-      {errorApi && <Aviso tipo="error" texto={errorApi} />}
+      {(errorApi || avisoRepetido) && (
+        <div ref={refAviso} className="scroll-mt-20">
+          {errorApi && <Aviso tipo="error" texto={errorApi} />}
+          {avisoRepetido && <Aviso tipo="exito" texto={avisoRepetido} />}
+        </div>
+      )}
 
       <section className="finance-categories" aria-labelledby="finance-category-title">
         <h2 id="finance-category-title">Balance por categoría</h2>
