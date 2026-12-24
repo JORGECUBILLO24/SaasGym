@@ -45,6 +45,7 @@ class EjercicioCompletadoServiceTest {
 
     private RutinaDetalle detalle(Ejercicio ej) {
         RutinaDetalle d = new RutinaDetalle();
+        d.setId(UUID.randomUUID());
         d.setEjercicio(ej);
         return d;
     }
@@ -57,12 +58,16 @@ class EjercicioCompletadoServiceTest {
 
         Rutina rutina = new Rutina();
         rutina.setId(UUID.randomUUID());
-        rutina.setDetalles(List.of(detalle(e1), detalle(e2), detalle(e3)));
+        RutinaDetalle d1 = detalle(e1);
+        RutinaDetalle d2 = detalle(e2);
+        rutina.setDetalles(List.of(d1, d2, detalle(e3)));
 
         EjercicioCompletado c1 = new EjercicioCompletado();
         c1.setEjercicioId(1L);
+        c1.setFecha(java.time.LocalDate.of(2026, 12, 14));
         EjercicioCompletado c2 = new EjercicioCompletado();
         c2.setEjercicioId(2L);
+        c2.setFecha(java.time.LocalDate.of(2026, 12, 14));
 
         when(ejercicioCompletadoRepository.findByRutinaIdAndFechaBetween(eq(rutina.getId()), any(), any()))
                 .thenReturn(List.of(c1, c2));
@@ -72,7 +77,7 @@ class EjercicioCompletadoServiceTest {
         assertEquals(3, progreso.planificados());
         assertEquals(2, progreso.completados());
         assertEquals(2.0 / 3.0, progreso.progreso(), 0.0001);
-        assertEquals(java.util.Set.of(1L, 2L), progreso.ejerciciosCompletadosIds());
+        assertEquals(java.util.Set.of(d1.getId(), d2.getId()), progreso.renglonesCompletados());
     }
 
     @Test

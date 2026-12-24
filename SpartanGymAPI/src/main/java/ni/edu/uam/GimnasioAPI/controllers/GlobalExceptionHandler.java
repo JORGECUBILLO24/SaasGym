@@ -95,7 +95,19 @@ public class GlobalExceptionHandler {
                     "No pudimos crear la cuenta con esos datos. Si ya tienes una cuenta, inicia sesión o recupera tu contraseña.", request);
         }
         return respuestaError.construir(HttpStatus.CONFLICT, "CONFLICTO",
-                "Ya existe un registro con esos datos (por ejemplo, el correo ya está en uso).", request);
+                esCorreoRepetido(ex)
+                        ? "Ya existe un registro con esos datos (por ejemplo, el correo ya está en uso)."
+                        : "No se pudo guardar: ya existe un registro igual.", request);
+    }
+
+    /**
+     * Si lo repetido es un correo: se mira el nombre de la restricción, que va en la primera línea del
+     * error. La segunda trae los valores, y ahí «correo» puede ser el nombre de cualquier cosa.
+     */
+    private static boolean esCorreoRepetido(DataIntegrityViolationException ex) {
+        return ex.getMostSpecificCause() instanceof java.sql.SQLException sql
+                && "23505".equals(sql.getSQLState())
+                && sql.getMessage().lines().findFirst().orElse("").matches(".*(email|correo).*");
     }
 
     // Una dependencia (PostgreSQL, Redis) no responde o agoto el tiempo: no es un error de la
