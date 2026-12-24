@@ -44,12 +44,19 @@ export const textoDescuentoRacha = (factura, formatearMonto) => {
   return `${porcentaje}- ${formatearMonto(factura.descuento)} sobre ${formatearMonto(factura.precioLista)}`;
 };
 
+// «Membresía Mensual», sin repetir la palabra en los planes que ya se llaman «Membresía …».
+export const conceptoMembresia = (plan) => {
+  const nombre = String(plan || '').trim();
+  const yaLoDice = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().startsWith('membresia');
+  return yaLoDice ? nombre : `Membresía ${nombre}`.trim();
+};
+
 export const crearHtmlFacturaMembresia = (factura, configuracion, formatearMonto) => {
   const descuentoRacha = textoDescuentoRacha(factura, formatearMonto);
   const logos = obtenerLogosApp(configuracion);
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
   const logoFactura = logos.principal;
-  const concepto = `Membresía ${factura.tipoMembresia || ''}`.trim();
+  const concepto = conceptoMembresia(factura.tipoMembresia);
 
   return `
     <!doctype html>
@@ -249,7 +256,7 @@ export const descargarFacturaMembresiaPdf = async (factura, configuracion, forma
   pdf.setTextColor(75, 75, 75);
   lineasContacto(configuracion).forEach((linea, indice) => pdf.text(linea, margen, y + 16 + indice * 15));
   pdf.text(factura.socio || 'Socio', margen + 285, y + 16, { maxWidth: 220 });
-  pdf.text(`Membresía: ${factura.tipoMembresia || '—'}`, margen + 285, y + 31, { maxWidth: 220 });
+  pdf.text(`Plan: ${factura.tipoMembresia || '—'}`, margen + 285, y + 31, { maxWidth: 220 });
   pdf.text(`Vence: ${formatearFecha(factura.fechaVencimiento)}`, margen + 285, y + 46);
 
   y += 78;
@@ -271,7 +278,7 @@ export const descargarFacturaMembresiaPdf = async (factura, configuracion, forma
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(9);
   pdf.setTextColor(30, 30, 30);
-  pdf.text(`Membresía ${factura.tipoMembresia || ''}`.trim(), margen + 12, y + 20);
+  pdf.text(conceptoMembresia(factura.tipoMembresia), margen + 12, y + 20);
   pdf.text('1', margen + 300, y + 20);
   pdf.text(formatearMonto(factura.subtotal), margen + 390, y + 20, { align: 'right' });
   pdf.setFont('helvetica', 'bold');
@@ -432,7 +439,7 @@ export const FacturaMembresiaModal = ({
                 </thead>
                 <tbody>
                   <tr className="border-b border-neutral-200">
-                    <td className="px-4 py-4 font-bold text-neutral-950">Membresía {factura.tipoMembresia}</td>
+                    <td className="px-4 py-4 font-bold text-neutral-950">{conceptoMembresia(factura.tipoMembresia)}</td>
                     <td className="px-4 py-4 text-center text-neutral-700">1</td>
                     <td className="px-4 py-4 text-right text-neutral-700">{formatearMonto(factura.subtotal)}</td>
                     <td className="px-4 py-4 text-right font-black text-neutral-950">{formatearMonto(factura.subtotal)}</td>
