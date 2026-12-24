@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.saasgym.app.entrenamiento.Marca
@@ -142,6 +143,9 @@ interface ResumenDao {
 
     @Query("SELECT unidad FROM unidades WHERE gimnasio = :gimnasio AND usuarioId = :usuarioId")
     suspend fun unidad(gimnasio: String, usuarioId: String): String?
+
+    @Query("SELECT unidad FROM unidades WHERE gimnasio = :gimnasio AND usuarioId = :usuarioId")
+    fun observarUnidad(gimnasio: String, usuarioId: String): Flow<String?>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun guardar(unidad: UnidadElegida)

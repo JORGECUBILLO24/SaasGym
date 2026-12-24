@@ -212,6 +212,30 @@ class MensajeriaScreenTest {
         assertTrue(!pantalla.hay("{"))
     }
 
+    private fun abrirConBarra() = pantalla.setContent {
+        SaasGymAppTheme { MensajeriaScreen(esEntrenador = false, onVolver = {}, api = api, barra = { androidx.compose.material3.Text("BARRA") }) }
+    }
+
+    @Test
+    fun laBarraSeVeEnLaListaYSoloSeOcultaEnElChat() {
+        servidor += mensaje("ajeno", ENTRENADOR, 1)
+        abrirConBarra()
+        pantalla.esperarTexto("Beto Entrenador")
+        assertTrue(pantalla.hay("BARRA"))
+        pantalla.esperarTexto("Beto Entrenador").performClick()
+        pantalla.esperarTexto("texto ajeno")
+        assertFalse(pantalla.hay("BARRA"))
+    }
+
+    @Test
+    fun sinEntrenadorEsUnEstadoVacioYSigueLaBarra() {
+        alAbrir = Response.error(400, """{"status":400,"detail":"Tu gimnasio aún no te asigna entrenador","codigo":"REGLA_NEGOCIO"}""".toResponseBody(null))
+        abrirConBarra()
+        pantalla.esperarTexto("Todavía no puedes escribir")
+        assertTrue(pantalla.hay("Tu gimnasio aún no te asigna entrenador"))
+        assertTrue(pantalla.hay("BARRA"))
+    }
+
     private companion object {
         const val SOCIO = "ROLE_SOCIO"
         const val ENTRENADOR = "ROLE_ENTRENADOR"

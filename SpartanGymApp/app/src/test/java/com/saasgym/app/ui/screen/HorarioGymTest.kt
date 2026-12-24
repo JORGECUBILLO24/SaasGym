@@ -29,15 +29,15 @@ class HorarioGymTest {
     }
 
     @Test
-    fun elCalendarioEmpiezaEnDomingo() {
+    fun elCalendarioEmpiezaEnLunes() {
         // Diciembre de 2026 empieza en martes: dos celdas vacías (domingo y lunes).
         val celdas = celdasMes(2026, 11)
         assertEquals(42, celdas.size)
+        // La semana empieza en lunes: el 1 de diciembre de 2026 es martes.
         assertNull(celdas[0])
-        assertNull(celdas[1])
-        assertEquals("2026-12-01", celdas[2])
-        assertEquals("2026-12-31", celdas[32])
-        assertNull(celdas[33])
+        assertEquals("2026-12-01", celdas[1])
+        assertEquals("2026-12-31", celdas[31])
+        assertNull(celdas[32])
         assertEquals("diciembre de 2026", tituloMes(2026, 11))
     }
 

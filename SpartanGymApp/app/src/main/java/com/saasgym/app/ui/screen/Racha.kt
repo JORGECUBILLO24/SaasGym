@@ -1,13 +1,8 @@
 package com.saasgym.app.ui.screen
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -214,11 +209,11 @@ internal fun Llama(racha: Int, modifier: Modifier) {
     val nivel = nivelDeRacha(racha)
     val intensidad by animateFloatAsState(intensidadLlama(racha), spring(dampingRatio = 0.6f, stiffness = 80f), label = "intensidad")
     val tamano by animateFloatAsState(nivel.tamano, spring(dampingRatio = 0.5f, stiffness = 120f), label = "tamano")
-    val parpadeo = rememberInfiniteTransition(label = "llama")
-    val alto by parpadeo.animateFloat(0.94f, 1.06f, infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "alto")
-    val vaiven by parpadeo.animateFloat(-4f, 4f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse), label = "vaiven")
-    val nucleo by parpadeo.animateFloat(0.85f, 1.1f, infiniteRepeatable(tween(380, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "nucleo")
-    val giro by parpadeo.animateFloat(0f, 360f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "chispas")
+    // Parpadea al entrar y se queda encendida y quieta.
+    val alto = vaivenAlEntrar(0.94f, 1.06f, reposo = 1f, duracionMs = 520)
+    val vaiven = vaivenAlEntrar(-4f, 4f, reposo = 0f, duracionMs = 900, curva = LinearEasing, vueltas = 4)
+    val nucleo = vaivenAlEntrar(0.85f, 1.1f, reposo = 1f, duracionMs = 380, vueltas = 8)
+    val giro = vaivenAlEntrar(0f, 90f, reposo = 45f, duracionMs = 3200, curva = LinearEasing, vueltas = 1)
     val encendida = racha > 0
     Canvas(modifier.semantics { contentDescription = if (encendida) "Racha de $racha días, nivel ${nivel.nombre}" else "Racha apagada" }) {
         val w = size.width

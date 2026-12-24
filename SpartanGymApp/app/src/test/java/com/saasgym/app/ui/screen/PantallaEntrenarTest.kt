@@ -7,7 +7,15 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -16,6 +24,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.saasgym.app.datos.ANA
+import com.saasgym.app.datos.CheckLocal
 import com.saasgym.app.datos.DatosLocales
 import com.saasgym.app.datos.baseEnMemoria
 import com.saasgym.app.entrenamiento.Marca
@@ -192,10 +201,89 @@ class PantallaEntrenarTest {
     fun terminarPideConfirmarYSale() {
         abrir()
         guardarSerie(1)
-        pantalla.esperarTexto("Terminar").performClick()
+        pantalla.esperarDescripcion("Más opciones").performClick()
+        pantalla.esperarTexto("Terminar antes").performClick()
         pantalla.esperarTexto("¿Terminar el entrenamiento?")
         pantalla.esperarTexto("Sí, terminar").performClick()
+
+        pantalla.esperarTexto("Entrenamiento terminado")
+        assertTrue(pantalla.hay("1 serie"))
+        assertTrue(pantalla.hay("400 kg"))
+        assertFalse(salio)
+        pantalla.esperarTexto("Listo").performScrollTo().performClick()
         pantalla.waitUntil(10_000) { pantalla.waitForIdle(); salio }
+    }
+
+    private fun hechosEstaSemana(vararg ejercicios: Long) = runBlocking {
+        ejercicios.forEach { base.checks().guardar(CheckLocal("gym-1", "ana", "r1", it, hoyIso(), true)) }
+    }
+
+    @Test
+    fun conTodoCompletoSoloQuedaElBotonGrande() {
+        hechosEstaSemana(30, 40)
+        abrir()
+        guardarSerie(1)
+        pantalla.esperarDescripcion("Más opciones").performClick()
+        pantalla.esperarTexto("Terminar antes").performClick()
+        pantalla.esperarTexto("Seguir entrenando").performClick()
+        guardarSerie(2)
+        guardarSerie(3)
+
+        pantalla.esperarTexto("Terminar entrenamiento").assertIsDisplayed()
+        assertFalse(pantalla.hay("Más opciones"))
+    }
+
+    @Test
+    fun laBarraDelDiaAvanzaConCadaEjercicio() {
+        hechosEstaSemana(40)
+        abrir()
+        pantalla.esperarDescripcion("1 de 3 ejercicios completados").assertIsDisplayed()
+    }
+
+    @Test
+    fun deslizandoSePasaDeEjercicio() {
+        abrir()
+        pantalla.onNodeWithTag("ejercicios").performTouchInput { swipeLeft() }
+        pantalla.esperarDescripcion("Peso de una mancuerna, sin definir. Tocar para escribirlo")
+        pantalla.onNodeWithTag("ejercicios").performTouchInput { swipeRight() }
+        pantalla.esperarDescripcion("Peso, 40 kilos. Tocar para escribirlo")
+    }
+
+    @Test
+    fun laMiniaturaAbreLaDemostracion() {
+        abrir()
+        assertFalse(pantalla.hay("Ver cómo se hace con texto"))
+        pantalla.esperarDescripcion("Ver cómo se hace: Press de banca con barra").performClick()
+        pantalla.esperarTexto("Sin animación", parte = false)
+    }
+
+    @Test
+    fun kilosOLibrasSeEligeEnUnSelector() {
+        abrir()
+        pantalla.esperarDescripcion("Libras").performScrollTo().performClick()
+        pantalla.esperarDescripcion("Subir peso, 88.2 libras")
+        pantalla.waitUntil(10_000) { runBlocking { base.resumen().unidad("gym-1", "ana") } == "LB" }
+        pantalla.esperarDescripcion("Libras").assertIsSelected()
+    }
+
+    @Test
+    fun elAvisoDeSerieGuardadaNoTapaAgregarSerie() {
+        abrir()
+        guardarSerie(1)
+        val agregar = pantalla.esperarTexto("+ Agregar serie").performScrollTo().getUnclippedBoundsInRoot()
+        val aviso = pantalla.esperarTexto("Deshacer").getUnclippedBoundsInRoot()
+        assertTrue("$agregar tapado por $aviso", agregar.bottom <= aviso.top)
+    }
+
+    @Test
+    fun elDescansoEsUnaBarraQueBaja() {
+        abrir()
+        guardarSerie(1)
+        pantalla.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo(1f, 0f..1f))).assertIsDisplayed()
+        reloj += 45_000
+        pantalla.esperarTexto("Descanso 0:45")
+        pantalla.waitForIdle()
+        pantalla.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo(0.5f, 0f..1f))).assertIsDisplayed()
     }
 
     @Test

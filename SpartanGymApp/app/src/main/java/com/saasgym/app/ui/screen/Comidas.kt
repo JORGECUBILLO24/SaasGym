@@ -1,5 +1,6 @@
 package com.saasgym.app.ui.screen
 
+import com.saasgym.app.network.SaasGymApi
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -320,7 +321,7 @@ private fun SelectorFecha(fecha: String, hoy: String, dias: Map<String, DiaComid
                 ) {
                     Icon(Icons.Rounded.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    AnimatedContent(targetState = tituloFecha(fecha, hoy), transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) }, label = "titulo") {
+                    AnimatedContent(targetState = fechaBreve(fecha, hoy), transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) }, label = "titulo") {
                         Text(it, color = PaletaMovil.Texto, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -441,9 +442,23 @@ private fun AvisoExito(texto: String) {
     }
 }
 
+/**
+ * Sin IA no se pueden agregar comidas: la entrada solo se ofrece si ya hay alguna guardada que
+ * ver (la API deja consultar unos dos meses). Si no se puede saber, se ofrece.
+ */
+internal suspend fun hayComidasQueMostrar(api: SaasGymApi, hoy: String = hoyIso()): Boolean = try {
+    val dia = api.comidasDelDia(null).body()
+    if (dia == null || dia.iaDisponible != false) true
+    else api.diasDeComidas(sumarDias(hoy, -61), hoy).body()?.any { (it.comidas ?: 0) > 0 } ?: true
+} catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+} catch (_: Exception) {
+    true
+}
+
 /** Barra del día: se llena de verde a rojo hasta la meta. Pasada la meta, el excedente. */
 @Composable
-private fun BarraDelDia(r: ResumenDiaComidasResponse?, onIrAObjetivo: () -> Unit) {
+internal fun BarraDelDia(r: ResumenDiaComidasResponse?, onIrAObjetivo: () -> Unit) {
     val meta = r?.metaKcal
     val consumidas = r?.consumidasKcal ?: 0
     val fraccion = if (meta != null && meta > 0) consumidas.toFloat() / meta else 0f
@@ -451,7 +466,7 @@ private fun BarraDelDia(r: ResumenDiaComidasResponse?, onIrAObjetivo: () -> Unit
         Row(verticalAlignment = Alignment.Bottom) {
             NumeroAnimado(consumidas, TextStyle(fontSize = 38.sp, fontFamily = FuenteTitulo, fontWeight = FontWeight.Bold))
             Spacer(Modifier.width(6.dp))
-            Text(if (meta != null) "de $meta kcal" else "kcal", color = PaletaMovil.TextoSecundario, fontSize = 15.sp, modifier = Modifier.padding(bottom = 8.dp))
+            Text(if (meta != null) "de ${kcalAprox(meta)}" else "kcal", color = PaletaMovil.TextoSecundario, fontSize = 15.sp, modifier = Modifier.padding(bottom = 8.dp))
             Spacer(Modifier.weight(1f))
             r?.porcentaje?.let {
                 val color by animateColorAsState(colorProgreso(it / 100f), tween(600), label = "pct")
@@ -468,12 +483,13 @@ private fun BarraDelDia(r: ResumenDiaComidasResponse?, onIrAObjetivo: () -> Unit
             (r.excedenteKcal ?: 0) > 0 -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.WarningAmber, null, tint = PaletaMovil.Error, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Te pasaste ${r.excedenteKcal} kcal ≈ ${numeroCorto(r.grasaExcedenteG)} g de grasa si no lo compensas.",
+                Text("Te pasaste ${kcalAprox(r.excedenteKcal ?: 0)} ≈ ${numeroCorto(r.grasaExcedenteG)} g de grasa si no lo compensas.",
                     color = PaletaMovil.Error, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
-            else -> Text("Te quedan ${abs(r.restantesKcal ?: 0)} kcal", color = PaletaMovil.TextoSuave, fontSize = 14.sp)
+            else -> Text("Te quedan ${kcalAprox(abs(r.restantesKcal ?: 0))}", color = PaletaMovil.TextoSuave, fontSize = 14.sp)
         }
         if (meta != null) {
+            AvisoEstimacion()
             // Los macros van plegados: lo importante a la vista es la barra.
             var macros by rememberSaveable { mutableStateOf(false) }
             Text(if (macros) "Ocultar macros" else "Ver proteína, carbos y grasas", color = MaterialTheme.colorScheme.primary, fontSize = 13.sp,
@@ -495,7 +511,7 @@ private fun MacroBarra(nombre: String, consumido: Double, meta: Int?) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row {
             Text(nombre, color = PaletaMovil.TextoSuave, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text("${numeroCorto(consumido)} / ${meta ?: "—"} g", color = PaletaMovil.Texto, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("${numeroCorto(consumido)} g de ${gramosAprox(meta)}", color = PaletaMovil.Texto, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
         BarraAnimada(if (meta != null && meta > 0) (consumido / meta).toFloat() else 0f, alto = 6.dp)
     }
@@ -658,7 +674,7 @@ private fun ConfirmarComida(
         if (metaKcal != null && metaKcal > 0) {
             val despues = consumidasKcal + total
             BarraAnimada(despues.toFloat() / metaKcal, alto = 8.dp)
-            Text("Aporta ${(total * 100.0 / metaKcal).roundToInt()} % · ese día quedarías en $despues de $metaKcal kcal",
+            Text("Aporta ${(total * 100.0 / metaKcal).roundToInt()} % · ese día quedarías en $despues de ${kcalAprox(metaKcal)}",
                 color = if (despues > metaKcal) PaletaMovil.Error else PaletaMovil.TextoSuave, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
     }

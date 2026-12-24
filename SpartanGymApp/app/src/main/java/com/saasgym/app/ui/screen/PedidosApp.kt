@@ -1,5 +1,7 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.ui.platform.LocalContext
+import com.saasgym.app.util.enviarSinRepetir
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.BorderStroke
@@ -216,6 +218,7 @@ internal fun TarjetaPedido(pedido: PedidoResponse, moneda: String?, acento: Colo
 @Composable
 internal fun ValidarPedidoApp(moneda: String?, acento: Color) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var codigo by rememberSaveable { mutableStateOf("") }
     var pedido by remember { mutableStateOf<PedidoResponse?>(null) }
     var recibido by rememberSaveable { mutableStateOf("") }
@@ -310,14 +313,15 @@ internal fun ValidarPedidoApp(moneda: String?, acento: Color) {
                         Button(
                             onClick = {
                                 ejecutar({
-                                    RetrofitClient.apiService.confirmarPedido(
-                                        p.codigoPedido.orEmpty(),
-                                        ConfirmarPedidoRequest(
-                                            montoRecibido = if (p.metodoPago == "Efectivo") recibidoNum else null,
-                                            referenciaPago = if (p.metodoPago != "Efectivo") referencia.trim().ifBlank { null } else null
-                                        )
+                                    val cobro = ConfirmarPedidoRequest(
+                                        montoRecibido = if (p.metodoPago == "Efectivo") recibidoNum else null,
+                                        referenciaPago = if (p.metodoPago != "Efectivo") referencia.trim().ifBlank { null } else null
                                     )
-                                }) { "Pedido completado. Entrega los productos." }
+                                    val codigoPedido = p.codigoPedido.orEmpty()
+                                    enviarSinRepetir(context, codigoPedido to cobro) { clave ->
+                                        RetrofitClient.apiService.confirmarPedido(clave, codigoPedido, cobro)
+                                    }
+}) { "Pedido completado. Entrega los productos." }
                             },
                             enabled = !ocupado && (recibidoNum == null || recibidoNum >= total - 0.005),
                             shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = acento)

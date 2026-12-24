@@ -1,5 +1,9 @@
 package com.saasgym.app.ui.screen
 
+import com.saasgym.app.entrenamiento.enUnidad
+import com.saasgym.app.entrenamiento.Unidad
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.os.Build
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -243,6 +247,35 @@ internal fun DemostracionEjercicio(
     }
 }
 
+/** La animación en pequeño, moviéndose; al tocarla se abre la hoja con los pasos. */
+@Composable
+internal fun MiniaturaDemostracion(nombre: String, gifUrl: String?, onClick: () -> Unit) {
+    val cargador = rememberCargador()
+    // Con las animaciones apagadas en el teléfono se ve el primer cuadro.
+    val quieta = movimientoReducido()
+    val url = remember(gifUrl, quieta) { if (quieta) urlFija(gifUrl) else urlDeGif(gifUrl) }
+    val icono: @Composable () -> Unit = {
+        Box(Modifier.fillMaxSize().background(PaletaMovil.Campo), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.FitnessCenter, contentDescription = null, tint = PaletaMovil.TextoSecundario, modifier = Modifier.size(32.dp))
+        }
+    }
+    Box(
+        Modifier.size(96.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, PaletaMovil.Borde, RoundedCornerShape(16.dp))
+            .clickable(onClickLabel = "Ver los pasos", onClick = onClick)
+            .semantics { contentDescription = "Ver cómo se hace: $nombre" }
+    ) {
+        if (url == null) icono()
+        else SubcomposeAsyncImage(
+            model = url, imageLoader = cargador, contentDescription = null, contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(), loading = { icono() }, error = { icono() }
+        )
+        Icon(
+            Icons.Rounded.OpenInFull, contentDescription = null, tint = Color.White,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).size(22.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape).padding(4.dp)
+        )
+    }
+}
+
 @Composable
 internal fun BotonCompletado(completado: Boolean, onClick: () -> Unit, modifier: Modifier) {
     if (completado) {
@@ -435,12 +468,13 @@ internal fun datosEjercicio(
     repeticiones: Int?,
     pesoKg: Double?,
     duracionSegundos: Int?,
-    descansoSegundos: Int?
+    descansoSegundos: Int?,
+    unidad: Unidad = Unidad.KG
 ): List<DatoEjercicio> = buildList {
     if (tipo != "Cardio") {
         series?.let { add(DatoEjercicio("$it", "series")) }
         repeticiones?.let { add(DatoEjercicio("$it", "repeticiones")) }
-        pesoKg?.let { add(DatoEjercicio(formatoNumero(it), "kg")) }
+        pesoKg?.let { add(DatoEjercicio(formatoNumero(enUnidad(it, unidad)), unidad.simbolo)) }
     }
     duracionSegundos?.let { add(DatoEjercicio(formatoTiempo(it), "tiempo")) }
     descansoSegundos?.let { add(DatoEjercicio("${it}s", "descanso")) }

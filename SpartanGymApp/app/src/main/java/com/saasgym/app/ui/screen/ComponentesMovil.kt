@@ -1,5 +1,43 @@
 package com.saasgym.app.ui.screen
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import com.saasgym.app.entrenamiento.enUnidad
+import kotlinx.coroutines.flow.flowOf
+import com.saasgym.app.network.SessionStore
+import com.saasgym.app.datos.DatosLocales
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.collectAsState
+import com.saasgym.app.entrenamiento.Unidad
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.automirrored.rounded.Assignment
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -128,8 +166,16 @@ private val AIRE_SOBRE_ICONO = 10.dp
 internal fun BarraInferior(items: List<ItemNavegacion>, seleccionado: Int, onSeleccionar: (Int) -> Unit) {
     // Lo que pasa por detrás se apaga hacia abajo: sin esto asomaría texto suelto bajo la barra.
     val apagado = Brush.verticalGradient(0f to Color.Transparent, 0.6f to PaletaMovil.Fondo.copy(alpha = 0.92f), 1f to PaletaMovil.Fondo)
+    val fondo = PaletaMovil.Fondo
+    val botones = WindowInsets.navigationBars.getBottom(LocalDensity.current)
     Box(
-        Modifier.fillMaxWidth().background(apagado).windowInsetsPadding(WindowInsets.navigationBars)
+        Modifier.fillMaxWidth().background(apagado)
+            // Debajo de la placa (el aire y los botones de Android) nada se transparenta.
+            .drawBehind {
+                val alto = botones + AIRE_BARRA.toPx()
+                drawRect(fondo, Offset(0f, size.height - alto), Size(size.width, alto))
+            }
+            .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = AIRE_BARRA),
         contentAlignment = Alignment.BottomCenter
     ) {
@@ -204,6 +250,25 @@ private fun IconoPestana(item: ItemNavegacion, relleno: Boolean, color: Color, t
 }
 
 /** La misma en la barra del socio y en la del entrenador. */
+internal fun itemsSocio(noLeidos: Int) = listOf(
+    ItemNavegacion("Inicio", Icons.Outlined.Home, Icons.Rounded.Home, 0),
+    ItemNavegacion("Rutina", Icons.AutoMirrored.Outlined.Assignment, Icons.AutoMirrored.Rounded.Assignment, 1),
+    ItemNavegacion("QR", Icons.Rounded.QrCodeScanner, Icons.Rounded.QrCodeScanner, 3, descripcion = "Mi QR de entrada"),
+    itemMensajes(noLeidos),
+    ItemNavegacion("Perfil", Icons.Outlined.Person, Icons.Rounded.Person, 5)
+)
+
+internal fun itemsEntrenador(noLeidos: Int) = listOf(
+    ItemNavegacion("Inicio", Icons.Outlined.Home, Icons.Rounded.Home, 0),
+    ItemNavegacion("Socios", Icons.Outlined.People, Icons.Rounded.People, 1),
+    ItemNavegacion("Rutinas", Icons.Rounded.FitnessCenter, Icons.Rounded.FitnessCenter, 3),
+    itemMensajes(noLeidos),
+    ItemNavegacion("Perfil", Icons.Outlined.Person, Icons.Rounded.Person, 4)
+)
+
+/** La pestaña de Mensajes: no es una sección de la pantalla principal. */
+internal const val SECCION_MENSAJES = 6
+
 internal fun itemMensajes(noLeidos: Int) = ItemNavegacion(
     "Mensajes", Icons.Outlined.ChatBubbleOutline, Icons.Rounded.ChatBubble, 6, aviso = noLeidos,
     descripcion = if (noLeidos > 0) "Mensajes, $noLeidos sin leer" else "Mensajes"
@@ -377,6 +442,62 @@ internal fun AvisoCargaParcial(secciones: List<String>, motivo: String, onReinte
             }
             TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Reintentar", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** Barra que avanza o baja con suavidad. [descripcion] es lo que lee TalkBack en vez del porcentaje. */
+@Composable
+internal fun BarraAvance(fraccion: Float, color: Color, modifier: Modifier = Modifier, descripcion: String? = null, alEntrar: Boolean = true) {
+    val meta = fraccion.coerceIn(0f, 1f)
+    val reducir = movimientoReducido()
+    // Al entrar en la pantalla se llena desde cero.
+    var mostrada by remember { mutableFloatStateOf(if (alEntrar && !reducir) 0f else meta) }
+    LaunchedEffect(meta) { mostrada = meta }
+    val animada by animateFloatAsState(mostrada, tween(if (reducir) 0 else 600), label = "avance")
+    Box(
+        modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(PaletaMovil.Borde)
+            .clearAndSetSemantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(meta, 0f..1f)
+                if (descripcion != null) contentDescription = descripcion
+            }
+    ) {
+        Box(Modifier.fillMaxWidth(animada).fillMaxHeight().background(color, CircleShape))
+    }
+}
+
+/** La unidad que eligió quien tiene la sesión; kilos si no eligió. */
+@Composable
+internal fun unidadDelSocio(): Unidad {
+    val context = LocalContext.current
+    val cuenta = remember { SessionStore.ultimaCuenta(context) }
+    val flujo = remember(cuenta) { cuenta?.let { DatosLocales.de(context).registro.observarUnidad(it) } ?: flowOf(Unidad.KG) }
+    return flujo.collectAsState(Unidad.KG).value
+}
+
+/** «40 kg» o «88.2 lb» a partir de los kilos de la API; «—» sin dato. */
+internal fun pesoEn(kg: Double?, unidad: Unidad): String = "${numeroCorto(kg?.let { enUnidad(it, unidad) })} ${unidad.simbolo}"
+
+/** Kilos o libras, a la vista: la elección vale en toda la app (a la API siempre van kilos). */
+@Composable
+internal fun SelectorUnidad(unidad: Unidad, onElegir: (Unidad) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.clip(RoundedCornerShape(12.dp)).background(PaletaMovil.Campo).padding(3.dp).selectableGroup()) {
+        Unidad.entries.forEach { opcion ->
+            val activa = opcion == unidad
+            Box(
+                Modifier.clip(RoundedCornerShape(10.dp))
+                    .background(if (activa) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .selectable(activa, role = Role.RadioButton) { onElegir(opcion) }
+                    .semantics { contentDescription = opcion.hablada.replaceFirstChar { it.uppercase() } }
+                    .heightIn(min = 42.dp).widthIn(min = 56.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    opcion.simbolo, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                    color = if (activa) MaterialTheme.colorScheme.onPrimary else PaletaMovil.TextoSecundario,
+                    modifier = Modifier.clearAndSetSemantics {}
+                )
             }
         }
     }

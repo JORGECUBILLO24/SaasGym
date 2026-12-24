@@ -38,8 +38,8 @@ import java.util.Locale
 // Horario del gimnasio para el socio: el horario general, cómo queda hoy, el calendario del mes
 // con los días cerrados y especiales, y las notas que dejó el gimnasio. Lo arma el admin en la web.
 
-private val SEMANA = listOf("D" to "Domingo", "L" to "Lunes", "MX" to "Martes", "M" to "Miércoles",
-    "J" to "Jueves", "V" to "Viernes", "S" to "Sábado")
+internal val SEMANA = listOf("L" to "Lunes", "M" to "Martes", "M" to "Miércoles",
+    "J" to "Jueves", "V" to "Viernes", "S" to "Sábado", "D" to "Domingo")
 private val MESES_HORARIO = arrayOf("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
     "septiembre", "octubre", "noviembre", "diciembre")
 private val MESES_CORTOS_HORARIO = arrayOf("Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic")
@@ -70,10 +70,10 @@ internal fun textoDiasSemana(dias: List<String>?): String {
     else elegidos.joinToString(", ") { CORTOS.getValue(it) }
 }
 
-/** Las 42 celdas (6 semanas de domingo a sábado) del calendario de un mes; null fuera del mes. */
+/** Las 42 celdas (6 semanas de lunes a domingo) del calendario de un mes; null fuera del mes. */
 internal fun celdasMes(anio: Int, mes0: Int): List<String?> {
     val c = Calendar.getInstance().apply { clear(); set(anio, mes0, 1) }
-    val vacias = c.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY
+    val vacias = (c.get(Calendar.DAY_OF_WEEK) - Calendar.MONDAY + 7) % 7
     val dias = c.getActualMaximum(Calendar.DAY_OF_MONTH)
     return List(42) { i ->
         val dia = i - vacias + 1
@@ -342,7 +342,7 @@ internal fun TarjetaHorarioHoy(onClick: () -> Unit) {
         Icon(Icons.Rounded.Schedule, null, tint = if (abierto) PaletaMovil.Verde else PaletaMovil.Error, modifier = Modifier.size(21.dp))
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Text("Horario", color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Text(if (!listo) "Cargando…" else mensajeDia(dia, esHoy = true), color = PaletaMovil.TextoSecundario, fontSize = 12.sp, maxLines = 1)
+            Text(if (!listo) "Cargando…" else mensajeDia(dia, esHoy = true), color = PaletaMovil.TextoSecundario, fontSize = 12.sp, maxLines = 2)
             dia?.nota?.let { Text(it, color = PaletaMovil.Ambar, fontSize = 12.sp, maxLines = 1) }
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = PaletaMovil.TextoSecundario, modifier = Modifier.size(16.dp))

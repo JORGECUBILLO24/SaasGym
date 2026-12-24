@@ -152,6 +152,8 @@ fun SaasGymAppTheme(
             // Todo lo que se toca rebota un poco (dentro de MaterialTheme, que pone su propia onda).
             CompositionLocalProvider(
                 androidx.compose.foundation.LocalIndication provides com.saasgym.app.ui.components.IndicacionRebote,
+                // Sin esto, lo que no pone su color (una flecha, un título) sale negro también en oscuro.
+                androidx.compose.material3.LocalContentColor provides colorScheme.onBackground,
                 content = content
             )
         }

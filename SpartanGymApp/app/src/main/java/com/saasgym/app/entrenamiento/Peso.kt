@@ -26,6 +26,14 @@ enum class Unidad(val simbolo: String, val hablada: String, internal val decimal
     }
 }
 
+/** Un peso de la API (kilos) en la unidad elegida; en libras, con un decimal. */
+fun enUnidad(kg: Double, unidad: Unidad): Double =
+    if (unidad == Unidad.KG) kg else Math.round(kg / 0.45359237 * 10) / 10.0
+
+/** Lo escrito en la unidad elegida, en los kilos que espera la API. */
+fun aKilos(valor: Double, unidad: Unidad): Double =
+    if (unidad == Unidad.KG) valor else Math.round(valor * 0.45359237 * 100) / 100.0
+
 /** Los topes que acepta la API: de 0 a 1000 kg y de 1 a 500 repeticiones. */
 internal const val MAXIMO_CENTESIMAS = 100_000
 internal const val MAXIMO_REPETICIONES = 500
