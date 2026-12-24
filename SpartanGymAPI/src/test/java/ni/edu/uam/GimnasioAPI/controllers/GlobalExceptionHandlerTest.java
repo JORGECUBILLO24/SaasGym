@@ -94,7 +94,30 @@ class GlobalExceptionHandlerTest {
         ResponseEntity<String> r = handler.handleDataIntegrity(new DataIntegrityViolationException("dup"), peticion());
 
         assertEquals(HttpStatus.CONFLICT, r.getStatusCode());
+        assertEquals("No se pudo guardar: ya existe un registro igual.", r.getBody());
+    }
+
+    @Test
+    void soloSiLoRepetidoEsUnCorreoElMensajeHablaDelCorreo() {
+        ResponseEntity<String> r = handler.handleDataIntegrity(repetido(
+                "ERROR: duplicate key value violates unique constraint \"usuarios_email_key\"\n"
+                        + "  Detail: Key (email)=(a@ejemplo.test) already exists."), peticion());
+
         assertEquals("Ya existe un registro con esos datos (por ejemplo, el correo ya está en uso).", r.getBody());
+    }
+
+    @Test
+    void queUnValorDigaCorreoNoConvierteElChoqueEnUnoDeCorreo() {
+        ResponseEntity<String> r = handler.handleDataIntegrity(repetido(
+                "ERROR: duplicate key value violates unique constraint \"ux_categorias_nombre\"\n"
+                        + "  Detail: Key (nombre)=(correo) already exists."), peticion());
+
+        assertEquals("No se pudo guardar: ya existe un registro igual.", r.getBody());
+    }
+
+    /** Como llega un valor repetido desde PostgreSQL: estado 23505 y la restricción en la primera línea. */
+    private static DataIntegrityViolationException repetido(String mensaje) {
+        return new DataIntegrityViolationException("dup", new java.sql.SQLException(mensaje, "23505"));
     }
 
     @Test

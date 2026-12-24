@@ -9,19 +9,22 @@ import java.time.LocalDate;
 @Data
 @Entity
 @Table(name = "detalle_rutinas")
-@IdClass(RutinaDetalleId.class)
 public class RutinaDetalle {
     @org.hibernate.annotations.TenantId
     @jakarta.persistence.Column(name = "gimnasio_id", nullable = false, updatable = false)
     private java.util.UUID gimnasioId;
 
+    // Llave propia: el mismo ejercicio puede ir en varios días de la rutina.
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @JsonIgnore
+    private java.util.UUID id;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "rutina_id", nullable = false)
     @JsonIgnore
     private Rutina rutina;
 
-    @Id
     @ManyToOne
     @JoinColumn(name = "ejercicio_id", nullable = false)
     private Ejercicio ejercicio;

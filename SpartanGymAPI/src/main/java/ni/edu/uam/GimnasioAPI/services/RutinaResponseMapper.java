@@ -67,7 +67,7 @@ public class RutinaResponseMapper {
         ejercicio.put("tiempoDescansoSegundos", detalle.getTiempoDescansoSegundos());
         ejercicio.put("notas", detalle.getNotas());
         ejercicio.put("orden", detalle.getOrden());
-        ejercicio.put("completadoEstaSemana", progresoSemana.ejerciciosCompletadosIds().contains(detalle.getEjercicio().getId()));
+        ejercicio.put("completadoEstaSemana", progresoSemana.renglonesCompletados().contains(detalle.getId()));
         return ejercicio;
     }
 }

@@ -6,6 +6,7 @@ import ni.edu.uam.GimnasioAPI.dto.MarcarEjercicioRequest;
 import ni.edu.uam.GimnasioAPI.dto.ProgresoSemana;
 import ni.edu.uam.GimnasioAPI.models.EjercicioCompletado;
 import ni.edu.uam.GimnasioAPI.models.Rutina;
+import ni.edu.uam.GimnasioAPI.models.RutinaDetalle;
 import ni.edu.uam.GimnasioAPI.models.Socio;
 import ni.edu.uam.GimnasioAPI.models.Usuario;
 import ni.edu.uam.GimnasioAPI.repositories.EjercicioCompletadoRepository;
@@ -13,11 +14,14 @@ import ni.edu.uam.GimnasioAPI.repositories.RutinaRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SocioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.UsuarioRepository;
 import ni.edu.uam.GimnasioAPI.util.RangoSemana;
+import ni.edu.uam.GimnasioAPI.util.RepartoSemanal;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -36,22 +40,26 @@ public class EjercicioCompletadoService {
     public ProgresoSemana calcularProgreso(Rutina rutina) {
         RangoSemana semana = RangoSemana.deLunesADomingo(FechaNegocio.hoy());
 
-        Set<Long> enRutina = rutina.getDetalles().stream()
-                .map(detalle -> detalle.getEjercicio().getId())
-                .collect(Collectors.toSet());
-
-        // El historial conserva los ejercicios que el entrenador quitó: no cuentan en el avance.
-        Set<Long> completados = ejercicioCompletadoRepository
+        Map<Long, List<LocalDate>> hechoEn = ejercicioCompletadoRepository
                 .findByRutinaIdAndFechaBetween(rutina.getId(), semana.inicio(), semana.fin())
                 .stream()
-                .map(EjercicioCompletado::getEjercicioId)
-                .filter(enRutina::contains)
+                .collect(Collectors.groupingBy(EjercicioCompletado::getEjercicioId,
+                        Collectors.mapping(EjercicioCompletado::getFecha, Collectors.toList())));
+
+        // El mismo ejercicio en dos días son dos renglones, y cada uno se cumple por separado. El
+        // historial conserva los ejercicios que el entrenador quitó: no cuentan en el avance.
+        Set<UUID> cubiertos = rutina.getDetalles().stream()
+                .collect(Collectors.groupingBy(detalle -> detalle.getEjercicio().getId()))
+                .entrySet().stream()
+                .flatMap(deEse -> RepartoSemanal.repartir(deEse.getValue(), RutinaDetalle::getDiaSemana,
+                        hechoEn.getOrDefault(deEse.getKey(), List.of())).values().stream())
+                .map(RutinaDetalle::getId)
                 .collect(Collectors.toSet());
 
         int planificados = rutina.getDetalles().size();
-        double progreso = planificados == 0 ? 0.0 : (double) completados.size() / planificados;
+        double progreso = planificados == 0 ? 0.0 : (double) cubiertos.size() / planificados;
 
-        return new ProgresoSemana(planificados, completados.size(), progreso, completados);
+        return new ProgresoSemana(planificados, cubiertos.size(), progreso, cubiertos);
     }
 
     @Transactional

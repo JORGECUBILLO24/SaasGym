@@ -1,5 +1,8 @@
 package ni.edu.uam.GimnasioAPI.repositories;
 
+import ni.edu.uam.GimnasioAPI.util.RangoSemana;
+import ni.edu.uam.GimnasioAPI.util.RepartoSemanal;
+import java.util.ArrayList;
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.EntrenamientoDtos.SerieGuardada;
 import ni.edu.uam.GimnasioAPI.models.Socio;
@@ -147,11 +150,14 @@ public class EscrituraEntrenamientoRepository {
      * @param nuevas series que cuentan por primera vez en este envío; un reintento no trae ninguna
      */
     public void marcarSiSeCompleto(Socio socio, UUID rutinaId, Long ejercicioId, LocalDate fecha, Collection<UUID> nuevas) {
+        Optional<Integer> pedidas = seriesDelDia(socio, rutinaId, ejercicioId, fecha);
+        if (pedidas.isEmpty()) {
+            return;
+        }
         jdbc.update("""
                 INSERT INTO ejercicios_completados (gimnasio_id, rutina_id, ejercicio_id, fecha)
-                SELECT r.gimnasio_id, r.id, d.ejercicio_id, hechas.fecha
+                SELECT r.gimnasio_id, r.id, hechas.ejercicio_id, hechas.fecha
                 FROM rutinas r
-                JOIN detalle_rutinas d ON d.rutina_id = r.id
                 JOIN (SELECT s.rutina_id, s.fecha, x.ejercicio_id, COUNT(*) AS total,
                              COUNT(*) FILTER (WHERE x.id = ANY (?)) AS nuevas
                       FROM series_entrenamiento x
@@ -159,13 +165,41 @@ public class EscrituraEntrenamientoRepository {
                       WHERE x.gimnasio_id = ? AND x.socio_id = ? AND x.ejercicio_id = ? AND NOT x.eliminada
                         AND s.rutina_id = ? AND s.fecha = ?
                       GROUP BY s.rutina_id, s.fecha, x.ejercicio_id) hechas
-                    ON hechas.rutina_id = r.id AND hechas.ejercicio_id = d.ejercicio_id
+                    ON hechas.rutina_id = r.id
                 WHERE r.gimnasio_id = ? AND r.socio_id = ?
-                  AND hechas.total >= COALESCE(d.series, 1)
-                  AND hechas.total - hechas.nuevas < COALESCE(d.series, 1)
+                  AND hechas.total >= ?
+                  AND hechas.total - hechas.nuevas < ?
                 ON CONFLICT (rutina_id, ejercicio_id, fecha) DO NOTHING
                 """, nuevas.toArray(UUID[]::new), socio.getGimnasioId(), socio.getUsuarioId(), ejercicioId, rutinaId, fecha,
-                socio.getGimnasioId(), socio.getUsuarioId());
+                socio.getGimnasioId(), socio.getUsuarioId(), pedidas.get(), pedidas.get());
+    }
+
+    /**
+     * Las series que pide el renglón que cubriría lo hecho ese día, con la misma regla del avance.
+     * Vacío si el ejercicio ya no está en la rutina.
+     */
+    private Optional<Integer> seriesDelDia(Socio socio, UUID rutinaId, Long ejercicioId, LocalDate fecha) {
+        record Renglon(Integer dia, int series) {
+        }
+        List<Renglon> renglones = jdbc.query("""
+                SELECT d.dia_semana, COALESCE(d.series, 1) AS series
+                FROM detalle_rutinas d
+                JOIN rutinas r ON r.id = d.rutina_id
+                WHERE d.rutina_id = ? AND d.ejercicio_id = ? AND r.gimnasio_id = ? AND r.socio_id = ?
+                ORDER BY d.dia_semana NULLS LAST
+                """, (fila, n) -> new Renglon(fila.getObject("dia_semana", Integer.class), fila.getInt("series")),
+                rutinaId, ejercicioId, socio.getGimnasioId(), socio.getUsuarioId());
+        if (renglones.isEmpty()) {
+            return Optional.empty();
+        }
+        RangoSemana semana = RangoSemana.deLunesADomingo(fecha);
+        List<LocalDate> fechas = new ArrayList<>(jdbc.queryForList(
+                "SELECT fecha FROM ejercicios_completados WHERE rutina_id = ? AND ejercicio_id = ? AND fecha BETWEEN ? AND ?",
+                LocalDate.class, rutinaId, ejercicioId, semana.inicio(), semana.fin()));
+        fechas.add(fecha);
+        // Si ya estaban todos cubiertos, vale lo que pide el primero.
+        Renglon suyo = RepartoSemanal.repartir(renglones, Renglon::dia, fechas).getOrDefault(fecha, renglones.get(0));
+        return Optional.of(suyo.series());
     }
 
     private static OffsetDateTime utc(Instant instante) {
