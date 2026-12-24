@@ -4,14 +4,21 @@ Actualizado: 24-dic-2026. Resumen para retomar el trabajo desde cero. El detalle
 
 ## Dónde estamos
 
-`main` tiene el #99 y el #100, y producción está en la V34, confirmado en el log de Render del 23-dic a las 23:36. Antes se hizo un respaldo en Neon.
+`main` tiene el #99, el #100 y el #101, y producción está en la V34, confirmado en el log de Render del 23-dic a las 23:36. Antes se hizo un respaldo en Neon.
+
+La app 1.2 ya se probó en un teléfono físico: entrenar sin internet y subir al reconectar funcionó.
+
+Abiertos, en este orden de merge:
+
+1. #102 (API y web): el mismo ejercicio en dos días de una rutina. Trae la V35.
+2. #104 (app 1.3): espera al servidor dormido, deslizar para recargar y avance por día.
 
 Falta:
 
-- Probar el APK 1.2 en un teléfono físico. Está en el borrador `apk-prueba` del fork; no se publica.
+- Probar el APK 1.3 en un teléfono físico. Está en el borrador `apk-prueba` del fork; no se publica.
 - Crear la etiqueta v1.0.
 
-La próxima migración libre es la V35.
+La próxima migración libre es la V36.
 
 ## Orden que hay que respetar
 
@@ -20,6 +27,8 @@ La próxima migración libre es la V35.
 
 ## Hecho
 
+- #104, app 1.3: con la API dormida espera y carga sola; no presenta como dato lo que no cargó; un ejercicio en dos días se marca y avanza por separado; se desliza para recargar.
+- #102: el mismo ejercicio puede ir en dos días de una rutina, cada día cuenta aparte y «Copiar este día a» avisa lo que omite (V35).
 - #101: la factura de membresía ya no repite «Membresía» en el concepto.
 - #100, app 1.2 tras probarla en un teléfono: texto legible en oscuro, espera del servidor dormido, «Entrenar» con movimiento y calorías como estimación.
 - #99, tras probar la web en un teléfono: reintentar un envío no lo duplica, «Quitar rutina», ejercicios y facturas corregidos y regla de bajo peso (V32 a V34).
@@ -59,8 +68,9 @@ La próxima migración libre es la V35.
 
 ### Pendiente
 
-- Probar en un celular, ya con el APK 1.2: «Entrenar» (#70 y #100), el chat, las suscripciones y el mensaje de suspensión.
-- En Android, no repetir «Membresía» en el resultado del QR ni en la tarjeta de Perfil.
+- Probar en un celular el chat, las suscripciones y el mensaje de suspensión.
+- El formulario de rutina de la app guarda «Definición» con tilde; la web y la API guardan «Definicion», así que en la web esa rutina no queda con su tipo elegido.
+- El historial de `main` en GitHub se reescribió (solo cambiaron mensajes de commit). El `main` del fork sigue con el historial anterior: la próxima sincronización no es un avance directo.
 - Textos legales (Privacidad, Términos y Cookies): son un borrador sin publicar; en los pies se ven sin enlace y sus direcciones llevan al inicio. Cuando los revise un abogado se activan con `LEGALES_ACTIVAS = true` en `SpartanGymWeb/src/utils/marcaProducto.js`.
 - Ver la web en un iPhone real (#72).
 - Entrenamiento: programar el PR 6 `feat/app-record-historial`. El PR 5 (descanso en segundo plano) quedó fuera de alcance.
@@ -79,7 +89,9 @@ En la prueba completa del 23-dic no se pudo probar: producción, Redis en local,
 
 - El avance a medias de un ejercicio cuenta las series guardadas en ese celular. La web y la API siguen contando ejercicios completos.
 - La app no manda notificaciones del teléfono. Los avisos se abren con la campana de Inicio.
-- Sin conexión, Perfil no guarda los datos de la cuenta: sale «Sin plan activo» y «Sin registrar». Ya pasaba antes.
+- Sin conexión, Perfil no guarda los datos de la cuenta: salen como «—».
+- Con un ejercicio en dos días, marcar el de un día que aún no llega guarda la fecha de ese día.
+- La app 1.2 instalada muestra marcados los dos días justo después de marcar uno, hasta recargar.
 - «Entrenar sin conexión», con la sesión vencida, se comprobó con pruebas y no en el emulador.
 
 ### Detalles menores que quedaron de los PR de la web
@@ -104,7 +116,6 @@ En la prueba completa del 23-dic no se pudo probar: producción, Redis en local,
 ### Detalles menores que quedaron del PR 1 de roles
 
 - Un gimnasio sin nombre guardado en su configuración ve el campo vacío, no el nombre con que se registró.
-- Dos gimnasios que piden el mismo nombre a la vez: uno se rechaza, pero el mensaje habla del correo.
 - Se acepta un nombre hecho solo de espacios duros (U+00A0).
 - Con tres cambios de personal casi simultáneos, un gimnasio podría quedarse sin administrador.
 - Volver a guardar sin cambiar el nombre no corrige uno desfasado.

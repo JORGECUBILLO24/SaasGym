@@ -127,7 +127,7 @@ fun HorarioGymUsuario(onVolver: () -> Unit) {
                 RetrofitClient.apiService.horario(hoy, hoy).body()?.dias?.firstOrNull()?.let { diaHoy = it }
             }
         } catch (e: Exception) {
-            error = "No se pudo cargar el horario. Revisa tu conexión e inténtalo de nuevo."
+            error = "No se pudo cargar el horario. ${motivoFallo(null)}"
         } finally {
             cargando = false
         }
@@ -322,12 +322,14 @@ private fun Leyenda(color: Color, texto: String) {
 
 /** Tarjeta del inicio: cómo queda hoy; al tocarla abre el horario completo. */
 @Composable
-internal fun TarjetaHorarioHoy(onClick: () -> Unit) {
+internal fun TarjetaHorarioHoy(onClick: () -> Unit, recarga: Int = 0, esperando: Boolean = false) {
     var dia by remember { mutableStateOf<DiaHorarioResponse?>(null) }
     var listo by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(recarga, esperando) {
+        if (esperando) return@LaunchedEffect
         val hoy = hoyIso()
-        dia = try { RetrofitClient.apiService.horario(hoy, hoy).body()?.dias?.firstOrNull() } catch (_: Exception) { null }
+        // Si la recarga falla se queda lo que ya se veía.
+        try { RetrofitClient.apiService.horario(hoy, hoy).body()?.dias?.firstOrNull()?.let { dia = it } } catch (_: Exception) { }
         listo = true
     }
     val abierto = dia?.estado == "ABIERTO"

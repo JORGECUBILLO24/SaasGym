@@ -14,6 +14,7 @@ import com.saasgym.app.datos.DatosLocales
 import com.saasgym.app.datos.RegistroSeries
 import com.saasgym.app.datos.SerieLocal
 import com.saasgym.app.entrenamiento.Marca
+import com.saasgym.app.entrenamiento.dia
 import com.saasgym.app.entrenamiento.Propuesta
 import com.saasgym.app.entrenamiento.Unidad
 import com.saasgym.app.entrenamiento.VistaEjercicio
@@ -155,7 +156,8 @@ class EntrenarViewModel @JvmOverloads constructor(
 
     /** Los ejercicios que solo llevan check, y el check manual de los demás. */
     fun marcar(ejercicioId: Long, completado: Boolean) {
-        escribir({ datosLocales.repositorio.marcar(it, rutinaId, ejercicioId, completado); true })
+        val dia = plan?.ejercicios?.firstOrNull { it.ejercicioId == ejercicioId }?.dia
+        escribir({ datosLocales.repositorio.marcar(it, rutinaId, ejercicioId, completado, dia); true })
     }
 
     fun terminar(alTerminar: () -> Unit) = escribir({ terminar(it, rutinaId); true }) { olvidarLoAMedias(); alTerminar() }

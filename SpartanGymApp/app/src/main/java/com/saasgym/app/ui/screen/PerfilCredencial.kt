@@ -140,7 +140,7 @@ internal fun CredencialSistemaCard(
                     }
                     Column(Modifier.weight(1f).padding(bottom = 4.dp)) {
                         Text(nombre.ifBlank { "Mi perfil" }, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(correo.takeUnless { it.isBlank() || it == "—" } ?: "Sin correo registrado", color = Color(0xFFE0E0E4), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(correo.ifBlank { "Sin correo registrado" }, color = Color(0xFFE0E0E4), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -151,6 +151,7 @@ internal fun CredencialSistemaCard(
             val (titulo2, valor2) = bloque2 ?: when {
                 vencimiento == null -> "Sucursal" to sucursal.ifBlank { "Sin asignar" }
                 vencimiento.isBlank() -> "Para renovar" to "Pagos o recepción"
+                vencimiento == CARGANDO -> "Vence" to CARGANDO
                 else -> "Vence" to (fechaMovil(vencimiento).takeIf { it != "Sin fecha" } ?: "—")
             }
             CredencialDatoPrincipal(titulo2, valor2, Modifier.weight(1f).fillMaxHeight())

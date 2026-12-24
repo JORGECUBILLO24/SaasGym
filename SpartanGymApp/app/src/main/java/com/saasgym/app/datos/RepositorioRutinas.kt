@@ -2,9 +2,14 @@ package com.saasgym.app.datos
 
 import androidx.room.withTransaction
 import com.google.gson.Gson
+import com.saasgym.app.entrenamiento.completadosConChecks
+import com.saasgym.app.entrenamiento.dia
+import com.saasgym.app.entrenamiento.diaSemanaDe
+import com.saasgym.app.entrenamiento.repartir
 import com.saasgym.app.network.RutinaResumenResponse
 import com.saasgym.app.ui.screen.hoyIso
 import com.saasgym.app.ui.screen.lunesDe
+import com.saasgym.app.ui.screen.sumarDias
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -101,15 +106,36 @@ class RepositorioRutinas(
     /**
      * Guarda el check en el celular y programa la subida. Al desmarcar se corrigen también los de
      * otros días de la semana que sigan en el celular: el avance es semanal y volvería a aparecer.
+     *
+     * [dia] es el del renglón que se tocó. Solo importa si el ejercicio va en dos días: entonces el
+     * check lleva la fecha de ese día de la semana, para que la API lo ponga en ese renglón.
      */
-    suspend fun marcar(cuenta: Cuenta, rutinaId: String, ejercicioId: Long, completado: Boolean) {
-        val fecha = hoy()
+    suspend fun marcar(cuenta: Cuenta, rutinaId: String, ejercicioId: Long, completado: Boolean, dia: Int? = null) {
+        val hoy = hoy()
         base.withTransaction {
-            val previos = base.checks().delEjercicio(cuenta.gimnasio, cuenta.usuarioId, rutinaId, ejercicioId, lunesDe(fecha))
-            val deHoy = previos.firstOrNull { it.fecha == fecha }
-                ?: CheckLocal(cuenta.gimnasio, cuenta.usuarioId, rutinaId, ejercicioId, fecha, completado, revision = 0)
-            val cambian = if (completado) listOf(deHoy) else previos.filter { it.completado && it.fecha != fecha } + deHoy
-            cambian.forEach { base.checks().guardar(it.porSubir(completado)) }
+            val semana = lunesDe(hoy)
+            val renglones = base.rutinas().de(cuenta.gimnasio, cuenta.usuarioId).firstOrNull { it.rutinaId == rutinaId }
+                ?.vigente(semana)?.ejercicios.orEmpty().filter { it.ejercicioId == ejercicioId }
+            val repetido = renglones.size > 1
+            val fecha = if (repetido && dia != null) sumarDias(semana, dia - 1) else hoy
+            val previos = base.checks().delEjercicio(cuenta.gimnasio, cuenta.usuarioId, rutinaId, ejercicioId, semana)
+            fun check(deFecha: String) = previos.firstOrNull { it.fecha == deFecha }
+                ?: CheckLocal(cuenta.gimnasio, cuenta.usuarioId, rutinaId, ejercicioId, deFecha, completado, revision = 0)
+
+            val fechas = when {
+                completado -> listOf(fecha)
+                !repetido -> previos.filter { it.completado }.map { it.fecha } + fecha
+                else -> {
+                    val marcadas = previos.filter { it.completado }.map { it.fecha }
+                    val suyas = repartir(renglones, { it.dia }, marcadas).filterValues { it.dia == dia }.keys
+                    // Pudo hacerse hoy sin tocarle a ninguno: solo se quita si no hay otro renglón que cubra.
+                    val estado = completadosConChecks(renglones, previos.associate { it.fecha to it.completado })
+                    val otroHecho = renglones.indices.any { renglones[it].dia != dia && estado[it] }
+                    val deHoy = hoy.takeIf { !otroHecho && renglones.none { it.dia == diaSemanaDe(hoy) } }
+                    suyas + fecha + listOfNotNull(deHoy)
+                }
+            }
+            fechas.distinct().forEach { base.checks().guardar(check(it).porSubir(completado)) }
         }
         programarSubida()
     }
@@ -159,28 +185,48 @@ private fun RutinaResumenResponse.sinAvance() = copy(
 private fun CheckLocal.porSubir(completado: Boolean) =
     copy(completado = completado, revision = revision + 1, estado = CheckLocal.PENDIENTE, motivo = null)
 
-/** Cuántas series lleva cada ejercicio esta semana. Si lo hizo varios días, el mejor: la API también cuenta por día. */
-private fun seriesPorEjercicio(rutinaId: String, sesiones: List<SesionLocal>, series: List<SerieLocal>, semana: String): Map<Long, Int> {
+/** Cuántas series lleva cada ejercicio en cada día de esta semana: la API también cuenta por día. */
+private fun seriesPorEjercicio(
+    rutinaId: String, sesiones: List<SesionLocal>, series: List<SerieLocal>, semana: String
+): Map<Long, Map<String, Int>> {
     val dias = sesiones.filter { it.rutinaId == rutinaId && it.dia >= semana }.associate { it.id to it.dia }
     return series.filter { it.sesionId in dias && !it.eliminada }.groupBy { it.ejercicioId }
-        .mapValues { (_, deEse) -> deEse.groupingBy { dias[it.sesionId] }.eachCount().values.max() }
+        .mapValues { (_, deEse) -> deEse.groupingBy { dias.getValue(it.sesionId) }.eachCount() }
 }
 
 /**
  * Lo tocado en el celular manda sobre lo que dijo la API hasta que ella lo incluya. Un ejercicio a medias
- * suma la parte que lleva: 3 de 4 series son tres cuartos. El que el socio desmarcó no suma.
+ * suma la parte que lleva: 3 de 4 series son tres cuartos. El que el socio desmarcó no suma. El que va
+ * en dos días cuenta dos veces, cada día por su lado.
  */
-private fun RutinaResumenResponse.conAvance(checks: List<CheckLocal>, series: Map<Long, Int>): RutinaResumenResponse {
-    if (checks.isEmpty() && series.isEmpty()) return this
-    val hechos = checks.groupBy { it.ejercicioId }.mapValues { (_, deEse) -> deEse.any { it.completado } }
-    val nuevos = ejercicios.orEmpty().map { it.copy(completadoEstaSemana = hechos[it.ejercicioId] ?: it.completadoEstaSemana) }
-    if (nuevos.isEmpty()) return this
-    val avance = nuevos.sumOf {
-        when {
-            it.completadoEstaSemana == true -> 1.0
-            hechos[it.ejercicioId] == false -> 0.0
-            else -> ((series[it.ejercicioId] ?: 0).toDouble() / (it.series ?: 1).coerceAtLeast(1)).coerceAtMost(1.0)
+private fun RutinaResumenResponse.conAvance(checks: List<CheckLocal>, series: Map<Long, Map<String, Int>>): RutinaResumenResponse {
+    val renglones = ejercicios.orEmpty()
+    if (renglones.isEmpty() || (checks.isEmpty() && series.isEmpty())) return this
+    val marcas = checks.groupBy { it.ejercicioId }.mapValues { (_, deEse) -> deEse.associate { it.fecha to it.completado } }
+    val hechos = renglones.map { it.completadoEstaSemana == true }.toMutableList()
+    var avance = 0.0
+    renglones.indices.groupBy { renglones[it].ejercicioId }.forEach { (ejercicio, indices) ->
+        val suyos = indices.map { renglones[it] }
+        val susMarcas = marcas[ejercicio].orEmpty()
+        val estado = completadosConChecks(suyos, susMarcas)
+        val porDia = series[ejercicio].orEmpty()
+        val reparto = repartir(suyos.indices.toList(), { suyos[it].dia }, porDia.keys)
+        indices.forEachIndexed { i, indice ->
+            hechos[indice] = estado[i]
+            val renglon = suyos[i]
+            val desmarcado = if (suyos.size == 1) susMarcas.isNotEmpty()
+            else susMarcas.any { (fecha, marcado) -> !marcado && diaSemanaDe(fecha) == renglon.dia }
+            val llevadas = if (suyos.size == 1) porDia.values.maxOrNull() ?: 0
+            else reparto.entries.firstOrNull { it.value == i }?.let { porDia[it.key] } ?: 0
+            avance += when {
+                estado[i] -> 1.0
+                desmarcado -> 0.0
+                else -> (llevadas.toDouble() / (renglon.series ?: 1).coerceAtLeast(1)).coerceAtMost(1.0)
+            }
         }
     }
-    return copy(ejercicios = nuevos, progresoSemana = avance / nuevos.size)
+    return copy(
+        ejercicios = renglones.mapIndexed { i, renglon -> renglon.copy(completadoEstaSemana = hechos[i]) },
+        progresoSemana = avance / renglones.size
+    )
 }
