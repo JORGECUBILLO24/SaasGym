@@ -393,7 +393,7 @@ private fun AnimacionEjercicio(url: String, cargador: ImageLoader, descripcion: 
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 3.dp, modifier = Modifier.size(36.dp))
             }
         },
-        error = { SinDemostracion("No se pudo cargar la demostración. Revisa tu conexión.") }
+        error = { SinDemostracion("No se pudo cargar la demostración. ${motivoFallo(null)}") }
     )
 }
 

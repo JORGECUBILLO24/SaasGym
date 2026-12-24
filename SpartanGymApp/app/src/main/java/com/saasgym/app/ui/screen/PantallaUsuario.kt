@@ -111,6 +111,7 @@ import com.saasgym.app.network.PlanSiguienteRequest
 import com.saasgym.app.network.PlanSiguienteResponse
 import com.saasgym.app.network.ProductoCatalogoResponse
 import com.saasgym.app.network.RegistroProgresoRequest
+import com.saasgym.app.network.EsperaServidor
 import com.saasgym.app.network.RetrofitClient
 import com.saasgym.app.network.SessionStore
 import com.saasgym.app.datos.DatosLocales
@@ -298,7 +299,8 @@ private fun DashboardResponse?.entrenador() = this?.nombreEntrenador?.takeUnless
 
 /** Motivo para personas cuando una sección no carga (nada de "Error HTTP 500"). */
 internal fun motivoFallo(codigo: Int?): String = when (codigo) {
-    null -> "Sin conexión con el servidor. Revisa tu internet."
+    // Solo se culpa a la red cuando de verdad no la hay.
+    null -> if (RetrofitClient.hayInternet()) "El servidor no respondió. Inténtalo en un momento." else EsperaServidor.SIN_INTERNET
     401 -> "Tu sesión expiró."
     403 -> "Tu cuenta no tiene acceso a esta sección."
     404 -> "No se encontró la información."
@@ -310,6 +312,13 @@ private fun simboloMonedaApp(appConfig: AppConfigResponse) = simboloMoneda(appCo
 
 private fun montoTexto(valor: Double?, appConfig: AppConfigResponse): String =
     valor?.let { formatoMoneda(it, appConfig.currency) } ?: "—"
+
+/** El nombre del plan bajo un título «Membresía», sin repetir la palabra. Null si no viene ninguno. */
+internal fun nombreDePlan(nombre: String?): String? {
+    val limpio = nombre?.trim()?.ifBlank { null } ?: return null
+    if (limpio.startsWith("Sin membres", ignoreCase = true)) return "Sin plan activo"
+    return limpio.replaceFirst(Regex("^membres[ií]a\\s+", RegexOption.IGNORE_CASE), "").replaceFirstChar { it.uppercase() }
+}
 
 /** Etiqueta y color del estado de un pago, según lo que guarda la API. */
 @Composable
@@ -348,18 +357,23 @@ fun PantallaUsuario(
     var subida by remember { mutableStateOf(DatosSocio()) }
     var dashboard by remember { mutableStateOf<DashboardResponse?>(null) }
     var perfilActual by remember { mutableStateOf<PerfilActualResponse?>(null) }
-    var pagos by remember { mutableStateOf<List<PagoSocioResponse>>(emptyList()) }
-    var notificaciones by remember { mutableStateOf<List<NotificacionResponse>>(emptyList()) }
-    var productos by remember { mutableStateOf<List<ProductoCatalogoResponse>>(emptyList()) }
+    // Null: la API todavía no lo confirmó. Vacío: confirmó que no hay.
+    var pagos by remember { mutableStateOf<List<PagoSocioResponse>?>(null) }
+    var notificaciones by remember { mutableStateOf<List<NotificacionResponse>?>(null) }
+    var productos by remember { mutableStateOf<List<ProductoCatalogoResponse>?>(null) }
+    var rutinasConfirmadas by remember { mutableStateOf(false) }
     var progreso by remember { mutableStateOf<List<ControlBiometricoResponse>>(emptyList()) }
     var conComidas by rememberSaveable { mutableStateOf(true) }
-    var tiposMembresia by remember { mutableStateOf<List<TipoMembresiaResponse>>(emptyList()) }
+    var tiposMembresia by remember { mutableStateOf<List<TipoMembresiaResponse>?>(null) }
     var errorMarcarAviso by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableStateOf(0) }
     var cargando by remember { mutableStateOf(true) }
     // Solo la primera carga tapa la pantalla. Las recargas (después de pagar, reintentar)
     // pasan por debajo: antes cada recarga sacaba al socio de la pantalla en la que estaba.
     var cargadoUnaVez by remember { mutableStateOf(false) }
+    val espera = remember { EsperaPantalla() }
+    /** Se pidió deslizando: el indicador se queda hasta que termine esa carga. */
+    var jalado by remember { mutableStateOf(false) }
     var confirmarSalida by remember { mutableStateOf(false) }
     val erroresCarga = remember { mutableStateMapOf<String, String>() }
     val scope = rememberCoroutineScope()
@@ -452,7 +466,9 @@ fun PantallaUsuario(
         // En paralelo: antes eran ocho pedidos uno detrás de otro y la pantalla tardaba la suma.
         // La pantalla se muestra en cuanto llega el inicio; las demás secciones se completan solas.
         try {
-        coroutineScope {
+        val sinServidor = espera.esperar()
+        if (sinServidor != null) erroresCarga["Tus datos"] = sinServidor
+        else coroutineScope {
             launch {
                 cargar("Inicio", { RetrofitClient.apiService.obtenerDashboardSocio(socioId) }) { dashboard = it }
                 cargadoUnaVez = true
@@ -460,7 +476,7 @@ fun PantallaUsuario(
             launch { cargar("Perfil", { RetrofitClient.apiService.obtenerPerfilActual() }) { perfilActual = it } }
             launch {
                 // Se guarda en el celular y la pantalla la recibe de ahí.
-                if (cuenta != null) cargar("Rutinas", { repositorio.actualizar(cuenta) }) {}
+                if (cuenta != null) cargar("Rutinas", { repositorio.actualizar(cuenta) }) { rutinasConfirmadas = true }
             }
             launch {
                 // Para tener «la vez pasada» al entrenar sin red. Si falla no se avisa: se vuelve a pedir al entrenar.
@@ -481,8 +497,13 @@ fun PantallaUsuario(
         } finally {
             cargando = false
             cargadoUnaVez = true
+            jalado = false
         }
     }
+    // Mientras el servidor despierta no se tapa la pantalla: se ve lo guardado en el celular.
+    LaunchedEffect(espera.activando) { if (espera.activando) cargadoUnaVez = true }
+    // La misma para «Reintentar» y para deslizar: nunca dos a la vez.
+    fun recargar() { if (!cargando) refreshKey++ }
 
     // Por debajo y sin avisos: si falla, queda lo que ya se veía.
     RefrescarRutinaYPlan(seccionActual, cargado = cargadoUnaVez && !cargando) {
@@ -538,7 +559,7 @@ fun PantallaUsuario(
     }
 
     LaunchedEffect(seccionActual) {
-        if (seccionActual == 4) {
+        if (seccionActual == 4 && !cargando) {
             try {
                 val response = RetrofitClient.apiService.obtenerNotificaciones()
                 val body = response.body()
@@ -554,7 +575,7 @@ fun PantallaUsuario(
         }
         if (seccionActual == 2) {
             while (true) {
-                try {
+                if (!cargando) try {
                     val r = RetrofitClient.apiService.listarTiposMembresia()
                     val cuerpo = r.body()
                     if (r.isSuccessful && cuerpo != null) { tiposMembresia = cuerpo; erroresCarga.remove("Membresías") }
@@ -574,7 +595,8 @@ fun PantallaUsuario(
         LaunchedEffect(deLaApi) { if (deLaApi.isNotBlank()) SessionStore.guardarNombre(context, socioId, deLaApi) }
         deLaApi.ifBlank { remember(socioId) { SessionStore.nombre(context, socioId) } ?: usuario.substringBefore('@') }
     }
-    val planActivo = tiposMembresia.firstOrNull {
+    val sinDato = if (cargando) CARGANDO else "—"
+    val planActivo = tiposMembresia?.firstOrNull {
         it.nombre?.equals(dashboard?.tipoMembresia, ignoreCase = true) == true
     }
 
@@ -582,7 +604,13 @@ fun PantallaUsuario(
     LaunchedEffect(seccionActual, subPantalla) { scrollPantalla.scrollTo(0) }
     // En Perfil la portada sube por detrás de la barra de estado; el resto la respeta, y también Perfil
     // cuando arriba va el aviso de que algo no cargó.
-    val perfilABordes = cargadoUnaVez && seccionActual == 5 && subPantalla.isEmpty() && (erroresCarga.isEmpty() || cargando)
+    val perfilABordes = cargadoUnaVez && seccionActual == 5 && subPantalla.isEmpty() && (erroresCarga.isEmpty() || cargando) && !espera.activando
+    // En formularios y en el QR no se desliza: no se pierde lo que se está haciendo.
+    val seDesliza = cargadoUnaVez && when (subPantalla) {
+        "" -> seccionActual != 3
+        "rutina_detalle", "progreso", "productos", "membresia" -> true
+        else -> false
+    }
     if (perfilABordes) IconosClaros()
     Scaffold(
         containerColor = Negro,
@@ -605,6 +633,7 @@ fun PantallaUsuario(
         ) {
             val altoBarra = padding.calculateBottomPadding()
             val altoVisible = maxHeight - altoBarra
+            Recargable(seDesliza, jalado, { jalado = true; recargar() }, Modifier.fillMaxSize(), bajoLaBarra = perfilABordes) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -615,11 +644,12 @@ fun PantallaUsuario(
                     .verticalScroll(scrollPantalla)
                     .padding(bottom = altoBarra)
             ) {
+                espera.lleva?.let { AvisoActivando(it) }
                 if (erroresCarga.isNotEmpty() && !cargando) {
                     AvisoCargaParcial(
                         secciones = erroresCarga.keys.toList(),
                         motivo = erroresCarga.values.first(),
-                        onReintentar = { refreshKey++ }
+                        onReintentar = ::recargar
                     )
                 }
                 when {
@@ -630,6 +660,7 @@ fun PantallaUsuario(
                         dashboard = dashboard,
                         plan = planActivo,
                         tipos = tiposMembresia,
+                        sinDato = sinDato,
                         tipoMembresiaSiguienteId = perfilActual?.tipoMembresiaSiguienteId,
                         tipoMembresiaSiguiente = perfilActual?.tipoMembresiaSiguiente,
                         onPlanSiguienteActualizado = { actualizado ->
@@ -650,7 +681,7 @@ fun PantallaUsuario(
                                 // Fuera del alcance de la pantalla: salir enseguida no puede perder el toque.
                                 if (cuenta != null) datosLocales.alcance.launch {
                                     try {
-                                        repositorio.marcar(cuenta, rutinaId, ejercicio.ejercicioId, !ejercicio.completado)
+                                        repositorio.marcar(cuenta, rutinaId, ejercicio.ejercicioId, !ejercicio.completado, ejercicio.dia)
                                     } catch (_: Exception) {
                                         withContext(Dispatchers.Main) {
                                             Toast.makeText(context.applicationContext, "No se pudo guardar el check en el celular.", Toast.LENGTH_LONG).show()
@@ -665,6 +696,8 @@ fun PantallaUsuario(
                             onVolver = { subPantalla = "" }
                         )
                     subPantalla == "progreso" -> ProgresoSocio(
+                        recarga = refreshKey,
+                        esperando = espera.activando,
                         progreso = progreso,
                         socioId = socioId,
                         onAbrirDia = { dia -> fechaComidas = dia; subPantalla = "comidas" },
@@ -685,6 +718,9 @@ fun PantallaUsuario(
                     )
                     subPantalla == "productos" -> ProductosUsuario(
                         productos = productos,
+                        recarga = refreshKey,
+                        esperando = espera.activando,
+                        sinDato = sinDato,
                         appConfig = appConfig,
                         onActualizado = { productos = it },
                         onVolver = { subPantalla = "" }
@@ -716,7 +752,11 @@ fun PantallaUsuario(
                             dashboard = dashboard,
                             rutina = rutinas.getOrNull(indiceRutina),
                             hoy = hoy,
-                            avisosNoLeidos = contarAvisosNoLeidos(notificaciones),
+                            sinDato = sinDato,
+                            rutinaPendiente = sinDato.takeUnless { rutinasConfirmadas },
+                            recarga = refreshKey,
+                            esperando = espera.activando,
+                            avisosNoLeidos = contarAvisosNoLeidos(notificaciones.orEmpty()),
                             onAvisos = { seccionActual = 4 },
                             onMembresia = { subPantalla = "membresia" },
                             // Ahí están los ejercicios de hoy y el botón «Entrenar».
@@ -734,6 +774,7 @@ fun PantallaUsuario(
                         TabRutinas(
                             rutinas = rutinas,
                             hoy = hoy,
+                            pendiente = sinDato.takeUnless { rutinasConfirmadas },
                             rutinaSeleccionada = indiceRutina,
                             onSeleccionar = { rutinaElegida = rutinas.getOrNull(it)?.id },
                             onAbrirDetalle = ::abrirRutina,
@@ -745,6 +786,7 @@ fun PantallaUsuario(
                             dashboard = dashboard,
                             plan = planActivo,
                             pagos = pagos,
+                            sinDato = sinDato,
                             onDetalles = { subPantalla = "membresia" },
                             onRenovar = { subPantalla = "renovar_membresia" }
                         )
@@ -752,6 +794,7 @@ fun PantallaUsuario(
                         4 -> TabAvisos(
                             onVolver = { seccionActual = 0 },
                             avisos = notificaciones,
+                            sinDato = sinDato,
                             error = erroresCarga["Avisos"],
                             mensajeAccion = errorMarcarAviso,
                             onReintentar = {
@@ -780,7 +823,7 @@ fun PantallaUsuario(
                                             errorMarcarAviso = "No se pudo marcar el aviso como leído. ${motivoFallo(response.code())}"
                                             return@launch
                                         }
-                                        notificaciones = notificaciones.map {
+                                        notificaciones = notificaciones?.map {
                                             if (it.id == id) it.copy(leida = true) else it
                                         }
                                         errorMarcarAviso = null
@@ -793,21 +836,30 @@ fun PantallaUsuario(
                         5 -> TabPerfilCredencial(
                             altoMinimo = altoVisible,
                             nombre = nombreMostrar,
-                            correo = perfilActual?.email.apiValor(),
-                            telefono = perfilActual?.telefono.apiValor(),
-                            direccion = perfilActual?.direccion.apiValor(),
-                            rol = perfilActual?.rol.apiValor(),
-                            estado = (perfilActual?.estadoAcceso ?: dashboard?.estadoAcceso).apiValor(),
-                            membresia = (dashboard?.tipoMembresia ?: perfilActual?.tipo).apiValor(),
-                            vencimiento = if (dashboard.sinPlan()) "" else dashboard?.fechaVencimiento.apiValor(),
-                            entrenador = dashboard?.nombreEntrenador.apiValor(),
-                            ejercicios = dashboard?.totalEjercicios.apiValor(),
-                            sucursal = perfilActual?.sucursal.apiValor(sucursalPrincipalTexto(appConfig)),
+                            // «Sin…» y «0» solo si la API lo confirmó; si no respondió, no se sabe.
+                            correo = perfilActual?.let { it.email.apiValor("Sin correo registrado") } ?: sinDato,
+                            telefono = perfilActual?.let { it.telefono.apiValor("Sin registrar") } ?: sinDato,
+                            direccion = perfilActual?.let { it.direccion.apiValor("Sin registrar") } ?: sinDato,
+                            rol = perfilActual?.rol ?: "SOCIO", // se sabe por la sesión
+                            estado = (perfilActual?.estadoAcceso ?: dashboard?.estadoAcceso).orEmpty(),
+                            membresia = when {
+                                dashboard.sinPlan() -> "Sin plan activo"
+                                else -> nombreDePlan(dashboard?.tipoMembresia ?: perfilActual?.tipo)
+                                    ?: if (dashboard == null) sinDato else "Sin plan activo"
+                            },
+                            vencimiento = if (dashboard.sinPlan()) "" else dashboard?.fechaVencimiento ?: sinDato,
+                            entrenador = dashboard?.let { it.entrenador() ?: "Sin asignar" } ?: sinDato,
+                            ejercicios = dashboard?.let { (it.totalEjercicios ?: 0).toString() } ?: sinDato,
+                            sucursal = perfilActual?.let { it.sucursal.apiValor(sucursalPrincipalTexto(appConfig)) } ?: sinDato,
                             fotoUrl = perfilActual?.fotoUrl,
                             appConfig = appConfig,
                             mensajeFoto = mensajeFoto,
                             subiendoFoto = subiendoFoto,
-                            onEditarContacto = { subPantalla = "editar_contacto" },
+                            onEditarContacto = {
+                                // El formulario en blanco borraría los datos que no llegaron.
+                                if (perfilActual != null) subPantalla = "editar_contacto"
+                                else mensajeFoto = if (cargando) "Tus datos todavía están cargando." else "No se cargaron tus datos. Desliza para reintentar."
+                            },
                             onCerrarSesion = { confirmarSalida = true },
                             onCambiarFoto = {
                                 seleccionarFoto.launch(
@@ -821,6 +873,7 @@ fun PantallaUsuario(
                     } }
                     }
                 }
+            }
             }
         }
     }
@@ -836,6 +889,11 @@ private fun TabInicio(
     dashboard: DashboardResponse?,
     rutina: RutinaSocio?,
     hoy: Int,
+    sinDato: String,
+    /** Qué poner en lugar de la rutina mientras no se sepa si tiene una; null si ya se sabe. */
+    rutinaPendiente: String?,
+    recarga: Int,
+    esperando: Boolean,
     avisosNoLeidos: Int,
     onAvisos: () -> Unit,
     desplazamiento: () -> Float,
@@ -871,9 +929,9 @@ private fun TabInicio(
                 Text(if (rutina == null) "TU ESPACIO DE ENTRENAMIENTO" else "TU PLAN DE HOY · ${nombreDia(hoy).uppercase()}", color = Color.White, fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
             }
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp).padding(top = altoEtiquetaPortada()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(rutina?.nombre ?: "Todo empieza contigo", color = Color.White, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                Text(rutina?.nombre ?: if (rutinaPendiente != null) "Tu rutina" else "Todo empieza contigo", color = Color.White, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                 Text(when {
-                    rutina == null -> "Tu plan aparecerá aquí cuando te lo asignen."
+                    rutina == null -> rutinaPendiente ?: "Tu plan aparecerá aquí cuando te lo asignen."
                     deHoy.isNotEmpty() -> "${cuantosEjercicios(deHoy.size)} · ${rutina.dificultad}"
                     else -> "$HOY_NO_TOCA ${rutina.sigue(hoy)?.let(::textoQueSigue).orEmpty()}"
                 }, color = Color(0xFFDEDEE3), fontSize = 13.sp)
@@ -902,13 +960,13 @@ private fun TabInicio(
             if (conComidas) AccionRapida("Comidas", Icons.Rounded.Restaurant, Modifier.weight(1f), onComidas)
             AccionRapida("Mi objetivo", Icons.Rounded.Flag, Modifier.weight(1f), onObjetivo)
         }
-        TarjetaHorarioHoy(onHorario)
-        ResumenMembresia(dashboard, onMembresia)
+        TarjetaHorarioHoy(onHorario, recarga, esperando)
+        ResumenMembresia(dashboard, onMembresia, sinDato)
     }
 }
 
 @Composable
-internal fun ResumenMembresia(dashboard: DashboardResponse?, onClick: () -> Unit) {
+internal fun ResumenMembresia(dashboard: DashboardResponse?, onClick: () -> Unit, sinDato: String = "—") {
     val sinPlan = dashboard.sinPlan()
     val interaccion = remember { MutableInteractionSource() }
     Surface(
@@ -932,7 +990,7 @@ internal fun ResumenMembresia(dashboard: DashboardResponse?, onClick: () -> Unit
             Column(Modifier.weight(1f)) {
                 Text(if (sinPlan) "Sin plan activo" else dashboard?.tipoMembresia.apiValor("Membresía"), color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (sinPlan) "Renuévalo en Pagos o en recepción" else listOfNotNull(
+                    if (sinPlan) "Renuévalo en Pagos o en recepción" else if (dashboard == null) sinDato else listOfNotNull(
                         dashboard?.fechaVencimiento?.takeIf { it.isNotBlank() }?.let { "Vence ${fechaMovil(it)}" },
                         dashboard.entrenador()?.let { "Entrena con $it" }
                     ).joinToString(" · ").ifBlank { "Consulta los datos de tu plan" },
@@ -952,6 +1010,7 @@ internal fun ResumenMembresia(dashboard: DashboardResponse?, onClick: () -> Unit
 private fun TabRutinas(
     rutinas: List<RutinaSocio>,
     hoy: Int,
+    pendiente: String?,
     rutinaSeleccionada: Int,
     onSeleccionar: (Int) -> Unit,
     onAbrirDetalle: () -> Unit,
@@ -963,7 +1022,8 @@ private fun TabRutinas(
         Spacer(Modifier.height(16.dp))
 
         if (rutinas.isEmpty()) {
-            EstadoVacio("Aún no tienes rutina", "Cuando tu entrenador te asigne un plan, aparecerá aquí con cada ejercicio y su demostración.")
+            if (pendiente != null) EstadoVacio("Tu rutina", pendiente)
+            else EstadoVacio("Aún no tienes rutina", "Cuando tu entrenador te asigne un plan, aparecerá aquí con cada ejercicio y su demostración.")
             return@Column
         }
 
@@ -1046,7 +1106,8 @@ private fun TabPagos(
     appConfig: AppConfigResponse,
     dashboard: DashboardResponse?,
     plan: TipoMembresiaResponse?,
-    pagos: List<PagoSocioResponse>,
+    pagos: List<PagoSocioResponse>?,
+    sinDato: String,
     onDetalles: () -> Unit,
     onRenovar: () -> Unit
 ) {
@@ -1061,11 +1122,11 @@ private fun TabPagos(
                     EstadoBadge(dashboard?.estadoAcceso.apiValor())
                 }
                 Column {
-                    Text(dashboard?.tipoMembresia.apiValor("Sin plan activo"), color = PaletaMovil.Texto, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text(dashboard?.tipoMembresia.apiValor(if (dashboard == null) sinDato else "Sin plan activo"), color = PaletaMovil.Texto, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Text(
                         dashboard?.fechaVencimiento?.takeIf { it.isNotBlank() }
                             ?.let { "Válida hasta el ${fechaMovil(it)}" }
-                            ?: "Renueva tu plan para volver a entrenar",
+                            ?: if (dashboard == null) "" else "Renueva tu plan para volver a entrenar",
                         color = Color(0xFFDEDEE3),
                         fontSize = 13.sp
                     )
@@ -1097,12 +1158,12 @@ private fun TabPagos(
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Movimientos", color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text(if (pagos.size == 1) "1 pago" else "${pagos.size} pagos", color = GrisTexto, fontSize = 12.sp)
+            pagos?.let { Text(if (it.size == 1) "1 pago" else "${it.size} pagos", color = GrisTexto, fontSize = 12.sp) }
         }
         Surface(shape = RoundedCornerShape(16.dp), color = PaletaMovil.Tarjeta) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                if (pagos.isEmpty()) Text("Tus pagos aparecerán aquí.", color = GrisTexto, modifier = Modifier.padding(vertical = 22.dp))
-                pagos.forEachIndexed { index, pago ->
+                if (pagos.isNullOrEmpty()) Text(if (pagos == null) sinDato else "Tus pagos aparecerán aquí.", color = GrisTexto, modifier = Modifier.padding(vertical = 22.dp))
+                pagos?.forEachIndexed { index, pago ->
                     val (etiquetaEstado, colorEstado) = estadoPago(pago.estado)
                     Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Payments, null, tint = colorEstado, modifier = Modifier.size(23.dp))
@@ -1115,7 +1176,7 @@ private fun TabPagos(
                             Text(etiquetaEstado, color = colorEstado, fontSize = 11.sp)
                         }
                     }
-                    if (index < pagos.lastIndex) HorizontalDivider(color = PaletaMovil.Texto.copy(alpha = 0.07f))
+                    if (index < pagos.orEmpty().lastIndex) HorizontalDivider(color = PaletaMovil.Texto.copy(alpha = 0.07f))
                 }
             }
         }
@@ -1128,12 +1189,14 @@ internal fun DetalleMembresiaUsuario(
     appConfig: AppConfigResponse,
     dashboard: DashboardResponse?,
     plan: TipoMembresiaResponse?,
-    tipos: List<TipoMembresiaResponse>,
+    /** Null: la API todavía no dijo qué planes hay. */
+    tipos: List<TipoMembresiaResponse>?,
     tipoMembresiaSiguienteId: Int?,
     tipoMembresiaSiguiente: String?,
     onPlanSiguienteActualizado: (PlanSiguienteResponse?) -> Unit,
     onRenovar: () -> Unit,
-    onVolver: () -> Unit
+    onVolver: () -> Unit,
+    sinDato: String = "—"
 ) {
     val beneficios = plan?.beneficios.orEmpty().lines().map { it.trim() }.filter { it.isNotBlank() }
     val scope = rememberCoroutineScope()
@@ -1142,7 +1205,7 @@ internal fun DetalleMembresiaUsuario(
     var mensajePlan by remember { mutableStateOf<String?>(null) }
     var errorPlan by remember { mutableStateOf(false) }
     val planSiguienteNombre = tipoMembresiaSiguienteId?.let { id ->
-        tipos.firstOrNull { it.id == id }?.nombre
+        tipos?.firstOrNull { it.id == id }?.nombre
     } ?: tipoMembresiaSiguiente
 
     fun actualizarPlanSiguiente(id: Int?) {
@@ -1184,7 +1247,7 @@ internal fun DetalleMembresiaUsuario(
             Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 EstadoBadge(dashboard?.estadoAcceso.apiValor())
                 Column {
-                    Text(dashboard?.tipoMembresia.apiValor("Sin plan activo"), color = PaletaMovil.Texto, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                    Text(dashboard?.tipoMembresia.apiValor(if (dashboard == null) sinDato else "Sin plan activo"), color = PaletaMovil.Texto, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                     dashboard?.fechaVencimiento?.takeIf { it.isNotBlank() }?.let {
                         Text("Vence el ${fechaMovil(it)}", color = PaletaMovil.TextoSuave, fontSize = 13.sp)
                     }
@@ -1213,7 +1276,7 @@ internal fun DetalleMembresiaUsuario(
         Spacer(Modifier.height(10.dp))
         Surface(shape = RoundedCornerShape(16.dp), color = PaletaMovil.Tarjeta, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (beneficios.isEmpty()) Text("Este plan todavía no tiene beneficios descritos.", color = GrisTexto, fontSize = 13.sp)
+                if (beneficios.isEmpty()) Text(if (tipos == null || dashboard == null) sinDato else "Este plan todavía no tiene beneficios descritos.", color = GrisTexto, fontSize = 13.sp)
                 beneficios.forEach { beneficio ->
                     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("✓", color = PaletaMovil.Verde, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -1223,7 +1286,7 @@ internal fun DetalleMembresiaUsuario(
             }
         }
         Spacer(Modifier.height(16.dp))
-        FilaDato("Entrenador", dashboard.entrenador() ?: "Sin asignar")
+        FilaDato("Entrenador", dashboard?.let { it.entrenador() ?: "Sin asignar" } ?: sinDato)
         FilaDato("Rutina objetivo", dashboard?.objetivoRutina.apiValor())
         Spacer(Modifier.height(20.dp))
         val sinPlan = dashboard.sinPlan()
@@ -1251,7 +1314,7 @@ internal fun DetalleMembresiaUsuario(
         Box(Modifier.fillMaxWidth()) {
             OutlinedButton(
                 onClick = { menuPlanesAbierto = true },
-                enabled = !guardandoPlan && tipos.any { it.id != null },
+                enabled = !guardandoPlan && tipos.orEmpty().any { it.id != null },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             ) {
@@ -1266,7 +1329,7 @@ internal fun DetalleMembresiaUsuario(
                 onDismissRequest = { menuPlanesAbierto = false },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                tipos.forEach { tipo ->
+                tipos.orEmpty().forEach { tipo ->
                     val tipoId = tipo.id ?: return@forEach
                     DropdownMenuItem(
                         text = { Text(tipo.nombre.orEmpty()) },
@@ -1278,7 +1341,7 @@ internal fun DetalleMembresiaUsuario(
                 }
             }
         }
-        if (tipos.none { it.id != null }) {
+        if (tipos != null && tipos.none { it.id != null }) {
             Text("No hay planes disponibles para elegir.", color = GrisTexto, fontSize = 13.sp)
         }
         if (tipoMembresiaSiguienteId != null) {
@@ -1442,7 +1505,7 @@ private fun DetalleRutinaUsuario(
 // La membresía se activa cuando recepción confirma el dinero en el banco.
 @Composable
 private fun RenovarMembresiaUsuario(
-    tipos: List<TipoMembresiaResponse>,
+    tipos: List<TipoMembresiaResponse>?,
     appConfig: AppConfigResponse,
     onRenovado: () -> Unit,
     onVolver: () -> Unit
@@ -1575,6 +1638,8 @@ private fun RenovarMembresiaUsuario(
             TextButton(onClick = { intentoCarga++ }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Reintentar", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
+        } else if (tipos == null) {
+            EstadoVacio("Planes", "No se han cargado los planes. Vuelve atrás y desliza para reintentar.")
         } else if (tipos.isEmpty()) {
             EstadoVacio("Sin planes", "No hay planes de membresía disponibles.")
         } else if (cuentas.isEmpty()) {
@@ -1761,7 +1826,10 @@ internal fun ProductoImagen(imagenUrl: String?, modifier: Modifier = Modifier) {
 
 @Composable
 private fun ProductosUsuario(
-    productos: List<ProductoCatalogoResponse>,
+    productos: List<ProductoCatalogoResponse>?,
+    recarga: Int,
+    esperando: Boolean,
+    sinDato: String,
     appConfig: AppConfigResponse,
     onActualizado: (List<ProductoCatalogoResponse>) -> Unit,
     onVolver: () -> Unit
@@ -1785,7 +1853,7 @@ private fun ProductosUsuario(
             else mensaje = "No se pudieron cargar tus pedidos. ${motivoFallo(r.code())}"
         } catch (e: Exception) { mensaje = "No se pudieron cargar tus pedidos. ${motivoFallo(null)}" }
     }
-    LaunchedEffect(Unit) { cargarPedidos() }
+    LaunchedEffect(recarga, esperando) { if (!esperando) { mensaje = null; cargarPedidos() } }
 
     fun cantidadEn(p: ProductoCatalogoResponse) = carrito.firstOrNull { it.first.id == p.id }?.second ?: 0
     fun cambiar(p: ProductoCatalogoResponse, delta: Int) {
@@ -1841,7 +1909,9 @@ private fun ProductosUsuario(
             Spacer(Modifier.height(12.dp))
         }
 
-        if (productos.isEmpty()) {
+        if (productos == null) {
+            EstadoVacio("Productos", sinDato)
+        } else if (productos.isEmpty()) {
             EstadoVacio("Sin productos", "Aún no hay productos disponibles en tu sucursal.")
         } else {
             CampoBusqueda(consulta, { consulta = it }, "Busca: proteína, agua, shaker…", acento)
@@ -1998,7 +2068,7 @@ internal fun TabQrAsistencia(appConfig: AppConfigResponse) {
                 validacion?.let { respuesta ->
                     Spacer(Modifier.height(10.dp))
                     FilaDato("Socio", respuesta.socio.apiValor())
-                    FilaDato("Membresía", (respuesta.tipoMembresia ?: respuesta.membresia).apiValor())
+                    FilaDato("Membresía", nombreDePlan(respuesta.tipoMembresia ?: respuesta.membresia) ?: "—")
                     FilaDato("Hora de entrada", horaMovil(respuesta.fechaHora))
                 }
 
@@ -2398,24 +2468,22 @@ private fun TabPerfilCredencial(
     onCambiarFoto: () -> Unit = {},
     altoMinimo: androidx.compose.ui.unit.Dp = 0.dp
 ) {
-    fun vacio(valor: String) = valor.isBlank() || valor == "—" || valor.equals("N/A", ignoreCase = true)
-    fun dato(valor: String) = valor.takeUnless(::vacio) ?: "Sin registrar"
     Column(modifier = Modifier.fillMaxWidth()) {
         CredencialSistemaCard(
             nombre = nombre,
             correo = correo,
             bloqueTitulo = "Membresía",
-            bloqueValor = membresia.takeUnless(::vacio) ?: "Sin plan activo",
+            bloqueValor = membresia,
             sucursal = sucursal,
-            permisos = estado.takeUnless(::vacio) ?: "Socio",
+            permisos = estado.ifBlank { "Socio" },
             detalles = listOf(
-                "Teléfono" to dato(telefono),
-                "Dirección" to dato(direccion),
+                "Teléfono" to telefono,
+                "Dirección" to direccion,
                 "Rol" to rolLegible(rol).ifBlank { "Socio" },
-                "Estado" to dato(estado),
+
                 "Vencimiento" to vencimiento,
-                "Entrenador" to (entrenador.takeUnless(::vacio) ?: "Sin asignar"),
-                "Ejercicios asignados" to (ejercicios.takeUnless(::vacio) ?: "0")
+                "Entrenador" to entrenador,
+                "Ejercicios asignados" to ejercicios
             ),
             onCambiarFoto = onCambiarFoto,
             subiendoFoto = subiendoFoto,

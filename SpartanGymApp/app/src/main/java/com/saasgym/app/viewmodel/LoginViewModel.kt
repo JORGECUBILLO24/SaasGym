@@ -15,16 +15,14 @@ import com.saasgym.app.network.SesionGuardada
 import com.saasgym.app.network.VerificarCorreoRequest
 import com.saasgym.app.network.mensajeDeError
 import android.app.Application
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.os.SystemClock
+import com.saasgym.app.network.EsperaServidor
+import com.saasgym.app.network.tieneInternet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.lifecycle.AndroidViewModel
 import kotlinx.coroutines.launch
 
@@ -49,29 +47,7 @@ class LoginViewModel @JvmOverloads constructor(
     fun cancelarEspera() { ingreso?.cancel() }
 
     private fun despertando(): Deferred<String?> =
-        despertar?.takeIf { it.isActive } ?: viewModelScope.async { consultarSalud() }.also { despertar = it }
-
-    /** Intentos cortos hasta que responda: un pedido largo se cortaba antes de que despertara. */
-    private suspend fun consultarSalud(): String? {
-        val limite = SystemClock.elapsedRealtime() + ESPERA_MAXIMA_MS
-        while (true) {
-            val respondio = try {
-                withTimeoutOrNull(INTENTO_MS) { api.salud() }?.let { it.code() < 500 } ?: false
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                false
-            }
-            if (respondio) return null
-            // Con mala señal la red desaparece un instante: solo cuenta si sigue sin estar.
-            if (!hayInternet()) {
-                delay(CORTE_MS)
-                if (!hayInternet()) return SIN_INTERNET
-            }
-            if (SystemClock.elapsedRealtime() >= limite) return "El servidor no respondió. Inténtalo de nuevo en un momento."
-            delay(PAUSA_MS)
-        }
-    }
+        despertar?.takeIf { it.isActive } ?: viewModelScope.async { EsperaServidor.esperar(api::salud, hayInternet) }.also { despertar = it }
 
     private suspend fun esperarServidor(): String? {
         val inicio = SystemClock.elapsedRealtime()
@@ -92,7 +68,7 @@ class LoginViewModel @JvmOverloads constructor(
 
     private fun mensajeSinConexion(e: Exception): String =
         when {
-            e is java.io.IOException && !hayInternet() -> SIN_INTERNET
+            e is java.io.IOException && !hayInternet() -> EsperaServidor.SIN_INTERNET
             e is java.net.SocketTimeoutException ->
                 "El servidor está tardando en responder (puede estar iniciando). Espera un momento e inténtalo de nuevo."
             e is java.io.IOException -> "No se pudo conectar con el servidor. Inténtalo de nuevo en un momento."
@@ -381,14 +357,3 @@ class LoginViewModel @JvmOverloads constructor(
     }
 }
 
-private const val ESPERA_MAXIMA_MS = 5 * 60_000L
-private const val INTENTO_MS = 10_000L
-private const val PAUSA_MS = 3_000L
-private const val CORTE_MS = 1_500L
-private const val SIN_INTERNET = "No hay conexión a internet. Revisa tu conexión."
-
-private fun tieneInternet(contexto: Context): Boolean {
-    val sistema = contexto.getSystemService(ConnectivityManager::class.java) ?: return true
-    val red = sistema.activeNetwork ?: return false
-    return sistema.getNetworkCapabilities(red)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-}

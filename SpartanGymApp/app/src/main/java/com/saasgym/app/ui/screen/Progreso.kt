@@ -234,6 +234,8 @@ internal fun comparar(primero: ObjetivoFisicoResponse, ultimo: ObjetivoFisicoRes
 internal fun ProgresoSocio(
     progreso: List<ControlBiometricoResponse>,
     socioId: String,
+    recarga: Int = 0,
+    esperando: Boolean = false,
     onAbrirDia: (String) -> Unit,
     onIrAObjetivo: () -> Unit,
     onVolver: () -> Unit
@@ -244,9 +246,15 @@ internal fun ProgresoSocio(
     var asistencia by remember { mutableStateOf<Set<String>>(emptySet()) }
     var miRacha by remember { mutableStateOf<com.saasgym.app.network.MiRachaResponse?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    /** Sin esto, la racha y el archivo dirían ceros que nadie confirmó. */
+    var cargado by remember { mutableStateOf(false) }
+    var pidiendo by remember { mutableStateOf(true) }
     var pestana by rememberSaveable { mutableStateOf(0) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(recarga, esperando) {
+        if (esperando) return@LaunchedEffect
+        error = null
+        pidiendo = true
         try {
             val desde = sumarDias(lunesDe(hoy), -7 * (SEMANAS_ARCHIVO - 1))
             val o = RetrofitClient.apiService.historialObjetivoFisico()
@@ -258,10 +266,11 @@ internal fun ProgresoSocio(
             // La racha y sus recompensas las calcula el servidor; si falla, se calcula aquí.
             runCatching { RetrofitClient.apiService.miRacha() }.getOrNull()?.takeIf { it.isSuccessful }?.body()?.let { miRacha = it }
             val fallo = listOf(o, d, a).firstOrNull { !it.isSuccessful }
-            if (fallo != null) error = motivoFallo(fallo.code())
+            if (fallo != null) error = motivoFallo(fallo.code()) else cargado = true
         } catch (_: Exception) {
             error = motivoFallo(null)
         }
+        pidiendo = false
     }
 
     val ordenados = objetivos.sortedBy { it.fecha.orEmpty() }
@@ -272,6 +281,10 @@ internal fun ProgresoSocio(
         BotonVolver(onVolver)
         SeccionHeader("Progreso", "Cómo vas desde que empezaste")
         error?.let { Mensaje("No se pudo cargar todo tu progreso. $it", esError = true) }
+        if (!cargado) {
+            Text(if (pidiendo || esperando) CARGANDO else "—", color = PaletaMovil.TextoSecundario, fontSize = 14.sp)
+            return@Column
+        }
 
         val racha = miRacha?.racha ?: rachaAsistencia(asistencia, hoy)
         val fueHoy = miRacha?.fueHoy ?: (hoy in asistencia)
