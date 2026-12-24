@@ -123,6 +123,49 @@ describe('armar una rutina', () => {
     expect(mocks.crear.mock.calls[0][0].detalles.map((d) => [d.diaSemana, d.idEjercicio, d.orden])).toEqual([[1, 1, 1], [1, 2, 2], [4, 1, 3], [4, 2, 4]]);
   });
 
+  it('al copiar un día omite lo que el destino ya tiene y dice cuál', async () => {
+    await abrir();
+    elegirSocio();
+    anadir('Sentadilla');
+    anadir('Remo');
+    fireEvent.click(screen.getByRole('button', { name: /^Martes/ }));
+    anadir('Sentadilla');
+    fireEvent.click(screen.getByRole('button', { name: /^Lunes/ }));
+
+    fireEvent.change(screen.getByLabelText('Copiar este día a'), { target: { value: '2' } });
+
+    expect(screen.getByText('No se copió Sentadilla: ya está en el martes.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Martes: 2 ejercicios' })).toHaveAttribute('aria-pressed', 'true');
+    enviar();
+    await waitFor(() => expect(mocks.crear).toHaveBeenCalled());
+    expect(mocks.crear.mock.calls[0][0].detalles.map((d) => [d.diaSemana, d.idEjercicio])).toEqual([[1, 1], [1, 2], [2, 1], [2, 2]]);
+  });
+
+  it('si el destino ya tiene todo, no copia nada y nombra cada uno', async () => {
+    await abrir();
+    anadir('Sentadilla');
+    anadir('Remo');
+    fireEvent.change(screen.getByLabelText('Copiar este día a'), { target: { value: '4' } });
+    fireEvent.change(screen.getByLabelText('Copiar este día a'), { target: { value: '1' } });
+
+    expect(screen.getByText('No se copiaron Sentadilla y Remo con barra: ya están en el lunes.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lunes: 2 ejercicios' })).toBeInTheDocument();
+  });
+
+  it('no deja añadir dos veces el mismo ejercicio al mismo día, pero sí en otro', async () => {
+    await abrir();
+    anadir('Sentadilla');
+    anadir('Sentadilla');
+
+    expect(screen.getByText('Sentadilla ya está en el lunes.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lunes: 1 ejercicio' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Jueves/ }));
+    expect(screen.queryByText('Sentadilla ya está en el lunes.')).not.toBeInTheDocument();
+    anadir('Sentadilla');
+    expect(screen.getByRole('button', { name: 'Jueves: 1 ejercicio' })).toBeInTheDocument();
+  });
+
   it('el nombre sugerido sigue al tipo, y el que se escribe no se toca', async () => {
     await abrir();
     const nombre = screen.getByLabelText('Nombre');
