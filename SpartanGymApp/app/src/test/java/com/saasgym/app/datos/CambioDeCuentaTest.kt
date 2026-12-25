@@ -57,6 +57,21 @@ class CambioDeCuentaTest {
     private suspend fun rutinasDeAna() = base.rutinas().de("gym-1", "ana").size
     private fun subidasProgramadas() = WorkManager.getInstance(app).getWorkInfosForUniqueWork(SubidaPendientes.NOMBRE).get().count { !it.state.isFinished }
 
+    /** También quien ya había entrado antes de actualizar la app empieza a recibir avisos. */
+    @Test
+    fun losAvisosSeRevisanSoloMientrasHaySesion() = runBlocking {
+        val programados = { WorkManager.getInstance(app).getWorkInfosForUniqueWork(AvisosCelular.NOMBRE).get().count { !it.state.isFinished } }
+        datos.alMostrar().join()
+        assertEquals(0, programados())
+        datos.entrar(sesionDe("ana"))
+        assertEquals(1, programados())
+        datos.cerrarSesion().join()
+        assertEquals(0, programados())
+        SessionStore.guardar(app, sesionDe("ana"))
+        datos.alMostrar().join()
+        assertEquals(1, programados())
+    }
+
     @Test
     fun cerrarSesionBorraTodoMenosLoPendiente() = runBlocking {
         anaEntrena()

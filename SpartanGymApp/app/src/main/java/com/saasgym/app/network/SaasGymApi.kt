@@ -194,6 +194,16 @@ interface SaasGymApi {
     @GET("api/inventario/catalogo")
     suspend fun listarProductosCatalogo(): Response<List<ProductoCatalogoResponse>>
 
+    /** Las clases de hoy a seis días. */
+    @GET("api/clases")
+    suspend fun clases(): Response<List<SesionClaseResponse>>
+
+    @POST("api/clases/{id}/reservas")
+    suspend fun reservarClase(@Path("id") claseId: String, @Body request: ReservaClaseRequest): Response<ResponseBody>
+
+    @DELETE("api/clases/reservas/{id}")
+    suspend fun soltarClase(@Path("id") reservaId: String): Response<ResponseBody>
+
     @GET("api/operacion/notificaciones")
     suspend fun obtenerNotificaciones(): Response<List<NotificacionResponse>>
 

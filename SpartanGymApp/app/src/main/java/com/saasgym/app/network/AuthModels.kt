@@ -219,7 +219,9 @@ data class CuentaBancariaApp(
     val tipoCuenta: String? = null,
     val numeroCuenta: String? = null,
     val titular: String? = null,
-    val moneda: String? = null
+    val moneda: String? = null,
+    /** Página del banco o la pasarela para pagar con tarjeta. */
+    val enlacePago: String? = null
 )
 
 data class FacturaMembresiaAppResponse(
