@@ -6,6 +6,7 @@ import { CAPTURA_INICIO, FUNCIONES, PASOS, PREGUNTAS, PROBLEMAS } from './conten
 import Marco, { BotonDemo } from './Marco';
 import useAparicion from './useAparicion';
 import BarraPasos from './BarraPasos';
+import EscenaPeso, { Pesa } from './Pesas';
 import FondoVideo from './FondoVideo';
 import videoFranja from '../../assets/gimnasio/franja.mp4';
 import fotoFranja from '../../assets/gimnasio/franja.webp';
@@ -27,6 +28,24 @@ const Captura = ({ captura, prioridad = false }) => ['claro', 'oscuro'].map((tem
     decoding="async"
   />
 ));
+
+/**
+ * El teléfono con la app en uso: al bajar, un toque pasa de una pantalla a la siguiente hasta llegar a la
+ * captura. Sin soporte, o con menos movimiento, se ve solo la captura.
+ */
+const Telefono = ({ captura, pantallas }) => (
+  <div className="pg-telefono">
+    <div className="pg-pantallas">
+      <Captura captura={captura} />
+      {pantallas.map((pantalla, i) => (
+        <div key={pantalla} className={`pg-pantalla pg-pantalla--${i + 1}`} aria-hidden="true">
+          <img src={pantalla} alt="" width="540" height="1170" loading="lazy" decoding="async" />
+          <span className="pg-toque" />
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 /** El punto azul con que cierran los títulos grandes, menos los que preguntan. */
 const Punto = () => <span className="pg-punto">.</span>;
@@ -53,13 +72,17 @@ const Portada = ({ contacto = CONTACTO_PRODUCTO }) => {
             </div>
           </div>
           <figure>
+            <Pesa tipo="disco" lugar="inicio" />
             <Captura captura={CAPTURA_INICIO} prioridad />
             <figcaption>Inicio del administrador, con datos de ejemplo.</figcaption>
           </figure>
         </div>
       </section>
 
-      <section className="pg-banda" aria-labelledby="pg-problemas">
+      <EscenaPeso />
+
+      <section className="pg-banda pg-con-pesa" aria-labelledby="pg-problemas">
+        <Pesa tipo="rusa" lugar="cambios" />
         <div className="pg-ancho" data-aparece="">
           <h2 id="pg-problemas">Lo que cambia en tu día<Punto /></h2>
           <div className="pg-cambios" role="table" aria-label="Antes y después">
@@ -82,19 +105,22 @@ const Portada = ({ contacto = CONTACTO_PRODUCTO }) => {
         <div className="pg-ancho"><p>{LEMA_PRODUCTO}</p></div>
       </div>
 
-      <section id="funciones" className="pg-ancho pg-funciones" aria-labelledby="pg-funciones">
+      <section id="funciones" className="pg-ancho pg-funciones pg-con-pesa" aria-labelledby="pg-funciones">
+        <Pesa tipo="mancuerna" lugar="funciones" />
         <h2 id="pg-funciones" data-aparece="">Lo que ya hace<Punto /></h2>
-        {FUNCIONES.map(({ id, titulo, texto, puntos, captura, foto, enTelefono }) => (
-          <article key={id} id={id} className="pg-funcion">
-            <div data-aparece="">
+        {FUNCIONES.map(({ id, titulo, texto, puntos, captura, foto, pantallas }) => (
+          <article key={id} id={id} className={pantallas ? 'pg-funcion pg-app' : 'pg-funcion'}>
+            <div className="pg-funcion-texto" data-aparece="">
               <h3>{titulo}</h3>
               <p>{texto}</p>
-              <ul>{puntos.map((punto) => <li key={punto}>{punto}</li>)}</ul>
+              <ul>{puntos.map((punto, i) => <li key={punto} style={{ '--i': i }}>{punto}</li>)}</ul>
             </div>
-            <figure className="pg-escena" data-aparece="">
-              <img className="pg-escena-foto" src={foto} alt="" loading="lazy" decoding="async" />
-              {enTelefono ? <div className="pg-telefono"><Captura captura={captura} /></div> : <Captura captura={captura} />}
-            </figure>
+            <div className="pg-carril">
+              <figure className="pg-escena" data-aparece="">
+                <img className="pg-escena-foto" src={foto} alt="" loading="lazy" decoding="async" />
+                {pantallas ? <Telefono captura={captura} pantallas={pantallas} /> : <Captura captura={captura} />}
+              </figure>
+            </div>
           </article>
         ))}
         <p className="pg-nota">Las capturas son del sistema, con datos de ejemplo.</p>
@@ -115,7 +141,8 @@ const Portada = ({ contacto = CONTACTO_PRODUCTO }) => {
         </div>
       </section>
 
-      <section id="preguntas" className="pg-ancho pg-preguntas" aria-labelledby="pg-preguntas">
+      <section id="preguntas" className="pg-ancho pg-preguntas pg-con-pesa" aria-labelledby="pg-preguntas">
+        <Pesa tipo="disco" lugar="preguntas" />
         <h2 id="pg-preguntas" data-aparece="">Preguntas frecuentes<Punto /></h2>
         <div data-aparece="">
           {PREGUNTAS.map(({ pregunta, respuesta }) => (

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { NOMBRE_PRODUCTO } from '../../utils/marcaProducto';
 
 const CENTRO = 115;
 /** Cuánto se aplasta un círculo visto en tres cuartos. */
@@ -43,7 +44,7 @@ const Disco = ({ x, radio, grueso, color, kilos, paso, lado }) => {
         <g className="pg-disco-gira">
           <path id={letras} d={`M${-radio * 0.7} 0A${radio * 0.7} ${radio * 0.7} 0 1 1 ${radio * 0.7} 0A${radio * 0.7} ${radio * 0.7} 0 1 1 ${-radio * 0.7} 0`} fill="none" />
           <text fill="#fff" fillOpacity=".92" fontSize={radio * 0.2} fontWeight="800" letterSpacing={radio * 0.02}>
-            <textPath href={`#${letras}`} startOffset="4%">SAASGYM</textPath>
+            <textPath href={`#${letras}`} startOffset="4%">{NOMBRE_PRODUCTO.toUpperCase()}</textPath>
             <textPath href={`#${letras}`} startOffset="58%">{kilos} KG</textPath>
           </text>
         </g>

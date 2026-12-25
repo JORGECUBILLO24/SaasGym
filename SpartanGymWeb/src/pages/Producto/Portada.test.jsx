@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import App from '../../App?raw';
 
 import { enlacesLegales } from '../../utils/marcaProducto';
-import { FUNCIONES } from './contenido';
+import { CARGAS, FUNCIONES } from './contenido';
 import Portada from './Portada';
 
 const mostrar = (contacto) => render(<MemoryRouter><Portada contacto={contacto} /></MemoryRouter>);
@@ -102,6 +102,26 @@ describe('portada del producto', () => {
     expect(container.querySelector('video')).toBeNull();
     expect(screen.queryByRole('button', { name: /video de fondo/ })).not.toBeInTheDocument();
     expect(container.querySelector('.pg-barra')).toHaveAttribute('data-cargada', 'true');
+  });
+
+  it('las pesas son adorno: no se anuncian y las tareas se leen completas', () => {
+    const { container } = mostrar();
+    const pesas = [...container.querySelectorAll('.pg-pesa, .pg-peso-giro img')];
+    expect(pesas.length).toBeGreaterThan(4);
+    pesas.forEach((pesa) => {
+      expect(pesa).toHaveAttribute('alt', '');
+      expect(pesa).toHaveAttribute('loading', 'lazy');
+    });
+    const escena = within(screen.getByRole('region', { name: 'El peso lo carga el sistema.' }));
+    expect(escena.getAllByRole('listitem').map((tarea) => tarea.textContent)).toEqual(CARGAS.map(({ titulo, texto }) => `${titulo} ${texto}`));
+  });
+
+  it('el teléfono tiene una pantalla por cada paso y solo se anuncia la última', () => {
+    const { container } = mostrar();
+    const app = container.querySelector('#app');
+    expect(app.querySelectorAll('.pg-pantalla')).toHaveLength(app.querySelectorAll('li').length - 1);
+    app.querySelectorAll('.pg-pantalla').forEach((pantalla) => expect(pantalla).toHaveAttribute('aria-hidden', 'true'));
+    expect(within(app).getAllByRole('img', { name: /^La app en un teléfono/ }).length).toBeGreaterThan(0);
   });
 
   it('repetir el enlace de una sección vuelve a bajar a ella', () => {

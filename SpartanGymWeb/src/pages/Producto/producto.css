@@ -157,13 +157,45 @@
 /* La foto sale hasta el borde de la pantalla y la captura queda delante, montada hacia el texto. */
 .pg-escena{ position:relative; padding-block:clamp(2.5rem,5vw,4.5rem); }
 .pg-escena-foto{ position:absolute; inset-block:0; left:22%; width:calc(78% + var(--pg-margen)); height:100%; max-width:none; object-fit:cover; border-radius:.625rem 0 0 .625rem; }
-.pg-funcion:nth-of-type(even) > div{ order:1; }
+.pg-funcion:nth-of-type(even) > .pg-funcion-texto{ order:1; }
 .pg-funcion:nth-of-type(even) .pg-escena-foto{ left:calc(-1 * var(--pg-margen)); border-radius:0 .625rem .625rem 0; }
 .pg-funcion:nth-of-type(even) .pg-escena .pg-captura{ margin-left:8%; }
 .pg-funcion:nth-of-type(even){ grid-template-columns:minmax(0,7fr) minmax(0,5fr); }
 .pg-escena .pg-telefono{ position:relative; width:min(19rem,72%); margin-inline:auto; padding:.625rem; border-radius:1.875rem; background:#0a0c0f; box-shadow:0 0 0 1px #4a5260,0 1.5rem 4rem rgb(5 12 24 / .55); }
 .pg-funcion .pg-escena .pg-telefono .pg-captura{ width:100%; margin-left:0; border:0; border-radius:1.25rem; box-shadow:none; }
+.pg-pantallas{ position:relative; overflow:hidden; border-radius:1.25rem; }
+.pg-pantalla{ display:none; position:absolute; inset:0; }
+.pg-pantalla img{ width:100%; height:100%; }
+.pg-toque{ position:absolute; width:18%; aspect-ratio:1; margin:-9% 0 0 -9%; border-radius:50%; background:rgb(31 92 184 / .35); box-shadow:0 0 0 2px rgb(255 255 255 / .9),0 0 0 4px rgb(31 92 184 / .7); }
+/* El botón «Ver mi rutina» y el primer ejercicio. */
+.pg-pantalla--1 .pg-toque{ left:31%; top:35.6%; }
+.pg-pantalla--2 .pg-toque{ left:14%; top:63%; }
 .pg-escena .pg-captura{ position:relative; width:92%; box-shadow:0 1.5rem 4rem rgb(5 12 24 / .45); }
+
+/* Pesas en 3D, hechas para la portada (docs/pesas-3d). Las sueltas van detrás del texto. */
+.pg-pesa{ position:absolute; z-index:-1; height:auto; max-width:none; pointer-events:none; user-select:none; }
+.pg-con-pesa{ position:relative; isolation:isolate; }
+.pg-inicio figure{ position:relative; }
+.pg-pesa--inicio{ top:-9.5rem; right:-4.5rem; width:clamp(9rem,17vw,15rem); }
+.pg-pesa--cambios{ top:-7.5rem; right:max(4vw,var(--pg-margen)); width:clamp(7rem,13vw,11.5rem); }
+.pg-pesa--funciones{ top:.5rem; right:3vw; width:clamp(11rem,30vw,25rem); }
+.pg-pesa--preguntas{ top:clamp(16rem,22vw,19rem); left:max(1rem,calc(var(--pg-margen) - 4rem)); width:clamp(10rem,19vw,16rem); }
+
+/* La escena de la mancuerna es oscura en los dos temas, como el inicio y la franja. */
+.pg-peso{ --pg-tinta:#fff; --pg-suave:#93a4b9; --pg-acento:#9abcf5; position:relative; background:#0b1420; color:var(--pg-tinta); }
+.pg-peso-fijo{ position:relative; isolation:isolate; display:flex; align-items:center; overflow:hidden; padding-block:clamp(4rem,8vw,7rem); background:radial-gradient(50rem 38rem at 74% 50%,#1b3f78,rgb(27 63 120 / 0)); }
+.pg-peso h2{ max-width:11ch; font-size:clamp(2.5rem,5.6vw,4.75rem); font-stretch:118%; font-weight:800; line-height:1; letter-spacing:-.03em; }
+.pg-peso p{ margin-top:1.25rem; color:#d5dee9; font-size:1.25rem; }
+.pg-peso ul{ display:grid; gap:.5rem; margin-top:clamp(1.5rem,4vh,3rem); }
+.pg-peso li{ transform-origin:0 50%; }
+.pg-peso li strong{ font-size:clamp(1.375rem,2.1vw,1.875rem); font-stretch:112%; font-weight:750; line-height:1.2; }
+.pg-peso li span{ margin-left:.5rem; color:#b9c6d6; }
+/* Una ventana del tamaño de una posición; detrás corre la imagen con las 30. */
+.pg-peso-giro{ --sube:12%; position:absolute; z-index:-1; top:50%; left:73%; width:clamp(20rem,56vw,56rem); aspect-ratio:760/585; overflow:hidden; transform:translate(-50%,-50%); }
+.pg-peso-giro > picture{ display:block; height:600%; }
+.pg-peso-giro img{ width:500%; max-width:none; height:100%; }
+.pg-pesa--cerca{ z-index:1; bottom:-14%; right:-6%; width:clamp(9rem,20vw,19rem); filter:blur(7px); }
+.pg-pesa--lejos{ top:12%; right:5%; width:clamp(3.5rem,6vw,6rem); opacity:.75; filter:blur(2px); }
 
 .pg-barra{ display:block; width:100%; height:auto; margin-top:2rem; overflow:visible; }
 /* Los colores van en BarraPasos.jsx: el metal y la goma se ven igual en los dos temas. */
@@ -219,11 +251,20 @@
 	.pg-cabecera nav{ display:none; }
 	.pg-cabecera nav[data-abierto="true"]{ position:absolute; inset:calc(100% + .5rem) -1px auto; display:grid; padding:.5rem; border:1px solid rgb(255 255 255 / .18); border-radius:.875rem; background:#0c1118; }
 	.pg-funcion,.pg-funcion:nth-of-type(even){ grid-template-columns:minmax(0,1fr); }
-	.pg-funcion:nth-of-type(even) > div{ order:0; }
+	.pg-funcion:nth-of-type(even) > .pg-funcion-texto{ order:0; }
 	.pg-funcion:nth-of-type(even) .pg-escena .pg-captura{ margin-left:0; }
 	.pg-franja{ align-items:flex-end; padding-bottom:1.75rem; }
 	.pg-franja .pg-fondo::after{ display:block; background:linear-gradient(rgb(11 20 32 / 0) 45%,rgb(11 20 32 / .9) 88%); }
 	.pg-franja p{ width:auto; margin-left:0; }
+	.pg-peso-fijo{ align-items:flex-end; min-height:42rem; padding-block:21rem 3.5rem; background:radial-gradient(28rem 22rem at 60% 24%,#1b3f78,rgb(27 63 120 / 0)); }
+	.pg-peso-giro{ --sube:3%; top:13rem; left:52%; width:min(27rem,94vw); }
+	.pg-peso h2{ font-size:clamp(2.125rem,9.4vw,3.5rem); }
+	.pg-pesa--cerca{ top:15rem; bottom:auto; right:-4.5rem; }
+	.pg-pesa--lejos{ display:none; }
+	.pg-pesa--inicio{ top:-7rem; right:-3rem; }
+	.pg-pesa--cambios{ top:-1.5rem; right:1.25rem; width:6.5rem; }
+	.pg-pesa--funciones{ top:-3.5rem; right:-3rem; }
+	.pg-pesa--preguntas{ display:none; }
 	/* En celular la foto se ve arriba y el título empieza donde ella se apaga. */
 	.pg-fondo::after{ display:none; }
 	.pg-inicio .pg-fondo::before{ display:none; }
@@ -270,6 +311,54 @@
 		.pg-franja p{ animation:pg-sube linear both; animation-timeline:--franja; }
 		.pg-cierre{ view-timeline:--cierre; }
 		.pg-cierre > img{ inset:-15% 0 auto; height:130%; animation:pg-recorre linear both; animation-timeline:--cierre; }
+		/* La mancuerna: la sección se queda fija mientras da una vuelta y las tareas se encienden. */
+		@media (min-height:40rem){
+			.pg-peso{ height:320vh; height:320svh; view-timeline:--peso; }
+			.pg-peso-fijo{ position:sticky; top:0; height:100vh; height:100svh; min-height:0; }
+			.pg-peso-giro{ animation:pg-acerca linear both; animation-timeline:--peso; }
+			.pg-peso-giro > picture{ animation:pg-filas steps(6,jump-none) 2 both; animation-timeline:--peso; animation-range:contain; }
+			.pg-peso-giro img{ animation:pg-columnas steps(5,jump-none) 12 both; animation-timeline:--peso; animation-range:contain; }
+			.pg-peso li{ animation:pg-enciende linear both; animation-timeline:--peso; animation-range:contain calc(var(--i) * 18%) contain calc(var(--i) * 18% + 26%); color:var(--pg-suave); }
+			.pg-peso .pg-pesa--cerca{ --baja:70vh; --rueda:50deg; animation-timeline:--peso; }
+			.pg-peso .pg-pesa--lejos{ --baja:14vh; animation-timeline:--peso; }
+		}
+		@media (min-height:40rem) and (max-width:859px){
+			.pg-peso-fijo{ padding-block:5rem clamp(1.5rem,6svh,5rem); background:radial-gradient(34rem 28rem at 55% 28svh,#1b3f78,rgb(27 63 120 / 0)); }
+			.pg-peso-giro{ top:28svh; width:min(42rem,94vw,54svh); }
+		}
+		/* La app en uso: el teléfono se queda fijo y pasa de pantalla con cada toque. */
+		@media (min-height:40rem){
+			.pg-app{ view-timeline:--app; height:300vh; height:300svh; align-items:start; padding-block:0; }
+			.pg-app .pg-carril{ height:100%; }
+			.pg-app .pg-funcion-texto,.pg-app figure{ position:sticky; top:0; }
+			.pg-app figure{ display:grid; align-items:center; height:100vh; height:100svh; padding-block:5.5rem 1.5rem; }
+			.pg-app figure .pg-escena-foto{ inset-block:4.5rem 0; height:calc(100% - 4.5rem); }
+			.pg-app .pg-telefono{ width:min(19rem,72%,calc((100svh - 9rem) * .45)); animation:none; }
+			.pg-app .pg-pantalla{ display:block; animation:pg-pasa-1 linear both; animation-timeline:--app; animation-range:contain; }
+			.pg-app .pg-pantalla--2{ animation-name:pg-pasa-2; }
+			.pg-app .pg-pantallas > .pg-captura{ animation:pg-pasa-3 linear both; animation-timeline:--app; animation-range:contain; }
+			/* Las pantallas previas son claras: la última también, para que el teléfono no cambie de tema. */
+			.pg.pg .pg-pantallas > .pg-solo-claro{ display:block; }
+			.pg.pg .pg-pantallas > .pg-solo-oscuro{ display:none; }
+			.pg-toque{ animation:pg-toca linear both; animation-timeline:--app; animation-range:contain 16% contain 32%; }
+			.pg-pantalla--2 .pg-toque{ animation-range:contain 50% contain 66%; }
+		}
+		@media (min-height:40rem) and (min-width:860px){
+			.pg-app .pg-funcion-texto{ display:grid; align-content:center; height:100vh; height:100svh; }
+			.pg-app li{ color:var(--pg-suave); animation:pg-paso linear both; animation-timeline:--app; animation-range:contain calc(var(--i) * 34% - 6%) contain calc(var(--i) * 34% + 34%); }
+		}
+		@media (min-height:40rem) and (max-width:859px){
+			.pg-app .pg-funcion-texto{ position:static; }
+			.pg-app{ height:auto; padding-top:clamp(2.5rem,5vw,4rem); view-timeline:none; }
+			.pg-app .pg-carril{ view-timeline:--app; height:300vh; height:300svh; }
+		}
+		/* Las sueltas: cuanto más cerca de quien mira, más recorren. */
+		.pg-pesa{ --baja:7rem; --rueda:10deg; animation:pg-flota linear both; animation-timeline:view(); }
+		.pg-pesa--inicio{ --baja:9rem; --rueda:-35deg; }
+		.pg-pesa--cambios{ --baja:clamp(1.5rem,5vw,5rem); --rueda:-14deg; }
+		.pg-pesa--funciones{ --baja:8rem; --rueda:16deg; }
+		.pg-pesa--preguntas{ --baja:9rem; --rueda:70deg; }
+		.pg-cambios [role="row"]:not(.pg-cambios-titulos) p:last-child{ animation:pg-llega linear both; animation-timeline:view(); animation-range:entry 20% cover 28%; }
 		/* Los discos ruedan mientras la barra cruza la pantalla. */
 		.pg-barra{ view-timeline:--barra; }
 		.pg-disco-gira{ animation:pg-gira linear both; animation-timeline:--barra; }
@@ -278,10 +367,21 @@
 		.pg-escena > .pg-captura,.pg-telefono{ animation:pg-delante linear both; animation-timeline:--escena; }
 	}
 }
+@keyframes pg-flota{ from{ transform:translateY(var(--baja)) rotate(calc(-1 * var(--rueda))); } to{ transform:translateY(calc(-1 * var(--baja))) rotate(var(--rueda)); } }
+@keyframes pg-acerca{ from{ transform:translate(-50%,calc(-50% + var(--sube))) scale(.72); } 50%{ transform:translate(-50%,-50%) scale(1); } to{ transform:translate(-50%,calc(-50% - var(--sube))) scale(1.06); } }
+@keyframes pg-filas{ to{ transform:translateY(calc(-500% / 6)); } }
+@keyframes pg-columnas{ to{ transform:translateX(-80%); } }
+@keyframes pg-enciende{ 35%,65%{ color:#fff; transform:translateX(.75rem) scale(1.14); } }
+@keyframes pg-llega{ from{ transform:translateX(clamp(.75rem,3vw,2.5rem)); } }
+@keyframes pg-pasa-1{ 0%,30%{ transform:none; } 38%,100%{ transform:translateX(-101%); } }
+@keyframes pg-pasa-2{ 0%,30%{ transform:translateX(101%); } 38%,64%{ transform:none; } 72%,100%{ transform:translateX(-101%); } }
+@keyframes pg-pasa-3{ 0%,64%{ transform:translateX(101%); } 72%,100%{ transform:none; } }
+@keyframes pg-toca{ from{ transform:scale(1.8); opacity:0; } 45%{ transform:scale(1); opacity:1; } 65%{ transform:scale(.7); opacity:1; } to{ transform:scale(1.5); opacity:0; } }
+@keyframes pg-paso{ 15%,85%{ color:var(--pg-tinta); transform:translateX(.75rem); } }
 @keyframes pg-foto{ from{ object-position:50% 20%; } to{ object-position:50% 80%; } }
 @keyframes pg-delante{ from{ transform:translateY(3rem); } to{ transform:translateY(-3rem); } }
 @keyframes pg-atras{ to{ transform:translateY(16vh) scale(1.06); } }
-@keyframes pg-aleja{ from{ transform:none; opacity:1; } 55%{ opacity:1; } to{ transform:translateY(-3.5rem); opacity:.25; } }
+@keyframes pg-aleja{ to{ transform:translateY(-3.5rem); } }
 @keyframes pg-endereza{ from{ transform:rotateX(14deg) scale(.95); } to{ transform:none; } }
 @keyframes pg-recorre{ from{ transform:translateY(-9%); } to{ transform:translateY(9%); } }
 @keyframes pg-sube{ from{ transform:translateY(4rem); } to{ transform:translateY(-4rem); } }
