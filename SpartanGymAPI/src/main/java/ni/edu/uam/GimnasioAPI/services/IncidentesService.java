@@ -67,6 +67,7 @@ public class IncidentesService {
         }
     }
 
+    /** Se puede repetir: no agrega otro oyente. */
     @PostConstruct
     void escuchar() {
         LoggerContext contexto = (LoggerContext) LoggerFactory.getILoggerFactory();
@@ -77,9 +78,9 @@ public class IncidentesService {
 
     @PreDestroy
     void callar() {
+        guardar();
         ((LoggerContext) LoggerFactory.getILoggerFactory()).getLogger(Logger.ROOT_LOGGER_NAME).detachAppender(oidor);
         oidor.stop();
-        guardar();
     }
 
     private void anotar(ILoggingEvent evento) {
@@ -104,6 +105,7 @@ public class IncidentesService {
     /** Pasa a la base lo que se juntó y avisa de lo que no se avisó en el último día. */
     @Scheduled(fixedDelayString = "${app.incidentes.revision-ms:60000}", initialDelayString = "${app.incidentes.revision-ms:60000}")
     public synchronized void guardar() {
+        escuchar(); // por si algo reinició los logs
         List<Incidente> porAvisar = new ArrayList<>();
         for (String id : List.copyOf(porGuardar.keySet())) {
             Incidente incidente = porGuardar.remove(id);
