@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../services/api', () => ({
+  authStorage: { getUser: () => ({ id: 'yo' }) },
   personalApi: {
     listar: mocks.personalListar,
     registrar: mocks.personalRegistrar,
@@ -161,5 +162,26 @@ describe('registrar y cambiar la contraseña', () => {
     fireEvent.change(campo, { target: { value: 'mas-larga-1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
     await waitFor(() => expect(mocks.usuariosCambiarPassword).toHaveBeenCalledWith('p1', 'mas-larga-1'));
+  });
+});
+
+describe('contraseñas entre administradores', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.sucursalesListar.mockResolvedValue([]);
+  });
+
+  it.each([
+    ['otro', 'otro', 0],
+    ['la propia cuenta', 'yo', 1],
+  ])('cambiar la contraseña de un administrador: %s', async (_caso, id, botones) => {
+    mocks.personalListar.mockResolvedValue([
+      { id, nombres: 'Carla', apellidos: 'Ruiz', email: 'carla@ejemplo.com', rol: 'ROLE_ADMIN', activo: true },
+    ]);
+    render(<Usuarios />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Gestionar la cuenta de Carla Ruiz' }));
+
+    expect(screen.queryAllByRole('button', { name: 'Cambiar contraseña' })).toHaveLength(botones);
+    expect(screen.getByRole('button', { name: /Enviar enlace/ })).toBeInTheDocument();
   });
 });

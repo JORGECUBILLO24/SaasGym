@@ -112,7 +112,8 @@ class AsistenciaQrConsultaTest {
     private AsistenciaService servicio(QrWebSessionStore sesiones) {
         MockEnvironment entorno = new MockEnvironment();
         entorno.setActiveProfiles("default");
-        AsistenciaService servicio = new AsistenciaService(asistencias, socios, usuarios, membresias, sesiones, entorno);
+        AsistenciaService servicio = new AsistenciaService(asistencias, socios, usuarios, membresias, sesiones, entorno,
+                org.mockito.Mockito.mock(ni.edu.uam.GimnasioAPI.security.AlcanceSucursal.class, llamada -> true));
         ReflectionTestUtils.setField(servicio, "qrSecret", SECRETO);
         servicio.validarSecreto();
         return servicio;

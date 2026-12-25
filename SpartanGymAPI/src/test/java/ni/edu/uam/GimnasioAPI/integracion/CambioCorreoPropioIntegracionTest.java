@@ -59,7 +59,10 @@ class CambioCorreoPropioIntegracionTest extends IntegracionPostgresBase {
         request.setPassword(CLAVE);
         request.setNombres("Socio");
         request.setApellidos("De Prueba");
-        return authService.register(request).getEmail();
+        String correo = authService.register(request).getEmail();
+        // La registra el personal: nace temporal y aquí se prueba al socio que ya la cambió.
+        jdbcTemplate.update("UPDATE usuarios SET debe_cambiar_password = FALSE WHERE email = ?", correo);
+        return correo;
     }
 
     private String registrarRecepcion() {

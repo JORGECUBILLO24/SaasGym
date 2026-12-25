@@ -105,6 +105,8 @@ public class AuthService {
         usuario.setActivo(true);
         boolean pideCodigo = autoRegistro && exigirVerificacionDeCorreo;
         usuario.setCorreoVerificado(!pideCodigo);
+        // Si la creó el personal, la contraseña la conoce otra persona: se cambia al entrar.
+        usuario.setDebeCambiarPassword(!autoRegistro);
         // Hibernate asigna @TenantId recién en el INSERT; sin esto el JWT y el correo de
         // bienvenida veían el usuario sin gimnasio.
         usuario.setGimnasioId(TenantContext.requireTenantId());
