@@ -60,6 +60,7 @@ const Asistencias = lazy(() => import('./pages/Recepcionista/sub_pages/Asistenci
 const Notificaciones = lazy(() => import('./pages/Recepcionista/sub_pages/Notificaciones.jsx'));
 const Perfil = lazy(() => import('./pages/Recepcionista/sub_pages/Perfil.jsx'));
 const FichaSocios = lazy(() => import('./components/FichaSocios.jsx'));
+const CierreCaja = lazy(() => import('./pages/CierreCaja.jsx'));
 const PantallaAsistencia = lazy(() => import('./pages/PantallaAsistencia/PantallaAsistencia.jsx'));
 const FinanzasUnificadaAdmin = lazy(() => import('./pages/Admin/sub_pages/FinanzasUnificada.jsx'));
 const MembresiasUnificadasAdmin = lazy(() => import('./pages/Admin/sub_pages/MembresiasUnificadas.jsx'));
@@ -216,11 +217,12 @@ function App() {
                   <Route path="reportes" element={<Reportes />} />
                 </Route>
               </Route>
+              <Route path="caja" element={<CierreCaja conSucursal />} />
               <Route path="sucursales" element={<Navigate to="/admin/configuracion/sucursales" replace />} />
               <Route path="membresias" element={<MembresiasUnificadasAdmin />}>
                 <Route index element={<Navigate to="planes" replace />} />
                 <Route path="planes" element={<MembresiasAdmin />} />
-                <Route path="renovaciones" element={<Pagos mostrarTransferencias={false} conBuscador conFactura />} />
+                <Route path="renovaciones" element={<Pagos mostrarTransferencias={false} conBuscador conFactura puedeAnular />} />
                 <Route path="transferencias" element={<TransferenciasPendientes />} />
               </Route>
               <Route element={<RequiereModulo modulo="TIENDA" />}>
@@ -278,6 +280,7 @@ function App() {
                   <Route path="pedidos" element={<PedidosApp />} />
                 </Route>
               </Route>
+              <Route path="caja" element={<CierreCaja />} />
               <Route path="asistencias" element={<Asistencias />} />
               <Route path="notificaciones" element={<Notificaciones />} />
               <Route path="perfil" element={<Perfil />} />

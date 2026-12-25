@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Finanzas from './Finanzas';
 
 const mocks = vi.hoisted(() => ({
-  listar: vi.fn(), crear: vi.fn(), cuentas: vi.fn(), socios: vi.fn(), tipos: vi.fn(), moneda: { codigo: 'USD' },
+  listar: vi.fn(), crear: vi.fn(), avisos: vi.fn(), anular: vi.fn(), cuentas: vi.fn(), socios: vi.fn(), tipos: vi.fn(), moneda: { codigo: 'USD' },
 }));
 
 vi.mock('../../../utils/configuracionApp', async (original) => ({
@@ -13,7 +13,7 @@ vi.mock('../../../utils/configuracionApp', async (original) => ({
 
 vi.mock('../../../services/api', async (original) => ({
   ...(await original()),
-  finanzasApi: { listar: mocks.listar, crear: mocks.crear },
+  finanzasApi: { listar: mocks.listar, crear: mocks.crear, avisos: mocks.avisos, anular: mocks.anular },
   cuentasBancariasApi: { listar: mocks.cuentas },
   transferenciasApi: { listar: vi.fn(() => Promise.resolve([])) },
   sociosApi: { listar: mocks.socios },
@@ -29,6 +29,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.moneda.codigo = 'USD';
   mocks.listar.mockResolvedValue([movimiento('1', 'ingreso', 200, 'Membresía'), movimiento('2', 'gasto', 50, 'Servicios')]);
+  mocks.avisos.mockResolvedValue({ sinSucursal: 0, membresiasAMano: [] });
   mocks.cuentas.mockResolvedValue([]);
   mocks.socios.mockResolvedValue([]);
   mocks.tipos.mockResolvedValue([]);
@@ -55,6 +56,34 @@ describe('pantalla de Finanzas', () => {
     expect(screen.queryByText('Transferencias por confirmar')).not.toBeInTheDocument();
     expect(mocks.socios).not.toHaveBeenCalled();
     expect(mocks.tipos).not.toHaveBeenCalled();
+  });
+});
+
+describe('lo que puede estar mal contado', () => {
+  it('avisa de las membresías anotadas a mano y deja anular la que sobra', async () => {
+    mocks.avisos.mockResolvedValue({ sinSucursal: 2, membresiasAMano: [movimiento('9', 'ingreso', 200, 'Membresía', 'Mensualidad Ana')] });
+    mocks.anular.mockResolvedValue({});
+    render(<Finanzas />);
+
+    const revisar = within(await screen.findByRole('region', { name: 'Para revisar' }));
+    expect(revisar.getByText(/2 movimientos sin sucursal/)).toBeInTheDocument();
+    fireEvent.click(revisar.getByRole('button', { name: /Mensualidad Ana/, hidden: true }));
+    fireEvent.change(screen.getByLabelText(/Motivo/), { target: { value: 'Ya cobrada' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Anular movimiento' }));
+
+    await waitFor(() => expect(mocks.anular).toHaveBeenCalledWith('9', 'Ya cobrada', expect.any(String)));
+  });
+
+  it('solo se anula aquí lo anotado a mano', async () => {
+    mocks.listar.mockResolvedValue([
+      { ...movimiento('1', 'ingreso', 200, 'Membresía'), origen: 'PAGO' },
+      { ...movimiento('2', 'ingreso', 20, 'Venta de productos'), origen: 'VENTA' },
+      { ...movimiento('3', 'gasto', 50, 'Servicios'), origen: 'MANUAL' },
+    ]);
+    render(<Finanzas />);
+    await screen.findByText('Concepto 3');
+    expect(screen.getAllByRole('button', { name: /^Anular/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Anular Concepto 3']);
+    expect(screen.queryByRole('region', { name: 'Para revisar' })).not.toBeInTheDocument();
   });
 });
 

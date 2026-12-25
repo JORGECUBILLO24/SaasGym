@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import VentaProductosCompartida from './VentaProductosCompartida';
 
-const mocks = vi.hoisted(() => ({ productos: vi.fn(), vender: vi.fn() }));
+const mocks = vi.hoisted(() => ({ productos: vi.fn(), vender: vi.fn(), anular: vi.fn(), ventas: vi.fn() }));
 
 vi.mock('../utils/configuracionApp', async (original) => ({
   ...(await original()),
@@ -14,7 +14,7 @@ vi.mock('../services/api', async (original) => ({
   inventarioApi: { listar: mocks.productos },
   sociosApi: { listar: vi.fn(() => Promise.resolve([])) },
   sucursalesApi: { listar: vi.fn(() => Promise.resolve([{ id: 's1', nombre: 'Centro' }])) },
-  ventasApi: { listarProductos: vi.fn(() => Promise.resolve([])), venderProducto: mocks.vender },
+  ventasApi: { listarProductos: mocks.ventas, venderProducto: mocks.vender, anular: mocks.anular },
 }));
 
 const AGUA = { id: 'p1', nombre: 'Agua', categoria: 'Bebidas', precio: 20, stock: 9, vendible: true };
@@ -36,6 +36,32 @@ beforeEach(() => {
   sessionStorage.clear();
   mocks.productos.mockResolvedValue([AGUA]);
   mocks.vender.mockResolvedValue(FACTURA);
+  mocks.ventas.mockResolvedValue([]);
+});
+
+describe('anular una venta', () => {
+  const venta = { id: 'v1', numeroFactura: 'FP-1', estado: 'Completada', total: 20, clienteNombre: 'Ana' };
+  const abrir = async (puedeAnular = true) => {
+    mocks.ventas.mockResolvedValue([venta]);
+    render(<VentaProductosCompartida mostrarPedidos={false} puedeAnular={puedeAnular} />);
+    await screen.findByText('FP-1');
+  };
+
+  it.each([[true, /volvieron al inventario/], [false, /corrige el stock a mano/]])('avisa del stock (devuelto: %s)', async (stockDevuelto, texto) => {
+    mocks.anular.mockResolvedValue({ stockDevuelto });
+    await abrir();
+    fireEvent.click(screen.getByRole('button', { name: 'Anular la venta FP-1' }));
+    fireEvent.change(screen.getByLabelText(/Motivo/), { target: { value: 'Se devolvió' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Anular venta' }));
+
+    expect(await screen.findByText(texto)).toBeInTheDocument();
+    expect(mocks.anular).toHaveBeenCalledWith('v1', 'Se devolvió', expect.any(String));
+  });
+
+  it('recepción no ve el botón', async () => {
+    await abrir(false);
+    expect(screen.queryByRole('button', { name: /^Anular/ })).not.toBeInTheDocument();
+  });
 });
 
 describe('envíos repetidos en ventas', () => {

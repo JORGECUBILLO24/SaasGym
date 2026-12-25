@@ -214,8 +214,8 @@ class FinanzasIgualAReportesIntegrationTest extends IntegracionPostgresBase {
     }
 
     private void pago(UUID gimnasio, UUID socio, String monto, String estado, String fecha) {
-        jdbc.update("INSERT INTO pagos (gimnasio_id, socio_id, monto, metodo_pago, estado, fecha_transaccion) "
-                + "VALUES (?, ?, ?, 'Efectivo', ?, ?::timestamp)", gimnasio, socio, new BigDecimal(monto), estado, fecha);
+        jdbc.update("INSERT INTO pagos (sucursal_id, gimnasio_id, socio_id, monto, metodo_pago, estado, fecha_transaccion) "
+                + "SELECT sucursal_id, ?, usuario_id, ?, 'Efectivo', ?, ?::timestamp FROM socios WHERE usuario_id = ?", gimnasio, new BigDecimal(monto), estado, fecha, socio);
     }
 
     private void movimiento(UUID sucursal, String tipo, String monto, String categoria, String fecha) {

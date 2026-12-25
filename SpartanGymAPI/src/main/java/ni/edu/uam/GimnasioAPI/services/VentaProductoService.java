@@ -57,6 +57,7 @@ public class VentaProductoService {
     static final String ESTADO_PENDIENTE = "Pendiente";
     static final String ESTADO_COMPLETADA = "Completada";
     static final String ESTADO_CANCELADA = "Cancelada";
+    static final String ESTADO_ANULADA = "Anulada";
 
     private final VentaProductoRepository ventaRepository;
     private final ProductoInventarioRepository productoRepository;
@@ -230,13 +231,11 @@ public class VentaProductoService {
             }
             fila.setStock((int) (existencia - salida.getValue()));
             productoRepository.save(fila);
-            if (pedido) {
-                VentaProductoReserva reserva = new VentaProductoReserva();
-                reserva.setVenta(venta);
-                reserva.setProductoId(fila.getId());
-                reserva.setCantidad(Math.toIntExact(salida.getValue()));
-                venta.getReservas().add(reserva);
-            }
+            VentaProductoReserva reserva = new VentaProductoReserva();
+            reserva.setVenta(venta);
+            reserva.setProductoId(fila.getId());
+            reserva.setCantidad(Math.toIntExact(salida.getValue()));
+            venta.getReservas().add(reserva);
         }
 
         BigDecimal impuesto = subtotal.multiply(obtenerTasaImpuesto())
@@ -386,6 +385,36 @@ public class VentaProductoService {
     }
 
     /**
+     * Anula una venta ya cobrada: el stock vuelve una sola vez a donde salió, el ingreso deja de
+     * sumar y queda quién, cuándo y por qué.
+     */
+    @Transactional
+    public VentaProductoResponse anular(UUID id, String motivo, Authentication auth) {
+        String limpio = AnulacionService.motivoValido(motivo);
+        VentaProducto venta = bloquearPedido(ventaRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Factura no encontrada")));
+        if (ESTADO_PENDIENTE.equalsIgnoreCase(venta.getEstado())) {
+            throw new ConflictoException("Este pedido todavía no se ha pagado: cancélalo en Pedidos.");
+        }
+        if (!ESTADO_COMPLETADA.equalsIgnoreCase(venta.getEstado())) {
+            throw new ConflictoException("Esta venta ya está " + venta.getEstado().toLowerCase(Locale.ROOT) + ".");
+        }
+        LocalDateTime ahora = LocalDateTime.now();
+        venta.setStockDevuelto(devolverStock(venta));
+        venta.setEstado(ESTADO_ANULADA);
+        venta.setAnuladaEn(ahora);
+        venta.setAnuladaPor(auth.getName());
+        venta.setAnuladaMotivo(limpio);
+        movimientoRepository.findByVentaId(id).ifPresent(movimiento -> {
+            movimiento.setAnuladoEn(ahora);
+            movimiento.setAnuladoPor(auth.getName());
+            movimiento.setAnuladoMotivo(limpio);
+            movimientoRepository.save(movimiento);
+        });
+        return toResponse(ventaRepository.save(venta));
+    }
+
+    /**
      * Cancela un pedido de la app que venció sin pagarse (lo llama el scheduler, uno por uno y
      * cada uno en su propia transacción). Si mientras tanto lo pagaron o cancelaron, no hace nada.
      */
@@ -418,7 +447,8 @@ public class VentaProductoService {
         return ventaRepository.idsPedidosVencidos(ahora, ahora.minusHours(horasExpiracionPedido));
     }
 
-    private void liberarStockYCancelar(VentaProducto venta, String quien, String nota) {
+    /** Devuelve lo que la venta sacó del inventario; false si no consta qué fue. */
+    private boolean devolverStock(VentaProducto venta) {
         Map<UUID, Long> aDevolver = new java.util.TreeMap<>();
         if (!venta.getReservas().isEmpty()) {
             // Pedidos nuevos: se devuelve exactamente lo que se apartó.
@@ -426,8 +456,9 @@ public class VentaProductoService {
         } else {
             // Sin reservas históricas no consta qué unidades o insumos fueron descontados.
             // La receta actual no demuestra el consumo original: se requiere ajuste manual.
-            log.warn("Pedido {} sin reservas: stock no restituido automáticamente; revisar inventario",
-                    venta.getCodigoPedido());
+            log.warn("Venta {} sin reservas: stock no restituido automáticamente; revisar inventario",
+                    venta.getNumeroFactura());
+            return false;
         }
 
         // Mismo orden de bloqueo que las ventas (ids ordenados) para no provocar deadlocks.
@@ -439,8 +470,12 @@ public class VentaProductoService {
             devolver(fila, Math.toIntExact(linea.getValue()));
             productoRepository.save(fila);
         }
-
         venta.getReservas().clear();
+        return true;
+    }
+
+    private void liberarStockYCancelar(VentaProducto venta, String quien, String nota) {
+        devolverStock(venta);
         venta.setEstado(ESTADO_CANCELADA);
         venta.setFechaValidacion(LocalDateTime.now());
         venta.setValidadoPor(quien);
@@ -628,6 +663,7 @@ public class VentaProductoService {
         movimiento.setCategoria("Venta de productos");
         movimiento.setUsuario(auth != null && auth.getName() != null ? auth.getName() : "Sistema");
         movimiento.setSucursal(venta.getSucursal());
+        movimiento.setVentaId(venta.getId());
         movimiento.setFechaTransaccion(fechaPago);
         movimientoRepository.save(movimiento);
     }
@@ -687,6 +723,10 @@ public class VentaProductoService {
                 .referenciaPago(venta.getReferenciaPago())
                 .fechaValidacion(FechaNegocio.enElGimnasio(venta.getFechaValidacion()))
                 .validadoPor(venta.getValidadoPor())
+                .anuladaEn(FechaNegocio.enElGimnasio(venta.getAnuladaEn()))
+                .anuladaPor(venta.getAnuladaPor())
+                .anuladaMotivo(venta.getAnuladaMotivo())
+                .stockDevuelto(venta.getStockDevuelto())
                 .detalles(venta.getDetalles().stream().map(this::detalleResponse).toList())
                 .build();
     }

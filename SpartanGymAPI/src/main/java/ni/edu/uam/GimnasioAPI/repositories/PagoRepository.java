@@ -31,7 +31,7 @@ public interface PagoRepository extends JpaRepository<Pago, UUID> {
     List<Pago> findConfirmados();
 
     @Query("select p from Pago p join fetch p.socio s join fetch s.usuario "
-            + "left join fetch s.entrenadorAsignado where p.estado = 'Confirmado' and s.sucursal.id = :sucursalId")
+            + "left join fetch s.entrenadorAsignado where p.estado = 'Confirmado' and p.sucursal.id = :sucursalId")
     List<Pago> findConfirmados(@Param("sucursalId") UUID sucursalId);
 
     List<Pago> findBySocioUsuarioIdOrderByFechaTransaccionDesc(UUID socioId);
@@ -43,9 +43,9 @@ public interface PagoRepository extends JpaRepository<Pago, UUID> {
     // --- Reportes: se cuentan y suman en la base, no cargando tablas completas en memoria ---
     long countByEstado(String estado);
 
-    long countByEstadoAndSocio_Sucursal_Id(String estado, UUID sucursalId);
+    long countByEstadoAndSucursal_Id(String estado, UUID sucursalId);
 
-    @Query("select coalesce(sum(p.monto), 0) from Pago p where p.estado = 'Confirmado' and p.socio.sucursal.id = :sucursalId")
+    @Query("select coalesce(sum(p.monto), 0) from Pago p where p.estado = 'Confirmado' and p.sucursal.id = :sucursalId")
     BigDecimal sumMontoConfirmadoPorSucursal(@Param("sucursalId") UUID sucursalId);
 
     /** Pagos confirmados con fecha en [desde, hasta), en la hora con que los guarda el servidor. */
@@ -54,7 +54,7 @@ public interface PagoRepository extends JpaRepository<Pago, UUID> {
     BigDecimal sumMontoConfirmadoEntre(@Param("desde") LocalDateTime desde, @Param("hasta") LocalDateTime hasta);
 
     @Query("select coalesce(sum(p.monto), 0) from Pago p where p.estado = 'Confirmado' "
-            + "and p.fechaTransaccion >= :desde and p.fechaTransaccion < :hasta and p.socio.sucursal.id = :sucursalId")
+            + "and p.fechaTransaccion >= :desde and p.fechaTransaccion < :hasta and p.sucursal.id = :sucursalId")
     BigDecimal sumMontoConfirmadoEntre(@Param("desde") LocalDateTime desde, @Param("hasta") LocalDateTime hasta,
                                        @Param("sucursalId") UUID sucursalId);
 }

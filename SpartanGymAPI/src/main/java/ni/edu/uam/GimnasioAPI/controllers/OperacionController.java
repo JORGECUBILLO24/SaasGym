@@ -137,9 +137,11 @@ public class OperacionController {
             + "or @accesoSocio.esElMismo(authentication, #socioId)")
     @Transactional(readOnly = true)
     public ResponseEntity<List<PagoOperacionResponse>> pagosSocio(@PathVariable UUID socioId, Authentication auth) {
-        exigirSocioVisible(usuarioAutenticado(auth), socioId);
+        Usuario actor = usuarioAutenticado(auth);
+        exigirSocioVisible(actor, socioId);
+        boolean paraPersonal = !actor.getId().equals(socioId);
         return ResponseEntity.ok(pagoRepository.findBySocioUsuarioIdOrderByFechaTransaccionDesc(socioId).stream()
-                .map(PagoOperacionResponse::desde).toList());
+                .map(pago -> PagoOperacionResponse.desde(pago, paraPersonal)).toList());
     }
 
     @GetMapping("/membresias")

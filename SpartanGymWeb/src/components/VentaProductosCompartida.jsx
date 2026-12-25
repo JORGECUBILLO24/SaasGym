@@ -23,6 +23,7 @@ import { lineasContacto } from '../utils/contacto';
 import { obtenerLogosApp } from '../utils/logosApp';
 import { inventarioApi, sociosApi, sucursalesApi, ventasApi } from '../services/api';
 import BuscadorSocio from './BuscadorSocio';
+import DialogoConfirmar from './DialogoConfirmar';
 import ValidarPedido from './ValidarPedido';
 import { normalizar, terminos } from '../utils/busquedaEjercicios';
 import { plural } from '../utils/textos';
@@ -59,6 +60,7 @@ const VentaProductosCompartida = ({
   titulo = 'Vender productos',
   descripcion = 'Registra productos vendidos, descuenta stock y genera una factura sincronizada con caja.',
   mostrarPedidos = true,
+  puedeAnular = false,
 }) => {
   const configuracion = useConfiguracionApp();
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
@@ -75,6 +77,7 @@ const VentaProductosCompartida = ({
   const [facturaModalAbierta, setFacturaModalAbierta] = useState(false);
   const [descargandoFactura, setDescargandoFactura] = useState(false);
   const [mensaje, setMensaje] = useState(null);
+  const [porAnular, setPorAnular] = useState(null);
   const refAviso = useALaVista(mensaje);
   const [guardando, setGuardando] = useState(false);
   const [actualizando, setActualizando] = useState(false);
@@ -104,6 +107,15 @@ const VentaProductosCompartida = ({
       .then(cargarDatos)
       .catch(() => setMensaje({ tipo: 'error', texto: 'No se pudieron cargar productos, socios o sucursales desde la API.' }));
   }, [cargarDatos]);
+
+  const anular = async (motivo) => {
+    const anulada = await enviar(`anular-${porAnular.id}`, (clave) => ventasApi.anular(porAnular.id, motivo, clave));
+    setPorAnular(null);
+    const stock = anulada?.stockDevuelto === false
+      ? 'No consta qué salió del inventario en esta venta: corrige el stock a mano.' : 'Los productos volvieron al inventario.';
+    setMensaje({ tipo: 'exito', texto: `Venta ${porAnular.numeroFactura} anulada. ${stock}` });
+    await cargarDatos().catch(() => {});
+  };
 
   // Sin búsqueda ni categoría elegida no se lista nada: el catálogo completo ocupa toda la pantalla.
   const [categoria, setCategoria] = useState('');
@@ -587,11 +599,26 @@ const VentaProductosCompartida = ({
                 <span>{venta.metodoPago || 'Sin método'}{venta.monedaPago ? ` · ${venta.monedaPago}` : ''}</span>
               </div>
               <strong className="sales-invoice-total">{formatearMonto(venta.total)}</strong>
+              {venta.anuladaMotivo && <p className="sales-invoice-note">{venta.anuladaMotivo} · {venta.anuladaPor}</p>}
+              {puedeAnular && venta.estado === 'Completada' && (
+                <button type="button" className="sales-invoice-void" aria-label={`Anular la venta ${venta.numeroFactura}`} onClick={() => setPorAnular(venta)}>Anular</button>
+              )}
             </li>
           ))}
           {!ventas.length && <li className="sales-empty-state">No hay facturas de productos registradas.</li>}
         </ul>
       </section>
+
+      {porAnular && (
+        <DialogoConfirmar
+          titulo={`Anular la venta ${porAnular.numeroFactura}`}
+          mensaje={`${porAnular.clienteNombre || 'Cliente'}, ${formatearMonto(porAnular.total)}. El ingreso deja de sumar y los productos vuelven al inventario. Queda registrado y no se puede deshacer.`}
+          textoConfirmar="Anular venta"
+          campo={{ etiqueta: 'Motivo', minLength: 3, maxLength: 255 }}
+          onConfirmar={anular}
+          onCancelar={() => setPorAnular(null)}
+        />
+      )}
 
       {factura && facturaModalAbierta && (
         <FacturaComercialModal

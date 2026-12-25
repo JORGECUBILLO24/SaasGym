@@ -101,6 +101,49 @@ class MigracionSuscripcionesIntegracionTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM planes_plataforma WHERE publico", Integer.class)).isZero();
     }
 
+    @Test
+    void lasRenovacionesYVentasDeAntesQuedanEnlazadasYEnSuSucursal() {
+        flyway().target("37").load().migrate();
+        UUID gimnasio = gimnasio(true);
+        UUID sucursal = jdbc.queryForObject("INSERT INTO sucursales (gimnasio_id, nombre, ubicacion, capacidad, horario_apertura, horario_cierre) "
+                + "VALUES (?, 'Centro', 'Managua', 10, '06:00', '20:00') RETURNING id", UUID.class, gimnasio);
+        UUID socio = jdbc.queryForObject("INSERT INTO usuarios (gimnasio_id, email, password_hash, rol_id) "
+                + "SELECT ?, 'vieja@integracion.test', 'x', id FROM roles WHERE nombre = 'ROLE_SOCIO' RETURNING id", UUID.class, gimnasio);
+        jdbc.update("INSERT INTO socios (usuario_id, gimnasio_id, nombres, apellidos, sucursal_id) VALUES (?, ?, 'Ana', 'López', ?)",
+                socio, gimnasio, sucursal);
+        Integer tipo = jdbc.queryForObject("INSERT INTO tipos_membresia (gimnasio_id, nombre, duracion_dias, precio) "
+                + "VALUES (?, 'Mensual', 30, 900) RETURNING id", Integer.class, gimnasio);
+        UUID vencida = membresiaVieja(gimnasio, socio, tipo, "2026-01-01", "Vencida");
+        UUID renovada = membresiaVieja(gimnasio, socio, tipo, "2026-03-01", "Renovada");
+        UUID activa = membresiaVieja(gimnasio, socio, tipo, "2026-04-01", "Activa");
+        UUID venta = jdbc.queryForObject("INSERT INTO ventas_productos (gimnasio_id, numero_factura, sucursal_id, cliente_nombre, metodo_pago, subtotal, impuesto, total) "
+                + "VALUES (?, 'FP-1', ?, 'Ana', 'Efectivo', 20, 0, 20) RETURNING id", UUID.class, gimnasio, sucursal);
+        for (String concepto : new String[]{"Venta de productos FP-1", "Agua"}) {
+            jdbc.update("INSERT INTO movimientos_financieros (gimnasio_id, concepto, monto, tipo, metodo, categoria, usuario) "
+                    + "VALUES (?, ?, 20, 'ingreso', 'Efectivo', 'Venta de productos', 'x')", gimnasio, concepto);
+        }
+
+        flyway().load().migrate();
+
+        assertThat(anterior(activa)).isEqualTo(renovada);
+        // La que ya había vencido no la cerró la renovación: anular no puede revivirla.
+        assertThat(anterior(renovada)).isNull();
+        assertThat(anterior(vencida)).isNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM pagos WHERE sucursal_id = ?", Integer.class, sucursal)).isEqualTo(3);
+        assertThat(jdbc.queryForList("SELECT venta_id FROM movimientos_financieros WHERE venta_id IS NOT NULL", UUID.class)).containsExactly(venta);
+    }
+
+    private UUID membresiaVieja(UUID gimnasio, UUID socio, Integer tipo, String cobrada, String estado) {
+        UUID pago = jdbc.queryForObject("INSERT INTO pagos (gimnasio_id, socio_id, monto, metodo_pago, estado, fecha_transaccion) "
+                + "VALUES (?, ?, 900, 'Efectivo', 'Confirmado', ?::timestamp) RETURNING id", UUID.class, gimnasio, socio, cobrada);
+        return jdbc.queryForObject("INSERT INTO membresias_socio (gimnasio_id, socio_id, tipo_membresia_id, pago_id, fecha_inicio, fecha_vencimiento, estado) "
+                + "VALUES (?, ?, ?, ?, ?::date, ?::date + 30, ?) RETURNING id", UUID.class, gimnasio, socio, tipo, pago, cobrada, cobrada, estado);
+    }
+
+    private UUID anterior(UUID membresia) {
+        return jdbc.queryForObject("SELECT anterior_id FROM membresias_socio WHERE id = ?", UUID.class, membresia);
+    }
+
     private Integer numero(UUID gimnasio) {
         return jdbc.queryForObject("SELECT numero FROM gimnasios WHERE id = ?", Integer.class, gimnasio);
     }

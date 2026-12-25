@@ -34,6 +34,9 @@ public interface MembresiaSocioRepository extends JpaRepository<MembresiaSocio, 
 
     Optional<MembresiaSocio> findByPagoId(UUID pagoId);
 
+    /** Si otra se cobró encima de esta. */
+    boolean existsByAnteriorIdAndEstadoNot(UUID anteriorId, String estado);
+
     Optional<MembresiaSocio> findFirstBySocioUsuarioIdAndEstado(UUID socioId, String estado);
 
     Optional<MembresiaSocio> findFirstBySocioUsuarioIdAndEstadoAndFechaInicioLessThanEqual(

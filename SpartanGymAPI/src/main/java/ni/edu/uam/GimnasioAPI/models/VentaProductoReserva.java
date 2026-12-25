@@ -8,8 +8,8 @@ import lombok.ToString;
 import java.util.UUID;
 
 /**
- * Lo que un pedido pendiente apartó del inventario, fila por fila (producto o insumo) y en la
- * cantidad exacta. Al cancelar o vencer el pedido se devuelve ESTO, no lo que diga la receta en
+ * Lo que una venta o un pedido sacó del inventario, fila por fila (producto o insumo) y en la
+ * cantidad exacta. Al anular, cancelar o vencer se devuelve ESTO, no lo que diga la receta en
  * ese momento: si la receta cambió entre medio, devolver la receta nueva creaba stock que nunca
  * se había apartado y dejaba descontado el insumo original.
  *

@@ -31,3 +31,5 @@
 .renovar-cifra strong{ display:block; margin-top:.375rem; font-size:1.375rem; font-weight:800; line-height:1.2; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .renovar-cifra small{ color:var(--sp-suave); font-size:.8125rem; }
 .renovar-monto{ font-variant-numeric:tabular-nums; white-space:nowrap; }
+.renovar-correo{ overflow-wrap:anywhere; }
+.renovar-motivo{ display:block; margin-top:.25rem; color:var(--sp-suave); font-size:.8125rem; overflow-wrap:anywhere; }

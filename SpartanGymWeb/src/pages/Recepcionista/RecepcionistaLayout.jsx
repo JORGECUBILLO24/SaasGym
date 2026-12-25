@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, CreditCard, Bell,
-  UserPlus, Menu, X, QrCode, ClipboardList, User, LogOut, ShoppingCart, IdCard
+  UserPlus, Menu, X, QrCode, ClipboardList, User, LogOut, ShoppingCart, IdCard, Wallet
 } from 'lucide-react';
 
 import ControlSesion from '../../components/ControlSesion';
@@ -55,6 +55,7 @@ const RecepcionistaLayout = () => {
   const obtenerTituloPagina = () => {
     switch (ubicacionActual.pathname) {
       case '/recepcion': return 'Panel de inicio';
+      case '/recepcion/caja': return 'Cierre de caja';
       case '/recepcion/check-in': return 'Check-in de Socios';
       case '/recepcion/registrar-socio': return 'Registrar Nuevo Socio';
       case '/recepcion/socios': return 'Ficha del socio';
@@ -112,6 +113,7 @@ const RecepcionistaLayout = () => {
           <ElementoNavegacion to="/recepcion/socios" icono={<IdCard size={18} />} etiqueta="Fichas de socios" />
           <ElementoNavegacion to="/recepcion/membresias" icono={<CreditCard size={18} />} etiqueta="Membresías" />
           <EnlaceTienda />
+          <ElementoNavegacion to="/recepcion/caja" icono={<Wallet size={18} />} etiqueta="Cierre de caja" />
           <ElementoNavegacion to="/recepcion/asistencias" icono={<ClipboardList size={18} />} etiqueta="Asistencias" />
           <ElementoNavegacion
             to="/recepcion/notificaciones"

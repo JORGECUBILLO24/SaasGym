@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Clock, CreditCard, DollarSign, RefreshCw, Save, User } from 'lucide-react';
+import { Ban, Check, Clock, CreditCard, DollarSign, RefreshCw, Save, User } from 'lucide-react';
 import { membresiasApi, operacionApi, pagosApi, sociosApi } from '../../../services/api';
 import TransferenciasPendientes from '../../../components/TransferenciasPendientes';
 import BuscadorSocio from '../../../components/BuscadorSocio';
+import DialogoConfirmar from '../../../components/DialogoConfirmar';
 import {
   FacturaMembresiaModal,
   FacturaMembresiaResumen,
@@ -40,7 +41,7 @@ const precioConDescuento = (precio, porcentaje) => {
  * Renovar planes y ver los pagos de membresía. Administración la usa con buscador de socios y
  * factura (lo que antes hacía desde Finanzas).
  */
-const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura = false }) => {
+const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura = false, puedeAnular = false }) => {
   const [historialPagos, setHistorialPagos] = useState([]);
   const enviar = useEnvios('cobros');
   const [socios, setSocios] = useState([]);
@@ -53,6 +54,7 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
   // De quién es el descuento: al cambiar de socio, el del anterior no puede quedarse en el resumen.
   const [descuento, setDescuento] = useState(null);
   const [factura, setFactura] = useState(null);
+  const [porAnular, setPorAnular] = useState(null);
   const [facturaAbierta, setFacturaAbierta] = useState(false);
   const [descargandoFactura, setDescargandoFactura] = useState(false);
   const configuracion = useConfiguracionApp();
@@ -133,6 +135,13 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
     } finally {
       setGuardando(false);
     }
+  };
+
+  const anular = async (motivo) => {
+    await enviar(`anular-${porAnular.id}`, (clave) => pagosApi.anular(porAnular.id, motivo, clave));
+    setPorAnular(null);
+    setMensaje({ tipo: 'exito', texto: `Cobro de ${porAnular.socio} anulado. Ya no suma y la membresía que pagó quedó cancelada.` });
+    await cargarDatos().catch(() => setMensaje({ tipo: 'exito', texto: 'Cobro anulado. La lista no se pudo actualizar.' }));
   };
 
   const pagosFiltrados = historialPagos.filter((pago) =>
@@ -275,13 +284,29 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
           { id: 'monto', titulo: 'Monto', celda: (pago) => <strong className="renovar-monto">{formatearMonto(pago.monto)}</strong> },
           { id: 'fecha', titulo: 'Fecha y hora', celda: (pago) => (pago.fechaTransaccion ? new Date(pago.fechaTransaccion).toLocaleString('es-NI') : 'N/A') },
           { id: 'metodo', titulo: 'Método', celda: (pago) => pago.metodoPago },
-          { id: 'estado', titulo: 'Estado', silueta: 'etiqueta', celda: (pago) => <Estado>{etiquetaEstadoPago(pago)}</Estado> },
+          { id: 'estado', titulo: 'Estado', silueta: 'etiqueta', celda: (pago) => <EstadoPago pago={pago} /> },
+          { id: 'cobro', titulo: 'Cobró', celda: (pago) => <span className="renovar-correo">{pago.cobradoPor || 'Sin registro'}</span> },
+          ...(puedeAnular ? [{
+            id: 'accion', titulo: 'Acción', silueta: 'boton', celda: (pago) => (etiquetaEstadoPago(pago) === 'Confirmado'
+              ? <Boton icono={Ban} aria-label={`Anular el cobro de ${pago.socio}`} onClick={() => setPorAnular(pago)}>Anular</Boton> : '—'),
+          }] : []),
         ]}
         filas={pagosFiltrados}
         total={historialPagos.length}
         vacio={{ icono: DollarSign, titulo: 'Todavía no hay pagos', detalle: 'Aquí se ven los pagos de membresía al registrarlos.' }}
         onQuitarFiltros={() => setTerminoBusqueda('')}
       />
+
+      {porAnular && (
+        <DialogoConfirmar
+          titulo="Anular este cobro"
+          mensaje={`${porAnular.socio}, ${formatearMonto(porAnular.monto)}. El cobro deja de sumar, la membresía que pagó se cancela y vuelve la que tenía antes, si sigue vigente. Queda registrado y no se puede deshacer.`}
+          textoConfirmar="Anular cobro"
+          campo={{ etiqueta: 'Motivo', minLength: 3, maxLength: 255, ayuda: 'Por ejemplo: se cobró el plan equivocado.' }}
+          onConfirmar={anular}
+          onCancelar={() => setPorAnular(null)}
+        />
+      )}
 
       {factura && facturaAbierta && (
         <FacturaMembresiaModal
@@ -311,6 +336,13 @@ const Paso = ({ numero, listo, children }) => (
     <span className={`renovar-numero ${listo ? 'es-listo' : ''}`} aria-hidden="true">{listo ? <Check size={16} strokeWidth={3} /> : numero}</span>
     <div>{children}</div>
   </li>
+);
+
+const EstadoPago = ({ pago }) => (
+  <>
+    <Estado>{etiquetaEstadoPago(pago)}</Estado>
+    {pago.anuladoMotivo && <small className="renovar-motivo">{pago.anuladoMotivo}{pago.anuladoPor && ` · ${pago.anuladoPor}`}</small>}
+  </>
 );
 
 const Falta = ({ children }) => <span className="renovar-falta">{children}</span>;

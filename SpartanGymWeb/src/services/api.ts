@@ -581,6 +581,12 @@ export const horarioApi = {
   quitarDia: (fecha: string) => apiRequest(`/horario/dias/${fecha}`, { method: 'DELETE' }),
 };
 
+const anular = (ruta: string, motivo: string, clave?: string) => apiRequest(`${ruta}/anular`, {
+  method: 'POST',
+  headers: conClave(clave),
+  body: JSON.stringify({ motivo }),
+});
+
 export const pagosApi = {
   renovar: ({ idSocio, idTipoMembresia, metodoPago }: { idSocio: string; idTipoMembresia: number; metodoPago: string }, clave?: string) => apiRequest('/pagos/renovar', {
     method: 'POST',
@@ -590,6 +596,7 @@ export const pagosApi = {
   confirmar: (idPago: string) => apiRequest(`/pagos/${encodeURIComponent(idPago)}/confirmar`, {
     method: 'POST',
   }),
+  anular: (idPago: string, motivo: string, clave?: string) => anular(`/pagos/${encodeURIComponent(idPago)}`, motivo, clave),
 };
 
 export const asistenciasApi = {
@@ -635,6 +642,7 @@ export const ventasApi = {
     headers: conClave(clave),
     body: JSON.stringify(venta),
   }),
+  anular: (id: string, motivo: string, clave?: string) => anular(`/ventas/productos/${encodeURIComponent(id)}`, motivo, clave),
   facturaProducto: (id: string) => apiRequest(`/ventas/productos/${id}`),
   buscarPedido: (codigo: string) => apiRequest(`/ventas/productos/pedido/${encodeURIComponent(codigo.trim())}`),
   confirmarPedido: (codigo: string, datos: { montoRecibido?: number | null; referenciaPago?: string | null } = {}, clave?: string) =>
@@ -1108,10 +1116,27 @@ export const suscripcionApi = {
 
 export const finanzasApi = {
   listar: () => apiRequest('/finanzas'),
+  /** Lo que puede estar mal contado: movimientos sin sucursal y membresías anotadas a mano. */
+  avisos: () => apiRequest('/finanzas/avisos'),
+  anular: (id: string, motivo: string, clave?: string) => anular(`/finanzas/${encodeURIComponent(id)}`, motivo, clave),
   crear: (movimiento: MovimientoFinancieroRequest, clave?: string) => apiRequest('/finanzas', {
     method: 'POST',
     headers: conClave(clave),
     body: JSON.stringify(movimiento),
+  }),
+};
+
+const deSucursal = (sucursalId?: string) => (sucursalId ? `?sucursalId=${encodeURIComponent(sucursalId)}` : '');
+
+/** La caja de una sucursal. Sin decir cuál, la de quien pregunta. */
+export const cajaApi = {
+  abierta: (sucursalId?: string) => apiRequest(`/caja${deSucursal(sucursalId)}`),
+  cierres: (sucursalId?: string) => apiRequest(`/caja/cierres${deSucursal(sucursalId)}`),
+  cierre: (id: string) => apiRequest(`/caja/cierres/${encodeURIComponent(id)}`),
+  cerrar: (datos: { sucursalId: string; fondo: number; contado: number; nota: string | null }, clave?: string) => apiRequest('/caja/cierres', {
+    method: 'POST',
+    headers: conClave(clave),
+    body: JSON.stringify(datos),
   }),
 };
 

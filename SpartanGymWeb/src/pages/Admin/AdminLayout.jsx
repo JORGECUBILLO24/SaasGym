@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, CreditCard,
   BarChart3, Settings, Bell, ShoppingCart,
   Menu, X, UserCircle, LogOut, Dumbbell,
-  PanelLeftClose, PanelLeftOpen, IdCard, QrCode,
+  PanelLeftClose, PanelLeftOpen, IdCard, QrCode, Wallet,
 } from 'lucide-react';
 
 import AvisoSuscripcion from '../../components/AvisoSuscripcion';
@@ -33,6 +33,7 @@ const OPCIONES_MENU = [
   { to: '/admin/rutinas', etiqueta: 'Rutinas', icono: Dumbbell, modulo: 'RUTINAS' },
   { to: '/admin/usuarios', etiqueta: 'Personal', icono: Users },
   { to: '/admin/tienda', etiqueta: 'Tienda', icono: ShoppingCart, modulo: 'TIENDA' },
+  { to: '/admin/caja', etiqueta: 'Cierre de caja', icono: Wallet },
   { to: '/admin/finanzas', tambien: '/admin/reportes', etiqueta: 'Finanzas y reportes', icono: BarChart3 },
   { to: '/admin/mensajes', etiqueta: 'Mensajes', icono: Bell },
   { to: '/admin/configuracion', etiqueta: 'Configuración', icono: Settings },
@@ -114,6 +115,7 @@ const AdminLayout = () => {
       case '/admin': return 'Inicio';
       case '/admin/usuarios': return 'Personal';
       case '/admin/check-in': return 'Entrada QR';
+      case '/admin/caja': return 'Cierre de caja';
       case '/admin/finanzas': return 'Finanzas';
       case '/admin/tienda/inventario': return 'Tienda · Inventario';
       case '/admin/tienda/ventas': return 'Tienda · Ventas';
