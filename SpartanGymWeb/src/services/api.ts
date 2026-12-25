@@ -609,6 +609,15 @@ export const reportesApi = {
   resumen: () => apiRequest('/reportes/resumen'),
   /** Inicio del administrador: el mes en curso, rendimiento y pendientes. */
   inicio: () => apiRequest('/reportes/inicio'),
+  /** Las cifras del mes de una sucursal, sea cual sea la elegida arriba. */
+  deSucursal: async (id: string) => {
+    const deEsa = { ignoreSucursal: true, headers: { 'X-Sucursal-Id': id } };
+    const [mes, resumen] = await Promise.all([
+      apiRequest<{ ingresosMes: number; variacionIngresos: number | null }>('/reportes/inicio', deEsa),
+      apiRequest<{ membresiasActivas: number }>('/reportes/resumen', deEsa),
+    ]);
+    return { ...mes, sociosActivos: resumen.membresiasActivas };
+  },
   generar: (tipo: string) => apiRequest('/reportes/generar', {
     method: 'POST',
     body: JSON.stringify({ tipo }),

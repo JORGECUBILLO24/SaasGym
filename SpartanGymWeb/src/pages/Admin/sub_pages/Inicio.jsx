@@ -15,6 +15,8 @@ import {
   Users,
 } from 'lucide-react';
 
+import CompararSucursales from '../../../components/CompararSucursales';
+import { useSucursalElegida, useSucursalGlobal } from '../../../context/SucursalContext';
 import { formatearMoneda, obtenerNombreGimnasio, useConfiguracionApp } from '../../../utils/configuracionApp';
 import { existenciaDe, productosEnAlerta } from '../../../utils/alertaStock';
 import { inventarioApi, operacionApi, personalApi, reportesApi, sucursalesApi } from '../../../services/api';
@@ -22,7 +24,8 @@ import { plural } from '../../../utils/textos';
 
 // La API devuelve hasta 8 vencimientos de los próximos 15 días.
 const MAXIMO_VENCIMIENTOS = 8;
-const MAXIMO_STOCK_BAJO = 8;
+/** Lo más urgente de cada lista; el resto está a un toque. */
+const MAXIMO_VISIBLE = 4;
 
 // "YYYY-MM-DD" con new Date() se interpreta como medianoche UTC y en Managua
 // se muestra un día antes; se construye la fecha en hora local.
@@ -69,7 +72,7 @@ const estadoInicialAdmin = {
   personalActivo: 0,
   vencimientos: [],
   stockBajo: [],
-  nombresSucursal: {},
+  sucursales: [],
 };
 
 const Inicio = () => {
@@ -78,6 +81,7 @@ const Inicio = () => {
   // la API no los filtra. Se dice en cada bloque para no mezclar cifras.
   const { unaSucursal = false } = useOutletContext() || {};
   const alcance = unaSucursal ? 'Todas las sucursales' : '';
+  const sucursalElegida = useSucursalElegida();
   const configuracion = useConfiguracionApp();
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
@@ -132,7 +136,7 @@ const Inicio = () => {
         personalActivo: personalDatos.filter((persona) => persona.activo).length,
         vencimientos: recepcionDatos.proximosVencimientos || [],
         stockBajo: productosEnAlerta(inventarioDatos),
-        nombresSucursal: Object.fromEntries(sucursalesDatos.map((sucursal) => [sucursal.id, sucursal.nombre])),
+        sucursales: sucursalesDatos,
       });
       setFallos({
         reporte: reporte.status !== 'fulfilled',
@@ -151,7 +155,12 @@ const Inicio = () => {
   }, [intento]);
 
   const totalVencimientos = resumenAdmin.vencimientos.length;
-  const totalStockBajo = resumenAdmin.stockBajo.length;
+  const sucursalDe = (producto) => String(producto.sucursal?.id || producto.sucursalId || '');
+  const nombresSucursal = Object.fromEntries(resumenAdmin.sucursales.map((sucursal) => [sucursal.id, sucursal.nombre]));
+  const stockBajo = resumenAdmin.stockBajo.filter((producto) => !sucursalElegida || sucursalDe(producto) === sucursalElegida);
+  const totalStockBajo = stockBajo.length;
+  const stockPorSucursal = fallos.inventario ? null : resumenAdmin.stockBajo.reduce((cuenta, producto) => (
+    { ...cuenta, [sucursalDe(producto)]: (cuenta[sucursalDe(producto)] || 0) + 1 }), {});
 
   return (
     <div className="inicio-admin workspace-page min-h-full w-full text-white">
@@ -191,16 +200,17 @@ const Inicio = () => {
           onReintentar={reintentar}
           accion="Ir a membresías"
           onAccion={() => navegar('/admin/membresias/planes')}
-          elementos={resumenAdmin.vencimientos.map((vencimiento) => ({
+          elementos={resumenAdmin.vencimientos.slice(0, MAXIMO_VISIBLE).map((vencimiento) => ({
             id: vencimiento.id,
             principal: vencimiento.socio,
             secundario: vencimiento.tipoMembresia,
             valor: diasRestantes(vencimiento.fechaVencimiento),
           }))}
+          extra={totalVencimientos > MAXIMO_VISIBLE ? 'Hay más en Membresías' : ''}
         />
         <ListaAtencion
           titulo="Productos por reponer"
-          detalle={['Con stock bajo', alcance].filter(Boolean).join(' · ')}
+          detalle="Con stock bajo"
           cantidad={totalStockBajo}
           icono={Package}
           vacio="No hay productos con stock bajo."
@@ -209,13 +219,13 @@ const Inicio = () => {
           onReintentar={reintentar}
           accion="Ir a inventario"
           onAccion={() => navegar('/admin/tienda/inventario')}
-          elementos={resumenAdmin.stockBajo.slice(0, MAXIMO_STOCK_BAJO).map((producto) => ({
+          elementos={stockBajo.slice(0, MAXIMO_VISIBLE).map((producto) => ({
             id: producto.id,
             principal: producto.nombre,
-            secundario: resumenAdmin.nombresSucursal[producto.sucursalId] || producto.sucursal?.nombre || producto.categoria || '',
+            secundario: nombresSucursal[producto.sucursalId] || producto.sucursal?.nombre || producto.categoria || '',
             valor: `${existenciaDe(producto)} ${!producto.unidad || producto.unidad === 'unidad' ? 'unid.' : producto.unidad}`,
           }))}
-          extra={totalStockBajo > MAXIMO_STOCK_BAJO ? `y ${totalStockBajo - MAXIMO_STOCK_BAJO} más` : ''}
+          extra={totalStockBajo > MAXIMO_VISIBLE ? `y ${totalStockBajo - MAXIMO_VISIBLE} más` : ''}
         />
       </div>
 
@@ -257,8 +267,17 @@ const Inicio = () => {
           icono={UserCheck}
         />
       </div>
+
+      {!cargando && !unaSucursal && resumenAdmin.sucursales.length > 1 && (
+        <Comparacion sucursales={resumenAdmin.sucursales} stockBajo={stockPorSucursal} formatearMonto={formatearMonto} />
+      )}
     </div>
   );
+};
+
+const Comparacion = (props) => {
+  const { setSucursalActivaId } = useSucursalGlobal();
+  return <CompararSucursales {...props} onElegir={(id) => setSucursalActivaId(String(id))} />;
 };
 
 const BotonReintentar = ({ onClick, className = '' }) => (
@@ -337,7 +356,7 @@ const TarjetaRendimiento = ({
 // Lo que espera a recepción. Con 0 dice "Todo al día" en vez de esconderse.
 const BloquePendientes = ({ pendientes, falla, cargando, onReintentar }) => (
   <section className="rounded-2xl border border-white/10 bg-[#090909] p-4 shadow-xl sm:p-5" aria-label="Pendientes">
-    <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-wider text-white">
+    <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-white">
       <ClipboardList size={16} className="text-red-500" aria-hidden="true" />
       Pendientes
     </h2>
@@ -381,7 +400,7 @@ const ListaAtencion = ({ titulo, detalle, cantidad, icono: Icono, elementos, vac
   <section className="rounded-2xl border border-white/10 bg-[#090909] p-4 shadow-xl sm:p-5" aria-label={titulo}>
     <div className="mb-3 flex items-center justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-white">
+        <h2 className="flex items-center gap-2 text-base font-bold text-white">
           <Icono size={16} className="shrink-0 text-red-500" aria-hidden="true" />
           <span>
             {titulo}
@@ -393,7 +412,7 @@ const ListaAtencion = ({ titulo, detalle, cantidad, icono: Icono, elementos, vac
       <button
         type="button"
         onClick={onAccion}
-        className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-black uppercase text-white transition-colors hover:border-red-600 hover:bg-red-600"
+        className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-sm font-bold text-white transition-colors hover:border-red-600 hover:bg-red-600"
       >
         {accion} <ChevronRight size={12} />
       </button>

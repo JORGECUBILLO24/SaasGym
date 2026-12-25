@@ -9,6 +9,7 @@ import {
   MONEDAS_DISPONIBLES,
   useConfiguracionApp,
 } from '../../../utils/configuracionApp';
+import { useSucursalElegida } from '../../../context/SucursalContext';
 import { ajusteStockApi, inventarioApi, sucursalesApi } from '../../../services/api';
 import { prepararImagen } from '../../../utils/imagen';
 import { normalizar, terminos } from '../../../utils/busquedaEjercicios';
@@ -42,7 +43,8 @@ const Inventario = () => {
   const configuracion = useConfiguracionApp();
   const monedaActual = MONEDAS_DISPONIBLES.find((moneda) => moneda.codigo === configuracion.currency) || MONEDAS_DISPONIBLES[1];
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
-  const [productos, setProductos] = useState([]);
+  const sucursalElegida = useSucursalElegida();
+  const [catalogo, setCatalogo] = useState([]);
   const [sucursales, setSucursales] = useState([]);
   const [nuevoProducto, setNuevoProducto] = useState(() => crearProductoInicial());
   const [productoEditandoId, setProductoEditandoId] = useState('');
@@ -93,7 +95,7 @@ const Inventario = () => {
       inventarioApi.listar(),
       sucursalesApi.listar(),
     ]);
-    setProductos(productosApi);
+    setCatalogo(productosApi);
     setSucursales(sucursalesApiData);
     setNuevoProducto((actual) => ({
       ...actual,
@@ -106,7 +108,7 @@ const Inventario = () => {
   }, []);
 
   const abrirNuevoProducto = () => {
-    setNuevoProducto(crearProductoInicial(sucursales[0]?.id || ''));
+    setNuevoProducto(crearProductoInicial(sucursalElegida || sucursales[0]?.id || ''));
     setProductoEditandoId('');
     setIsSaved(false);
     setErrorApi('');
@@ -241,7 +243,12 @@ const Inventario = () => {
     }
   };
 
-  const listando = Boolean(busqueda.trim()) || Boolean(filtro);
+  // Con una sucursal elegida se listan sus productos sin tener que buscar.
+  const productos = sucursalElegida
+    ? catalogo.filter((producto) => String(producto.sucursal?.id || producto.sucursalId || '') === sucursalElegida)
+    : catalogo;
+  const nombreElegida = sucursales.find((sucursal) => String(sucursal.id) === sucursalElegida)?.nombre;
+  const listando = Boolean(busqueda.trim()) || Boolean(filtro) || Boolean(sucursalElegida);
   const productosFiltrados = !listando ? [] : productos.filter((producto) => {
     const coincideCategoria = !filtro || filtro === 'todos'
       || (filtro === 'alertas' ? enAlerta(producto) : producto.categoria?.toLowerCase() === filtro);
@@ -257,7 +264,7 @@ const Inventario = () => {
   const totalCategorias = new Set(productos.map((producto) => producto.categoria).filter(Boolean)).size;
 
   // Insumos que puede llevar la receta: de la misma sucursal, sin receta propia y distintos del producto.
-  const insumosDisponibles = productos.filter((producto) => {
+  const insumosDisponibles = catalogo.filter((producto) => {
     const sucursalProducto = producto.sucursal?.id || producto.sucursalId || '';
     return producto.id !== productoEditandoId
       && !producto.componentes?.length
@@ -475,7 +482,7 @@ const Inventario = () => {
       <section className="min-w-0 rounded-xl border border-white/10 bg-[#090909] p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold">Catálogo de productos</h2>
+            <h2 className="text-base font-bold">{nombreElegida ? `Productos de ${nombreElegida}` : 'Catálogo de productos'}</h2>
             <p className="mt-1 text-xs text-gray-400">{listando ? plural(productosFiltrados.length, 'resultado', 'resultados') : `${plural(productos.length, 'producto', 'productos')} · busca o elige un filtro`}</p>
           </div>
           <label className="relative w-full sm:max-w-xs">

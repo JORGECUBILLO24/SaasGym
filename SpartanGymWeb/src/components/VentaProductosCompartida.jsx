@@ -24,6 +24,7 @@ import { obtenerLogosApp } from '../utils/logosApp';
 import { inventarioApi, sociosApi, sucursalesApi, ventasApi } from '../services/api';
 import BuscadorSocio from './BuscadorSocio';
 import ValidarPedido from './ValidarPedido';
+import { useSucursalElegida } from '../context/SucursalContext';
 import { normalizar, terminos } from '../utils/busquedaEjercicios';
 import { plural } from '../utils/textos';
 import { useEnvios } from '../utils/envios';
@@ -61,6 +62,7 @@ const VentaProductosCompartida = ({
   mostrarPedidos = true,
 }) => {
   const configuracion = useConfiguracionApp();
+  const sucursalElegida = useSucursalElegida();
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
   const formatearMontoConMoneda = (valor, moneda) => formatearMoneda(valor, moneda || configuracion.currency);
   const [productos, setProductos] = useState([]);
@@ -94,10 +96,11 @@ const VentaProductosCompartida = ({
 
     setFormulario((actual) => ({
       ...actual,
-      sucursalId: actual.sucursalId || sucursalesApiData[0]?.id || '',
+      // Empieza en la sucursal que administración tenga elegida arriba.
+      sucursalId: actual.sucursalId || sucursalesApiData.find((s) => String(s.id) === sucursalElegida)?.id || sucursalesApiData[0]?.id || '',
       monedaPago: actual.monedaPago || configuracion.currency || 'USD',
     }));
-  }, [configuracion.currency]);
+  }, [configuracion.currency, sucursalElegida]);
 
   useEffect(() => {
     Promise.resolve()

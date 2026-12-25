@@ -86,7 +86,7 @@ describe('navegación del panel de administración', () => {
     expect(montajes.mock.calls).toEqual([[null], ['s2']]);
   });
 
-  it.each(['/admin', '/admin/finanzas', '/admin/reportes'])('en %s se puede elegir la sucursal', async (ruta) => {
+  it.each(['/admin', '/admin/finanzas', '/admin/reportes', '/admin/tienda/inventario', '/admin/usuarios'])('en %s se puede elegir la sucursal', async (ruta) => {
     renderizar(ruta);
     expect(await screen.findByLabelText('Sucursal que se muestra')).toBeInTheDocument();
   });
