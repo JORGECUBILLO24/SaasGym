@@ -20,6 +20,7 @@ La API aplica sola los cambios de base de datos al arrancar. Ya no se corre SQL 
 | `V10__sucursal_principal_existente.sql` | A cada gimnasio que no tenía sucursal principal le marca una (la operativa con más socios). |
 | `V11__lecturas_notificaciones_por_usuario.sql` | Guarda por usuario quién leyó cada notificación global. |
 | `V12__plan_membresia_siguiente.sql` | Permite elegir un plan para el siguiente período y almacenar renovaciones pagadas como programadas. |
+| `V42__cadenas.sql` | Puestos con permisos, historial de cambios, claves de puertas y sistemas, y facturas fiscales con su numeración. No cambia datos que ya estén. |
 | `V41__importar_congelar_y_clases.sql` | Socios importados, membresías congeladas, clases con reservas y el enlace de pago de cada cuenta. Una membresía importada no tiene cobro. |
 | `V40__correos_pendientes_incidentes_y_segundo_factor.sql` | Correos por reintentar, errores del servidor, registro de respaldos, código al entrar en la plataforma y avisos de suscripción enviados. |
 | `V39__anulaciones_y_cierre_de_caja.sql` | Quién cobró y en qué sucursal, anulaciones y cierres de caja. A los cobros de antes les pone la sucursal del socio. |
