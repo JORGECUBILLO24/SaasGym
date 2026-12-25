@@ -1,14 +1,15 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RegistrarGimnasio, { slugDesdeNombre } from './RegistrarGimnasio';
 
 const mocks = vi.hoisted(() => ({
   registrar: vi.fn(),
+  planes: vi.fn(),
 }));
 
 vi.mock('../../services/api', () => ({
-  plataformaApi: { registrar: mocks.registrar },
+  plataformaApi: mocks,
 }));
 
 const escribir = (etiqueta, valor) => {
@@ -18,6 +19,10 @@ const escribir = (etiqueta, valor) => {
 describe('HU-01: registro de gimnasio por el superadministrador', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.planes.mockResolvedValue([
+      { id: 'p1', nombre: 'Uno', precio: 20, moneda: 'USD', activo: true },
+      { id: 'p2', nombre: 'Viejo', precio: 10, moneda: 'USD', activo: false },
+    ]);
   });
 
   it('arma el slug desde el nombre comercial', () => {
@@ -52,6 +57,10 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
     escribir('Apellidos', 'Pérez');
     escribir('Correo (usuario)', 'admin@ejemplo.com');
     escribir('Ubicación', 'Managua');
+    // Solo se ofrecen los planes activos.
+    const plan = await screen.findByLabelText('Plan');
+    expect(within(plan).getAllByRole('option').map((opcion) => opcion.textContent)).toEqual(['Sin plan: sin límites y con todo', 'Uno, US$ 20.00 al mes']);
+    escribir('Plan', 'p1');
     escribir('Capacidad (aforo)', '120');
     // Horario elegido con selectores, sin escribir: abre de lunes a sábado de 5:30 AM a 9:00 PM.
     fireEvent.click(screen.getByRole('button', { name: 'Lun a vie' }));
@@ -74,6 +83,7 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
       correo: 'contacto@ejemplo.com',
       telefono: '+505 2222 0000',
       slug: 'gym-prueba-norte',
+      planId: 'p1',
       administrador: {
         nombres: 'Ana',
         apellidos: 'Pérez',
@@ -111,6 +121,14 @@ describe('HU-01: registro de gimnasio por el superadministrador', () => {
     fireEvent.submit(screen.getByRole('button', { name: /Registrar gimnasio/ }).closest('form'));
     expect(await screen.findByText('Elige al menos un día en que abre la sucursal.')).toBeInTheDocument();
     expect(mocks.registrar).not.toHaveBeenCalled();
+  });
+
+  it('sin la lista de planes se puede registrar igual', async () => {
+    mocks.planes.mockRejectedValue(new Error('sin conexión'));
+    render(<RegistrarGimnasio />, { wrapper: MemoryRouter });
+    await waitFor(() => expect(mocks.planes).toHaveBeenCalled());
+    expect(screen.queryByLabelText('Plan')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Registrar gimnasio/ })).toBeEnabled();
   });
 
   it('muestra el error de la API (por ejemplo, slug repetido)', async () => {

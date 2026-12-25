@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, Building2, CheckCircle2, Save, ShieldCheck } from 'lucide-react';
 import { plataformaApi } from '../../services/api';
 import { SelectorDias } from '../../components/SelectorHorario';
 import { CampoHora } from '../../components/SelectorFechaHora';
+import { formatearMoneda } from '../../utils/configuracionApp';
 import { TODOS_LOS_DIAS } from '../../utils/horario';
 import EnlaceAcceso from './EnlaceAcceso';
 
@@ -15,6 +16,7 @@ const FORMULARIO_VACIO = {
   correo: '',
   telefono: '',
   slug: '',
+  planId: '',
   adminNombres: '',
   adminApellidos: '',
   adminCorreo: '',
@@ -44,6 +46,10 @@ const RegistrarGimnasio = () => {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const [registrado, setRegistrado] = useState(null);
+  const [planes, setPlanes] = useState([]);
+
+  // Sin la lista se puede registrar igual: el plan también se asigna después.
+  useEffect(() => { plataformaApi.planes().then(setPlanes).catch(() => {}); }, []);
 
   const cambiar = (evento) => {
     const { name, value } = evento.target;
@@ -73,6 +79,7 @@ const RegistrarGimnasio = () => {
         correo: formulario.correo.trim(),
         telefono: formulario.telefono.trim(),
         slug: formulario.slug.trim(),
+        planId: formulario.planId || undefined,
         administrador: {
           nombres: formulario.adminNombres.trim(),
           apellidos: formulario.adminApellidos.trim(),
@@ -149,6 +156,17 @@ const RegistrarGimnasio = () => {
             pattern="[a-z0-9]+(-[a-z0-9]+)*"
             title="Solo letras minúsculas, números y guiones."
           />
+          {planes.length > 0 && (
+            <div>
+              <label htmlFor="planId" className="mb-1 block text-sm font-semibold">Plan</label>
+              <select id="planId" name="planId" value={formulario.planId} onChange={cambiar} className="pf-entrada">
+                <option value="">Sin plan: sin límites y con todo</option>
+                {planes.filter(({ activo }) => activo).map(({ id, nombre, precio, moneda }) => (
+                  <option key={id} value={id}>{nombre}, {formatearMoneda(precio, moneda)} al mes</option>
+                ))}
+              </select>
+            </div>
+          )}
         </Seccion>
 
         <Seccion icono={<ShieldCheck size={16} />} titulo="Administrador del gimnasio">

@@ -7,6 +7,7 @@ import {
 
 import ControlSesion from '../../components/ControlSesion';
 import { cerrarSesionActual } from '../../utils/cuentaActual';
+import { ModulosProvider, useIncluye } from '../../context/ModulosContext';
 import { cerrarSesionServidor, operacionApi } from '../../services/api';
 import { useLogosApp } from '../../utils/logosApp';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../../utils/configuracionApp';
@@ -73,6 +74,7 @@ const RecepcionistaLayout = () => {
   };
 
   return (
+    <ModulosProvider>
     <div className="reception-theme flex min-h-dvh overflow-hidden bg-[#050505] font-sans text-white transition-colors duration-300">
       <a href="#contenido-recepcion" className="skip-navigation">Saltar al contenido</a>
       {menuAbierto && (
@@ -109,7 +111,7 @@ const RecepcionistaLayout = () => {
           <ElementoNavegacion to="/recepcion/registrar-socio" icono={<UserPlus size={18} />} etiqueta="Registrar socio" />
           <ElementoNavegacion to="/recepcion/socios" icono={<IdCard size={18} />} etiqueta="Fichas de socios" />
           <ElementoNavegacion to="/recepcion/membresias" icono={<CreditCard size={18} />} etiqueta="Membresías" />
-          <ElementoNavegacion to="/recepcion/tienda" icono={<ShoppingCart size={18} />} etiqueta="Tienda" />
+          <EnlaceTienda />
           <ElementoNavegacion to="/recepcion/asistencias" icono={<ClipboardList size={18} />} etiqueta="Asistencias" />
           <ElementoNavegacion
             to="/recepcion/notificaciones"
@@ -167,8 +169,13 @@ const RecepcionistaLayout = () => {
       </div>
       <ControlSesion />
     </div>
+    </ModulosProvider>
   );
 };
+
+const EnlaceTienda = () => (
+  useIncluye()('TIENDA') && <ElementoNavegacion to="/recepcion/tienda" icono={<ShoppingCart size={18} />} etiqueta="Tienda" />
+);
 
 const ElementoNavegacion = ({ icono, etiqueta, to, exact, contadorNoLeidas = 0 }) => (
   <NavLink

@@ -220,7 +220,7 @@ const Fila = ({ gimnasio }) => {
     <tr role="row">
       <td role="cell"><Nombre gimnasio={gimnasio} /><small>{gimnasio.slug}</small></td>
       <td role="cell"><Estado {...estadoGimnasio(gimnasio)} /></td>
-      <td role="cell" data-etiqueta="Suscripción"><Estado {...etiquetaSuscripcion(suscripcion)} /></td>
+      <td role="cell" data-etiqueta="Suscripción"><Estado {...etiquetaSuscripcion(suscripcion)} />{gimnasio.plan && <small>{gimnasio.plan}</small>}</td>
       <td role="cell" data-etiqueta="Próximo cobro" className="pf-cifra">
         {proximoCobro ? <>{fechaDia(proximoCobro)}<small>{plazo(diasRestantes)}</small></> : <span className="pf-suave">Ninguno</span>}
       </td>

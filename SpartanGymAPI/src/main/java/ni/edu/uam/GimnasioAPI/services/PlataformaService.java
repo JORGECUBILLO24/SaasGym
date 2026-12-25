@@ -49,6 +49,7 @@ public class PlataformaService {
     private final PasswordResetService passwordResetService;
     private final ConfiguracionAppService configuracionAppService;
     private final SuscripcionService suscripcionService;
+    private final PlanPlataformaService planPlataformaService;
 
     @Transactional(readOnly = true)
     public List<GimnasioPlataformaResponse> listarGimnasios() {
@@ -91,7 +92,8 @@ public class PlataformaService {
                 cifras.suspendidoManual(), cifras.fechaAlta(), cifras.sucursales(), cifras.sociosRegistrados(),
                 cifras.sociosConAccesoHoy(), cifras.ultimaActividad(), gimnasio.getCorreo(), gimnasio.getTelefono(),
                 plataformaRepository.sociosNuevosPorMes(gimnasioId, hoy), suscripcionService.detalle(gimnasioId),
-                suscripcionService.pagos(gimnasioId), suscripcionService.historial(gimnasioId));
+                suscripcionService.pagos(gimnasioId), suscripcionService.historial(gimnasioId),
+                planPlataformaService.delGimnasio(gimnasioId));
     }
 
     /**

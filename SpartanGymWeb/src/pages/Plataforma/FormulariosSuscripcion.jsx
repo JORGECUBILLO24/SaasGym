@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { plataformaApi } from '../../services/api';
 import { formatearMoneda } from '../../utils/configuracionApp';
 import { fechaDia, hoyLocal } from '../../utils/fechaLocal';
+import { Campo, Entrada, SelectorMoneda } from './Campos';
 import Dialogo from './Dialogo';
 
 // Cada formulario recibe { gimnasio, onHecho(mensaje), onCerrar }. onHecho lo cierra y recarga la página.
@@ -13,8 +14,6 @@ const opcional = (texto) => texto.trim() || undefined;
 /** Una por formulario abierto: reintentar no suma dos veces. */
 const useClave = () => useState(() => crypto.randomUUID())[0];
 
-const Campo = ({ etiqueta, children }) => <label className="pf-campo"><span>{etiqueta}</span>{children}</label>;
-const Entrada = ({ onValor, ...props }) => <input {...props} onChange={(evento) => onValor(evento.target.value)} className="pf-entrada" />;
 const Nota = (props) => <Campo etiqueta="Nota (opcional)"><Entrada maxLength={300} {...props} /></Campo>;
 
 export const RegistrarPago = ({ gimnasio, onHecho, onCerrar }) => {
@@ -105,12 +104,7 @@ export const CambiarPrecio = ({ gimnasio, onHecho, onCerrar }) => {
         <Campo etiqueta="Precio base al mes">
           <Entrada type="number" inputMode="decimal" required min={0} step={0.01} value={base} onValor={setBase} data-foco-inicial />
         </Campo>
-        <Campo etiqueta="Moneda de cobro">
-          <select value={moneda} onChange={(evento) => setMoneda(evento.target.value)} className="pf-entrada">
-            <option value="NIO">Córdobas (C$)</option>
-            <option value="USD">Dólares (US$)</option>
-          </select>
-        </Campo>
+        <SelectorMoneda valor={moneda} onValor={setMoneda} />
       </div>
       {extras.map(({ clave, nombre, monto }, indice) => (
         <div key={clave} className="pf-extra">
@@ -131,7 +125,7 @@ export const CambiarPrecio = ({ gimnasio, onHecho, onCerrar }) => {
         </div>
       )}
       <p aria-live="polite">Total al mes: <strong className="pf-cifra">{formatearMoneda(total, moneda)}</strong></p>
-      <p className="pf-nota">Los extras solo suman al precio: no activan ni apagan funciones. Los pagos ya registrados no cambian.</p>
+      <p className="pf-nota">Los extras solo suman al precio: no activan ni apagan funciones; eso va en su plan. Los pagos ya registrados no cambian.</p>
     </Dialogo>
   );
 };

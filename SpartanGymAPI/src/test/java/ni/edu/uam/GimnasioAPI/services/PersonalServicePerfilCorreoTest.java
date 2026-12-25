@@ -44,6 +44,7 @@ class PersonalServicePerfilCorreoTest {
     @Mock private UsuarioRepository usuarioRepository;
     @Mock private PersonalRepository personalRepository;
     @Mock private TenantLookupService tenantLookupService;
+    @Mock private LimitesPlanService limitesPlan;
 
     @InjectMocks private PersonalService servicio;
 

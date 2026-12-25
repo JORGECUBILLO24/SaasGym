@@ -58,9 +58,11 @@ public class PlataformaRepository {
                    COALESCE(c.modalidad, 'SIN_COBRO') AS modalidad, c.vence_el, c.vigencia_cambiada_en,
                    COALESCE(c.moneda_cobro, 'NIO') AS moneda_cobro,
                    COALESCE(c.precio_base, 0) + COALESCE((SELECT SUM(e.monto) FROM suscripcion_extras e
-                                                          WHERE e.gimnasio_id = g.id), 0) AS total
+                                                          WHERE e.gimnasio_id = g.id), 0) AS total,
+                   p.nombre AS plan
               FROM gimnasios g
               LEFT JOIN suscripciones c ON c.gimnasio_id = g.id
+              LEFT JOIN planes_plataforma p ON p.id = c.plan_id
              WHERE NOT g.es_plataforma
             """;
 
@@ -90,7 +92,8 @@ public class PlataformaRepository {
                 fila.getLong("con_acceso"),
                 instante(fila, "ultima_actividad"),
                 !fila.getBoolean("activo"),
-                suscripcion(fila, hoy));
+                suscripcion(fila, hoy),
+                fila.getString("plan"));
     }
 
     private static SuscripcionResumen suscripcion(ResultSet fila, LocalDate hoy) throws SQLException {

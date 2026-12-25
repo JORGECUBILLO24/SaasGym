@@ -22,6 +22,8 @@ public class AsistenciaResponse {
     /** Decisión de acceso de esa entrada: Permitido, Sin membresia, Suspendido o Denegado (null en entradas antiguas). */
     private String estado;
     private String mensaje;
+    /** Ya había entrado hoy: no se contó otra asistencia. */
+    private boolean reingreso;
 
     public static AsistenciaResponse desde(Asistencia asistencia) {
         return AsistenciaResponse.builder()

@@ -6,7 +6,7 @@ import DetalleGimnasio from './DetalleGimnasio';
 
 const mocks = vi.hoisted(() => Object.fromEntries([
   'detalle', 'administradores', 'enlaceAcceso', 'cambiarEstado', 'cambiarMoneda',
-  'cambiarPrecio', 'cambiarVigencia', 'darDias', 'registrarPago', 'anularPago',
+  'cambiarPrecio', 'cambiarVigencia', 'darDias', 'registrarPago', 'anularPago', 'planes', 'cambiarPlan',
 ].map((nombre) => [nombre, vi.fn()])));
 vi.mock('../../services/api', () => ({ plataformaApi: mocks }));
 
@@ -18,11 +18,21 @@ const PAGO = {
   id: 'p1', fecha: '2027-02-14', monto: 13.5, moneda: 'USD', metodo: 'Transferencia', meses: 1, nota: 'Recibo 12', registradoPor: 'plataforma@ejemplo.test',
   registradoEn: '2027-02-14T16:00:00Z', anulado: false, anuladoPor: null, anuladoEn: null, anuladoMotivo: null,
 };
+const TODO = ['TIENDA', 'FINANZAS', 'REPORTES', 'RUTINAS', 'PAGINA', 'COMIDAS_IA'];
+const PLANES = [
+  { id: 'uno', nombre: 'Uno', precio: 10, moneda: 'USD', maxSucursales: 1, maxPersonal: 4, maxSocios: null, modulos: ['TIENDA'], activo: true, gimnasios: 1 },
+  { id: 'dos', nombre: 'Dos', precio: 25, moneda: 'USD', maxSucursales: 5, maxPersonal: 20, maxSocios: 500, modulos: TODO, activo: true, gimnasios: 0 },
+  { id: 'viejo', nombre: 'Viejo', precio: 5, moneda: 'USD', maxSucursales: 1, maxPersonal: 1, maxSocios: 1, modulos: [], activo: false, gimnasios: 0 },
+];
+const EN_UNO = {
+  id: 'uno', nombre: 'Uno', sucursales: { usados: 3, maximo: 1, adicionales: 0 }, personal: { usados: 4, maximo: 4, adicionales: 0 },
+  socios: { usados: 97, maximo: null, adicionales: 0 }, modulos: ['TIENDA'], modulosAdicionales: [],
+};
 const GIMNASIO = {
   id: 'g1', nombre: 'Iron Norte', slug: 'iron-norte', moneda: 'NIO', activo: true, fechaAlta: '2026-07-10T15:00:00Z', sucursales: 3,
   sociosRegistrados: 128, sociosConAccesoHoy: 97, ultimaActividad: '2026-12-21T02:15:00Z', correo: 'hola@iron.test', telefono: '2222-0000',
   sociosNuevosPorMes: Array.from({ length: 12 }, (_, i) => ({ mes: `2026-${String(i + 1).padStart(2, '0')}`, cantidad: i })),
-  suscripcion: SUSCRIPCION, pagos: [PAGO],
+  suscripcion: SUSCRIPCION, plan: EN_UNO, pagos: [PAGO],
   historial: [
     { tipo: 'PAGO_REGISTRADO', autor: 'plataforma@ejemplo.test', fecha: '2027-02-14T16:00:00Z', detalle: 'Un mes' },
     { tipo: 'SUSPENDIDO_POR_PAGO', autor: null, fecha: '2027-02-10T06:00:00Z', detalle: null },
@@ -69,6 +79,56 @@ describe('detalle de un gimnasio', () => {
     expect(historial).toHaveTextContent('Pago registrado');
     expect(historial).toHaveTextContent('Se suspendió por falta de pago');
     expect(historial).toHaveTextContent('Automático');
+  });
+
+  it('muestra cuánto usa del plan y si se pasó', async () => {
+    await abrir();
+    const plan = within(screen.getByRole('region', { name: 'Plan Uno' }));
+    expect(plan.getByText('3 de 1')).toBeInTheDocument();
+    expect(plan.getByText(/Pasa del límite/)).toBeInTheDocument();
+    expect(plan.getByText('4 de 4')).toBeInTheDocument();
+    expect(plan.getByText('97, sin límite')).toBeInTheDocument();
+  });
+
+  it('se le da más sin cambiarle el plan ni el precio', async () => {
+    mocks.planes.mockResolvedValue(PLANES);
+    mocks.cambiarPlan.mockResolvedValue({});
+    await abrir();
+    pulsar('Cambiar plan o dar más');
+    await dialogo().findByLabelText('Plan');
+    expect(dialogo().getByRole('status')).toHaveTextContent('Ya usa más de lo que permite en: sucursales.');
+    escribir('Sucursales', '2');
+    expect(dialogo().queryByRole('status')).not.toBeInTheDocument();
+    fireEvent.click(dialogo().getByRole('checkbox', { name: /^Finanzas/ }));
+    pulsar('Guardar plan', dialogo());
+    await waitFor(() => expect(mocks.cambiarPlan).toHaveBeenCalledExactlyOnceWith('g1', {
+      planId: 'uno', sucursalesAdicionales: 2, personalAdicional: 0, sociosAdicionales: 0, modulosAdicionales: ['FINANZAS'], usarPrecioDelPlan: false,
+    }));
+    expect(await screen.findByText('Plan guardado.')).toHaveFocus();
+  });
+
+  it('al cambiar de plan propone su precio, y el plan retirado no se ofrece', async () => {
+    mocks.planes.mockResolvedValue(PLANES);
+    mocks.cambiarPlan.mockResolvedValue({});
+    await abrir();
+    pulsar('Cambiar plan o dar más');
+    const selector = await dialogo().findByLabelText('Plan');
+    expect(within(selector).getAllByRole('option').map(({ value }) => value)).toEqual(['', 'uno', 'dos']);
+    escribir('Plan', 'dos');
+    expect(dialogo().getByRole('checkbox', { name: /Cobrarle US\$ 25.00 al mes/ })).toBeChecked();
+    pulsar('Guardar plan', dialogo());
+    await waitFor(() => expect(mocks.cambiarPlan).toHaveBeenCalledWith('g1', expect.objectContaining({ planId: 'dos', usarPrecioDelPlan: true })));
+  });
+
+  it('se le puede quitar el plan', async () => {
+    mocks.planes.mockResolvedValue(PLANES);
+    mocks.cambiarPlan.mockResolvedValue({});
+    await abrir();
+    pulsar('Cambiar plan o dar más');
+    await dialogo().findByLabelText('Plan');
+    escribir('Plan', '');
+    pulsar('Guardar plan', dialogo());
+    await waitFor(() => expect(mocks.cambiarPlan).toHaveBeenCalledWith('g1', { planId: null }));
   });
 
   it('un gimnasio en prueba lo dice, en vez de cobrar cero al mes', async () => {

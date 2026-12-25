@@ -253,6 +253,17 @@ public class SuscripcionService {
                 FechaNegocio.instante(), null);
     }
 
+    /** El siguiente que quiera cambiar algo de este gimnasio espera a que termine la transacción. */
+    @Transactional
+    public void bloquearParaCambiar(UUID gimnasioId) {
+        bloquear(gimnasioId);
+    }
+
+    @Transactional
+    public void anotarPlan(UUID gimnasioId, Usuario autor, String detalle) {
+        suscripcionRepository.anotarEvento(gimnasioId, "PLAN_CAMBIADO", autor, FechaNegocio.instante(), detalle);
+    }
+
     // --- Por dentro ---
 
     private Fila bloquear(UUID gimnasioId) {

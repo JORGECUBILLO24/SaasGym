@@ -15,6 +15,7 @@ import Avatar from '../../../components/Avatar';
 import { AvisoCarga, ErrorCarga, Lista } from '../../../components/pantalla/Estados';
 import { Boton, Encabezado, Estado, Pantalla } from '../../../components/pantalla/Pantalla';
 import { formatearMoneda, useConfiguracionApp } from '../../../utils/configuracionApp';
+import { useIncluye } from '../../../context/ModulosContext';
 import { operacionApi } from '../../../services/api';
 import { resumirPagos } from '../../../utils/pagos';
 import { plural } from '../../../utils/textos';
@@ -70,11 +71,12 @@ const ACCIONES = [
     dibujo: MonitorSmartphone,
   },
   { ruta: '/recepcion/membresias/renovaciones', icono: CreditCard, titulo: 'Renovar membresía', detalle: 'Cobra y extiende el plan.' },
-  { ruta: '/recepcion/tienda/ventas', icono: ShoppingCart, titulo: 'Vender productos', detalle: 'Abre la caja de la tienda.' },
+  { ruta: '/recepcion/tienda/ventas', icono: ShoppingCart, titulo: 'Vender productos', detalle: 'Abre la caja de la tienda.', modulo: 'TIENDA' },
 ];
 
 const Inicio = () => {
   const navegar = useNavigate();
+  const incluye = useIncluye();
   const configuracion = useConfiguracionApp();
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
   const [datosInicio, setDatosInicio] = useState(estadoInicialRecepcion);
@@ -113,7 +115,7 @@ const Inicio = () => {
       />
 
       <div role="group" aria-label="Acciones frecuentes" className="recepcion-acciones">
-        {ACCIONES.map(({ ruta, icono: Icono, titulo, detalle, dibujo: Dibujo, principal }) => (
+        {ACCIONES.filter(({ modulo }) => incluye(modulo)).map(({ ruta, icono: Icono, titulo, detalle, dibujo: Dibujo, principal }) => (
           <button key={ruta} type="button" onClick={() => navegar(ruta)} className={`recepcion-accion ${principal ? 'recepcion-accion--principal' : ''}`}>
             <Icono size={26} className="recepcion-accion-icono" aria-hidden="true" />
             <span>

@@ -5,12 +5,15 @@ import { plataformaApi } from '../../services/api';
 import { formatearMoneda } from '../../utils/configuracionApp';
 import { fechaCorta, fechaDia, fechaYHora, haceCuanto } from '../../utils/fechaLocal';
 import { estadoGimnasio, etiquetaSuscripcion } from '../../utils/suscripcion';
+import UsoPlan from '../../components/UsoPlan';
+import { MODULOS, nombreModulo } from '../../utils/modulosPlan';
 import Dialogo from './Dialogo';
 import Estado from './Estado';
 import LineaVigencia from './LineaVigencia';
 import RestaurarAcceso from './RestaurarAcceso';
 import SociosPorMes from './SociosPorMes';
 import Volver from './Volver';
+import { CambiarPlan } from './FormulariosPlan';
 import { AnularPago, CambiarPrecio, CambiarVigencia, DarDias, RegistrarPago } from './FormulariosSuscripcion';
 
 const DetalleGimnasio = () => {
@@ -94,6 +97,7 @@ const Detalle = ({ id }) => {
           <div className="pf-detalle">
             <div className="pf-pila">
               <Suscripcion suscripcion={gimnasio.suscripcion} abrir={abrir} porComprobar={porComprobar} />
+              {gimnasio.plan && <Plan plan={gimnasio.plan} abrir={abrir} />}
               <Pagos pagos={gimnasio.pagos} onAnular={(pago) => abrir('anular', pago)} />
               <Historial eventos={gimnasio.historial} />
             </div>
@@ -165,6 +169,21 @@ const Suscripcion = ({ suscripcion, abrir, porComprobar }) => {
   );
 };
 
+const Plan = ({ plan, abrir }) => (
+  <section aria-labelledby="titulo-plan" className="pf-panel pf-pila">
+    <h2 id="titulo-plan" className="pf-h2">{plan.nombre ? `Plan ${plan.nombre}` : 'Sin plan'}</h2>
+    {!plan.id && <p>No tiene límites y usa todo.</p>}
+    <UsoPlan plan={plan} />
+    {plan.id && (
+      <p>
+        <span className="pf-suave">Incluye: </span>
+        {plan.modulos.length === MODULOS.length ? 'todo' : plan.modulos.map(nombreModulo).join(', ') || 'solo lo básico'}.
+      </p>
+    )}
+    <div><button type="button" onClick={() => abrir('plan')} className="pf-boton">{plan.id ? 'Cambiar plan o dar más' : 'Asignar un plan'}</button></div>
+  </section>
+);
+
 const Pagos = ({ pagos, onAnular }) => (
   <section aria-labelledby="titulo-pagos" className="pf-panel pf-pila">
     <h2 id="titulo-pagos" className="pf-h2">Pagos</h2>
@@ -193,6 +212,7 @@ const Pagos = ({ pagos, onAnular }) => (
 const EVENTOS = {
   GIMNASIO_REGISTRADO: 'Gimnasio registrado',
   PRECIO_CAMBIADO: 'Precio cambiado',
+  PLAN_CAMBIADO: 'Plan cambiado',
   VIGENCIA_CAMBIADA: 'Cobro o fecha cambiados',
   DIAS_AGREGADOS: 'Días agregados',
   PAGO_REGISTRADO: 'Pago registrado',
@@ -325,7 +345,7 @@ const Reactivar = ({ gimnasio, onHecho, onCerrar }) => {
 };
 
 const DIALOGOS = {
-  pago: RegistrarPago, dias: DarDias, precio: CambiarPrecio, vigencia: CambiarVigencia, anular: AnularPago,
+  pago: RegistrarPago, dias: DarDias, precio: CambiarPrecio, vigencia: CambiarVigencia, plan: CambiarPlan, anular: AnularPago,
   acceso: RestaurarAcceso, suspender: Suspender, reactivar: Reactivar,
 };
 

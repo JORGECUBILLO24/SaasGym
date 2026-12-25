@@ -17,7 +17,9 @@ public record RegistroGimnasioRequest(
         @Pattern(regexp = "^[a-z0-9]+(?:-[a-z0-9]+)*$", message = "El slug solo puede contener letras minúsculas, números y guiones.")
         String slug,
         @NotNull @Valid Administrador administrador,
-        @NotNull @Valid SucursalPrincipal sucursalPrincipal
+        @NotNull @Valid SucursalPrincipal sucursalPrincipal,
+        /** El plan que compró; null = sin plan, sin límites. */
+        java.util.UUID planId
 ) {
     public record Administrador(
             @NotBlank @Size(max = 100) String nombres,

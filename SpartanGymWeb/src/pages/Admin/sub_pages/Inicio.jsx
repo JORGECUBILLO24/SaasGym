@@ -17,6 +17,7 @@ import {
 
 import { formatearMoneda, obtenerNombreGimnasio, useConfiguracionApp } from '../../../utils/configuracionApp';
 import { existenciaDe, productosEnAlerta } from '../../../utils/alertaStock';
+import { useIncluye } from '../../../context/ModulosContext';
 import { inventarioApi, operacionApi, personalApi, reportesApi, sucursalesApi } from '../../../services/api';
 import { plural } from '../../../utils/textos';
 
@@ -77,6 +78,7 @@ const Inicio = () => {
   // Con una sucursal elegida, el personal, los vencimientos y el inventario siguen siendo de todas:
   // la API no los filtra. Se dice en cada bloque para no mezclar cifras.
   const { unaSucursal = false } = useOutletContext() || {};
+  const conTienda = useIncluye()('TIENDA');
   const alcance = unaSucursal ? 'Todas las sucursales' : '';
   const configuracion = useConfiguracionApp();
   const nombreGimnasio = obtenerNombreGimnasio(configuracion);
@@ -169,14 +171,14 @@ const Inicio = () => {
             icono: Landmark,
             onAbrir: () => navegar('/admin/membresias/transferencias'),
           },
-          {
+          conTienda && {
             id: 'pedidos',
             etiqueta: 'Pedidos de la app por retirar',
             cantidad: resumenAdmin.pedidosPorRetirar,
             icono: ShoppingBag,
             onAbrir: () => navegar('/admin/tienda/pedidos'),
           },
-        ]}
+        ].filter(Boolean)}
       />
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -198,7 +200,7 @@ const Inicio = () => {
             valor: diasRestantes(vencimiento.fechaVencimiento),
           }))}
         />
-        <ListaAtencion
+        {conTienda && <ListaAtencion
           titulo="Productos por reponer"
           detalle={['Con stock bajo', alcance].filter(Boolean).join(' · ')}
           cantidad={totalStockBajo}
@@ -216,7 +218,7 @@ const Inicio = () => {
             valor: `${existenciaDe(producto)} ${!producto.unidad || producto.unidad === 'unidad' ? 'unid.' : producto.unidad}`,
           }))}
           extra={totalStockBajo > MAXIMO_STOCK_BAJO ? `y ${totalStockBajo - MAXIMO_STOCK_BAJO} más` : ''}
-        />
+        />}
       </div>
 
       <div className="inicio-cifras">

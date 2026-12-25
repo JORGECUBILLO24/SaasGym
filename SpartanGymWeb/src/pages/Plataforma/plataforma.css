@@ -200,6 +200,17 @@
 	.pf-panel:not(.pf-resumen,.pf-atencion,.pf-tabla-marco){ padding:1rem; }
 }
 
+/* Planes: la misma tabla. En angosto, el nombre y las acciones ocupan toda la fila. */
+.pf-tabla-planes tbody tr:hover{ background:transparent; }
+.pf-tabla-planes td:nth-child(6){ max-width:16rem; }
+.pf-tabla-planes td .pf-acciones{ flex-wrap:nowrap; justify-content:flex-end; }
+@media (max-width:63.99rem){
+	.pf-tabla-planes tbody tr{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+	.pf-tabla-planes td:nth-child(n){ grid-column:auto; max-width:none; text-align:left; }
+	.pf-tabla-planes td:is(:first-child,:nth-child(6),:last-child){ grid-column:1 / -1; }
+	.pf-tabla-planes td .pf-acciones{ justify-content:flex-start; }
+}
+
 /* Detalle */
 .pf-detalle{ display:grid; grid-template-columns:minmax(0,1fr) 21rem; gap:1.25rem; align-items:start; }
 @media (max-width:63.99rem){ .pf-detalle{ grid-template-columns:minmax(0,1fr); } }
@@ -242,7 +253,7 @@
 /* Formularios y diálogos */
 .pf-campo{ display:block; min-width:0; }
 .pf-campo > span:first-child{ display:block; margin-bottom:.25rem; font-size:.8125rem; font-weight:600; }
-.plataforma :is(input:not([type="radio"]),select,textarea).pf-entrada{
+.plataforma :is(input:not([type="radio"],[type="checkbox"]),select,textarea).pf-entrada{
 	width:100%;
 	min-height:2.75rem;
 	padding:.5rem .75rem;
@@ -256,6 +267,8 @@
 .pf-opcion{ display:flex; align-items:flex-start; gap:.75rem; padding:.625rem 0; cursor:pointer; }
 .pf-opcion input{ flex:none; width:1.125rem; height:1.125rem; min-height:0; margin-top:.1875rem; accent-color:var(--accent-color); }
 .pf-dos{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:1rem; }
+.pf-tres{ display:grid; grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr)); gap:1rem; align-items:end; }
+.pf-pila-corta{ display:grid; gap:.625rem; min-width:0; }
 .pf-extra{ display:grid; grid-template-columns:minmax(0,1fr) 7.5rem auto; gap:.5rem; align-items:end; }
 .pf-velo{ position:fixed; inset:0; z-index:70; display:flex; align-items:center; justify-content:center; padding:1rem; background:rgb(10 12 14 / .65); }
 .pf-dialogo{ display:grid; gap:1rem; width:100%; max-width:32rem; max-height:calc(100dvh - 2rem); overflow-y:auto; overscroll-behavior:contain; padding:1.5rem; background:var(--pf-panel); border:1px solid var(--pf-linea); border-radius:.625rem; box-shadow:0 1.5rem 4rem rgb(0 0 0 / .4); }

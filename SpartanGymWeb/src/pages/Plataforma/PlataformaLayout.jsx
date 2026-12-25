@@ -8,12 +8,18 @@ import { COLORES_PLATAFORMA } from './coloresPlataforma';
 import './plataforma.css';
 
 const RUTA_ACCESO = rutaAcceso(ROL_PLATAFORMA);
+const SECCIONES = [
+  { ruta: '/plataforma', nombre: 'Gimnasios' },
+  { ruta: '/plataforma/planes', nombre: 'Planes' },
+  { ruta: '/plataforma/registrar', nombre: 'Registrar gimnasio' },
+];
 
 /** El panel de quien administra la plataforma. No carga la marca ni las sucursales de ningún gimnasio. */
 const PlataformaLayout = () => {
   const navigate = useNavigate();
   // El detalle de un gimnasio es parte de «Gimnasios».
-  const registrando = useLocation().pathname.startsWith('/plataforma/registrar');
+  const { pathname } = useLocation();
+  const seccion = SECCIONES.find(({ ruta }) => ruta !== '/plataforma' && pathname.startsWith(ruta)) || SECCIONES[0];
   const correo = authStorage.getUser()?.email;
 
   const cerrarSesion = () => {
@@ -28,8 +34,9 @@ const PlataformaLayout = () => {
       <header className="pf-cabecera">
         <p className="pf-marca">Plataforma SaasGym</p>
         <nav aria-label="Plataforma" className="pf-menu">
-          <Link to="/plataforma" aria-current={registrando ? undefined : 'page'}>Gimnasios</Link>
-          <Link to="/plataforma/registrar" aria-current={registrando ? 'page' : undefined}>Registrar gimnasio</Link>
+          {SECCIONES.map(({ ruta, nombre }) => (
+            <Link key={ruta} to={ruta} aria-current={seccion.ruta === ruta ? 'page' : undefined}>{nombre}</Link>
+          ))}
         </nav>
         <div className="pf-cuenta">
           {correo && <span>{correo}</span>}

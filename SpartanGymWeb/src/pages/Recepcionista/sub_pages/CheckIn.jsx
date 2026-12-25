@@ -102,6 +102,7 @@ const CheckIn = () => {
       origenAcceso,
       fechaHoraValidacion: respuesta.fechaHora,
       mensajeValidacion: respuesta.mensaje || 'Asistencia validada.',
+      reingreso: Boolean(respuesta.reingreso),
       fotoUrl: respuesta.fotoUrl || socioApi?.fotoUrl || '',
     });
     anunciarAcceso({
@@ -264,6 +265,7 @@ const CheckIn = () => {
         origenAcceso: origen,
         fechaHoraValidacion: respuesta?.fechaHora || new Date().toISOString(),
         mensajeValidacion: respuesta?.mensaje || 'Asistencia validada.',
+        reingreso: Boolean(respuesta?.reingreso),
       });
       anunciarAcceso({
         nombre: `${socio.nombres} ${socio.apellidos}`.trim(),
@@ -412,7 +414,7 @@ const ResultadoEntrada = ({ socio }) => {
           <>
             <Icono className="checkin-veredicto-icono" strokeWidth={2.4} aria-hidden="true" />
             <div>
-              <p className="checkin-veredicto-titulo">{resultado.titulo}</p>
+              <p className="checkin-veredicto-titulo">{socio.reingreso && resultado.clase === 'ok' ? 'Puede volver a entrar' : resultado.titulo}</p>
               <p className="checkin-veredicto-motivo">
                 {socio.mensajeValidacion || (resultado.clase === 'ok' ? 'Asistencia validada con éxito.' : 'Acceso denegado por la API.')}
               </p>
@@ -440,7 +442,7 @@ const ResultadoEntrada = ({ socio }) => {
           <dl>
             <div><dt>Plan actual</dt><dd>{textoVisible(socio.tipoMembresia) || 'Sin membresía'}</dd></div>
             <div><dt>Vencimiento de membresía</dt><dd>{socio.fechaVencimiento || 'N/A'}</dd></div>
-            <div><dt>Hora de validación</dt><dd>{formatearFecha(socio.fechaHoraValidacion)}</dd></div>
+            <div><dt>Hora de entrada</dt><dd>{formatearFecha(socio.fechaHoraValidacion)}</dd></div>
           </dl>
         </div>
       )}

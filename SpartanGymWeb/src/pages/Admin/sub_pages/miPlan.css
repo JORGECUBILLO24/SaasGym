@@ -1,0 +1,7 @@
+.mi-plan{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr)); gap:1rem; align-items:start; }
+.mi-plan > section{ display:grid; gap:1rem; padding:1.25rem; }
+.mi-plan h3{ font-size:1.0625rem; font-weight:700; }
+.mi-plan ul{ display:grid; gap:.875rem; }
+.mi-plan li{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:.625rem; }
+.mi-plan li svg{ margin-top:.125rem; color:var(--sp-verde); }
+.mi-plan li[data-incluido="false"] :is(svg,strong,span){ color:var(--sp-suave); }

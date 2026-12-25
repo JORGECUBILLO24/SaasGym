@@ -50,6 +50,17 @@ describe('check-in: búsqueda por nombre', () => {
   });
 });
 
+describe('check-in: quien ya entró hoy', () => {
+  it('puede volver a entrar, y se dice que ya había entrado', async () => {
+    const mensaje = 'Ya había entrado hoy a las 2:00 PM. Puede volver a pasar.';
+    asistenciasApi.checkIn.mockResolvedValue({ estado: 'Permitido', mensaje, reingreso: true });
+    await buscar('nunez');
+    fireEvent.click(await screen.findByRole('button', { name: 'Registrar entrada de Marta Elena Núñez' }));
+    expect(await ficha().findByText('Puede volver a entrar')).toBeInTheDocument();
+    expect(ficha().getByText(mensaje)).toBeInTheDocument();
+  });
+});
+
 describe('check-in: el resultado dice qué pasó y por qué', () => {
   it.each([
     ['Sin membresia', 'Sin membresía activa', 'El socio debe renovarla en recepción.'],

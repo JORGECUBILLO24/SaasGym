@@ -13,6 +13,7 @@ import java.util.UUID;
  * @param sociosConAccesoHoy los que hoy pueden entrar con su QR, si el gimnasio no está suspendido
  * @param ultimaActividad    último pago confirmado o asistencia; null si todavía no hay
  * @param suspendidoManual   lo contrario de {@code activo}, para no confundirlo con la suspensión por pago
+ * @param plan               nombre del plan que tiene; null si no tiene, y entonces no tiene límites
  */
 public record GimnasioPlataformaResponse(
         UUID id,
@@ -26,5 +27,6 @@ public record GimnasioPlataformaResponse(
         long sociosConAccesoHoy,
         Instant ultimaActividad,
         boolean suspendidoManual,
-        SuscripcionResumen suscripcion
+        SuscripcionResumen suscripcion,
+        String plan
 ) {}

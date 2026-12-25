@@ -184,7 +184,8 @@ public final class SuscripcionDtos {
             List<SociosNuevosMes> sociosNuevosPorMes,
             SuscripcionDetalle suscripcion,
             List<PagoSuscripcion> pagos,
-            List<EventoGimnasio> historial
+            List<EventoGimnasio> historial,
+            PlanDtos.PlanDelGimnasio plan
     ) {}
 
     public record MontoPorMoneda(String moneda, BigDecimal total) {}

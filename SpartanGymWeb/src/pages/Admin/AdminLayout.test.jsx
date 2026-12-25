@@ -1,15 +1,18 @@
 import { useEffect } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminLayout from './AdminLayout';
 
-const mocks = vi.hoisted(() => ({ rol: 'ROLE_ADMIN' }));
+const mocks = vi.hoisted(() => ({ rol: 'ROLE_ADMIN', modulos: null }));
 
 vi.mock('../../services/api', () => ({
   authStorage: { getUser: () => ({ rol: mocks.rol }) },
   cerrarSesionServidor: vi.fn(),
-  suscripcionApi: { aviso: () => Promise.resolve({ avisar: true, estado: 'POR_VENCER', enPrueba: false, venceEl: '2027-03-15', diasRestantes: 5, seSuspendeEl: '2027-03-19' }) },
+  suscripcionApi: {
+    modulos: () => (mocks.modulos ? Promise.resolve({ modulos: mocks.modulos }) : Promise.reject(new Error('sin conexión'))),
+    aviso: () => Promise.resolve({ avisar: true, estado: 'POR_VENCER', enPrueba: false, venceEl: '2027-03-15', diasRestantes: 5, seSuspendeEl: '2027-03-19' }),
+  },
   operacionApi: { perfil: () => Promise.resolve({ fotoUrl: '' }) },
   sucursalesApi: { listar: () => Promise.resolve([{ id: 's1', nombre: 'Centro' }, { id: 's2', nombre: 'Norte' }]) },
 }));
@@ -43,8 +46,24 @@ const renderizar = (ruta = '/admin') => render(
 describe('navegación del panel de administración', () => {
   beforeEach(() => {
     mocks.rol = 'ROLE_ADMIN';
+    mocks.modulos = null;
     montajes.mockClear();
     window.localStorage.clear();
+  });
+
+  it.each([
+    [[], []],
+    [['TIENDA', 'REPORTES'], ['Tienda', 'Reportes']],
+    [['RUTINAS', 'FINANZAS'], ['Rutinas', 'Finanzas']],
+    [['FINANZAS', 'REPORTES'], ['Finanzas y reportes']],
+  ])('con %j en el plan, el menú solo enseña eso y lo básico', async (modulos, visibles) => {
+    mocks.modulos = modulos;
+    renderizar();
+    const menu = within(screen.getByRole('navigation', { name: 'Principal' }));
+    const basicas = ['Inicio', 'Socios', 'Membresías', 'Entrada QR', 'Personal', 'Mensajes', 'Configuración'];
+    await waitFor(() => expect(menu.getAllByRole('link')).toHaveLength(basicas.length + visibles.length));
+    const nombres = menu.getAllByRole('link').map((enlace) => enlace.textContent.trim());
+    expect(nombres.filter((nombre) => !basicas.includes(nombre))).toEqual(visibles);
   });
 
   it('tiene diez opciones y ninguna repetida', () => {
