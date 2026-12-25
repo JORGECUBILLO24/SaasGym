@@ -196,6 +196,11 @@ public class PasswordResetService {
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
         validarPermisoGestion(actor, usuario);
+        String rolObjetivo = usuario.getRol().getNombre();
+        // Entre administradores cada uno cambia la suya; si la olvidó, la plataforma restaura el acceso.
+        if ("ROLE_ADMIN".equals(rolObjetivo) && !actor.getId().equals(usuario.getId())) {
+            throw new AccesoDenegadoException("Cada administrador cambia su propia contraseña.");
+        }
 
         usuario.setPasswordHash(passwordEncoder.encode(nuevaPassword));
         // La conoce quien la puso: el usuario debe cambiarla al entrar.
@@ -203,6 +208,10 @@ public class PasswordResetService {
         usuario.cerrarSesionesAbiertas();
         usuarioRepository.save(usuario);
         invalidarTokensActivos(usuario.getId(), true);
+        if ("ROLE_SOCIO".equals(rolObjetivo)) {
+            notificacionService.registrarNotificacion(usuario, "SEGURIDAD", "Cambiaron tu contraseña",
+                    "El personal del gimnasio te puso una contraseña nueva. Si no lo pediste, avisa en recepción.");
+        }
         log.info("{} cambió directamente la contraseña de {}", actor.getEmail(), usuario.getEmail());
     }
 
