@@ -86,6 +86,7 @@ public class ObjetivoFisicoService {
     private final ControlBiometricoRepository controlBiometricoRepository;
     private final RutinaRepository rutinaRepository;
     private final ObjectMapper json;
+    private final FuncionesPlan funcionesPlan;
 
     @Value("${app.ia.limite-evaluaciones-dia:5}")
     private int limiteDia = 5;
@@ -98,11 +99,14 @@ public class ObjetivoFisicoService {
         Optional<ObjetivoFisico> ultimo = objetivoRepository.findFirstBySocioIdOrderByFechaDesc(socio.getUsuarioId());
         // La app instalada pinta un 0 donde falta la meta: mejor no mandarle el registro.
         boolean sinMetas = ultimo.map(o -> o.metas() == null).orElse(false);
+        boolean fotoIncluida = funcionesPlan.fotoFisico(socio.getUsuarioId());
         return new EstadoObjetivoResponse(
-                analizador.estaConfigurado(),
+                // Sin la función en el plan la app anterior se salta el paso de la foto.
+                analizador.estaConfigurado() && fotoIncluida,
                 sinMetas ? null : ultimo.map(this::aRespuesta).orElse(null),
                 ultimo.map(o -> rutinaDespuesDe(socio.getUsuarioId(), o).isPresent()).orElse(false),
-                sinMetas ? MetricasCorporales.VE_A_UN_PROFESIONAL : null);
+                sinMetas ? MetricasCorporales.VE_A_UN_PROFESIONAL : null,
+                fotoIncluida);
     }
 
     @Transactional(readOnly = true)
@@ -126,6 +130,7 @@ public class ObjetivoFisicoService {
                 enumerado(Actividad.class, request.actividad() == null ? "MODERADA" : request.actividad(), "tu nivel de actividad"),
                 enumerado(Objetivo.class, request.objetivo(), "tu objetivo"),
                 request.brazoCm(), request.cinturaCm(), null);
+        if (request.foto() != null && !request.foto().isBlank()) funcionesPlan.exigirFotoFisico(socio.getUsuarioId());
         // Se valida antes de gastar un análisis de IA en datos que igual se rechazarían.
         boolean sinMetas = MetricasCorporales.calcular(sinFoto).imc() < MetricasCorporales.IMC_SIN_METAS;
 

@@ -147,7 +147,13 @@ internal fun diaElegible(iso: String, hoy: String = hoyIso()): Boolean = iso <= 
  * a rojo hasta la meta del objetivo; si se pasa, muestra el excedente en grasa.
  */
 @Composable
-internal fun ComidasUsuario(onVolver: () -> Unit, onIrAObjetivo: () -> Unit, fechaInicial: String? = null) {
+internal fun ComidasUsuario(
+    onVolver: () -> Unit,
+    onIrAObjetivo: () -> Unit,
+    fechaInicial: String? = null,
+    planesConComidas: List<String> = emptyList(),
+    onVerPlanes: () -> Unit = {}
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val hoy = remember { hoyIso() }
@@ -239,6 +245,8 @@ internal fun ComidasUsuario(onVolver: () -> Unit, onIrAObjetivo: () -> Unit, fec
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         when {
                             analizando -> Tarjeta { Cargando("Analizando tu comida…"); Privacidad() }
+                            delDia?.incluidaEnPlan == false -> FuncionBloqueada("Comidas no está en tu plan", planesConComidas, onVerPlanes,
+                                "Lo que ya guardaste lo puedes seguir viendo.".takeIf { delDia.comidas.orEmpty().isNotEmpty() })
                             delDia?.iaDisponible == false -> EstadoVacio("Análisis por foto no disponible", "Necesita la IA, que no está activa en tu gimnasio.")
                             else -> {
                                 BotonPrincipal(if (dia == hoy) "Fotografiar mi comida" else "Agregar comida al ${diaCorto(dia).lowercase()} ${numeroDia(dia)}",

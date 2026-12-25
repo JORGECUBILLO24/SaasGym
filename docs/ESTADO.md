@@ -12,13 +12,13 @@ SaasGym administra gimnasios. Varios gimnasios usan la misma instalación y cada
 | Web | `SpartanGymWeb` | React 19, Vite, Tailwind, Vitest | sin numerar |
 | App Android | `SpartanGymApp` | Kotlin, Compose, Room, Android 7 o superior | 1.3 (`versionCode` 4) |
 
-**Base de datos:** `main` llega a la migración V42, pero falta la V36, que es del PR abierto [#106](https://github.com/JORGECUBILLO24/SaasGym/pull/106). Hay que decidirlo **antes de publicar**: Flyway no acepta una V36 nueva en una base que ya pasó a la V42 y la API no arrancaría. O se fusiona antes el #106, o se le cambia el número a la V43. La siguiente libre es la V43.
+**Base de datos:** `main` llega a la migración V42. La siguiente libre es la V43: mira los PR abiertos antes de numerar.
 
 ## Qué está en producción
 
 - Repo del equipo: [JORGECUBILLO24/SaasGym](https://github.com/JORGECUBILLO24/SaasGym). Ahí se hacen las ramas y los PR.
 - Producción sale del fork [THEGABOALE/SaasGym](https://github.com/THEGABOALE/SaasGym): Render (API) y Vercel (web) despliegan su `main`. La base está en Neon.
-- El fork va por el #104. **Faltan por publicar el #103, #105, #109, #136, #137 y #139**, que ya están en el `main` del equipo.
+- El fork va por el #104. **Faltan por publicar el #103, #105, #106, #109, #136, #137, #139 y #140**, que ya están en el `main` del equipo.
 - La base de producción está en la V35, confirmado en el log de Render del 24-dic a las 2:29 a. m. (de la V34 a la V35, sin errores).
 
 ### Publicar
@@ -32,11 +32,11 @@ La API se publica antes de repartir una app que dependa de ella.
 
 ## Qué falta para la v1.0
 
-- Publicar en producción lo que está en `main`, después de decidir la V36.
+- Publicar en producción lo que está en `main` (de la V36 a la V42).
 - Probar la app 1.3 en un teléfono físico. El APK está en el borrador `apk-prueba` del fork; no se publica.
 - Crear la etiqueta `v1.0`.
 
-Los PR abiertos #106, #107 y #108 quedan para la v1.1.
+Los PR abiertos #107 y #108 quedan para la v1.1.
 
 ## Qué hay que encender o decidir para vender
 
@@ -95,6 +95,7 @@ Lo de prioridad alta:
 - **Plataforma:** panel aparte para gimnasios, suscripciones y suspensión (V29).
 - **Web:** administración, recepción (panel rediseñado en el #103), finanzas, página pública editable por cada gimnasio.
 - **App:** rutinas por días con animación, entrenar sin señal, QR, chat, comidas y progreso.
+- **Funciones por membresía (V36):** cada plan abre o no Comidas y la foto del estado físico. Los planes que ya existían las conservan; los nuevos nacen sin ellas.
 - **Dinero (V39):** quién cobró, anular cobros y ventas sin borrarlos, y cierre de caja por sucursal.
 - **Operación (V40):** correos que se reintentan, avisos de fallos y de suscripción por vencer, respaldo diario cifrado y código al entrar en la plataforma.
 - **Socios (V41):** importar desde Excel, congelar la membresía, lista de seguimiento con WhatsApp, clases con cupo y enlace de pago con tarjeta.

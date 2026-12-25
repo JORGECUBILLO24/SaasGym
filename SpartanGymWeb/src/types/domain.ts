@@ -64,4 +64,7 @@ export interface TipoMembresia {
   precio: number;
   imagenUrl?: string | null;
   beneficios?: string | null;
+  /** Funciones de la app que abre el plan. */
+  incluyeComidas?: boolean;
+  incluyeFotoFisico?: boolean;
 }

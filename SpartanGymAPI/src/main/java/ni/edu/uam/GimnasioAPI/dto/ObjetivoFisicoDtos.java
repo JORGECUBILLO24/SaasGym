@@ -68,7 +68,9 @@ public final class ObjetivoFisicoDtos {
             ObjetivoFisicoResponse ultimo,
             boolean rutinaAsignada,
             /** En lugar de `ultimo`, cuando con ese peso no corresponde ninguna meta. */
-            String recomendacion
+            String recomendacion,
+            /** Si el plan vigente del socio abre el análisis con foto. */
+            boolean fotoIncluidaEnPlan
     ) {
     }
 

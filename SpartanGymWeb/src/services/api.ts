@@ -323,6 +323,9 @@ export interface TipoMembresiaRequest {
   precio: number;
   /** Texto libre con los beneficios del plan. */
   beneficios?: string | null;
+  /** Funciones de la app que abre el plan. */
+  incluyeComidas?: boolean;
+  incluyeFotoFisico?: boolean;
 }
 
 export interface MovimientoFinancieroRequest {
@@ -552,13 +555,13 @@ export const membresiasApi = {
     method: 'PATCH',
     body: JSON.stringify({ imagenUrl }),
   }),
-  crearTipo: ({ nombre, duracionDias, precio, beneficios }: TipoMembresiaRequest) => apiRequest<TipoMembresia>('/membresias/tipos', {
+  crearTipo: ({ nombre, duracionDias, precio, beneficios, incluyeComidas, incluyeFotoFisico }: TipoMembresiaRequest) => apiRequest<TipoMembresia>('/membresias/tipos', {
     method: 'POST',
-    body: JSON.stringify({ nombre, duracionDias, precio, beneficios }),
+    body: JSON.stringify({ nombre, duracionDias, precio, beneficios, incluyeComidas, incluyeFotoFisico }),
   }),
-  actualizarTipo: (id: number, { nombre, duracionDias, precio, beneficios }: TipoMembresiaRequest) => apiRequest<TipoMembresia>(`/membresias/tipos/${id}`, {
+  actualizarTipo: (id: number, { nombre, duracionDias, precio, beneficios, incluyeComidas, incluyeFotoFisico }: TipoMembresiaRequest) => apiRequest<TipoMembresia>(`/membresias/tipos/${id}`, {
     method: 'PUT',
-    body: JSON.stringify({ nombre, duracionDias, precio, beneficios }),
+    body: JSON.stringify({ nombre, duracionDias, precio, beneficios, incluyeComidas, incluyeFotoFisico }),
   }),
   eliminarTipo: (id: number) => apiRequest(`/membresias/tipos/${id}`, { method: 'DELETE' }),
   comprar: ({ tipoMembresiaId, metodoPago }: { tipoMembresiaId: number; metodoPago: string }) => apiRequest('/membresias/comprar', {

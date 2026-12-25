@@ -710,7 +710,9 @@ fun PantallaUsuario(
                     subPantalla == "comidas" -> ComidasUsuario(
                         onVolver = { subPantalla = if (fechaComidas != null) "progreso" else ""; fechaComidas = null },
                         onIrAObjetivo = { subPantalla = "objetivo" },
-                        fechaInicial = fechaComidas
+                        fechaInicial = fechaComidas,
+                        planesConComidas = tiposMembresia.orEmpty().filter { it.incluyeComidas == true }.mapNotNull { it.nombre },
+                        onVerPlanes = { fechaComidas = null; subPantalla = "membresia" }
                     )
                     subPantalla == "clases" -> ClasesSocio(onVolver = { subPantalla = "" })
                     subPantalla == "horario" -> HorarioGymUsuario(onVolver = { subPantalla = "" })
@@ -718,7 +720,9 @@ fun PantallaUsuario(
                         onVolver = { subPantalla = "" },
                         // El objetivo también registra el peso: se recarga para el "Peso reciente".
                         onRegistrado = { refreshKey++ },
-                        conEntrenador = dashboard.entrenador() != null
+                        conEntrenador = dashboard.entrenador() != null,
+                        planesConFoto = tiposMembresia.orEmpty().filter { it.incluyeFotoFisico == true }.mapNotNull { it.nombre },
+                        onVerPlanes = { subPantalla = "membresia" }
                     )
                     subPantalla == "productos" -> ProductosUsuario(
                         productos = productos,
@@ -770,6 +774,7 @@ fun PantallaUsuario(
                             onProductos = { subPantalla = "productos" },
                             onComidas = { subPantalla = "comidas" },
                             conComidas = conComidas,
+                            comidasBloqueadas = dashboard != null && comidasConCandado(planActivo, dashboard.sinPlan(), tiposMembresia),
                             onObjetivo = { subPantalla = "objetivo" },
                             onHorario = { subPantalla = "horario" },
                             onClases = { subPantalla = "clases" }
@@ -909,6 +914,8 @@ private fun TabInicio(
     onProductos: () -> Unit,
     onComidas: () -> Unit,
     conComidas: Boolean,
+    /** El plan no abre Comidas: sale con candado y lleva a ver qué planes la tienen. */
+    comidasBloqueadas: Boolean,
     onObjetivo: () -> Unit,
     onHorario: () -> Unit,
     onClases: () -> Unit
@@ -963,7 +970,7 @@ private fun TabInicio(
             AccionRapida("Tienda", Icons.Rounded.ShoppingCart, Modifier.weight(1f), onProductos)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (conComidas) AccionRapida("Comidas", Icons.Rounded.Restaurant, Modifier.weight(1f), onComidas)
+            if (conComidas || comidasBloqueadas) AccionRapida("Comidas", Icons.Rounded.Restaurant, Modifier.weight(1f), bloqueada = comidasBloqueadas, onClick = onComidas)
             AccionRapida("Mi objetivo", Icons.Rounded.Flag, Modifier.weight(1f), onObjetivo)
         }
         TarjetaClases(onClases)
@@ -1118,7 +1125,7 @@ private fun TabPagos(
     onDetalles: () -> Unit,
     onRenovar: () -> Unit
 ) {
-    val beneficios = plan?.beneficios.orEmpty().lines().map { it.trim() }.filter { it.isNotBlank() }
+    val beneficios = plan?.beneficios.orEmpty().lines().map { it.trim() }.filter { it.isNotBlank() } + plan.funciones()
     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         SeccionHeader("Tu membresía", "Plan, renovaciones y movimientos")
         PortadaMovil(plan?.imagenUrl, Modifier.fillMaxWidth().height(196.dp), mostrarImagenFallback = false) {
@@ -1205,7 +1212,7 @@ internal fun DetalleMembresiaUsuario(
     onVolver: () -> Unit,
     sinDato: String = "—"
 ) {
-    val beneficios = plan?.beneficios.orEmpty().lines().map { it.trim() }.filter { it.isNotBlank() }
+    val beneficios = plan?.beneficios.orEmpty().lines().map { it.trim() }.filter { it.isNotBlank() } + plan.funciones()
     val scope = rememberCoroutineScope()
     var menuPlanesAbierto by remember { mutableStateOf(false) }
     var guardandoPlan by remember { mutableStateOf(false) }

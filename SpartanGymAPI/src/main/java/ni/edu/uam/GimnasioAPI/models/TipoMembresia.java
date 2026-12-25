@@ -30,4 +30,12 @@ public class TipoMembresia {
 
     @Column(columnDefinition = "TEXT")
     private String beneficios;
+
+    /** Abre Comidas en la app. */
+    @Column(name = "incluye_comidas", nullable = false)
+    private boolean incluyeComidas;
+
+    /** Abre la foto del estado físico en «Mi objetivo». Con medidas lo puede usar cualquiera. */
+    @Column(name = "incluye_foto_fisico", nullable = false)
+    private boolean incluyeFotoFisico;
 }

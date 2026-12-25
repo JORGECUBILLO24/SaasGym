@@ -65,6 +65,8 @@ public class MembresiaService {
         tipo.setDuracionDias(request.getDuracionDias());
         tipo.setPrecio(request.getPrecio());
         tipo.setBeneficios(beneficios);
+        if (request.getIncluyeComidas() != null) tipo.setIncluyeComidas(request.getIncluyeComidas());
+        if (request.getIncluyeFotoFisico() != null) tipo.setIncluyeFotoFisico(request.getIncluyeFotoFisico());
     }
 
     @Transactional

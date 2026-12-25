@@ -134,7 +134,9 @@ public final class ComidaDtos {
             boolean iaDisponible,
             int analisisRestantesHoy,
             List<ComidaResponse> comidas,
-            String descargo
+            String descargo,
+            /** Si el plan vigente del socio abre Comidas. */
+            boolean incluidaEnPlan
     ) {
     }
 }

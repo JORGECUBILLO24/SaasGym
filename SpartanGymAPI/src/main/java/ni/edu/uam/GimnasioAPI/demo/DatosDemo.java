@@ -130,8 +130,9 @@ final class DatosDemo {
     }
 
     private Plan plan(String nombre, int dias, int precio, String beneficios) {
-        int id = jdbc.queryForObject("INSERT INTO tipos_membresia (gimnasio_id, nombre, duracion_dias, precio, beneficios) "
-                + "VALUES (?, ?, ?, ?, ?) RETURNING id", Integer.class, gimnasio, nombre, dias, precio, beneficios);
+        int id = jdbc.queryForObject("INSERT INTO tipos_membresia (gimnasio_id, nombre, duracion_dias, precio, beneficios, "
+                + "incluye_comidas, incluye_foto_fisico) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+                Integer.class, gimnasio, nombre, dias, precio, beneficios, dias >= 30, dias > 30);
         return new Plan(id, dias, BigDecimal.valueOf(precio));
     }
 

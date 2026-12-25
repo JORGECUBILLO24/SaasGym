@@ -10,4 +10,7 @@ public class TipoMembresiaRequest {
     private Integer duracionDias;
     private BigDecimal precio;
     private String beneficios;
+    /** Null: quien llama no conoce el campo y no se cambia lo guardado. */
+    private Boolean incluyeComidas;
+    private Boolean incluyeFotoFisico;
 }
