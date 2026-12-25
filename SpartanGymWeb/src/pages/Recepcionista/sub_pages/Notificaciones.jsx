@@ -1,6 +1,13 @@
-import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Clock, Info, Mail } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { AlertCircle, Bell, CheckCircle2, Info, Mail } from 'lucide-react';
+import { AvisoCarga, ErrorCarga, Vacio } from '../../../components/pantalla/Estados';
+import { Encabezado, Pantalla } from '../../../components/pantalla/Pantalla';
 import { operacionApi } from '../../../services/api';
+import { plural } from '../../../utils/textos';
+import { useCarga } from '../../../utils/useCarga';
+import './notificaciones.css';
+
+const ICONOS = { info: Info, alerta: AlertCircle, global: Mail, exito: CheckCircle2 };
 
 const normalizarTipo = (tipo) => {
   const valor = String(tipo || 'info').toLowerCase();
@@ -17,67 +24,54 @@ const formatearTiempo = (fecha) => {
 
 const Notificaciones = () => {
   const [notificaciones, setNotificaciones] = useState([]);
-  const [errorApi, setErrorApi] = useState('');
-  const [cargando, setCargando] = useState(true);
-
-  useEffect(() => {
-    operacionApi.notificaciones()
-      .then((items) => setNotificaciones(items.map((notif) => ({
-        ...notif,
-        tipo: normalizarTipo(notif.tipo),
-        tiempo: formatearTiempo(notif.fechaCreacion),
-        categoria: notif.tipo || 'Sistema',
-      }))))
-      .catch(() => setErrorApi('No se pudieron cargar las notificaciones desde la API.'))
-      .finally(() => setCargando(false));
+  const cargar = useCallback(async () => {
+    const items = await operacionApi.notificaciones();
+    setNotificaciones(items.map((notif) => ({
+      ...notif,
+      tipo: normalizarTipo(notif.tipo),
+      tiempo: formatearTiempo(notif.fechaCreacion),
+      categoria: notif.tipo || 'Sistema',
+    })));
   }, []);
+  const carga = useCarga(cargar);
+  const sinLeer = notificaciones.filter((notif) => !notif.leida).length;
 
   return (
-    <div className="workspace-page mx-auto w-full max-w-5xl pb-4">
-      <div className="workspace-notification-list overflow-hidden rounded-2xl border border-white/5 bg-[#0d0d0d]">
-        {errorApi && (
-          <div className="flex items-center gap-2 border-b border-error/30 bg-error/10 p-4 text-xs font-bold text-error">
-            <AlertCircle size={15} />
-            {errorApi}
-          </div>
-        )}
-        {cargando ? (
-          <div role="status" className="p-8 text-center text-sm text-gray-400">Cargando notificaciones…</div>
-        ) : notificaciones.length > 0 ? (
-          notificaciones.map((notif) => (
-            <article key={notif.id} className={`flex min-w-0 flex-wrap items-start gap-3 border-b border-white/5 p-4 sm:gap-4 sm:p-5 ${notif.leida ? 'opacity-60' : ''}`}>
-              <div className={`p-3 rounded-full ${notif.tipo === 'info' ? 'bg-blue-500/10 text-blue-500' : notif.tipo === 'alerta' ? 'bg-aviso/10 text-aviso' : notif.tipo === 'global' ? 'bg-red-500/10 text-red-500' : 'bg-green-500/10 text-green-500'}`}>
-                {notif.tipo === 'info' && <Info size={20} />}
-                {notif.tipo === 'alerta' && <AlertCircle size={20} />}
-                {notif.tipo === 'global' && <Mail size={20} />}
-                {notif.tipo === 'exito' && <CheckCircle2 size={20} />}
-              </div>
-
-              <div className="min-w-0 flex-1 basis-48">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="text-sm font-bold text-white">{notif.titulo}</h4>
-                  {notif.tipo === 'global' && (
-                    <span className="rounded-full border border-red-500/20 bg-red-500/10 px-2 py-0.5 text-xs font-bold uppercase text-red-500">
-                      {notif.categoria}
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-gray-400 mt-1">{notif.mensaje}</p>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-1 text-xs font-bold uppercase text-gray-500">
-                <Clock size={12} />
-                {notif.tiempo}
-              </div>
-            </article>
-          ))
+    <Pantalla>
+      <Encabezado titulo="Notificaciones" detalle={carga.estado === 'listo' && sinLeer > 0 ? `${plural(sinLeer, 'aviso', 'avisos')} sin leer` : ''} />
+      <section className="pantalla-panel" aria-label="Lista de notificaciones" aria-busy={carga.estado === 'cargando'}>
+        {carga.estado === 'cargando' ? (
+          <>
+            <AvisoCarga>Cargando notificaciones…</AvisoCarga>
+            <p className="pantalla-vacio" aria-hidden="true">…</p>
+          </>
+        ) : carga.estado === 'error' ? (
+          <ErrorCarga titulo="No se pudieron cargar las notificaciones" detalle={carga.detalle} onReintentar={carga.reintentar} />
+        ) : !notificaciones.length ? (
+          <Vacio icono={Bell} titulo="No tienes notificaciones nuevas." />
         ) : (
-          <div className="p-8 text-center text-sm text-gray-400">
-            {errorApi ? 'No se pudieron cargar las notificaciones. Actualiza la página para volver a intentarlo.' : 'No tienes notificaciones nuevas.'}
-          </div>
+          <ul className="notificaciones">
+            {notificaciones.map((notif) => {
+              const Icono = ICONOS[notif.tipo];
+              return (
+                <li key={notif.id} className={notif.leida ? '' : 'es-nueva'}>
+                  <span className={`notificacion-icono notificacion-icono--${notif.tipo}`}><Icono size={20} aria-hidden="true" /></span>
+                  <div>
+                    <div className="notificacion-titulo">
+                      <h3>{notif.titulo}</h3>
+                      {notif.tipo === 'global' && <span className="notificacion-etiqueta">{notif.categoria}</span>}
+                      {!notif.leida && <span className="notificacion-etiqueta notificacion-etiqueta--nueva">Sin leer</span>}
+                    </div>
+                    <p>{notif.mensaje}</p>
+                    <small>{notif.tiempo}</small>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </div>
-    </div>
+      </section>
+    </Pantalla>
   );
 };
 

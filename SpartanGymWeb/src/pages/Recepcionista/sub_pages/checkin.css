@@ -1,0 +1,57 @@
+/* Check-in: el QR y el resultado mandan; se leen a un par de metros. */
+.checkin{ display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:1rem; }
+.checkin-resultado{ min-width:0; scroll-margin:1rem; }
+.checkin-resultado:focus{ outline:none; }
+.pantalla-encabezado > .checkin-acciones{ flex:0 1 auto; }
+@container workspace (min-width: 44rem){
+	.checkin{ grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:auto 1fr; grid-template-areas:"qr resultado" "qr busqueda"; }
+	.checkin-resultado{ grid-area:resultado; }
+	.checkin-qr{ grid-area:qr; }
+	.checkin-busqueda{ grid-area:busqueda; }
+}
+
+.checkin-qr{ display:grid; gap:.75rem; }
+.checkin-qr-marco{ position:relative; display:grid; width:min(100%,32rem,64dvh); min-width:min(100%,15rem); aspect-ratio:1; margin-inline:auto; place-items:center; overflow:hidden; border:1px solid var(--sp-linea); border-radius:1rem; background:#fff; }
+.checkin-qr-marco img{ width:100%; height:100%; object-fit:contain; }
+.checkin-qr-hueco{ color:rgb(0 0 0 / .12); }
+.checkin-qr-velo{ position:absolute; inset:0; z-index:1; display:grid; place-content:center; justify-items:center; gap:.75rem; background:#fff; color:#111; font-weight:700; }
+.checkin-qr-datos{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem 1rem; }
+.checkin-estado-qr{ display:flex; align-items:center; gap:.5rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.checkin-estado-qr--validado{ color:var(--sp-verde); }
+.checkin-estado-qr--expirado{ color:var(--sp-ambar); }
+.checkin-estado-qr--error{ color:var(--sp-rojo); }
+.checkin-expira{ font-size:.875rem; font-variant-numeric:tabular-nums; }
+.checkin-expira span{ color:var(--sp-suave); }
+.checkin-conectada{ color:var(--sp-verde); font-size:.8125rem; }
+
+.pantalla-panel.checkin-ficha{ overflow:hidden; padding:0; container-type:inline-size; }
+.checkin-veredicto{ display:flex; align-items:center; gap:1rem; padding:1rem clamp(1rem,4cqi,1.5rem); color:var(--sp-suave); font-weight:650; }
+.checkin-veredicto > div{ min-width:0; }
+/* Fondos llenos y fijos: el color tiene que verse igual de lejos en claro y en oscuro. */
+.checkin-veredicto--ok{ background:#15803d; color:#fff; }
+.checkin-veredicto--aviso{ background:#fbbf24; color:#1c1300; }
+.checkin-veredicto--no{ background:#b91c1c; color:#fff; }
+.checkin-veredicto-icono{ flex:none; width:clamp(3rem,15cqi,5rem); height:auto; }
+.checkin-veredicto-titulo{ font-size:clamp(1.75rem,8.5cqi,2.75rem); font-weight:850; line-height:1.05; letter-spacing:-.02em; text-wrap:balance; }
+.checkin-veredicto-motivo{ margin-top:.375rem; font-size:clamp(1rem,3.8cqi,1.25rem); line-height:1.35; }
+.checkin-socio{ display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:1rem; padding:clamp(1rem,4cqi,1.5rem); }
+.checkin-foto{ display:grid; width:6rem; height:6rem; place-items:center; overflow:hidden; border-radius:.875rem; background:var(--sp-campo); color:var(--sp-suave); }
+.checkin-foto img{ width:100%; height:100%; object-fit:cover; }
+.checkin-socio-nombre{ min-width:0; overflow-wrap:anywhere; }
+.pantalla .checkin-socio-nombre h3{ font-size:clamp(1.375rem,6cqi,2rem); font-weight:800; line-height:1.15; }
+.checkin-socio dl{ display:grid; grid-column:1 / -1; grid-template-columns:repeat(auto-fit,minmax(11rem,1fr)); gap:.75rem 1rem; padding-top:1rem; border-top:1px solid var(--sp-linea); }
+.checkin-socio dt{ color:var(--sp-suave); font-size:.8125rem; }
+.checkin-socio dd{ font-weight:700; }
+
+.checkin-busqueda{ display:grid; align-content:start; gap:.75rem; }
+.checkin-busqueda .pantalla-buscar{ max-width:none; }
+.pantalla .checkin-busqueda .pantalla-buscar input[type="search"]:not([type="file"]){ min-height:3.25rem; font-size:1.0625rem; }
+.checkin-encontrados li{ display:flex; flex-wrap:wrap; align-items:center; gap:.75rem; padding-block:.75rem; border-top:1px solid var(--sp-linea); }
+.checkin-encontrados .pantalla-boton{ flex:1 1 100%; }
+.checkin-encontrado{ flex:1 1 6.5rem; min-width:0; overflow-wrap:anywhere; }
+.checkin-encontrado strong{ display:block; font-weight:700; }
+.checkin-encontrado small{ display:block; color:var(--sp-suave); font-size:.8125rem; }
+@container workspace (min-width: 30rem){
+	.checkin-encontrados .pantalla-boton{ flex:none; }
+}
+.checkin-historial-titulo{ margin-bottom:.75rem; }

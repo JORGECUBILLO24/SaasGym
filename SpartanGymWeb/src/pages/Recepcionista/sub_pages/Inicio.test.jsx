@@ -66,7 +66,7 @@ describe('inicio de recepción: sin datos inventados', () => {
   it('no cuenta los pagos como entradas y conserva el acceso al check-in', async () => {
     await abrir([pago('A', 1, 'Confirmado'), pago('B', 1, 'Confirmado'), pago('C', 1, 'Confirmado')]);
 
-    const acceso = screen.getByRole('button', { name: /^Acceso/ });
+    const acceso = screen.getByRole('button', { name: /^Registrar check-in/ });
     expect(acceso).not.toHaveTextContent(/\d/);
     fireEvent.click(acceso);
     expect(screen.getByText('Pantalla de check-in')).toBeInTheDocument();

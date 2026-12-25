@@ -249,7 +249,7 @@ function App() {
               <Route path="membresias" element={<MembresiasUnificadasRecepcion />}>
                 <Route index element={<Navigate to="planes" replace />} />
                 <Route path="planes" element={<MembresiasRecepcion />} />
-                <Route path="renovaciones" element={<Pagos mostrarTransferencias={false} />} />
+                <Route path="renovaciones" element={<Pagos mostrarTransferencias={false} conBuscador />} />
                 <Route path="transferencias" element={<TransferenciasPendientes />} />
               </Route>
               <Route path="tienda" element={<TiendaUnificadaRecepcion />}>
