@@ -1,0 +1,53 @@
+name: Respaldo de la base
+
+# Copia diaria, cifrada y comprobada. Se guarda fuera de GitHub: este repositorio es público.
+# No hace nada hasta que se pongan los secretos. Cómo hacerlo: docs/OPERACION.md
+on:
+  schedule:
+    - cron: "17 8 * * *" # 2:17 a. m. en Nicaragua
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: respaldo
+
+jobs:
+  respaldo:
+    name: Copiar, comprobar y guardar
+    # Solo en el repositorio donde alguien lo encendió (Settings → Variables → RESPALDO_ACTIVO = si).
+    if: vars.RESPALDO_ACTIVO == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      # La base vacía donde se prueba la restauración. Desaparece al terminar.
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cliente de PostgreSQL 18
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-18
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+      - name: Respaldo
+        run: scripts/respaldo.sh
+        env:
+          BASE_URL: ${{ secrets.RESPALDO_BASE_URL }}
+          BASE_PRUEBA_URL: postgresql://postgres:postgres@localhost:5432/postgres
+          CLAVE_RESPALDO: ${{ secrets.RESPALDO_CLAVE }}
+          DESTINO: ${{ secrets.RESPALDO_DESTINO }}
+          S3_ENDPOINT: ${{ secrets.RESPALDO_S3_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.RESPALDO_S3_LLAVE }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.RESPALDO_S3_SECRETO }}
+          AWS_DEFAULT_REGION: auto
