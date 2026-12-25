@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado: 24-dic-2026. Empieza por aquí si retomas el trabajo sin contexto.
+Actualizado: 25-dic-2026. Empieza por aquí si retomas el trabajo sin contexto.
 
 ## Qué es
 
@@ -12,7 +12,7 @@ SaasGym administra gimnasios. Varios gimnasios usan la misma instalación y cada
 | Web | `SpartanGymWeb` | React 19, Vite, Tailwind, Vitest | sin numerar |
 | App Android | `SpartanGymApp` | Kotlin, Compose, Room, Android 7 o superior | 1.3 (`versionCode` 4) |
 
-**Base de datos:** `main` llega a la migración V35. La siguiente libre es la V36, pero es del PR abierto [#106](https://github.com/JORGECUBILLO24/SaasGym/pull/106): mira los PR abiertos antes de numerar. El [#136](https://github.com/JORGECUBILLO24/SaasGym/pull/136) usa la V37 y la V38, y va después del #106.
+**Base de datos:** `main` llega a la migración V35. La siguiente libre es la V36, pero es del PR abierto [#106](https://github.com/JORGECUBILLO24/SaasGym/pull/106): mira los PR abiertos antes de numerar. El [#136](https://github.com/JORGECUBILLO24/SaasGym/pull/136) usa la V37 y la V38, y va después del #106. El de control de dinero y operación sale del #136 y usa de la V39 a la V41. La siguiente libre es la V42.
 
 ## Qué está en producción
 
@@ -37,6 +37,18 @@ La API se publica antes de repartir una app que dependa de ella.
 - Crear la etiqueta `v1.0`.
 
 Los PR abiertos #106, #107 y #108 quedan para la v1.1.
+
+## Qué hay que encender o decidir para vender
+
+El código está; esto depende de cuentas o decisiones del equipo. Los pasos están en [`OPERACION.md`](OPERACION.md).
+
+- Respaldo diario: un almacén privado y sus secretos.
+- Correo: cuenta y clave de Brevo o Resend.
+- Servidor de pago, para que no se duerma, y un vigilante de fuera que avise si se cae.
+- Activar el código al entrar en la cuenta de plataforma.
+- Planes con precio, contacto y reglas de reembolso en la plataforma; textos legales revisados por un abogado ([#115](https://github.com/JORGECUBILLO24/SaasGym/issues/115)).
+- Pago en línea que se confirme solo: falta elegir la pasarela. Hoy cada gimnasio pone el enlace de pago de su banco y recepción confirma.
+- Repartir la app con clases y avisos: antes hay que subir `versionCode`, y la API va primero.
 
 ## Pendiente
 
@@ -64,7 +76,10 @@ Lo de prioridad alta:
 
 - El servidor gratis de Render se duerme y el primer pedido tarda. La web y la app esperan y reintentan.
 - Una sola instancia: lo que vive en memoria se pierde al reiniciar.
-- La app no manda notificaciones del teléfono; los avisos se abren con la campana de Inicio.
+- Los avisos llegan a la barra del celular con hasta una hora de atraso, más si Android ahorra batería: la app pregunta cada hora. Al instante haría falta Firebase.
+- Las clases se repiten cada semana: no se puede cancelar una sola fecha ni marcar feriados.
+- Anular un cobro no suelta los lugares que el socio ya apartó en clases.
+- El respaldo se probó en local; falta la primera copia real en el almacén.
 - En la app, el avance a medias de un ejercicio cuenta las series guardadas en ese teléfono.
 - La app 1.2 ya instalada muestra marcados los dos días de un ejercicio repetido hasta recargar.
 - Sin probar: Redis en local, entrar con Google, correo por Brevo y la web en un iPhone.
@@ -75,6 +90,9 @@ Lo de prioridad alta:
 - **Plataforma:** panel aparte para gimnasios, suscripciones y suspensión (V29).
 - **Web:** administración, recepción (panel rediseñado en el #103), finanzas, página pública editable por cada gimnasio.
 - **App:** rutinas por días con animación, entrenar sin señal, QR, chat, comidas y progreso.
+- **Dinero (V39):** quién cobró, anular cobros y ventas sin borrarlos, y cierre de caja por sucursal.
+- **Operación (V40):** correos que se reintentan, avisos de fallos y de suscripción por vencer, respaldo diario cifrado y código al entrar en la plataforma.
+- **Socios (V41):** importar desde Excel, congelar la membresía, lista de seguimiento con WhatsApp, clases con cupo y enlace de pago con tarjeta.
 - **Antes de la 1.0:** reintentos sin duplicar, quitar rutinas, un ejercicio en dos días (#102), app que espera al servidor dormido (#104), firma de autores (#105).
 
 ## Cómo se trabaja

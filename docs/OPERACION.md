@@ -56,6 +56,8 @@ Si el servidor entero se cae, no puede avisar. Para eso hace falta un vigilante 
 
 El plan gratis de Render se apaga a los 15 minutos sin uso y la primera persona espera cerca de un minuto. Para cobrarle a un gimnasio conviene un plan de pago: en Render, **Settings → Instance Type**. No hay que cambiar nada en el código. Las tareas automáticas (vencimientos, avisos, reintentos) también corren al despertar, así que en el plan gratis no se pierden, pero se atrasan.
 
+Con el servidor siempre encendido, la base también: las tareas la consultan cada pocos minutos y Neon no llega a pausarse. Mira el consumo del primer mes en Neon; puede hacer falta su plan de pago.
+
 ## Código al entrar en la plataforma
 
 En **Mi cuenta → Código al entrar**. Desde ahí se ven todos los gimnasios: actívalo antes de tener clientes.

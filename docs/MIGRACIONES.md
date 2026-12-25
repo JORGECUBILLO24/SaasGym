@@ -20,6 +20,9 @@ La API aplica sola los cambios de base de datos al arrancar. Ya no se corre SQL 
 | `V10__sucursal_principal_existente.sql` | A cada gimnasio que no tenía sucursal principal le marca una (la operativa con más socios). |
 | `V11__lecturas_notificaciones_por_usuario.sql` | Guarda por usuario quién leyó cada notificación global. |
 | `V12__plan_membresia_siguiente.sql` | Permite elegir un plan para el siguiente período y almacenar renovaciones pagadas como programadas. |
+| `V41__importar_congelar_y_clases.sql` | Socios importados, membresías congeladas, clases con reservas y el enlace de pago de cada cuenta. Una membresía importada no tiene cobro. |
+| `V40__correos_pendientes_incidentes_y_segundo_factor.sql` | Correos por reintentar, errores del servidor, registro de respaldos, código al entrar en la plataforma y avisos de suscripción enviados. |
+| `V39__anulaciones_y_cierre_de_caja.sql` | Quién cobró y en qué sucursal, anulaciones y cierres de caja. A los cobros de antes les pone la sucursal del socio. |
 | `V34__ejercicios_y_nombres_de_rutina.sql` | Animación para cinco ejercicios antiguos, quita la de `0179`, seis nombres con menos paréntesis y «Definición» con tilde en los nombres de rutinas. No borra ni une nada. |
 | `V33__rutinas_quitadas.sql` | `rutinas.quitada_en`: una rutina quitada deja de verse sin borrar su historial. |
 | `V32__envios_procesados.sql` | Claves de envío (`Idempotency-Key`) para que un reintento no se guarde dos veces. |
