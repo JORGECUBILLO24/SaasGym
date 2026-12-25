@@ -1981,6 +1981,7 @@ internal fun TabQrAsistencia(appConfig: AppConfigResponse) {
     var ultimoTokenEnviado by rememberSaveable { mutableStateOf("") }
     var intentoEscaneo by remember { mutableStateOf(0) }
     var conCamara by remember { mutableStateOf(false) }
+    var paraPuerta by rememberSaveable { mutableStateOf(false) }
 
     fun validarTokenQrWeb(token: String) {
         val tokenLimpio = token.trim()
@@ -2037,9 +2038,15 @@ internal fun TabQrAsistencia(appConfig: AppConfigResponse) {
 
     Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
         SeccionHeader("Registrar entrada", appConfig.nombreVisibleApp())
-        Spacer(Modifier.height(16.dp))
+        TextButton(onClick = { paraPuerta = !paraPuerta }) {
+            Text(
+                if (paraPuerta) "Escanear el QR de recepción" else "Mostrar mi código para la puerta",
+                color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold
+            )
+        }
+        Spacer(Modifier.height(8.dp))
 
-        Surface(
+        if (paraPuerta) CodigoPuerta() else Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             color = Superficie,

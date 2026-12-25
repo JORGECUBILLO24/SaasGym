@@ -40,9 +40,15 @@ object RetrofitClient {
     @Volatile var avisoDeCierre: String = SESION_EXPIRADA
         private set
 
-    fun init(context: Context) {
+    /** El código que trae la app de un gimnasio con su propia marca; vacío en la app general. */
+    var gimnasioFijo: String = ""
+        private set
+
+    fun init(context: Context, codigoDeLaApp: String = BuildConfig.CODIGO_GIMNASIO) {
         appContext = context.applicationContext
         // Sin esto, al reabrir la app los pedidos no dirían de qué gimnasio son.
+        gimnasioFijo = codigoDeLaApp
+        if (codigoDeLaApp.isNotEmpty()) SessionStore.guardarGimnasio(context.applicationContext, codigoDeLaApp)
         _gimnasio.value = SessionStore.gimnasio(context.applicationContext)
     }
 

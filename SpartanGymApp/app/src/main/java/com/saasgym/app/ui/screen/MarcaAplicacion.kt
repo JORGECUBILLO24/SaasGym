@@ -77,7 +77,7 @@ internal fun MarcaAplicacion(
     mostrarNombre: Boolean = false
 ) {
     val nombre = appConfig.nombreVisibleApp()
-    val nombreGym = appConfig.gymName?.trim()?.takeIf { it.isNotEmpty() } ?: "SaasGym"
+    val nombreGym = appConfig.gymName?.trim()?.takeIf { it.isNotEmpty() } ?: com.saasgym.app.BuildConfig.NOMBRE_APP
     val nombreAppAlineado = appConfig.appName.isNullOrBlank() || appConfig.appName.trim().equals(nombreGym, ignoreCase = true)
     val source = appConfig.logoAppActual() ?: if (nombreAppAlineado) {
         appConfig.logoAccesoActual() ?: appConfig.logoPrincipalActual()

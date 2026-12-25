@@ -106,8 +106,8 @@ private fun colorOpcional(hex: String?): Color? {
     return Color(("ff$limpio").toLong(16))
 }
 
-/** El acento de la web; si no es un hexadecimal válido de 6 dígitos, el rojo por defecto. */
-private fun colorFromHex(hex: String?): Color = colorOpcional(hex) ?: AzulSaasGym
+/** El acento de la web; si no es un hexadecimal válido de 6 dígitos, el de la app. */
+private fun colorFromHex(hex: String?): Color = colorOpcional(hex) ?: colorOpcional(BuildConfig.COLOR_APP) ?: AzulSaasGym
 
 @Composable
 fun SaasGymNavigation(
