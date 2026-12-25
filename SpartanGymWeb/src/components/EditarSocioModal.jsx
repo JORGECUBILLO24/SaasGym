@@ -19,6 +19,24 @@ const formatearCambio = (fecha) => {
   return Number.isNaN(valor.getTime()) ? '' : formatoFecha.format(valor);
 };
 
+/** Qué quedó guardado y qué no: son tres llamadas y cualquiera puede fallar después de la primera. */
+const mensajeDeFallo = (error, paso, cambioDeSede, sinEntrenadorAnterior) => {
+  const motivo = error?.message || 'No se pudieron guardar los cambios.';
+  if (paso === 'datos') return motivo;
+  // Sin respuesta no se sabe si el cambio entró.
+  const sinRespuesta = error?.sinRespuesta || [502, 503, 504].includes(error?.status);
+  if (paso === 'sucursal') {
+    return `Se guardaron los datos del socio. ${sinRespuesta
+      ? 'No hubo respuesta al cambiar la sucursal: revisa la ficha antes de repetirlo.'
+      : `No se cambió la sucursal ni el entrenador: ${motivo}`}`;
+  }
+  const guardado = cambioDeSede ? 'los datos y la sucursal' : 'los datos del socio';
+  const anterior = sinEntrenadorAnterior ? '; el socio quedó sin su entrenador anterior' : '';
+  return `Se guardaron ${guardado}${anterior}. ${sinRespuesta
+    ? 'No hubo respuesta al asignar el entrenador: revisa la ficha antes de repetirlo.'
+    : `No se pudo confirmar la asignación de entrenador: ${motivo}`}`;
+};
+
 /**
  * HU-08: recepción y administración corrigen los datos de contacto de un socio. Muestra quién
  * hizo los últimos cambios y cuándo (CA3). El correo es el usuario de inicio de sesión del socio.
@@ -33,6 +51,9 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado, puedeCambiarSucursal = 
   const [entrenadorId, setEntrenadorId] = useState(socio.entrenadorAsignadoId || '');
   const [sucursales, setSucursales] = useState([]);
   const [sucursalId, setSucursalId] = useState(socio.sucursalId || '');
+  const [sucursalGuardada, setSucursalGuardada] = useState(socio.sucursalId || '');
+  // Lo que ya quedó en el servidor cuando un paso posterior falla.
+  const [parcial, setParcial] = useState(null);
 
   useEffect(() => {
     let vigente = true;
@@ -58,14 +79,16 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado, puedeCambiarSucursal = 
     return () => { vigente = false; };
   }, [puedeCambiarSucursal]);
 
-  const cambiaSucursal = sucursalId !== (socio.sucursalId || '');
+  const cambiaSucursal = sucursalId !== sucursalGuardada;
   const opciones = entrenadores.filter((persona) => !sucursalId || !persona.sucursalId || persona.sucursalId === sucursalId);
   // Solo al cambiar de sede se suelta al entrenador que no está entre las opciones.
   const entrenadorElegido = cambiaSucursal && !opciones.some((persona) => persona.id === entrenadorId) ? '' : entrenadorId;
   const asignado = entrenadores.find((persona) => persona.id === socio.entrenadorAsignadoId);
   const pierdeEntrenador = cambiaSucursal && Boolean(asignado?.sucursalId) && asignado.sucursalId !== sucursalId;
 
-  const dialogoRef = useFocoDialogo(() => { if (!guardando) onCerrar(); });
+  // Si algo quedó guardado, al cerrar la pantalla de atrás tiene que enterarse.
+  const cerrar = () => (parcial ? onGuardado(parcial.socio, { cambiaCorreo: parcial.cambiaCorreo }) : onCerrar());
+  const dialogoRef = useFocoDialogo(() => { if (!guardando) cerrar(); });
 
   const cambiaCorreo = datos.email.trim().toLowerCase() !== (socio.email || '').toLowerCase();
 
@@ -78,6 +101,9 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado, puedeCambiarSucursal = 
     evento.preventDefault();
     setGuardando(true);
     setError('');
+    let paso = 'datos';
+    let sinEntrenadorAnterior = false;
+    let cambioDeSede = sucursalGuardada !== (socio.sucursalId || '');
     try {
       const actualizado = await sociosApi.actualizar(socio.id, {
         nombres: datos.nombres.trim(),
@@ -87,17 +113,25 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado, puedeCambiarSucursal = 
         direccion: datos.direccion.trim() || null,
         cedula: datos.cedula.trim() || null,
       });
-      const conSede = cambiaSucursal
-        ? await sociosApi.cambiarSucursal(socio.id, sucursalId, pierdeEntrenador)
-        : null;
+      let resultado = actualizado;
+      setParcial({ socio: resultado, cambiaCorreo });
+      if (cambiaSucursal) {
+        paso = 'sucursal';
+        resultado = { ...actualizado, ...await sociosApi.cambiarSucursal(socio.id, sucursalId, pierdeEntrenador) };
+        setParcial({ socio: resultado, cambiaCorreo });
+        setSucursalGuardada(sucursalId);
+        setEntrenadorId(entrenadorElegido);
+        cambioDeSede = true;
+        sinEntrenadorAnterior = pierdeEntrenador;
+      }
+      paso = 'entrenador';
       await sociosApi.asignarEntrenador(socio.id, entrenadorElegido || null);
-      const resultado = conSede ? { ...actualizado, ...conSede } : actualizado;
       const elegido = entrenadores.find((entrenador) => entrenador.id === entrenadorElegido);
       resultado.entrenadorAsignadoId = entrenadorElegido || null;
       resultado.entrenadorAsignado = elegido?.nombres ? `${elegido.nombres} ${elegido.apellidos || ''}`.trim() : null;
       onGuardado(resultado, { cambiaCorreo });
     } catch (errorApi) {
-      setError(errorApi?.message || 'No se pudieron guardar los cambios.');
+      setError(mensajeDeFallo(errorApi, paso, cambioDeSede, sinEntrenadorAnterior));
       setGuardando(false);
     }
   };
@@ -110,7 +144,7 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado, puedeCambiarSucursal = 
         aria-modal="true"
         aria-labelledby={tituloId}
         onSubmit={guardar}
-        className="w-full max-w-2xl rounded-2xl border border-white/10 bg-[#0b0b0c] p-5 shadow-2xl"
+        className="w-full max-w-2xl rounded-2xl border border-white/10 bg-[#090909] p-5 shadow-2xl"
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
@@ -120,7 +154,7 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado, puedeCambiarSucursal = 
           </div>
           <button
             type="button"
-            onClick={onCerrar}
+            onClick={cerrar}
             disabled={guardando}
             className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-white/10 hover:text-white"
             aria-label="Cerrar"
@@ -147,7 +181,7 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado, puedeCambiarSucursal = 
                 onChange={(evento) => { setSucursalId(evento.target.value); setError(''); }}
                 className="campo-sistema w-full rounded-xl border border-white/10 bg-[#050505] py-3 px-4 text-sm text-white outline-none transition-all focus:border-red-600"
               >
-                {!socio.sucursalId && <option value="">Sin sucursal</option>}
+                {!sucursalGuardada && <option value="">Sin sucursal</option>}
                 {sucursales.map((sede) => <option key={sede.id} value={sede.id}>{sede.nombre}</option>)}
               </select>
             </div>
@@ -214,7 +248,7 @@ const EditarSocioModal = ({ socio, onCerrar, onGuardado, puedeCambiarSucursal = 
         <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-end">
           <button
             type="button"
-            onClick={onCerrar}
+            onClick={cerrar}
             disabled={guardando}
             className="rounded-xl border border-white/10 px-4 py-3 text-sm font-bold text-gray-300 transition-colors hover:bg-white/10"
           >

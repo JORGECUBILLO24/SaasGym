@@ -156,3 +156,81 @@ describe('cambiar la sucursal de un socio', () => {
     expect(screen.queryByLabelText('Sucursal')).not.toBeInTheDocument();
   });
 });
+
+describe('cuando algo falla después de guardar los datos', () => {
+  const conSede = { ...socio, sucursalId: 'central', entrenadorAsignadoId: 'e1', entrenadorAsignado: 'Carla Ruiz' };
+  const guardado = { ...conSede, telefono: '+505 8888 1111' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.cambios.mockResolvedValue([]);
+    mocks.listarPersonal.mockResolvedValue([
+      { id: 'e1', nombres: 'Carla', apellidos: 'Ruiz', rol: 'ROLE_ENTRENADOR', activo: true, sucursalId: 'central' },
+    ]);
+    mocks.listarSucursales.mockResolvedValue([{ id: 'central', nombre: 'Central' }, { id: 'norte', nombre: 'Norte' }]);
+    mocks.actualizar.mockResolvedValue(guardado);
+    mocks.cambiarSucursal.mockResolvedValue({ ...guardado, sucursalId: 'norte', sucursal: 'Norte' });
+    mocks.asignarEntrenador.mockResolvedValue(undefined);
+  });
+
+  const guardarEnNorte = async () => {
+    const onGuardado = vi.fn();
+    const onCerrar = vi.fn();
+    render(<EditarSocioModal socio={conSede} puedeCambiarSucursal onCerrar={onCerrar} onGuardado={onGuardado} />);
+    await screen.findByRole('option', { name: 'Norte' });
+    await screen.findByRole('option', { name: 'Carla Ruiz' });
+    fireEvent.change(screen.getByLabelText('Sucursal'), { target: { value: 'norte' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar y quitar entrenador' }));
+    return { onGuardado, onCerrar };
+  };
+  const cancelar = () => fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+  it('falla la sucursal: dice que los datos sí y la sucursal y el entrenador no', async () => {
+    mocks.cambiarSucursal.mockRejectedValue(new Error('Sucursal no encontrada'));
+    const { onGuardado, onCerrar } = await guardarEnNorte();
+
+    expect(await screen.findByText(
+      'Se guardaron los datos del socio. No se cambió la sucursal ni el entrenador: Sucursal no encontrada',
+    )).toBeInTheDocument();
+    expect(mocks.asignarEntrenador).not.toHaveBeenCalled();
+    cancelar();
+    // Al cerrar, la pantalla de atrás recibe lo que sí quedó guardado.
+    expect(onGuardado).toHaveBeenCalledWith(guardado, { cambiaCorreo: false });
+    expect(onCerrar).not.toHaveBeenCalled();
+  });
+
+  it('falla el entrenador: la sucursal ya quedó y al reintentar no se envía otra vez', async () => {
+    mocks.asignarEntrenador.mockRejectedValueOnce(new Error('Sin conexión'));
+    // Como la API: al reintentar, los datos ya vuelven con la sucursal que quedó guardada.
+    mocks.actualizar.mockResolvedValueOnce(guardado).mockResolvedValue({ ...guardado, sucursalId: 'norte' });
+    const { onGuardado } = await guardarEnNorte();
+
+    expect(await screen.findByText(
+      'Se guardaron los datos y la sucursal; el socio quedó sin su entrenador anterior. No se pudo confirmar la asignación de entrenador: Sin conexión',
+    )).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/ }));
+    await waitFor(() => expect(onGuardado).toHaveBeenCalled());
+    expect(mocks.cambiarSucursal).toHaveBeenCalledTimes(1);
+    expect(mocks.asignarEntrenador).toHaveBeenLastCalledWith('socio-1', null);
+    expect(onGuardado.mock.calls[0][0]).toMatchObject({ sucursalId: 'norte' });
+  });
+
+  it('sin respuesta del servidor no da la sucursal por fallida', async () => {
+    mocks.cambiarSucursal.mockRejectedValue(Object.assign(new Error('Sin conexión'), { sinRespuesta: true }));
+    await guardarEnNorte();
+
+    expect(await screen.findByText(
+      'Se guardaron los datos del socio. No hubo respuesta al cambiar la sucursal: revisa la ficha antes de repetirlo.',
+    )).toBeInTheDocument();
+  });
+
+  it('si fallan los datos, nada queda guardado y cerrar solo cierra', async () => {
+    mocks.actualizar.mockRejectedValue(new Error('Ese correo ya lo usa otra cuenta.'));
+    const { onGuardado, onCerrar } = await guardarEnNorte();
+
+    expect(await screen.findByText('Ese correo ya lo usa otra cuenta.')).toBeInTheDocument();
+    cancelar();
+    expect(onCerrar).toHaveBeenCalled();
+    expect(onGuardado).not.toHaveBeenCalled();
+  });
+});
