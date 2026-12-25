@@ -11,6 +11,11 @@ import ni.edu.uam.GimnasioAPI.exceptions.ConflictoException;
 import ni.edu.uam.GimnasioAPI.exceptions.RecursoNoEncontradoException;
 import ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException;
 import ni.edu.uam.GimnasioAPI.models.Socio;
+import ni.edu.uam.GimnasioAPI.repositories.SucursalRepository;
+import ni.edu.uam.GimnasioAPI.repositories.ConversacionRepository;
+import ni.edu.uam.GimnasioAPI.models.Personal;
+import ni.edu.uam.GimnasioAPI.models.Sucursal;
+import ni.edu.uam.GimnasioAPI.dto.CambiarSucursalSocioRequest;
 import ni.edu.uam.GimnasioAPI.models.SocioCambio;
 import ni.edu.uam.GimnasioAPI.models.Usuario;
 import ni.edu.uam.GimnasioAPI.repositories.SocioCambioRepository;
@@ -44,6 +49,8 @@ public class EdicionSocioService {
     private final SocioCambioRepository cambioRepository;
     private final TenantLookupService tenantLookupService;
     private final SocioService socioService;
+    private final SucursalRepository sucursalRepository;
+    private final ConversacionRepository conversacionRepository;
 
     @Transactional
     public SocioResponse actualizar(UUID socioId, ActualizarSocioRequest request, Authentication auth) {
@@ -147,6 +154,55 @@ public class EdicionSocioService {
         cambioRepository.save(cambio);
 
         return socioService.detalle(socioId);
+    }
+
+    /**
+     * Administración asigna o cambia la sucursal. Pagos, asistencias, rutinas y membresía no se
+     * tocan. Un entrenador de otra sede no puede seguir asignado: se quita solo con confirmación.
+     */
+    @Transactional
+    public SocioResponse cambiarSucursal(UUID socioId, CambiarSucursalSocioRequest request, Authentication auth) {
+        if (request == null || request.sucursalId() == null) {
+            throw new ReglaNegocioException("Elige la sucursal del socio.");
+        }
+        Socio socio = socioRepository.findById(socioId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Socio no encontrado"));
+        Sucursal destino = sucursalRepository.findById(request.sucursalId())
+                .orElseThrow(() -> new RecursoNoEncontradoException("Sucursal no encontrada"));
+        if (socio.getSucursal() != null && socio.getSucursal().getId().equals(destino.getId())) {
+            return socioService.detalle(socioId);
+        }
+
+        Personal entrenador = socio.entrenadorVigente();
+        if (entrenador != null && entrenador.getSucursal() != null
+                && !entrenador.getSucursal().getId().equals(destino.getId())) {
+            if (!request.quitarEntrenador()) {
+                throw new ConflictoException(entrenador.getNombres() + " " + entrenador.getApellidos()
+                        + " es entrenador de otra sucursal. Al cambiarla, el socio queda sin entrenador "
+                        + "y su chat pasa a solo lectura. Confirma para continuar.");
+            }
+            conversacionRepository.findBySocio_UsuarioIdAndActivaTrue(socioId).ifPresent(c -> {
+                c.setActiva(false);
+                conversacionRepository.save(c);
+            });
+            socio.setEntrenadorAsignado(null);
+        }
+
+        socio.setSucursal(destino);
+        socioRepository.save(socio);
+        anotar(socioId, List.of("sucursal"), auth == null || auth.getName() == null ? null
+                : usuarioRepository.findByEmailIgnoreCase(auth.getName()).orElse(null), auth);
+        return socioService.detalle(socioId);
+    }
+
+    private void anotar(UUID socioId, List<String> campos, Usuario actor, Authentication auth) {
+        SocioCambio cambio = new SocioCambio();
+        cambio.setSocioId(socioId);
+        cambio.setActorId(actor != null ? actor.getId() : null);
+        cambio.setActorEmail(actor != null ? actor.getEmail()
+                : auth != null && auth.getName() != null ? auth.getName() : "desconocido");
+        cambio.setCampos(String.join(", ", campos));
+        cambioRepository.save(cambio);
     }
 
     @Transactional(readOnly = true)

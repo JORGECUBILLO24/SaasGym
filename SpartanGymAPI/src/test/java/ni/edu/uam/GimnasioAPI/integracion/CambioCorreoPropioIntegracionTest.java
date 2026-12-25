@@ -59,7 +59,10 @@ class CambioCorreoPropioIntegracionTest extends IntegracionPostgresBase {
         request.setPassword(CLAVE);
         request.setNombres("Socio");
         request.setApellidos("De Prueba");
-        return authService.register(request).getEmail();
+        String correo = authService.register(request).getEmail();
+        // La registra el personal: nace temporal y aquí se prueba al socio que ya la cambió.
+        jdbcTemplate.update("UPDATE usuarios SET debe_cambiar_password = FALSE WHERE email = ?", correo);
+        return correo;
     }
 
     private String registrarRecepcion() {
@@ -69,6 +72,10 @@ class CambioCorreoPropioIntegracionTest extends IntegracionPostgresBase {
         request.setNombres("Recepción");
         request.setApellidos("De Prueba");
         request.setRol("ROLE_RECEPCIONISTA");
+        request.setSucursalId(jdbcTemplate.queryForObject("""
+                INSERT INTO sucursales (gimnasio_id, nombre, ubicacion, capacidad, horario_apertura, horario_cierre)
+                VALUES (?, ?, 'Managua', 50, '06:00', '22:00') RETURNING id
+                """, java.util.UUID.class, gimnasioPruebasId, "Sede " + java.util.UUID.randomUUID()));
         String correo = personalService.registrarPersonal(request).getEmail();
         jdbcTemplate.update("UPDATE usuarios SET debe_cambiar_password = FALSE WHERE email = ?", correo);
         return correo;

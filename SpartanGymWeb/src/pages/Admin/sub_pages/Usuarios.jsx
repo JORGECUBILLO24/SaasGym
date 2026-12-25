@@ -5,7 +5,7 @@ import {
   Aviso, Boton, Buscar, Campo, Dialogo, Encabezado, enfocarPrimerError, Estado, Filtros, Formulario, Pantalla, Seccion,
 } from '../../../components/pantalla/Pantalla';
 import { Lista } from '../../../components/pantalla/Estados';
-import { personalApi, sucursalesApi, usuariosApi } from '../../../services/api';
+import { authStorage, personalApi, sucursalesApi, usuariosApi } from '../../../services/api';
 import { normalizar } from '../../../utils/busquedaEjercicios';
 import { crearClaveTemporal } from '../../../utils/claveTemporal';
 import { prepararImagen } from '../../../utils/imagen';
@@ -39,16 +39,22 @@ const mapearPersonalApi = (persona) => ({
   activo: Boolean(persona.activo),
 });
 
+// La API lo exige: sin sede, recepción y entrenadores verían las de todo el gimnasio.
+const necesitaSucursal = (rol) => rol === 'Recepcionista' || rol === 'Entrenador';
+
 const revisar = (datos) => {
   const errores = {};
   if (!datos.nombre.trim()) errores.nombre = 'Escribe los nombres.';
   if (!datos.apellido.trim()) errores.apellido = 'Escribe los apellidos.';
   if (!/^\S+@\S+\.\S+$/.test(datos.correo.trim())) errores.correo = 'Escribe un correo válido.';
   if (!datos.rol) errores.rol = 'Elige un rol.';
-  if (!datos.sucursalId) errores.sucursalId = 'Elige una sucursal.';
+  if (!datos.sucursalId && necesitaSucursal(datos.rol)) errores.sucursalId = 'Elige la sucursal: es obligatoria para recepción y entrenadores.';
   if (datos.password.length < 8) errores.password = 'Usa al menos 8 caracteres o genera una.';
   return errores;
 };
+
+// La API lo rechaza igual: esto solo evita ofrecer un botón que no va a funcionar.
+const esOtroAdministrador = (persona) => persona.rol === 'Administrador' && persona.id !== authStorage.getUser()?.id;
 
 const Usuarios = () => {
   const [personal, setPersonal] = useState([]);
@@ -61,6 +67,7 @@ const Usuarios = () => {
   const [porDesactivar, setPorDesactivar] = useState(null);
   const [consulta, setConsulta] = useState('');
   const [rol, setRol] = useState('');
+  const [soloSinSucursal, setSoloSinSucursal] = useState(false);
 
   const cargarPersonal = useCallback(async () => {
     const [lista, sedes] = await Promise.all([personalApi.listar(), sucursalesApi.listar()]);
@@ -130,6 +137,10 @@ const Usuarios = () => {
   const filtrados = personal.filter((p) => (!rol || p.rol === rol)
     && palabras.every((palabra) => normalizar(`${p.nombre} ${p.correo} ${p.telefono}`).includes(palabra)));
 
+  const sinSucursal = personal.filter((p) => p.activo && !p.sucursalId && necesitaSucursal(p.rol));
+  const filtrandoSinSucursal = soloSinSucursal && sinSucursal.length > 0;
+  const mostrados = filtrandoSinSucursal ? sinSucursal.filter((p) => filtrados.includes(p)) : filtrados;
+
   const columnas = [
     { id: 'usuario', titulo: 'Usuario', principal: true, ancho: '26%', celda: (p) => <><strong>{p.nombre}</strong><small>{p.correo || p.telefono || 'Sin contacto'}</small></> },
     {
@@ -151,7 +162,7 @@ const Usuarios = () => {
       silueta: 'campo',
       celda: (p) => (
         <select value={p.sucursalId} disabled={!p.activo} onChange={(e) => cambiarSucursal(p, e.target.value)} aria-label={`Cambiar sucursal de ${p.nombre}`}>
-          <option value="">Sin sucursal</option>
+          <option value="" disabled={necesitaSucursal(p.rol)}>Sin sucursal</option>
           {sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
         </select>
       ),
@@ -178,6 +189,11 @@ const Usuarios = () => {
             <option value="">Todos los roles</option>
             {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
+          {sinSucursal.length > 0 && (
+            <Boton principal={soloSinSucursal} aria-pressed={soloSinSucursal} onClick={() => setSoloSinSucursal((activo) => !activo)}>
+              Sin sucursal ({sinSucursal.length})
+            </Boton>
+          )}
         </Filtros>
       )}
       <Lista
@@ -185,7 +201,7 @@ const Usuarios = () => {
         nombre="personal"
         etiqueta="Personal"
         columnas={columnas}
-        filas={filtrados}
+        filas={mostrados}
         total={personal.length}
         vacio={{
           icono: Users,
@@ -193,7 +209,7 @@ const Usuarios = () => {
           detalle: 'Aquí verás a administradores, entrenadores y recepcionistas, con su rol y su sucursal.',
           accion: <Boton principal icono={UserPlus} onClick={abrirRegistro}>Registrar a la primera persona</Boton>,
         }}
-        onQuitarFiltros={() => { setConsulta(''); setRol(''); }}
+        onQuitarFiltros={() => { setConsulta(''); setRol(''); setSoloSinSucursal(false); }}
       />
 
       {gestionando && (
@@ -203,7 +219,11 @@ const Usuarios = () => {
               () => usuariosApi.enviarEnlacePassword(gestionando.id),
               `Enlace de restablecimiento enviado a ${gestionando.correo}.`, 'No se pudo enviar el enlace de restablecimiento.',
             )}>Enviar enlace para restablecer la contraseña</Boton>
-            <Boton icono={KeyRound} onClick={() => { setMensaje(null); setCambiandoClave(gestionando); setGestionando(null); }}>Cambiar contraseña</Boton>
+            {esOtroAdministrador(gestionando) ? (
+              <p className="pantalla-ayuda">Cada administrador cambia su propia contraseña. Si la olvidó, envíale el enlace.</p>
+            ) : (
+              <Boton icono={KeyRound} onClick={() => { setMensaje(null); setCambiandoClave(gestionando); setGestionando(null); }}>Cambiar contraseña</Boton>
+            )}
             <div>
               <Boton icono={Unlock} onClick={() => ejecutar(
                 () => usuariosApi.desbloquear(gestionando.id),
@@ -332,7 +352,7 @@ const RegistroPersonal = ({ formulario, onCambio, sucursales, onVolver, onRegist
         password: formulario.password,
         rol: ROL_API_POR_UI[formulario.rol],
         especialidad: formulario.rol,
-        sucursalId: formulario.sucursalId,
+        sucursalId: formulario.sucursalId || null,
         fotoUrl: formulario.fotoUrl,
       });
       await onRegistrado();
@@ -373,7 +393,7 @@ const RegistroPersonal = ({ formulario, onCambio, sucursales, onVolver, onRegist
           <option value="" disabled>Selecciona un rol</option>
           {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
         </Campo>
-        <Campo etiqueta="Sucursal asignada" como="select" {...campo('sucursalId')}>
+        <Campo etiqueta="Sucursal asignada" como="select" opcional={formulario.rol === 'Administrador'} {...campo('sucursalId')}>
           <option value="">Selecciona una sucursal</option>
           {sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
         </Campo>

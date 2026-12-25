@@ -129,3 +129,29 @@ describe('HU-07: ficha del socio', () => {
     expect(within(ficha).getByText('Sin membresía activa.')).toBeInTheDocument();
   });
 });
+
+describe('socios sin sucursal', () => {
+  const lista = [
+    { id: 's1', nombres: 'Ana', apellidos: 'López', sucursalId: 'central' },
+    { id: 's2', nombres: 'Bruno', apellidos: 'Díaz', sucursalId: null },
+  ];
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it('administración los cuenta y los filtra sin escribir nada', async () => {
+    mocks.listar.mockResolvedValue(lista);
+    render(<FichaSocios esAdministrador />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sin sucursal (1)' }));
+
+    const resultados = screen.getByRole('list', { name: 'Resultados de la búsqueda' });
+    expect(within(resultados).getByText('Bruno Díaz')).toBeInTheDocument();
+    expect(within(resultados).queryByText('Ana López')).not.toBeInTheDocument();
+  });
+
+  it('a recepción no se le ofrece', async () => {
+    mocks.listar.mockResolvedValue(lista);
+    render(<FichaSocios />);
+    await vi.waitFor(() => expect(mocks.listar).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: /Sin sucursal/ })).not.toBeInTheDocument();
+  });
+});

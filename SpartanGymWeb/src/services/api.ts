@@ -446,6 +446,12 @@ export const sociosApi = {
     method: 'PUT',
     body: JSON.stringify({ nombres, apellidos, email, telefono, direccion, cedula }),
   }),
+  /** Solo administración. `quitarEntrenador` confirma que el de otra sede deja de estar asignado. */
+  cambiarSucursal: (socioId: string, sucursalId: string, quitarEntrenador: boolean) =>
+    apiRequest(`/socios/${socioId}/sucursal`, {
+      method: 'PATCH',
+      body: JSON.stringify({ sucursalId, quitarEntrenador }),
+    }),
   cambios: (socioId: string) => apiRequest<CambioSocio[]>(`/socios/${socioId}/cambios`),
   /** HU-07: datos, membresía vigente y últimas asistencias (recepción: solo su sucursal). */
   ficha: (socioId: string) => apiRequest<FichaSocio>(`/socios/${socioId}/ficha`),
