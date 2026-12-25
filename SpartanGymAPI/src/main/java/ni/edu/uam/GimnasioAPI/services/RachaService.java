@@ -78,7 +78,7 @@ public class RachaService {
     public Optional<RecompensaRacha> descuentoVigente(UUID socioId) {
         Set<LocalDate> dias = diasConAsistencia(asistenciaRepository.findBySocioUsuarioIdOrderByFechaHoraDesc(socioId));
         LocalDate hoy = FechaNegocio.hoy();
-        int racha = estado(dias, diasCerrados(dias, hoy), hoy).racha();
+        int racha = estado(dias, diasQueNoCuentan(socioId, dias, hoy), hoy).racha();
         if (racha == 0) return Optional.empty();
         return recompensaRepository.findByActivaTrueOrderByDiasAsc().stream()
                 .filter(r -> "DESCUENTO".equals(r.getTipo()) && r.getPorcentaje() != null && r.getDias() <= racha)
@@ -88,7 +88,7 @@ public class RachaService {
     private MiRachaResponse calcular(UUID socioId) {
         Set<LocalDate> dias = diasConAsistencia(asistenciaRepository.findBySocioUsuarioIdOrderByFechaHoraDesc(socioId));
         LocalDate hoy = FechaNegocio.hoy();
-        EstadoRacha estado = estado(dias, diasCerrados(dias, hoy), hoy);
+        EstadoRacha estado = estado(dias, diasQueNoCuentan(socioId, dias, hoy), hoy);
         int racha = estado.racha();
         List<RecompensaSocio> recompensas = recompensaRepository.findByActivaTrueOrderByDiasAsc().stream()
                 .map(r -> new RecompensaSocio(aRespuesta(r), racha >= r.getDias(), Math.max(0, r.getDias() - racha)))
@@ -186,11 +186,13 @@ public class RachaService {
 
     /**
      * Días en que el gimnasio no abrió desde la primera entrada del socio hasta hoy: los cerrados
-     * del calendario y los que quedan fuera del horario general. No cuentan como falta.
+     * del calendario, los que quedan fuera del horario general y los de su membresía congelada. No cuentan como falta.
      */
-    private Set<LocalDate> diasCerrados(Set<LocalDate> dias, LocalDate hoy) {
+    private Set<LocalDate> diasQueNoCuentan(UUID socioId, Set<LocalDate> dias, LocalDate hoy) {
         if (dias.isEmpty()) return Set.of();
-        return horarioService.diasCerrados(new TreeSet<>(dias).first(), hoy);
+        Set<LocalDate> noCuentan = new TreeSet<>(horarioService.diasCerrados(new TreeSet<>(dias).first(), hoy));
+        noCuentan.addAll(asistenciaRepository.diasCongelados(socioId));
+        return noCuentan;
     }
 
     // ─── Admin ─────────────────────────────────────────────────────────────

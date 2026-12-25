@@ -323,8 +323,30 @@ public class NotificacionService {
                 + "\n\n" + avisoAntiphishing(marca.nombreGimnasio());
         String html = construirCorreoGlobalHtml(tipo, asunto, cuerpo, marca);
 
-        // Va al propio remitente con los usuarios en copia oculta (nadie ve los correos de los demás),
-        // en tandas: los proveedores limitan cuántas direcciones acepta cada envío.
+        int enviados = enviarEnCopiaOculta(marca, correosDestino, asunto, texto, html);
+        log.info("Mensaje global enviado por correo a {} de {} usuarios activos.", enviados, correosDestino.size());
+    }
+
+    /** A los socios que administración pasó desde un archivo: ya tienen cuenta y les falta su contraseña. */
+    @Async
+    public void enviarInvitacionSocios(UUID gimnasioId, List<String> correos) {
+        if (!enviadorCorreo.estaConfigurado() || correos.isEmpty()) {
+            return;
+        }
+        EmailBrand marca = obtenerMarcaCorreo(gimnasioId);
+        String asunto = "Ya tienes cuenta en " + marca.nombreGimnasio();
+        String cuerpo = marca.nombreGimnasio() + " ya te registró en su aplicación. Para entrar por primera vez, abre la aplicación, "
+                + "toca «¿Olvidaste tu contraseña?», escribe este mismo correo y crea tu contraseña. "
+                + "Ahí verás tu membresía, tu código para entrar y tus rutinas.";
+        enviarEnCopiaOculta(marca, correos, asunto, cuerpo + "\n\n" + avisoAntiphishing(marca.nombreGimnasio()),
+                construirCorreoGlobalHtml("Bienvenida", asunto, cuerpo, marca));
+    }
+
+    /**
+     * Va al propio remitente con los usuarios en copia oculta (nadie ve los correos de los demás),
+     * en tandas: los proveedores limitan cuántas direcciones acepta cada envío.
+     */
+    private int enviarEnCopiaOculta(EmailBrand marca, List<String> correosDestino, String asunto, String texto, String html) {
         int enviados = 0;
         for (List<String> tanda : enTandas(correosDestino, DESTINATARIOS_POR_ENVIO)) {
             try {
@@ -333,10 +355,10 @@ public class NotificacionService {
                     enviados += tanda.size();
                 }
             } catch (Exception e) {
-                log.error("Error al enviar una tanda del mensaje global ({} destinatarios): {}", tanda.size(), e.getMessage(), e);
+                log.error("Error al enviar una tanda de un correo para varios ({} destinatarios): {}", tanda.size(), e.getMessage(), e);
             }
         }
-        log.info("Mensaje global enviado por correo a {} de {} usuarios activos.", enviados, correosDestino.size());
+        return enviados;
     }
 
     static <T> List<List<T>> enTandas(List<T> elementos, int tamano) {

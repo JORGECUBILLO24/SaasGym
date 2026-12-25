@@ -27,8 +27,9 @@ public class MembresiaSocio {
     @JoinColumn(name = "tipo_membresia_id", nullable = false)
     private TipoMembresia tipoMembresia;
 
+    /** Sin cobro si se importó: se pagó antes de usar el sistema. */
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "pago_id", nullable = false)
+    @JoinColumn(name = "pago_id")
     private Pago pago;
 
     @Column(name = "fecha_inicio", nullable = false)

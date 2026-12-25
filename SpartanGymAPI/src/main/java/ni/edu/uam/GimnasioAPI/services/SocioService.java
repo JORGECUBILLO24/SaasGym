@@ -1,6 +1,7 @@
 package ni.edu.uam.GimnasioAPI.services;
 
 import ni.edu.uam.GimnasioAPI.util.EstadoAccesoSocio;
+import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 import ni.edu.uam.GimnasioAPI.exceptions.*;
 import lombok.RequiredArgsConstructor;
@@ -118,6 +119,7 @@ public class SocioService {
                         ? socio.getTipoMembresiaSiguiente().getNombre() : null)
                 .entrenadorAsignadoId(entrenador != null ? entrenador.getUsuarioId() : null)
                 .entrenadorAsignado(entrenador != null ? entrenador.getNombres() + " " + entrenador.getApellidos() : null)
+                .congeladoHasta(socio.congeladoEl(FechaNegocio.hoy()) ? socio.getCongeladoHasta() : null)
                 .build();
     }
 }

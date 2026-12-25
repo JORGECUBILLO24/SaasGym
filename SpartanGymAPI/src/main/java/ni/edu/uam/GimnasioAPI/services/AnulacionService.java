@@ -34,6 +34,7 @@ public class AnulacionService {
     private final SocioRepository socioRepository;
     private final MovimientoFinancieroRepository movimientoRepository;
     private final NotificacionService notificacionService;
+    private final CongelacionService congelacionService;
 
     static String motivoValido(String motivo) {
         String limpio = motivo == null ? "" : motivo.trim();
@@ -76,11 +77,17 @@ public class AnulacionService {
         MembresiaSocio anterior = membresia.getAnteriorId() == null ? null
                 : membresiaRepository.findById(membresia.getAnteriorId()).orElse(null);
         if (anterior != null && "Renovada".equals(anterior.getEstado())) {
+            // Los días que se congeló la anulada son del socio, no del cobro.
+            anterior.setFechaVencimiento(anterior.getFechaVencimiento().plusDays(congelacionService.pasarA(membresia.getId(), anterior.getId())));
             anterior.setEstado(anterior.getFechaVencimiento().isBefore(FechaNegocio.hoy()) ? "Vencida" : "Activa");
             membresiaRepository.saveAndFlush(anterior);
         }
         if (daAcceso && !"Suspendido".equalsIgnoreCase(socio.getEstadoAcceso())) {
             socio.setEstadoAcceso(anterior != null && "Activa".equals(anterior.getEstado()) ? "Activo" : "Inactivo");
+        }
+        if (daAcceso && (anterior == null || !"Activa".equals(anterior.getEstado()))) {
+            socio.setCongeladoDesde(null);
+            socio.setCongeladoHasta(null);
         }
         if (membresia.isPlanPedido() && socio.getTipoMembresiaSiguiente() == null) {
             socio.setTipoMembresiaSiguiente(membresia.getTipoMembresia());

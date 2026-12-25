@@ -10,9 +10,11 @@ import ni.edu.uam.GimnasioAPI.dto.PlanSiguienteResponse;
 import ni.edu.uam.GimnasioAPI.dto.SocioCambioResponse;
 import ni.edu.uam.GimnasioAPI.dto.SocioResponse;
 import ni.edu.uam.GimnasioAPI.services.ConfirmacionCambioCorreo;
+import ni.edu.uam.GimnasioAPI.services.CongelacionService;
 import ni.edu.uam.GimnasioAPI.services.EdicionSocioService;
 import ni.edu.uam.GimnasioAPI.services.FichaSocioService;
 import ni.edu.uam.GimnasioAPI.services.PlanSiguienteService;
+import ni.edu.uam.GimnasioAPI.services.SeguimientoSociosService;
 import ni.edu.uam.GimnasioAPI.services.SocioService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -32,6 +34,8 @@ public class SocioController {
     private final FichaSocioService fichaSocioService;
     private final PlanSiguienteService planSiguienteService;
     private final ConfirmacionCambioCorreo confirmacionCambioCorreo;
+    private final CongelacionService congelacionService;
+    private final SeguimientoSociosService seguimientoSociosService;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA', 'ENTRENADOR')")
@@ -77,6 +81,30 @@ public class SocioController {
     @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA') "
             + "and @alcanceSucursal.puedeAtenderSocio(authentication, #socioId)")
     public ResponseEntity<FichaSocioResponse> ficha(@PathVariable UUID socioId) {
+        return ResponseEntity.ok(fichaSocioService.ficha(socioId));
+    }
+
+    @GetMapping("/seguimiento")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
+    public ResponseEntity<SeguimientoSociosService.Seguimiento> seguimiento(Authentication auth) {
+        return ResponseEntity.ok(seguimientoSociosService.consultar(auth));
+    }
+
+    public record CongelarRequest(java.time.LocalDate hasta, String motivo) {}
+
+    @PostMapping("/{socioId}/congelar")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA') "
+            + "and @alcanceSucursal.puedeAtenderSocio(authentication, #socioId)")
+    public ResponseEntity<FichaSocioResponse> congelar(@PathVariable UUID socioId, @RequestBody CongelarRequest request) {
+        congelacionService.congelar(socioId, request.hasta(), request.motivo());
+        return ResponseEntity.ok(fichaSocioService.ficha(socioId));
+    }
+
+    @PostMapping("/{socioId}/reanudar")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA') "
+            + "and @alcanceSucursal.puedeAtenderSocio(authentication, #socioId)")
+    public ResponseEntity<FichaSocioResponse> reanudar(@PathVariable UUID socioId) {
+        congelacionService.reanudar(socioId);
         return ResponseEntity.ok(fichaSocioService.ficha(socioId));
     }
 

@@ -9,5 +9,6 @@ public class CuentaBancariaRequest {
     private String numeroCuenta;
     private String titular;
     private String moneda;
+    private String enlacePago;
     private Boolean activa;
 }

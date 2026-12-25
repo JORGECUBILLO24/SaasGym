@@ -31,4 +31,6 @@ public class SocioResponse {
     private String tipoMembresiaSiguiente;
     private UUID entrenadorAsignadoId;
     private String entrenadorAsignado;
+    /** Solo si hoy está congelado. */
+    private LocalDate congeladoHasta;
 }

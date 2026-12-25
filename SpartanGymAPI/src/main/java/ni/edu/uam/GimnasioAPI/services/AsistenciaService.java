@@ -404,6 +404,11 @@ public class AsistenciaService {
             return new DecisionAcceso("Sin membresia",
                     "Entrada registrada sin membresía activa. El socio debe renovarla en recepción.");
         }
+        if (socio.congeladoEl(FechaNegocio.hoy())) {
+            return new DecisionAcceso("Denegado", "Su membresía está congelada hasta el "
+                    + socio.getCongeladoHasta().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    + ". Si ya volvió, reanúdala en su ficha.");
+        }
         return new DecisionAcceso("Permitido", "Asistencia validada.");
     }
 

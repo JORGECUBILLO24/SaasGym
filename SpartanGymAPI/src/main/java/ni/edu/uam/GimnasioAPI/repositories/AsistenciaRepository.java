@@ -9,6 +9,7 @@ import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -20,6 +21,11 @@ public interface AsistenciaRepository extends JpaRepository<Asistencia, UUID> {
     List<Asistencia> findBySocioUsuarioIdOrderByFechaHoraDesc(UUID socioId);
 
     /** HU-07: las últimas visitas que muestra la ficha del socio. */
+    /** Los días en que su membresía estuvo congelada: no cuentan como falta. */
+    @Query(nativeQuery = true, value = "SELECT DISTINCT CAST(d AS date) FROM congelaciones c, "
+            + "generate_series(c.desde, c.hasta, interval '1 day') d WHERE c.socio_id = :socioId")
+    List<LocalDate> diasCongelados(@Param("socioId") UUID socioId);
+
     List<Asistencia> findTop50ByOrderByFechaHoraDesc();
 
     List<Asistencia> findTop50BySocio_Sucursal_IdOrderByFechaHoraDesc(UUID sucursalId);

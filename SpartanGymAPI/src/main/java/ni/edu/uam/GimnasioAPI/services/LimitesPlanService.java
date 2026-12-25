@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.ToLongFunction;
 
@@ -45,6 +46,21 @@ public class LimitesPlanService {
                 seRegistraSolo ? "Este gimnasio no puede recibir más cuentas por ahora. Consulta en recepción."
                         : "El plan incluye %s con membresía vigente y ya llegó a ese límite. Para registrar a otro, pide que te lo amplíen.",
                 "1 socio", "%d socios");
+    }
+
+    /** Al pasar varios de una vez: por qué no caben todos, o vacío si caben. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<String> faltaLugarParaSocios(int cuantos) {
+        Integer maximo = limites().socios();
+        if (maximo == null || cuantos == 0) {
+            return Optional.empty();
+        }
+        UUID gimnasioId = TenantContext.requireTenantId();
+        planes.bloquearGimnasio(gimnasioId);
+        long usados = planes.sociosConMembresia(gimnasioId, FechaNegocio.hoy());
+        return usados + cuantos <= maximo ? Optional.empty() : Optional.of(
+                "El plan incluye %s con membresía vigente, ya tienes %d y este archivo trae %d. Pide que te lo amplíen o importa menos."
+                        .formatted(maximo == 1 ? "1 socio" : maximo + " socios", usados, cuantos));
     }
 
     @Transactional(readOnly = true)
