@@ -78,11 +78,12 @@ public class NotificacionService {
 
         try {
             EmailBrand marca = obtenerMarcaCorreo(gimnasioId);
-            enviar(marca, correoDestino,
+            boolean salio = enviarOGuardar(marca, correoDestino,
                     "Tu membresía en " + marca.nombreGimnasio() + " ha vencido",
                     "Hola " + textoPlano(nombreSocio, "Atleta") + ", tu membresía en " + marca.nombreGimnasio() + " venció. "
                             + "Acércate a recepción para renovar tu plan y continuar entrenando.",
                     construirCorreoVencimientoHtml(nombreSocio, marca));
+            if (!salio) return;
             log.info("Correo de vencimiento enviado a: {}", correoDestino);
         } catch (Exception e) {
             log.error("Error al enviar el correo de vencimiento a {}: {}", correoDestino, e.getMessage(), e);
@@ -100,11 +101,12 @@ public class NotificacionService {
         try {
             String fecha = fechaVencimiento.format(DateTimeFormatter.ofPattern("dd/MM"));
             EmailBrand marca = obtenerMarcaCorreo(gimnasioId);
-            enviar(marca, correoDestino,
+            boolean salio = enviarOGuardar(marca, correoDestino,
                     "Tu membresía vence pronto en " + marca.nombreGimnasio(),
                     "Hola " + textoPlano(nombreSocio, "Atleta") + ", tu membresía vence el " + fecha + ". "
                             + "Renuévala en recepción para seguir entrenando sin interrupciones.",
                     construirCorreoProximoVencimientoHtml(nombreSocio, fecha, marca));
+            if (!salio) return;
             log.info("Correo de próximo vencimiento enviado a: {}", correoDestino);
         } catch (Exception e) {
             log.error("Error al enviar el correo de próximo vencimiento a {}: {}", correoDestino, e.getMessage(), e);
@@ -162,11 +164,12 @@ public class NotificacionService {
 
         try {
             EmailBrand marca = obtenerMarcaCorreo(gimnasioId);
-            enviar(marca, correoDestino,
+            boolean salio = enviarOGuardar(marca, correoDestino,
                     "Bienvenido a " + marca.nombreGimnasio() + " · cuenta creada",
                     "Hola " + textoPlano(nombreSocio, "Atleta") + ", tu cuenta en " + marca.nombreGimnasio() + " está lista.\n\n"
                             + "Pasa por recepción para activar o renovar tu membresía. Al completar el pago, tu acceso quedará habilitado.",
                     construirCorreoBienvenidaHtml(nombreSocio, marca));
+            if (!salio) return;
             log.info("Correo de bienvenida enviado a: {}", correoDestino);
         } catch (Exception e) {
             log.error("Error al enviar el correo de bienvenida a {}: {}", correoDestino, e.getMessage(), e);
@@ -224,7 +227,7 @@ public class NotificacionService {
 
         try {
             EmailBrand marca = obtenerMarcaCorreo(gimnasioId);
-            enviar(marca, correoDestino,
+            boolean salio = enviarOGuardar(marca, correoDestino,
                     "Nueva rutina en " + marca.nombreGimnasio(),
                     "Hola " + textoPlano(nombreSocio, "Atleta") + ", se agregó una rutina para ti en " + marca.nombreGimnasio() + ".\n\n"
                             + "Rutina: " + textoPlano(nombreRutina, "Nueva rutina") + "\n"
@@ -235,6 +238,7 @@ public class NotificacionService {
                             + "Abre la app para revisar el plan completo.",
                     construirCorreoRutinaAsignadaHtml(
                             nombreSocio, nombreRutina, objetivo, entrenador, totalEjercicios, fechaInicio, fechaFin, global, marca));
+            if (!salio) return;
             log.info("Correo de rutina asignada enviado a: {}", correoDestino);
         } catch (Exception e) {
             log.error("Error al enviar correo de rutina asignada a {}: {}", correoDestino, e.getMessage(), e);
@@ -324,9 +328,10 @@ public class NotificacionService {
         int enviados = 0;
         for (List<String> tanda : enTandas(correosDestino, DESTINATARIOS_POR_ENVIO)) {
             try {
-                enviadorCorreo.enviar(new CorreoSaliente(marca.nombreGimnasio(), List.of(enviadorCorreo.remitente()),
-                        tanda, asunto, texto, html, marca.logoInline()));
-                enviados += tanda.size();
+                if (enviadorCorreo.enviarOGuardar(new CorreoSaliente(marca.nombreGimnasio(), List.of(enviadorCorreo.remitente()),
+                        tanda, asunto, texto, html, marca.logoInline()))) {
+                    enviados += tanda.size();
+                }
             } catch (Exception e) {
                 log.error("Error al enviar una tanda del mensaje global ({} destinatarios): {}", tanda.size(), e.getMessage(), e);
             }
@@ -342,10 +347,42 @@ public class NotificacionService {
         return tandas;
     }
 
+    /** Para los que llevan un código, un enlace de acceso o una contraseña: si no sale, no se guarda. */
     private void enviar(EmailBrand marca, String destinatario, String asunto, String texto, String html) throws Exception {
-        enviadorCorreo.enviar(new CorreoSaliente(
+        enviadorCorreo.enviar(correo(marca, destinatario, asunto, texto, html));
+    }
+
+    /** @return si salió ahora; si no, quedó guardado para reintentarlo */
+    private boolean enviarOGuardar(EmailBrand marca, String destinatario, String asunto, String texto, String html) throws Exception {
+        return enviadorCorreo.enviarOGuardar(correo(marca, destinatario, asunto, texto, html));
+    }
+
+    private CorreoSaliente correo(EmailBrand marca, String destinatario, String asunto, String texto, String html) {
+        return new CorreoSaliente(
                 marca.nombreGimnasio(), List.of(destinatario), List.of(), asunto,
-                texto + "\n\n" + avisoAntiphishing(marca.nombreGimnasio()), html, marca.logoInline()));
+                texto + "\n\n" + avisoAntiphishing(marca.nombreGimnasio()), html, marca.logoInline());
+    }
+
+    public boolean correoConfigurado() {
+        return enviadorCorreo.estaConfigurado();
+    }
+
+    /** De SaasGym a un dueño o a quien administra la plataforma. */
+    @Async
+    public void enviarCorreoPlataforma(String correoDestino, String asunto, String titulo, List<String> parrafos) {
+        if (!correoDisponible(correoDestino)) {
+            return;
+        }
+        try {
+            EmailBrand marca = marcaDeLaPlataforma();
+            String contenido = "<tr><td class=\"email-content-padding\" style=\"padding:26px 30px;\">"
+                    + parrafos.stream().skip(1).map(parrafo -> "<p style=\"margin:0 0 12px;color:#c4c4cc;font-size:14px;line-height:1.7;\">"
+                    + escapeHtml(parrafo) + "</p>").collect(Collectors.joining()) + "</td></tr>";
+            enviarOGuardar(marca, correoDestino, asunto, String.join("\n\n", parrafos),
+                    construirTarjetaCorreoHtml(escapeHtml(titulo), escapeHtml(parrafos.get(0)), contenido, marca));
+        } catch (Exception e) {
+            log.error("Error al enviar un correo de la plataforma", e);
+        }
     }
 
     /**

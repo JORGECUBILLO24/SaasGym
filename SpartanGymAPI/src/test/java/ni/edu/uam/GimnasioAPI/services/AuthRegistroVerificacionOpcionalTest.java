@@ -40,7 +40,7 @@ class AuthRegistroVerificacionOpcionalTest {
     private final AuthService servicio = new AuthService(usuarios, mock(SocioRepository.class),
             mock(SucursalRepository.class), roles, codificador, jwt, mock(AuthenticationManager.class),
             notificaciones, tenantLookup, mock(PersonalRepository.class), verificacion,
-            mock(LimitesPlanService.class));
+            mock(LimitesPlanService.class), mock(SegundoFactorService.class));
 
     @BeforeEach
     void preparar() {
