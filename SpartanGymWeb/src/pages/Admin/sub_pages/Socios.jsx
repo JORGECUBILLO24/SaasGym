@@ -13,7 +13,7 @@ const Socios = () => (
         <UserPlus size={18} aria-hidden="true" /> Registrar socio
       </Link>
     </div>
-    <FichaSocios />
+    <FichaSocios esAdministrador />
   </div>
 );
 

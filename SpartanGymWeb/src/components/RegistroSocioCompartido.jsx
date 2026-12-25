@@ -412,6 +412,7 @@ const RegistroSocioCompartido = ({
       {socioEditar && (
         <EditarSocioModal
           socio={socioEditar}
+          puedeCambiarSucursal={puedeDesbloquear}
           onCerrar={() => setSocioEditar(null)}
           onGuardado={socioEditado}
         />

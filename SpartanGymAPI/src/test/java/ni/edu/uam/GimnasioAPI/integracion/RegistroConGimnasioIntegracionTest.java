@@ -41,11 +41,11 @@ class RegistroConGimnasioIntegracionTest extends IntegracionPostgresBase {
     @Test
     void registrarPersonalLoAsignaAlGimnasioActivoYNoDevuelveSuToken() {
         RegisterPersonalRequest request = new RegisterPersonalRequest();
-        request.setEmail("entrenador.prueba." + UUID.randomUUID() + "@ejemplo.com");
+        request.setEmail("admin.prueba." + UUID.randomUUID() + "@ejemplo.com");
         request.setPassword("ClaveDePrueba123!");
-        request.setNombres("Entrenador");
+        request.setNombres("Admin");
         request.setApellidos("De Prueba");
-        request.setRol("ROLE_ENTRENADOR");
+        request.setRol("ROLE_ADMIN");
 
         AuthResponse respuesta = personalService.registrarPersonal(request);
 
@@ -53,7 +53,7 @@ class RegistroConGimnasioIntegracionTest extends IntegracionPostgresBase {
         assertThat(creado.getGimnasioId()).isEqualTo(gimnasioPruebasId);
         // El administrador no debe recibir una sesión válida del empleado que acaba de crear.
         assertThat(respuesta.getToken()).isNull();
-        assertThat(respuesta.getRol()).isEqualTo("ROLE_ENTRENADOR");
+        assertThat(respuesta.getRol()).isEqualTo("ROLE_ADMIN");
     }
 
     @Test

@@ -67,6 +67,10 @@ public class PersonalService {
         if (!ROL_ADMIN.equals(rolSolicitado)) {
             protegerUltimoAdministrador(usuario);
         }
+        if (AlcanceSucursal.esRolDeSucursal(rolSolicitado)) {
+            exigirSucursal(rolSolicitado, personalRepository.findById(usuarioId)
+                    .map(p -> p.getSucursal() == null ? null : p.getSucursal().getId()).orElse(null));
+        }
 
         usuario.setRol(nuevoRol);
         // El JWT lleva el rol: se cierran sus sesiones para que el próximo token sea el correcto.
@@ -87,6 +91,7 @@ public class PersonalService {
         Personal personal = personalRepository.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Personal no encontrado"));
 
+        exigirSucursal(usuario.getRol() != null ? usuario.getRol().getNombre() : "", sucursalId);
         personal.setSucursal(obtenerSucursalOpcional(sucursalId));
         // El JWT lleva la sucursal: igual que con el rol, el próximo inicio trae la nueva.
         usuario.cerrarSesionesAbiertas();
@@ -124,6 +129,7 @@ public class PersonalService {
         String rolSolicitado = normalizarRol(request.getRol());
         Rol rol = rolRepository.findByNombre(rolSolicitado)
                 .orElseThrow(() -> new IllegalStateException("Rol " + rolSolicitado + " no configurado"));
+        exigirSucursal(rolSolicitado, request.getSucursalId());
 
         Usuario usuario = new Usuario();
         usuario.setEmail(email);
@@ -245,6 +251,13 @@ public class PersonalService {
         }
 
         return rolNormalizado;
+    }
+
+    /** Recepción y entrenadores atienden una sede: sin ella verían las de todo el gimnasio. */
+    private void exigirSucursal(String rol, UUID sucursalId) {
+        if (sucursalId == null && AlcanceSucursal.esRolDeSucursal(rol)) {
+            throw new ReglaNegocioException("Elige una sucursal: es obligatoria para recepción y entrenadores.");
+        }
     }
 
     private Sucursal obtenerSucursalOpcional(UUID sucursalId) {

@@ -75,6 +75,7 @@ class UltimoAdministradorIntegracionTest extends IntegracionPostgresBase {
         CuentaAdmin segundo = cuenta(gimnasio, "ROLE_ADMIN", true);
         CuentaAdmin tercero = cuenta(gimnasio, "ROLE_ADMIN", true);
 
+        conSucursal(segundo);
         assertThat(cambiarRol(admin, segundo, "RECEPCIONISTA")).isEqualTo(200);
         assertThat(desactivar(admin, tercero)).isEqualTo(200);
 
@@ -137,6 +138,15 @@ class UltimoAdministradorIntegracionTest extends IntegracionPostgresBase {
                 """, String.class, gimnasio, correo)).isEqualTo("ROLE_ADMIN");
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM usuarios WHERE email = ?", Integer.class, "super-" + correo)).isZero();
+    }
+
+    private void conSucursal(CuentaAdmin cuenta) {
+        UUID sucursal = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO sucursales (id, gimnasio_id, nombre, ubicacion, capacidad, horario_apertura, horario_cierre)
+                VALUES (?, ?, 'Central', 'Managua', 50, '06:00', '22:00')
+                """, sucursal, gimnasio);
+        jdbcTemplate.update("UPDATE personal SET sucursal_id = ? WHERE usuario_id = ?", sucursal, cuenta.id());
     }
 
     private int desactivar(CuentaAdmin actor, CuentaAdmin objetivo) throws Exception {

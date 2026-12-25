@@ -185,3 +185,48 @@ describe('contraseñas entre administradores', () => {
     expect(screen.getByRole('button', { name: /Enviar enlace/ })).toBeInTheDocument();
   });
 });
+
+describe('sucursal del personal', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.sucursalesListar.mockResolvedValue([{ id: 'sucursal-1', nombre: 'Central' }]);
+    mocks.personalRegistrar.mockResolvedValue({});
+  });
+
+  it('filtra a recepción y entrenadores sin sucursal', async () => {
+    const persona = (id, nombres, rol, sucursalId) => ({ id, nombres, rol, sucursalId, email: `${id}@ejemplo.com`, activo: true });
+    mocks.personalListar.mockResolvedValue([
+      persona('p1', 'Carla', 'ROLE_RECEPCIONISTA', null),
+      persona('p2', 'Noel', 'ROLE_ENTRENADOR', 'sucursal-1'),
+      persona('p3', 'Ada', 'ROLE_ADMIN', null),
+    ]);
+    render(<Usuarios />);
+    const filtro = await screen.findByRole('button', { name: 'Sin sucursal (1)' });
+    fireEvent.click(filtro);
+
+    expect(filtro).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Gestionar la cuenta de Carla' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Gestionar la cuenta de Noel' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Gestionar la cuenta de Ada' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['Recepcionista', 0],
+    ['Entrenador', 0],
+    ['Administrador', 1],
+  ])('registrar sin sucursal como %s', async (rol, envios) => {
+    mocks.personalListar.mockResolvedValue([]);
+    render(<Usuarios />);
+    await abrirRegistro();
+    [['Nombres del empleado', 'Noel'], ['Apellidos', 'Prado'], ['Correo electrónico (usuario)', 'noel@ejemplo.com'], ['Rol en el sistema', rol], ['Contraseña de acceso', 'clave-larga']]
+      .forEach(([etiqueta, value]) => fireEvent.change(screen.getByLabelText(etiqueta), { target: { value } }));
+    fireEvent.change(screen.getByLabelText(/Sucursal asignada/), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
+
+    if (!envios) {
+      expect(screen.getByLabelText(/Sucursal asignada/))
+        .toHaveAccessibleDescription('Elige la sucursal: es obligatoria para recepción y entrenadores.');
+    }
+    await waitFor(() => expect(mocks.personalRegistrar).toHaveBeenCalledTimes(envios));
+  });
+});

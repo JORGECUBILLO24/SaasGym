@@ -33,7 +33,9 @@ class EdicionSocioServiceTest {
     private final TenantLookupService tenants = mock(TenantLookupService.class);
     private final SocioService socioService = mock(SocioService.class);
     private final EdicionSocioService servicio =
-            new EdicionSocioService(socios, usuarios, cambios, tenants, socioService);
+            new EdicionSocioService(socios, usuarios, cambios, tenants, socioService,
+                    org.mockito.Mockito.mock(ni.edu.uam.GimnasioAPI.repositories.SucursalRepository.class),
+                    org.mockito.Mockito.mock(ni.edu.uam.GimnasioAPI.repositories.ConversacionRepository.class));
 
     private final UUID socioId = UUID.randomUUID();
     private final Usuario recepcion = new Usuario();

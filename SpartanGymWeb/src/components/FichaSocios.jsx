@@ -52,7 +52,7 @@ const dias = (n) => `${n} ${n === 1 ? 'día' : 'días'}`;
 // pero no cuenta para la racha; recepción la ve marcada. Las antiguas no traen estado.
 const rechazada = (asistencia) => Boolean(asistencia?.estado) && asistencia.estado !== 'Permitido';
 
-const FichaSocios = () => {
+const FichaSocios = ({ esAdministrador = false }) => {
   const [socios, setSocios] = useState([]);
   const [consulta, setConsulta] = useState('');
   const [seleccionadoId, setSeleccionadoId] = useState(null);
@@ -60,6 +60,7 @@ const FichaSocios = () => {
   const [cargandoFicha, setCargandoFicha] = useState(false);
   const [error, setError] = useState('');
   const [editando, setEditando] = useState(false);
+  const [soloSinSucursal, setSoloSinSucursal] = useState(false);
 
   useEffect(() => {
     sociosApi.listar()
@@ -67,8 +68,15 @@ const FichaSocios = () => {
       .catch(() => setError('No se pudo cargar la lista de socios.'));
   }, []);
 
-  const resultados = useMemo(() => filtrarSocios(socios, consulta), [socios, consulta]);
+  const sinSucursal = useMemo(() => socios.filter((socio) => !socio.sucursalId), [socios]);
   const hayConsulta = consulta.trim().length > 0;
+  const filtrando = soloSinSucursal && sinSucursal.length > 0;
+  const resultados = useMemo(() => {
+    if (!filtrando) return filtrarSocios(socios, consulta).slice(0, MAXIMO_RESULTADOS);
+    return consulta.trim()
+      ? filtrarSocios(sinSucursal, consulta)
+      : [...sinSucursal].sort((a, b) => nombreCompleto(a).localeCompare(nombreCompleto(b), 'es'));
+  }, [socios, sinSucursal, consulta, filtrando]);
 
   const abrirFicha = async (socioId) => {
     setSeleccionadoId(socioId);
@@ -108,9 +116,20 @@ const FichaSocios = () => {
         />
       </div>
 
-      {hayConsulta && (
-        <ul aria-label="Resultados de la búsqueda" className="max-w-xl divide-y divide-white/5 overflow-hidden rounded-xl border border-white/10 bg-[#0d0d0d]">
-          {resultados.slice(0, MAXIMO_RESULTADOS).map((socio) => (
+      {esAdministrador && sinSucursal.length > 0 && (
+        <button
+          type="button"
+          aria-pressed={soloSinSucursal}
+          onClick={() => setSoloSinSucursal((activo) => !activo)}
+          className={`min-h-11 self-start rounded-xl border px-4 text-sm font-bold transition-colors ${soloSinSucursal ? 'border-amber-500/60 bg-amber-500/15 text-amber-200' : 'border-white/10 text-gray-300 hover:bg-white/5'}`}
+        >
+          Sin sucursal ({sinSucursal.length})
+        </button>
+      )}
+
+      {(hayConsulta || filtrando) && (
+        <ul aria-label="Resultados de la búsqueda" className="max-h-96 max-w-xl divide-y divide-white/5 overflow-y-auto rounded-xl border border-white/10 bg-[#0d0d0d]">
+          {resultados.map((socio) => (
             <li key={socio.id}>
               <button
                 type="button"
@@ -125,7 +144,7 @@ const FichaSocios = () => {
           ))}
           {!resultados.length && (
             <li role="status" className="px-4 py-6 text-center text-sm text-gray-500">
-              No se encontró ningún socio con «{consulta.trim()}» en tu sucursal.
+              No se encontró ningún socio con «{consulta.trim()}»{filtrando ? ' sin sucursal' : ' en tu sucursal'}.
             </li>
           )}
         </ul>
@@ -216,7 +235,7 @@ const FichaSocios = () => {
       )}
 
       {editando && ficha && (
-        <EditarSocioModal socio={ficha.socio} onCerrar={() => setEditando(false)} onGuardado={alGuardar} />
+        <EditarSocioModal socio={ficha.socio} puedeCambiarSucursal={esAdministrador} onCerrar={() => setEditando(false)} onGuardado={alGuardar} />
       )}
     </div>
   );

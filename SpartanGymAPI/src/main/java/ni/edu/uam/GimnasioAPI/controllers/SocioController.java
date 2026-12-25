@@ -2,6 +2,7 @@ package ni.edu.uam.GimnasioAPI.controllers;
 
 import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.ActualizarSocioRequest;
+import ni.edu.uam.GimnasioAPI.dto.CambiarSucursalSocioRequest;
 import ni.edu.uam.GimnasioAPI.dto.ContactoSocioRequest;
 import ni.edu.uam.GimnasioAPI.dto.EstadoSocioResponse;
 import ni.edu.uam.GimnasioAPI.dto.FichaSocioResponse;
@@ -47,6 +48,15 @@ public class SocioController {
                                                     @RequestBody ActualizarSocioRequest request,
                                                     Authentication auth) {
         return ResponseEntity.ok(edicionSocioService.actualizar(socioId, request, auth));
+    }
+
+    // Solo administración mueve a un socio de sede.
+    @PatchMapping("/{socioId}/sucursal")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<SocioResponse> cambiarSucursal(@PathVariable UUID socioId,
+                                                         @RequestBody CambiarSucursalSocioRequest request,
+                                                         Authentication auth) {
+        return ResponseEntity.ok(edicionSocioService.cambiarSucursal(socioId, request, auth));
     }
 
     // HU-37: el socio cambia su propio correo, teléfono o dirección desde la app.

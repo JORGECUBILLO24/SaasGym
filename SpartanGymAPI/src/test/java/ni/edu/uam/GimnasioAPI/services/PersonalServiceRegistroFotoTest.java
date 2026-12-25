@@ -69,6 +69,10 @@ class PersonalServiceRegistroFotoTest {
         });
         when(personalRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         RegisterPersonalRequest request = request(fotoUrl);
+        UUID sucursal = UUID.randomUUID();
+        request.setSucursalId(sucursal);
+        when(sucursalRepository.findById(sucursal))
+                .thenReturn(Optional.of(new ni.edu.uam.GimnasioAPI.models.Sucursal()));
 
         service.registrarPersonal(request);
 

@@ -82,7 +82,7 @@ class PersonalYSocioSprint2IntegracionTest extends IntegracionPostgresBase {
 
     @Test
     void elEmpleadoNuevoEntraConClaveTemporalYDebeCambiarla() {
-        String email = registrarEmpleado(null);
+        String email = registrarEmpleado(crearSucursal("Sede " + UUID.randomUUID()));
 
         // HU-03 CA2: al guardar, el empleado recibe por correo su usuario, el slug y la clave temporal.
         // El enlace de inicio de sesión lleva el gimnasio, para que la web abra el correcto.

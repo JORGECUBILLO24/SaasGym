@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   cambios: vi.fn(),
   asignarEntrenador: vi.fn(),
   listarPersonal: vi.fn(),
+  cambiarSucursal: vi.fn(),
+  listarSucursales: vi.fn(),
 }));
 
 vi.mock('../services/api', () => ({
@@ -14,7 +16,9 @@ vi.mock('../services/api', () => ({
     actualizar: mocks.actualizar,
     cambios: mocks.cambios,
     asignarEntrenador: mocks.asignarEntrenador,
+    cambiarSucursal: mocks.cambiarSucursal,
   },
+  sucursalesApi: { listar: mocks.listarSucursales },
   personalApi: { listar: mocks.listarPersonal },
 }));
 
@@ -86,5 +90,69 @@ describe('HU-08 editar datos del socio', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
 
     expect(onCerrar).toHaveBeenCalledOnce();
+  });
+});
+
+describe('cambiar la sucursal de un socio', () => {
+  const conSede = { ...socio, sucursalId: 'central', sucursal: 'Central', entrenadorAsignadoId: 'e1', entrenadorAsignado: 'Carla Ruiz' };
+  const entrenadora = (sucursalId) => ({ id: 'e1', nombres: 'Carla', apellidos: 'Ruiz', rol: 'ROLE_ENTRENADOR', activo: true, sucursalId });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.cambios.mockResolvedValue([]);
+    mocks.listarPersonal.mockResolvedValue([entrenadora('central')]);
+    mocks.listarSucursales.mockResolvedValue([{ id: 'central', nombre: 'Central' }, { id: 'norte', nombre: 'Norte' }]);
+    mocks.actualizar.mockResolvedValue({ ...conSede });
+    mocks.cambiarSucursal.mockResolvedValue({ ...conSede, sucursalId: 'norte', sucursal: 'Norte' });
+    mocks.asignarEntrenador.mockResolvedValue(undefined);
+  });
+
+  const abrir = async () => {
+    const onGuardado = vi.fn();
+    render(<EditarSocioModal socio={conSede} puedeCambiarSucursal onCerrar={vi.fn()} onGuardado={onGuardado} />);
+    await screen.findByRole('option', { name: 'Norte' });
+    await screen.findByRole('option', { name: 'Carla Ruiz' });
+    return onGuardado;
+  };
+  const elegirNorte = () => fireEvent.change(screen.getByLabelText('Sucursal'), { target: { value: 'norte' } });
+
+  it('avisa antes de guardar que el entrenador se quita y el chat queda en solo lectura', async () => {
+    const onGuardado = await abrir();
+    expect(screen.queryByText(/solo lectura/)).not.toBeInTheDocument();
+    elegirNorte();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/Carla Ruiz.*otra sucursal.*solo lectura/);
+    expect(mocks.cambiarSucursal).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar y quitar entrenador' }));
+
+    await waitFor(() => expect(onGuardado).toHaveBeenCalled());
+    expect(mocks.cambiarSucursal).toHaveBeenCalledWith('socio-1', 'norte', true);
+    expect(mocks.asignarEntrenador).toHaveBeenCalledWith('socio-1', null);
+    expect(onGuardado.mock.calls[0][0]).toMatchObject({ sucursalId: 'norte', entrenadorAsignadoId: null });
+  });
+
+  it('un entrenador sin sucursal se queda, sin aviso', async () => {
+    mocks.listarPersonal.mockResolvedValue([entrenadora(null)]);
+    const onGuardado = await abrir();
+    elegirNorte();
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/ }));
+    await waitFor(() => expect(onGuardado).toHaveBeenCalled());
+    expect(mocks.cambiarSucursal).toHaveBeenCalledWith('socio-1', 'norte', false);
+    expect(mocks.asignarEntrenador).toHaveBeenCalledWith('socio-1', 'e1');
+  });
+
+  it('sin tocar la sucursal no la envía', async () => {
+    const onGuardado = await abrir();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/ }));
+    await waitFor(() => expect(onGuardado).toHaveBeenCalled());
+    expect(mocks.cambiarSucursal).not.toHaveBeenCalled();
+  });
+
+  it('recepción no puede cambiarla', async () => {
+    render(<EditarSocioModal socio={conSede} onCerrar={vi.fn()} onGuardado={vi.fn()} />);
+    await screen.findByRole('option', { name: 'Carla Ruiz' });
+    expect(screen.queryByLabelText('Sucursal')).not.toBeInTheDocument();
   });
 });
