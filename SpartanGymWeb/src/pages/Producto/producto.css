@@ -165,10 +165,9 @@
 .pg-funcion .pg-escena .pg-telefono .pg-captura{ width:100%; margin-left:0; border:0; border-radius:1.25rem; box-shadow:none; }
 .pg-escena .pg-captura{ position:relative; width:92%; box-shadow:0 1.5rem 4rem rgb(5 12 24 / .45); }
 
-.pg-barra{ --pg-barra-metal:#8b96a3; --pg-barra-tope:#5d6874; display:block; width:100%; height:auto; margin-top:2.5rem; }
-.pg-disco{ fill:var(--pg-boton); stroke:var(--pg-panel); stroke-width:3; }
-g:nth-of-type(even) > .pg-disco{ fill:#0f2c57; }
-:root:not([data-theme="light"]) g:nth-of-type(even) > .pg-disco{ fill:#6d9ee6; }
+.pg-barra{ display:block; width:100%; height:auto; margin-top:2rem; overflow:visible; }
+/* Los colores van en BarraPasos.jsx: el metal y la goma se ven igual en los dos temas. */
+.pg-disco-gira{ transform-box:view-box; transform-origin:0 0; }
 .pg-pasos{ counter-reset:paso; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:2rem; margin-top:2.5rem; }
 .pg-pasos li{ counter-increment:paso; }
 .pg-pasos li::before{ content:counter(paso); display:block; margin-bottom:.75rem; color:var(--pg-acento); font-size:2.5rem; font-weight:800; font-stretch:118%; line-height:1; }
@@ -255,15 +254,36 @@ g:nth-of-type(even) > .pg-disco{ fill:#0f2c57; }
 @media (prefers-reduced-motion:no-preference){
 	html:has(.pg){ scroll-behavior:smooth; }
 	.pg-disco{ transition:transform .55s cubic-bezier(.2,.9,.3,1),opacity .25s; transition-delay:calc(.35s + var(--paso) * .4s); }
-	.pg-barra[data-cargada="false"] .pg-disco{ transform:translateX(-180px); opacity:0; transition:none; }
-	.pg-barra[data-cargada="false"] .pg-disco--derecho{ transform:translateX(180px); }
-	/* La foto se mueve un poco menos que la captura al bajar. Donde no hay soporte, queda quieta. */
+	.pg-barra[data-cargada="false"] .pg-disco{ transform:translateX(-220px); opacity:0; transition:none; }
+	.pg-barra[data-cargada="false"] .pg-disco--derecho{ transform:translateX(220px); }
+	/* Parallax: cada capa baja a su ritmo. Va atado al desplazamiento, sin JavaScript; donde no hay soporte,
+	   todo queda quieto y en su lugar. */
 	@supports (animation-timeline:view()){
+		/* Inicio: el fondo se queda atrás, el título se aleja y la captura se endereza al subir. */
+		.pg-inicio .pg-fondo :is(img,video){ animation:pg-atras linear both; animation-timeline:scroll(root); animation-range:0 100vh; }
+		.pg-inicio-texto{ animation:pg-aleja linear both; animation-timeline:scroll(root); animation-range:0 80vh; }
+		.pg-inicio figure{ perspective:1600px; }
+		.pg-inicio .pg-captura{ transform-origin:50% 100%; animation:pg-endereza linear both; animation-timeline:view(); animation-range:entry 0% cover 45%; }
+		/* Franja y cierre: la foto mide más que su marco y lo recorre. */
+		.pg-franja{ overflow:clip; view-timeline:--franja; }
+		.pg-franja .pg-fondo :is(img,video){ top:-15%; height:130%; animation:pg-recorre linear both; animation-timeline:--franja; }
+		.pg-franja p{ animation:pg-sube linear both; animation-timeline:--franja; }
+		.pg-cierre{ view-timeline:--cierre; }
+		.pg-cierre > img{ inset:-15% 0 auto; height:130%; animation:pg-recorre linear both; animation-timeline:--cierre; }
+		/* Los discos ruedan mientras la barra cruza la pantalla. */
+		.pg-barra{ view-timeline:--barra; }
+		.pg-disco-gira{ animation:pg-gira linear both; animation-timeline:--barra; }
 		.pg-escena{ view-timeline:--escena; }
 		.pg-escena-foto{ animation:pg-foto linear both; animation-timeline:--escena; }
 		.pg-escena > .pg-captura,.pg-telefono{ animation:pg-delante linear both; animation-timeline:--escena; }
 	}
 }
 @keyframes pg-foto{ from{ object-position:50% 20%; } to{ object-position:50% 80%; } }
-@keyframes pg-delante{ from{ transform:translateY(1.75rem); } to{ transform:translateY(-1.75rem); } }
+@keyframes pg-delante{ from{ transform:translateY(3rem); } to{ transform:translateY(-3rem); } }
+@keyframes pg-atras{ to{ transform:translateY(16vh) scale(1.06); } }
+@keyframes pg-aleja{ from{ transform:none; opacity:1; } 55%{ opacity:1; } to{ transform:translateY(-3.5rem); opacity:.25; } }
+@keyframes pg-endereza{ from{ transform:rotateX(14deg) scale(.95); } to{ transform:none; } }
+@keyframes pg-recorre{ from{ transform:translateY(-9%); } to{ transform:translateY(9%); } }
+@keyframes pg-sube{ from{ transform:translateY(4rem); } to{ transform:translateY(-4rem); } }
+@keyframes pg-gira{ from{ transform:rotate(-150deg); } to{ transform:rotate(150deg); } }
 @media (prefers-reduced-motion:reduce){ .pg *{ transition:none !important; } }
