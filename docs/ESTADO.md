@@ -12,13 +12,13 @@ SaasGym administra gimnasios. Varios gimnasios usan la misma instalación y cada
 | Web | `SpartanGymWeb` | React 19, Vite, Tailwind, Vitest | sin numerar |
 | App Android | `SpartanGymApp` | Kotlin, Compose, Room, Android 7 o superior | 1.3 (`versionCode` 4) |
 
-**Base de datos:** `main` llega a la migración V35. La siguiente libre es la V36, pero es del PR abierto [#106](https://github.com/JORGECUBILLO24/SaasGym/pull/106): mira los PR abiertos antes de numerar. El [#136](https://github.com/JORGECUBILLO24/SaasGym/pull/136) usa la V37 y la V38, y va después del #106. El de control de dinero y operación sale del #136 y usa de la V39 a la V42. La siguiente libre es la V43.
+**Base de datos:** `main` llega a la migración V42, pero falta la V36, que es del PR abierto [#106](https://github.com/JORGECUBILLO24/SaasGym/pull/106). Hay que decidirlo **antes de publicar**: Flyway no acepta una V36 nueva en una base que ya pasó a la V42 y la API no arrancaría. O se fusiona antes el #106, o se le cambia el número a la V43. La siguiente libre es la V43.
 
 ## Qué está en producción
 
 - Repo del equipo: [JORGECUBILLO24/SaasGym](https://github.com/JORGECUBILLO24/SaasGym). Ahí se hacen las ramas y los PR.
 - Producción sale del fork [THEGABOALE/SaasGym](https://github.com/THEGABOALE/SaasGym): Render (API) y Vercel (web) despliegan su `main`. La base está en Neon.
-- El fork va por el #104. **Faltan por publicar el #103 y el #105**, que ya están en el `main` del equipo.
+- El fork va por el #104. **Faltan por publicar el #103, #105, #109, #136, #137 y #139**, que ya están en el `main` del equipo.
 - La base de producción está en la V35, confirmado en el log de Render del 24-dic a las 2:29 a. m. (de la V34 a la V35, sin errores).
 
 ### Publicar
@@ -32,7 +32,7 @@ La API se publica antes de repartir una app que dependa de ella.
 
 ## Qué falta para la v1.0
 
-- Publicar en producción lo que está en `main` (#103 y #105).
+- Publicar en producción lo que está en `main`, después de decidir la V36.
 - Probar la app 1.3 en un teléfono físico. El APK está en el borrador `apk-prueba` del fork; no se publica.
 - Crear la etiqueta `v1.0`.
 
