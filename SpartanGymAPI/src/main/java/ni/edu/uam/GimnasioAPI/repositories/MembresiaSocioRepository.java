@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Repository
@@ -29,6 +30,14 @@ public interface MembresiaSocioRepository extends JpaRepository<MembresiaSocio, 
     boolean existsBySocioUsuarioId(UUID socioId);
 
     List<MembresiaSocio> findAllByOrderByFechaVencimientoAsc();
+
+    List<MembresiaSocio> findBySocio_Sucursal_IdOrderByFechaVencimientoAsc(UUID sucursalId);
+
+    List<MembresiaSocio> findByEstado(String estado);
+
+    /** Los socios que alguna vez tuvieron membresía. */
+    @Query("select distinct m.socio.usuarioId from MembresiaSocio m")
+    Set<UUID> sociosQueTuvieron();
 
     List<MembresiaSocio> findBySocioUsuarioIdOrderByFechaInicioDesc(UUID socioId);
 

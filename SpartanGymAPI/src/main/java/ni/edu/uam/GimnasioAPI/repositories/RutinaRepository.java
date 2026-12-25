@@ -14,6 +14,8 @@ public interface RutinaRepository extends JpaRepository<Rutina, UUID> {
     // Ninguna de estas trae las rutinas quitadas.
     List<Rutina> findByQuitadaEnIsNull();
 
+    List<Rutina> findByQuitadaEnIsNullAndSocio_Sucursal_Id(UUID sucursalId);
+
     @Query("select r from Rutina r where r.socio.usuarioId = :id and r.quitadaEn is null order by r.fechaAsignacion desc")
     List<Rutina> findBySocioUsuarioIdOrderByFechaAsignacionDesc(@Param("id") UUID socioId);
 

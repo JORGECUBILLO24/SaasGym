@@ -34,7 +34,7 @@ class SocioSucursalTest {
 
         Socio socioA = socio(a);
         Socio socioB = socio(b);
-        when(socios.findAll()).thenReturn(List.of(socioA, socioB));
+        when(socios.findBySucursal_Id(a.getId())).thenReturn(List.of(socioA));
         when(socios.findById(socioB.getUsuarioId())).thenReturn(Optional.of(socioB));
         when(socios.findById(socioA.getUsuarioId())).thenReturn(Optional.of(socioA));
         var auth = new UsernamePasswordAuthenticationToken(recepcion.getEmail(), "", List.of());

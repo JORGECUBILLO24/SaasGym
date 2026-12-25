@@ -19,8 +19,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -42,10 +45,13 @@ public class SocioService {
         boolean esPersonalDeSucursal = actor != null && actor.getRol() != null
                 && AlcanceSucursal.esRolDeSucursal(actor.getRol().getNombre());
         Optional<UUID> sucursal = esPersonalDeSucursal ? alcanceSucursal.sucursalRestringida(actor) : Optional.empty();
-        return socioRepository.findAll().stream()
-                .filter(socio -> sucursal.isEmpty()
-                        || (socio.getSucursal() != null && sucursal.get().equals(socio.getSucursal().getId())))
-                .map(this::mapearSocio)
+        List<Socio> socios = sucursal.map(socioRepository::findBySucursal_Id).orElseGet(socioRepository::findAll);
+        // Una consulta para todos: preguntarlo socio por socio se vuelve lento con cientos.
+        Map<UUID, MembresiaSocio> activas = membresiaRepository.findByEstado("Activa").stream()
+                .collect(Collectors.toMap(membresia -> membresia.getSocio().getUsuarioId(), membresia -> membresia, (una, otra) -> una));
+        Set<UUID> tuvieron = membresiaRepository.sociosQueTuvieron();
+        return socios.stream()
+                .map(socio -> mapearSocio(socio, Optional.ofNullable(activas.get(socio.getUsuarioId())), tuvieron.contains(socio.getUsuarioId())))
                 .toList();
     }
 
@@ -83,8 +89,11 @@ public class SocioService {
     }
 
     private SocioResponse mapearSocio(Socio socio) {
-        Optional<MembresiaSocio> membresiaActiva = membresiaRepository
-                .findBySocioUsuarioIdAndEstado(socio.getUsuarioId(), "Activa");
+        return mapearSocio(socio, membresiaRepository.findBySocioUsuarioIdAndEstado(socio.getUsuarioId(), "Activa"),
+                membresiaRepository.existsBySocioUsuarioId(socio.getUsuarioId()));
+    }
+
+    private static SocioResponse mapearSocio(Socio socio, Optional<MembresiaSocio> membresiaActiva, boolean tuvoMembresia) {
         Personal entrenador = socio.entrenadorVigente();
 
         return SocioResponse.builder()
@@ -98,7 +107,7 @@ public class SocioService {
                 .sucursalId(socio.getSucursal() != null ? socio.getSucursal().getId() : null)
                 .sucursal(socio.getSucursal() != null ? socio.getSucursal().getNombre() : null)
                 .estadoAcceso(EstadoAccesoSocio.visible(socio.getEstadoAcceso(), membresiaActiva.orElse(null),
-                        membresiaActiva.isPresent() || membresiaRepository.existsBySocioUsuarioId(socio.getUsuarioId())))
+                        membresiaActiva.isPresent() || tuvoMembresia))
                 .fotoUrl(socio.getUsuario().getFotoUrl())
                 .tipoMembresia(membresiaActiva.map(m -> m.getTipoMembresia().getNombre()).orElse("Sin membresia"))
                 .estadoMembresia(membresiaActiva.map(MembresiaSocio::getEstado).orElse("Inactiva"))

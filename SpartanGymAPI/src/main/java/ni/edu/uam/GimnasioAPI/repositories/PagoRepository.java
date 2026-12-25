@@ -22,6 +22,14 @@ public interface PagoRepository extends JpaRepository<Pago, UUID> {
 
     List<Pago> findAllByOrderByFechaTransaccionDesc();
 
+    List<Pago> findBySocio_Sucursal_IdOrderByFechaTransaccionDesc(UUID sucursalId);
+
+    boolean existsBy();
+
+    List<Pago> findTop8ByOrderByFechaTransaccionDesc();
+
+    List<Pago> findTop8BySocio_Sucursal_IdOrderByFechaTransaccionDesc(UUID sucursalId);
+
     /**
      * Los mismos pagos que suman los reportes, para la lista de Finanzas. Lo que el socio carga siempre va en
      * la misma consulta: si no, sería una más por cada socio.

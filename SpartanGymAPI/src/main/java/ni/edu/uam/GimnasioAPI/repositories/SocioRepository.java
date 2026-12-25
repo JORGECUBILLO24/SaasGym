@@ -4,6 +4,7 @@ import ni.edu.uam.GimnasioAPI.models.Socio;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.UUID;
 
 @Repository
@@ -13,4 +14,6 @@ public interface SocioRepository extends JpaRepository<Socio, UUID> {
 
     // --- Reportes: se cuentan y suman en la base, no cargando tablas completas en memoria ---
     long countBySucursal_Id(UUID sucursalId);
+
+    List<Socio> findBySucursal_Id(UUID sucursalId);
 }

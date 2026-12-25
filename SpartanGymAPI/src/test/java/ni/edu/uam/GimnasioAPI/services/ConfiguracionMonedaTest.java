@@ -47,7 +47,7 @@ class ConfiguracionMonedaTest {
         Gimnasio gimnasio = gimnasio(gimnasioId);
         when(repository.findByGimnasioIdAndId(gimnasioId, 1)).thenReturn(Optional.empty());
         when(gimnasioRepository.findById(gimnasioId)).thenReturn(Optional.of(gimnasio));
-        when(pagoRepository.count()).thenReturn(1L);
+        when(pagoRepository.existsBy()).thenReturn(true);
 
         var auth = new UsernamePasswordAuthenticationToken(
                 "admin@ejemplo.com", "token",
@@ -65,7 +65,7 @@ class ConfiguracionMonedaTest {
         Gimnasio gimnasio = gimnasio(gimnasioId);
         when(repository.findByGimnasioIdAndId(gimnasioId, 1)).thenReturn(Optional.empty());
         when(gimnasioRepository.findById(gimnasioId)).thenReturn(Optional.of(gimnasio));
-        when(pagoRepository.count()).thenReturn(1L);
+        when(pagoRepository.existsBy()).thenReturn(true);
         when(objectMapper.writeValueAsString(org.mockito.ArgumentMatchers.any())).thenReturn("{}");
 
         var auth = new UsernamePasswordAuthenticationToken(

@@ -44,9 +44,13 @@ public class ConfiguracionAppService {
         gimnasioRepository.findById(TenantContext.gimnasioActual())
                 .ifPresent(gimnasio -> config.put("currency",
                         gimnasio.getMoneda() == null ? "NIO" : gimnasio.getMoneda()));
-        boolean hayPagosOVentas = pagoRepository.count() > 0 || ventaProductoRepository.count() > 0;
-        config.put("currencyLocked", hayPagosOVentas);
+        config.put("currencyLocked", hayPagosOVentas());
         return config;
+    }
+
+    /** Basta con encontrar uno: contarlos todos en cada pantalla recorría la tabla entera. */
+    private boolean hayPagosOVentas() {
+        return pagoRepository.existsBy() || ventaProductoRepository.existsBy();
     }
 
     @Transactional(readOnly = true)
@@ -72,7 +76,7 @@ public class ConfiguracionAppService {
         if (monedaNueva instanceof String nueva && !Objects.equals(nueva, monedaActual)) {
             boolean superadmin = auth != null && auth.getAuthorities().stream()
                     .anyMatch(a -> "ROLE_SUPERADMIN".equals(a.getAuthority()));
-            if (!superadmin && (pagoRepository.count() > 0 || ventaProductoRepository.count() > 0)) {
+            if (!superadmin && hayPagosOVentas()) {
                 throw new AccesoDenegadoException(
                         "La moneda ya no puede cambiarse porque existen pagos o ventas registradas.");
             }

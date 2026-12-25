@@ -21,7 +21,6 @@ import ni.edu.uam.GimnasioAPI.util.FotoPerfilValidator;
 import ni.edu.uam.GimnasioAPI.services.EjercicioCompletadoService;
 import ni.edu.uam.GimnasioAPI.services.RutinaResponseMapper;
 import ni.edu.uam.GimnasioAPI.security.AlcanceSucursal;
-import ni.edu.uam.GimnasioAPI.util.EstadoAccesoSocio;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 @RestController
@@ -94,16 +93,17 @@ public class OperacionController {
     public ResponseEntity<Map<String, Object>> inicioRecepcion(Authentication auth) {
         Usuario actor = usuarioAutenticado(auth);
         LocalDate hoy = FechaNegocio.hoy();
+        UUID suya = alcanceSucursal.sucursalRestringida(actor).orElse(null);
         List<MembresiaSocio> vencimientos = membresiaRepository
                 .findByEstadoAndFechaVencimientoBetweenOrderByFechaVencimientoAsc("Activa", hoy, hoy.plusDays(15)).stream()
-                .filter(m -> visible(actor, m.getSocio())).toList();
+                .filter(m -> suya == null || (m.getSocio().getSucursal() != null && suya.equals(m.getSocio().getSucursal().getId()))).toList();
         Map<String, Object> data = new LinkedHashMap<>();
-        long activas = membresiaRepository.findAllByOrderByFechaVencimientoAsc().stream()
-                .filter(m -> EstadoAccesoSocio.puedeEntrar(m) && visible(actor, m.getSocio())).count();
+        long activas = suya == null ? membresiaRepository.contarSociosConAcceso(hoy) : membresiaRepository.contarSociosConAcceso(hoy, suya);
         data.put("sociosActivos", activas);
         data.put("membresiasActivas", activas);
-        data.put("pagosRecientes", pagoRepository.findAllByOrderByFechaTransaccionDesc().stream()
-                .filter(p -> visible(actor, p.getSocio())).limit(8).map(PagoOperacionResponse::desde).toList());
+        data.put("pagosRecientes", (suya == null ? pagoRepository.findTop8ByOrderByFechaTransaccionDesc()
+                : pagoRepository.findTop8BySocio_Sucursal_IdOrderByFechaTransaccionDesc(suya)).stream()
+                .map(PagoOperacionResponse::desde).toList());
         data.put("proximosVencimientos", vencimientos.stream().limit(8)
                 .map(MembresiaOperacionResponse::desde).toList());
         return ResponseEntity.ok(data);
@@ -114,10 +114,9 @@ public class OperacionController {
     @Transactional(readOnly = true)
     public ResponseEntity<List<Map<String, Object>>> asistenciasRecientes(Authentication auth) {
         Usuario actor = usuarioAutenticado(auth);
-        return ResponseEntity.ok(asistenciaRepository.findAll().stream()
-                .filter(a -> visible(actor, a.getSocio()))
-                .sorted(Comparator.comparing(Asistencia::getFechaHora).reversed())
-                .limit(50)
+        return ResponseEntity.ok(alcanceSucursal.sucursalRestringida(actor)
+                .map(asistenciaRepository::findTop50BySocio_Sucursal_IdOrderByFechaHoraDesc)
+                .orElseGet(asistenciaRepository::findTop50ByOrderByFechaHoraDesc).stream()
                 .map(this::asistenciaMap)
                 .toList());
     }
@@ -127,8 +126,10 @@ public class OperacionController {
     @Transactional(readOnly = true)
     public ResponseEntity<List<PagoOperacionResponse>> pagos(Authentication auth) {
         Usuario actor = usuarioAutenticado(auth);
-        return ResponseEntity.ok(pagoRepository.findAllByOrderByFechaTransaccionDesc().stream()
-                .filter(p -> visible(actor, p.getSocio())).map(PagoOperacionResponse::desde).toList());
+        return ResponseEntity.ok(alcanceSucursal.sucursalRestringida(actor)
+                .map(pagoRepository::findBySocio_Sucursal_IdOrderByFechaTransaccionDesc)
+                .orElseGet(pagoRepository::findAllByOrderByFechaTransaccionDesc).stream()
+                .map(PagoOperacionResponse::desde).toList());
     }
 
     // Historial de pagos de un socio: el personal ve el de cualquiera, el socio solo el suyo.
@@ -149,8 +150,10 @@ public class OperacionController {
     @Transactional(readOnly = true)
     public ResponseEntity<List<MembresiaOperacionResponse>> membresias(Authentication auth) {
         Usuario actor = usuarioAutenticado(auth);
-        return ResponseEntity.ok(membresiaRepository.findAllByOrderByFechaVencimientoAsc().stream()
-                .filter(m -> visible(actor, m.getSocio())).map(MembresiaOperacionResponse::desde).toList());
+        return ResponseEntity.ok(alcanceSucursal.sucursalRestringida(actor)
+                .map(membresiaRepository::findBySocio_Sucursal_IdOrderByFechaVencimientoAsc)
+                .orElseGet(membresiaRepository::findAllByOrderByFechaVencimientoAsc).stream()
+                .map(MembresiaOperacionResponse::desde).toList());
     }
 
     @GetMapping("/notificaciones")
@@ -258,10 +261,7 @@ public class OperacionController {
 
     private List<Socio> sociosVisiblesPara(Usuario usuario) {
         UUID sucursalId = sucursalDelEntrenador(usuario);
-        return socioRepository.findAll().stream()
-                .filter(socio -> sucursalId == null
-                        || (socio.getSucursal() != null && sucursalId.equals(socio.getSucursal().getId())))
-                .toList();
+        return sucursalId == null ? socioRepository.findAll() : socioRepository.findBySucursal_Id(sucursalId);
     }
 
     private Usuario usuarioAutenticado(Authentication auth) {

@@ -20,6 +20,10 @@ public interface AsistenciaRepository extends JpaRepository<Asistencia, UUID> {
     List<Asistencia> findBySocioUsuarioIdOrderByFechaHoraDesc(UUID socioId);
 
     /** HU-07: las últimas visitas que muestra la ficha del socio. */
+    List<Asistencia> findTop50ByOrderByFechaHoraDesc();
+
+    List<Asistencia> findTop50BySocio_Sucursal_IdOrderByFechaHoraDesc(UUID sucursalId);
+
     List<Asistencia> findTop10BySocioUsuarioIdOrderByFechaHoraDesc(UUID socioId);
 
     boolean existsByQrTokenHash(String qrTokenHash);

@@ -7,8 +7,11 @@ import ni.edu.uam.GimnasioAPI.models.GrupoMuscular;
 import ni.edu.uam.GimnasioAPI.repositories.EjercicioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.GrupoMuscularRepository;
 import ni.edu.uam.GimnasioAPI.util.BusquedaTexto;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Comparator;
 import java.util.List;
@@ -69,11 +72,45 @@ public class CatalogoService {
             ejercicio.setGifUrl(null);
         }
         ejercicio.setGrupoMuscular(grupo);
-        return ejercicioRepository.save(ejercicio);
+        Ejercicio guardado = ejercicioRepository.save(ejercicio);
+        olvidarBiblioteca();
+        return guardado;
     }
 
     public List<Ejercicio> obtenerTodosLosEjercicios() {
-        return ejercicioRepository.findAll();
+        return biblioteca();
+    }
+
+    private record Biblioteca(List<Ejercicio> ejercicios, long hasta) {}
+
+    private volatile Biblioteca enMemoria;
+
+    @Value("${app.catalogo.segundos-en-memoria:600}")
+    private long segundosEnMemoria;
+
+    /** Es de todos los gimnasios. Se guarda unos minutos, y con otro servidor a la vez se pone al día solo. */
+    private List<Ejercicio> biblioteca() {
+        Biblioteca actual = enMemoria;
+        if (actual != null && System.nanoTime() - actual.hasta() < 0) {
+            return actual.ejercicios();
+        }
+        List<Ejercicio> leidos = List.copyOf(ejercicioRepository.findAll());
+        enMemoria = new Biblioteca(leidos, System.nanoTime() + segundosEnMemoria * 1_000_000_000L);
+        return leidos;
+    }
+
+    /** Al terminar de guardarse: antes, otra búsqueda volvería a leer la lista sin el nuevo. */
+    private void olvidarBiblioteca() {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            enMemoria = null;
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                enMemoria = null;
+            }
+        });
     }
 
     /**
@@ -89,7 +126,7 @@ public class CatalogoService {
         String dificultadBuscada = BusquedaTexto.normalizar(dificultad);
         int tope = Math.max(1, Math.min(limite, 100));
 
-        return ejercicioRepository.findAll().stream()
+        return biblioteca().stream()
                 .filter(e -> grupoMuscularId == null
                         || (e.getGrupoMuscular() != null && grupoMuscularId.equals(e.getGrupoMuscular().getId())))
                 .filter(e -> equipoBuscado.isEmpty() || equipoBuscado.equals(BusquedaTexto.normalizar(e.getEquipo())))
