@@ -7,6 +7,7 @@ import ni.edu.uam.GimnasioAPI.dto.ComidaDtos.PropuestaComidaResponse;
 import ni.edu.uam.GimnasioAPI.dto.ComidaDtos.RegistrarComidaRequest;
 import ni.edu.uam.GimnasioAPI.dto.ComidaDtos.ResumenDiaResponse;
 import ni.edu.uam.GimnasioAPI.exceptions.LimiteDiarioIaException;
+import ni.edu.uam.GimnasioAPI.exceptions.PlanSinFuncionException;
 import ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException;
 import ni.edu.uam.GimnasioAPI.exceptions.ServicioIaNoDisponibleException;
 import ni.edu.uam.GimnasioAPI.ia.AnalizadorVision;
@@ -62,6 +63,7 @@ class ComidaServiceTest {
     private final ComidaRegistradaRepository comidas = mock(ComidaRegistradaRepository.class);
     private final ObjetivoFisicoRepository objetivos = mock(ObjetivoFisicoRepository.class);
     private final CupoDiarioIa cupo = new CupoDiarioIa();
+    private final FuncionesPlan funciones = mock(FuncionesPlan.class);
     private final ObjectMapper json = new ObjectMapper();
     private final Authentication auth = new UsernamePasswordAuthenticationToken("socio@ejemplo.com", null, List.of());
     private ComidaService servicio;
@@ -81,7 +83,23 @@ class ComidaServiceTest {
             return c;
         });
         when(objetivos.findFirstBySocioIdOrderByFechaDesc(SOCIO_ID)).thenReturn(Optional.empty());
-        servicio = new ComidaService(analizador, base, cupo, socioDeSesion, comidas, objetivos);
+        servicio = new ComidaService(analizador, base, cupo, socioDeSesion, comidas, objetivos, funciones);
+        when(funciones.comidas(SOCIO_ID)).thenReturn(true);
+    }
+
+    @Test
+    void siElPlanNoLaIncluyeNoSeAnalizaNiSeGuarda_peroElDiarioSeSigueViendo() {
+        when(funciones.comidas(SOCIO_ID)).thenReturn(false);
+        doThrow(new PlanSinFuncionException("no incluida")).when(funciones).exigirComidas(SOCIO_ID);
+
+        assertThatThrownBy(() -> servicio.analizar(new AnalizarComidaRequest(FOTO), auth)).isInstanceOf(PlanSinFuncionException.class);
+        assertThatThrownBy(() -> servicio.registrar(null, auth)).isInstanceOf(PlanSinFuncionException.class);
+        verify(analizador, never()).analizar(anyString(), anyString(), any());
+        verify(comidas, never()).save(any());
+
+        ResumenDiaResponse dia = servicio.resumen(null, auth);
+        assertThat(dia.incluidaEnPlan()).isFalse();
+        assertThat(dia.iaDisponible()).isFalse();
     }
 
     private void iaResponde(String respuesta) {

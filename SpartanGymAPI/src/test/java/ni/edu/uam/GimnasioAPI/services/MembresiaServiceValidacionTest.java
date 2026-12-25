@@ -37,6 +37,22 @@ class MembresiaServiceValidacionTest {
     }
 
     @Test
+    void unPlanNuevoNoAbreFuncionesYUnaWebAnteriorNoLasBorra() {
+        when(tipos.save(any())).thenAnswer(i -> i.getArgument(0));
+        TipoMembresia plan = servicio.crearTipo(plan("Mensual", 30, "10.00"));
+        assertThat(plan.isIncluyeComidas()).isFalse();
+        assertThat(plan.isIncluyeFotoFisico()).isFalse();
+
+        when(tipos.findById(7)).thenReturn(java.util.Optional.of(plan));
+        TipoMembresiaRequest conComidas = plan("Mensual", 30, "10.00");
+        conComidas.setIncluyeComidas(true);
+        servicio.actualizarTipo(7, conComidas);
+        servicio.actualizarTipo(7, plan("Mensual", 30, "12.00"));
+        assertThat(plan.isIncluyeComidas()).isTrue();
+        assertThat(plan.isIncluyeFotoFisico()).isFalse();
+    }
+
+    @Test
     void rechazaPrecioNegativo() {
         assertThatThrownBy(() -> servicio.crearTipo(plan("Mensual", 30, "-5.00")))
                 .isInstanceOf(ReglaNegocioException.class).hasMessageContaining("precio");

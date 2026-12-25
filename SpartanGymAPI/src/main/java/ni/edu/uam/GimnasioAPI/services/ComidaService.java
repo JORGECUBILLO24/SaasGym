@@ -104,6 +104,7 @@ public class ComidaService {
     private final SocioDeSesion socioDeSesion;
     private final ComidaRegistradaRepository comidaRepository;
     private final ObjetivoFisicoRepository objetivoRepository;
+    private final FuncionesPlan funcionesPlan;
 
     @Value("${app.ia.limite-comidas-dia:15}")
     private int limiteDia = 15;
@@ -112,6 +113,7 @@ public class ComidaService {
 
     public PropuestaComidaResponse analizar(AnalizarComidaRequest request, Authentication auth) {
         Socio socio = socioDeSesion.obtener(auth);
+        funcionesPlan.exigirComidas(socio.getUsuarioId());
         if (!analizador.estaConfigurado()) {
             throw new ServicioIaNoDisponibleException(
                     "El análisis de comidas por foto necesita la IA, que no está activa en tu gimnasio.");
@@ -178,6 +180,7 @@ public class ComidaService {
     @Transactional
     public ComidaResponse registrar(RegistrarComidaRequest request, Authentication auth) {
         Socio socio = socioDeSesion.obtener(auth);
+        funcionesPlan.exigirComidas(socio.getUsuarioId());
         if (request == null) throw new ReglaNegocioException("Faltan los datos de la comida.");
         String nombre = request.nombre() == null ? "" : request.nombre().strip();
         if (nombre.isEmpty()) throw new ReglaNegocioException("Ponle un nombre a la comida.");
@@ -272,6 +275,7 @@ public class ComidaService {
                 .stream().map(c -> aRespuesta(c, meta)).toList();
         int consumidas = comidas.stream().mapToInt(ComidaResponse::caloriasKcal).sum();
         Balance b = balance(meta, consumidas);
+        boolean incluida = funcionesPlan.comidas(socio.getUsuarioId());
         return new ResumenDiaResponse(
                 dia, meta, consumidas, b.restantes(), b.porcentaje(), b.excedente(), b.grasaExcedenteG(),
                 objetivo.map(ObjetivoFisico::getObjetivo).orElse(null),
@@ -281,9 +285,10 @@ public class ComidaService {
                 redondear(comidas.stream().mapToDouble(ComidaResponse::proteinaG).sum()),
                 redondear(comidas.stream().mapToDouble(ComidaResponse::carbohidratosG).sum()),
                 redondear(comidas.stream().mapToDouble(ComidaResponse::grasasG).sum()),
-                analizador.estaConfigurado(),
+                // Sin la función en el plan tampoco hay análisis: así la app anterior no ofrece un botón que falla.
+                analizador.estaConfigurado() && incluida,
                 cupo.restantes(socio.getUsuarioId(), CupoDiarioIa.Tipo.COMIDA, limiteDia),
-                comidas, DESCARGO);
+                comidas, DESCARGO, incluida);
     }
 
     /** Calorías por día entre dos fechas (máximo 62 días), para la tira de días de la app. */

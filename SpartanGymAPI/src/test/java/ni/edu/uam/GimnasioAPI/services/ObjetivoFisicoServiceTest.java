@@ -3,6 +3,7 @@ package ni.edu.uam.GimnasioAPI.services;
 import ni.edu.uam.GimnasioAPI.dto.ObjetivoFisicoDtos.ObjetivoFisicoRequest;
 import ni.edu.uam.GimnasioAPI.dto.ObjetivoFisicoDtos.ObjetivoFisicoResponse;
 import ni.edu.uam.GimnasioAPI.dto.ObjetivoFisicoDtos.ObjetivoSocioEntrenadorResponse;
+import ni.edu.uam.GimnasioAPI.exceptions.PlanSinFuncionException;
 import ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException;
 import ni.edu.uam.GimnasioAPI.exceptions.ServicioIaNoDisponibleException;
 import ni.edu.uam.GimnasioAPI.ia.AnalizadorVision;
@@ -46,6 +47,7 @@ class ObjetivoFisicoServiceTest {
     private final ObjetivoFisicoRepository objetivos = mock(ObjetivoFisicoRepository.class);
     private final ControlBiometricoRepository controles = mock(ControlBiometricoRepository.class);
     private final RutinaRepository rutinas = mock(RutinaRepository.class);
+    private final FuncionesPlan funciones = mock(FuncionesPlan.class);
     private final ObjectMapper json = new ObjectMapper();
     private final Authentication auth = new UsernamePasswordAuthenticationToken("socio@ejemplo.com", null, List.of());
     private ObjetivoFisicoService servicio;
@@ -61,7 +63,23 @@ class ObjetivoFisicoServiceTest {
             o.setId(UUID.randomUUID());
             return o;
         });
-        servicio = new ObjetivoFisicoService(analizador, new CupoDiarioIa(), socioDeSesion, objetivos, controles, rutinas, json);
+        servicio = new ObjetivoFisicoService(analizador, new CupoDiarioIa(), socioDeSesion, objetivos, controles, rutinas, json, funciones);
+        when(funciones.fotoFisico(SOCIO_ID)).thenReturn(true);
+    }
+
+    @Test
+    void sinLaFotoEnElPlanSeRechazaLaFotoPeroSirvenLasMedidas() {
+        when(funciones.fotoFisico(SOCIO_ID)).thenReturn(false);
+        doThrow(new PlanSinFuncionException("no incluida")).when(funciones).exigirFotoFisico(SOCIO_ID);
+
+        assertThatThrownBy(() -> servicio.registrar(new ObjetivoFisicoRequest(175.0, 80.0, 30, "MASCULINO", "MODERADA",
+                null, null, "BAJAR_PESO", "data:image/jpeg;base64,AAAA"), auth)).isInstanceOf(PlanSinFuncionException.class);
+        verify(objetivos, never()).save(any());
+
+        assertThat(servicio.registrar(new ObjetivoFisicoRequest(175.0, 80.0, 30, "MASCULINO", "MODERADA",
+                null, null, "BAJAR_PESO", null), auth).pesoKg()).isEqualTo(80.0);
+        assertThat(servicio.estado(auth).fotoIncluidaEnPlan()).isFalse();
+        assertThat(servicio.estado(auth).iaDisponible()).isFalse();
     }
 
     private static ObjetivoFisicoRequest datos(Double cintura, String foto) {
