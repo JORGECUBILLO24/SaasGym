@@ -121,9 +121,10 @@ class PlataformaGimnasiosIntegracionTest extends IntegracionPostgresBase {
     }
 
     @Test
-    void laListaNoTraeDatosPersonalesNiALaPlataforma() throws Exception {
+    void laListaTraeASusAdministradoresPeroANadieMasNiALaPlataforma() throws Exception {
         UUID gimnasio = crearGimnasio();
         Cuenta admin = crearCuenta(gimnasio, "ROLE_ADMIN");
+        Cuenta recepcion = crearCuenta(gimnasio, "ROLE_RECEPCIONISTA");
         String marca = "Zz" + UUID.randomUUID().toString().substring(0, 8);
         UUID socio = socio(gimnasio, "Activo", true);
         jdbc.update("UPDATE socios SET nombres = ?, telefono = '88887777', cedula = ? WHERE usuario_id = ?",
@@ -133,11 +134,16 @@ class PlataformaGimnasiosIntegracionTest extends IntegracionPostgresBase {
 
         assertThat(deLaLista(gimnasio).propertyNames()).containsExactlyInAnyOrder("id", "nombre", "slug", "moneda", "activo",
                 "fechaAlta", "sucursales", "sociosRegistrados", "sociosConAccesoHoy", "ultimaActividad",
-                "suspendidoManual", "suscripcion");
+                "suspendidoManual", "suscripcion", "plan", "planId", "numero", "administradores");
+        // Con ellos se trata: así se busca a un cliente por quien llama.
+        JsonNode administradores = deLaLista(gimnasio).get("administradores");
+        assertThat(administradores).hasSize(1);
+        assertThat(administradores.get(0).get("correo").asString()).isEqualTo(admin.correo());
+        assertThat(deLaLista(gimnasio).get("numero").asInt()).isGreaterThan(1000);
         // De la suscripción, solo lo que se cobra al gimnasio.
         assertThat(deLaLista(gimnasio).get("suscripcion").propertyNames()).containsExactlyInAnyOrder("estado", "enPrueba",
                 "proximoCobro", "diasRestantes", "total", "monedaCobro", "porDarDeBaja");
-        assertThat(cuerpo).doesNotContain(marca, "88887777", admin.correo(), Gimnasio.PLATAFORMA_ID.toString());
+        assertThat(cuerpo).doesNotContain(marca, "88887777", recepcion.correo(), Gimnasio.PLATAFORMA_ID.toString());
     }
 
     @Test

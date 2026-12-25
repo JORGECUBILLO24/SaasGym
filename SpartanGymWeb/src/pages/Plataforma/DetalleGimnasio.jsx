@@ -4,14 +4,20 @@ import { ExternalLink } from 'lucide-react';
 import { plataformaApi } from '../../services/api';
 import { formatearMoneda } from '../../utils/configuracionApp';
 import { fechaCorta, fechaDia, fechaYHora, haceCuanto } from '../../utils/fechaLocal';
-import { estadoGimnasio, etiquetaSuscripcion } from '../../utils/suscripcion';
+import { cuantoDescuenta } from '../../utils/descuentos';
+import { plural } from '../../utils/textos';
+import { estadoGimnasio, etiquetaSuscripcion, porReembolsar } from '../../utils/suscripcion';
+import UsoPlan from '../../components/UsoPlan';
+import { MODULOS, nombreModulo } from '../../utils/modulosPlan';
 import Dialogo from './Dialogo';
 import Estado from './Estado';
 import LineaVigencia from './LineaVigencia';
 import RestaurarAcceso from './RestaurarAcceso';
 import SociosPorMes from './SociosPorMes';
 import Volver from './Volver';
-import { AnularPago, CambiarPrecio, CambiarVigencia, DarDias, RegistrarPago } from './FormulariosSuscripcion';
+import { CambiarPlan } from './FormulariosPlan';
+import { PonerDescuento, QuitarDescuento } from './FormulariosPromocion';
+import { AnularPago, AnularReembolso, CambiarPrecio, CambiarVigencia, DarDias, Reembolsar, RegistrarPago } from './FormulariosSuscripcion';
 
 const DetalleGimnasio = () => {
   const { id } = useParams();
@@ -65,7 +71,7 @@ const Detalle = ({ id }) => {
     setPorComprobar(true);
     void pedir();
   };
-  const abrir = (nombre, pago) => { setAviso(''); setAbierto({ nombre, pago }); };
+  const abrir = (nombre, pago, reembolso) => { setAviso(''); setAbierto({ nombre, pago, reembolso }); };
   const avisar = (mensaje) => {
     setAviso(mensaje);
     void pedir();
@@ -94,7 +100,8 @@ const Detalle = ({ id }) => {
           <div className="pf-detalle">
             <div className="pf-pila">
               <Suscripcion suscripcion={gimnasio.suscripcion} abrir={abrir} porComprobar={porComprobar} />
-              <Pagos pagos={gimnasio.pagos} onAnular={(pago) => abrir('anular', pago)} />
+              {gimnasio.plan && <Plan plan={gimnasio.plan} abrir={abrir} />}
+              <Pagos pagos={gimnasio.pagos} abrir={abrir} porComprobar={porComprobar} />
               <Historial eventos={gimnasio.historial} />
             </div>
             <div className="pf-pila">
@@ -107,7 +114,7 @@ const Detalle = ({ id }) => {
               <Acceso gimnasio={gimnasio} abrir={abrir} puedeRestaurar={Array.isArray(administradores)} />
             </div>
           </div>
-          {Formulario && <Formulario gimnasio={gimnasio} administradores={administradores || []} pago={abierto.pago} onHecho={alTerminar} onCerrar={cerrar} />}
+          {Formulario && <Formulario gimnasio={gimnasio} administradores={administradores || []} pago={abierto.pago} reembolso={abierto.reembolso} onHecho={alTerminar} onCerrar={cerrar} />}
         </>
       )}
     </div>
@@ -120,7 +127,7 @@ const Encabezado = ({ gimnasio }) => (
   <header className="pf-pila">
     <div>
       <div className="pf-titular"><h1 className="pf-h1">{gimnasio.nombre}</h1><Estado {...estadoGimnasio(gimnasio)} /></div>
-      <p className="pf-suave">{gimnasio.slug}</p>
+      <p className="pf-suave">{gimnasio.numero && `Cliente n.º ${gimnasio.numero}, `}{gimnasio.slug}</p>
       {/* Suspendido a mano no tiene página: la dirección responde que no está disponible. */}
       {gimnasio.activo && <a href={`/g/${gimnasio.slug}`} target="_blank" rel="noreferrer" className="pf-boton mt-3"><ExternalLink size={16} aria-hidden="true" /> Ver su página</a>}
     </div>
@@ -135,7 +142,7 @@ const Encabezado = ({ gimnasio }) => (
 );
 
 const Suscripcion = ({ suscripcion, abrir, porComprobar }) => {
-  const { precioBase, extras, total, monedaCobro, modalidad } = suscripcion;
+  const { precioBase, extras, total, monedaCobro, modalidad, descuento } = suscripcion;
   const sinCobro = modalidad === 'SIN_COBRO';
   const pruebaSinPrecio = modalidad === 'PRUEBA' && !(total > 0);
   return (
@@ -146,10 +153,18 @@ const Suscripcion = ({ suscripcion, abrir, porComprobar }) => {
       {!pruebaSinPrecio && (!sinCobro || total > 0) && (
         <div>
           <p><span className="pf-total">{formatearMoneda(total, monedaCobro)}</span> <span className="pf-suave">al mes</span></p>
-          {extras.length > 0 && (
+          {(extras.length > 0 || descuento) && (
             <ul className="pf-renglones pf-nota pf-cifra mt-2">
               <li><span>Precio base</span><span>{formatearMoneda(precioBase, monedaCobro)}</span></li>
               {extras.map(({ nombre, monto }, indice) => <li key={`${nombre}-${indice}`}><span>{nombre}</span><span>{formatearMoneda(monto, monedaCobro)}</span></li>)}
+              {descuento && (
+                <li>
+                  <span>
+                    {descuento.nombre}{descuento.tipo === 'PORCENTAJE' && `, ${cuantoDescuenta(descuento)}`} ({descuento.hasta ? `hasta el ${fechaDia(descuento.hasta)}` : 'mientras sea cliente'})
+                  </span>
+                  <span className="pf-ok whitespace-nowrap">{formatearMoneda(-descuento.monto, monedaCobro)}</span>
+                </li>
+              )}
             </ul>
           )}
         </div>
@@ -160,43 +175,99 @@ const Suscripcion = ({ suscripcion, abrir, porComprobar }) => {
         {!sinCobro && <button type="button" onClick={() => abrir('dias')} disabled={porComprobar} className="pf-boton">Dar días</button>}
         <button type="button" onClick={() => abrir('precio')} className="pf-boton">Cambiar precio</button>
         <button type="button" onClick={() => abrir('vigencia')} className="pf-boton">Cambiar cobro o fecha</button>
+        <button type="button" onClick={() => abrir('descuento')} className="pf-boton">{descuento ? 'Cambiar descuento' : 'Dar descuento'}</button>
+        {descuento && <button type="button" onClick={() => abrir('quitarDescuento')} className="pf-boton pf-boton-quitar">Quitar descuento</button>}
       </div>
     </section>
   );
 };
 
-const Pagos = ({ pagos, onAnular }) => (
+const Plan = ({ plan, abrir }) => (
+  <section aria-labelledby="titulo-plan" className="pf-panel pf-pila">
+    <h2 id="titulo-plan" className="pf-h2">{plan.nombre ? `Plan ${plan.nombre}` : 'Sin plan'}</h2>
+    {!plan.id && <p>No tiene límites y usa todo.</p>}
+    <UsoPlan plan={plan} />
+    {plan.id && (
+      <p>
+        <span className="pf-suave">Incluye: </span>
+        {plan.modulos.length === MODULOS.length ? 'todo' : plan.modulos.map(nombreModulo).join(', ') || 'solo lo básico'}.
+      </p>
+    )}
+    <div><button type="button" onClick={() => abrir('plan')} className="pf-boton">{plan.id ? 'Cambiar plan o dar más' : 'Asignar un plan'}</button></div>
+  </section>
+);
+
+const Pagos = ({ pagos, abrir, porComprobar }) => (
   <section aria-labelledby="titulo-pagos" className="pf-panel pf-pila">
     <h2 id="titulo-pagos" className="pf-h2">Pagos</h2>
     {pagos.length === 0 && <p className="pf-suave">Todavía no hay pagos.</p>}
-    <ul className="pf-lista">
-      {pagos.map((pago) => (
-        <li key={pago.id} className="pf-titular">
-          <div className="min-w-0">
-            <p className={`pf-cifra ${pago.anulado ? 'pf-anulado' : ''}`}>
-              <strong>{formatearMoneda(pago.monto, pago.moneda)}</strong> el {fechaDia(pago.fecha)}
-            </p>
-            <p className="pf-nota">
-              {pago.metodo}, {pago.meses} {pago.meses === 1 ? 'mes' : 'meses'}. Registrado por {pago.registradoPor}.{pago.nota && ` ${pago.nota}`}
-            </p>
-            {pago.anulado && <p className="pf-nota"><span className="pf-peligro">Anulado: {pago.anuladoMotivo}</span><br />{pago.anuladoPor}, {fechaYHora(pago.anuladoEn)}</p>}
-          </div>
-          {!pago.anulado && (
-            <button type="button" onClick={() => onAnular(pago)} aria-label={`Anular el pago del ${fechaDia(pago.fecha)}`} className="pf-boton pf-boton-chico">Anular</button>
-          )}
-        </li>
-      ))}
-    </ul>
+    <ul className="pf-lista">{pagos.map((pago) => <Pago key={pago.id} pago={pago} abrir={abrir} porComprobar={porComprobar} />)}</ul>
   </section>
 );
+
+const Anulado = ({ de: { anuladoMotivo, anuladoPor, anuladoEn } }) => (
+  <p className="pf-nota"><span className="pf-peligro">Anulado: {anuladoMotivo}</span><br />{anuladoPor}, {fechaYHora(anuladoEn)}</p>
+);
+
+const Pago = ({ pago, abrir, porComprobar }) => {
+  const queda = porReembolsar(pago);
+  const cual = `el pago del ${fechaDia(pago.fecha)}`;
+  return (
+    <li>
+      <div className="pf-titular">
+        <div className="min-w-0">
+          <p className={`pf-cifra ${pago.anulado ? 'pf-anulado' : ''}`}>
+            <strong>{formatearMoneda(pago.monto, pago.moneda)}</strong> el {fechaDia(pago.fecha)}
+          </p>
+          <p className="pf-nota">
+            {pago.metodo}, {plural(pago.meses, 'mes', 'meses')}. Registrado por {pago.registradoPor}.{pago.nota && ` ${pago.nota}`}
+          </p>
+          {pago.anulado && <Anulado de={pago} />}
+        </div>
+        {!pago.anulado && (
+          <div className="pf-acciones">
+            {queda.monto > 0 && <button type="button" onClick={() => abrir('reembolsar', pago)} disabled={porComprobar} aria-label={`Reembolsar ${cual}`} className="pf-boton pf-boton-chico">Reembolsar</button>}
+            {/* Con dinero devuelto no se anula: primero se anula el reembolso. */}
+            {!queda.hay && <button type="button" onClick={() => abrir('anular', pago)} aria-label={`Anular ${cual}`} className="pf-boton pf-boton-chico">Anular</button>}
+          </div>
+        )}
+      </div>
+      {pago.reembolsos?.length > 0 && (
+        <ul aria-label={`Reembolsos del pago del ${fechaDia(pago.fecha)}`} className="pf-reembolsos">
+          {pago.reembolsos.map((reembolso) => (
+            <li key={reembolso.id} className="pf-titular">
+              <div className="min-w-0">
+                <p className={`pf-cifra ${reembolso.anulado ? 'pf-anulado' : ''}`}>
+                  Se devolvieron <strong>{formatearMoneda(reembolso.monto, pago.moneda)}</strong> el {fechaDia(reembolso.fecha)}
+                </p>
+                <p className="pf-nota">
+                  {reembolso.metodo}, {reembolso.meses ? `con ${plural(reembolso.meses, 'mes', 'meses')} menos` : 'sin quitarle tiempo'}. {reembolso.motivo}. Registrado por {reembolso.registradoPor}.
+                </p>
+                {reembolso.anulado && <Anulado de={reembolso} />}
+              </div>
+              {!reembolso.anulado && (
+                <button type="button" onClick={() => abrir('anularReembolso', pago, reembolso)} aria-label={`Anular el reembolso del ${fechaDia(reembolso.fecha)}`} className="pf-boton pf-boton-chico">Anular</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+};
 
 const EVENTOS = {
   GIMNASIO_REGISTRADO: 'Gimnasio registrado',
   PRECIO_CAMBIADO: 'Precio cambiado',
+  PLAN_CAMBIADO: 'Plan cambiado',
   VIGENCIA_CAMBIADA: 'Cobro o fecha cambiados',
   DIAS_AGREGADOS: 'Días agregados',
   PAGO_REGISTRADO: 'Pago registrado',
   PAGO_ANULADO: 'Pago anulado',
+  REEMBOLSO_REGISTRADO: 'Reembolso registrado',
+  REEMBOLSO_ANULADO: 'Reembolso anulado',
+  DESCUENTO_APLICADO: 'Descuento aplicado',
+  DESCUENTO_QUITADO: 'Descuento quitado',
   SUSPENDIDO_MANUAL: 'Suspendido a mano',
   REACTIVADO_MANUAL: 'Reactivado a mano',
   SUSPENDIDO_POR_PAGO: 'Se suspendió por falta de pago',
@@ -325,7 +396,8 @@ const Reactivar = ({ gimnasio, onHecho, onCerrar }) => {
 };
 
 const DIALOGOS = {
-  pago: RegistrarPago, dias: DarDias, precio: CambiarPrecio, vigencia: CambiarVigencia, anular: AnularPago,
+  pago: RegistrarPago, dias: DarDias, precio: CambiarPrecio, vigencia: CambiarVigencia, plan: CambiarPlan, anular: AnularPago,
+  reembolsar: Reembolsar, anularReembolso: AnularReembolso, descuento: PonerDescuento, quitarDescuento: QuitarDescuento,
   acceso: RestaurarAcceso, suspender: Suspender, reactivar: Reactivar,
 };
 

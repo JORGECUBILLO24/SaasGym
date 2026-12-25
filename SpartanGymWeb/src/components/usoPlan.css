@@ -1,0 +1,9 @@
+/* Va en Plataforma y en el panel del gimnasio: solo usa las variables que los dos definen. */
+.uso-plan{ display:grid; gap:1rem; }
+.uso-plan > div{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.375rem 1rem; }
+.uso-plan dt{ color:var(--sp-suave); }
+.uso-plan dd{ color:var(--sp-texto); font-weight:600; font-variant-numeric:tabular-nums; }
+.uso-plan .uso-plan-barra{ grid-column:1 / -1; height:.375rem; overflow:hidden; border-radius:.25rem; background:var(--sp-linea); }
+.uso-plan-barra span{ display:block; height:100%; border-radius:inherit; background:var(--accent-color); }
+.uso-plan-barra[data-lleno] span{ background:var(--sp-ambar); }
+.uso-plan .uso-plan-nota{ grid-column:1 / -1; color:var(--sp-suave); font-size:.8125rem; font-weight:400; }

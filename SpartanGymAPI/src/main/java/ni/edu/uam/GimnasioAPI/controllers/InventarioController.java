@@ -1,6 +1,8 @@
 package ni.edu.uam.GimnasioAPI.controllers;
 
 import lombok.RequiredArgsConstructor;
+import ni.edu.uam.GimnasioAPI.services.LimitesPlanService;
+import ni.edu.uam.GimnasioAPI.util.ModuloPlan;
 import ni.edu.uam.GimnasioAPI.dto.AjusteStockRequest;
 import ni.edu.uam.GimnasioAPI.dto.ProductoCatalogoResponse;
 import ni.edu.uam.GimnasioAPI.dto.ProductoInventarioRequest;
@@ -26,6 +28,7 @@ import java.util.UUID;
 @RequestMapping("/api/inventario")
 @RequiredArgsConstructor
 public class InventarioController {
+    private final LimitesPlanService limitesPlan;
     private final ProductoInventarioRepository repository;
     private final InventarioService inventarioService;
     private final UsuarioRepository usuarioRepository;
@@ -50,6 +53,10 @@ public class InventarioController {
     @PreAuthorize("isAuthenticated()")
     @Transactional(readOnly = true)
     public ResponseEntity<List<ProductoCatalogoResponse>> catalogo(Authentication auth) {
+        // La app instalada pinta esta lista: vacía dice «Sin productos», en vez de un error.
+        if (!limitesPlan.incluye(ModuloPlan.TIENDA)) {
+            return ResponseEntity.ok(List.of());
+        }
         UUID sucursalId = sucursalDelSocio(auth);
         return ResponseEntity.ok(repository.findAll().stream()
                 .filter(producto -> !Boolean.FALSE.equals(producto.getVendible()))

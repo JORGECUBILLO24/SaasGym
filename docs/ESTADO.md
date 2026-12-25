@@ -12,7 +12,7 @@ SaasGym administra gimnasios. Varios gimnasios usan la misma instalación y cada
 | Web | `SpartanGymWeb` | React 19, Vite, Tailwind, Vitest | sin numerar |
 | App Android | `SpartanGymApp` | Kotlin, Compose, Room, Android 7 o superior | 1.3 (`versionCode` 4) |
 
-**Base de datos:** `main` llega a la migración V35. La siguiente libre es la V36, pero es del PR abierto [#106](https://github.com/JORGECUBILLO24/SaasGym/pull/106): mira los PR abiertos antes de numerar.
+**Base de datos:** `main` llega a la migración V35. La siguiente libre es la V36, pero es del PR abierto [#106](https://github.com/JORGECUBILLO24/SaasGym/pull/106): mira los PR abiertos antes de numerar. El [#136](https://github.com/JORGECUBILLO24/SaasGym/pull/136) usa la V37 y la V38, y va después del #106.
 
 ## Qué está en producción
 

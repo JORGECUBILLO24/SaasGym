@@ -20,15 +20,15 @@ export const BotonDemo = ({ contacto, className = '' }) => {
   return <a className={`pg-boton ${className}`} href={medio.demo}>Pedir una demo</a>;
 };
 
-const Pie = ({ contacto }) => {
+const Pie = ({ contacto, planes, politicaReembolso }) => {
   const medios = mediosDeContacto(contacto);
   const enlaceDe = (tipo) => medios.find((medio) => medio.tipo === tipo)?.enlace;
   const columnas = [
-    { titulo: 'Producto', enlaces: [['Cómo funciona', '/#funciones'], ['Cómo empezar', '/#como-empezar'], ['App para Android', '/#app'], ['Iniciar sesión', '/login']] },
+    { titulo: 'Producto', enlaces: [['Cómo funciona', '/#funciones'], ['Cómo empezar', '/#como-empezar'], ...(planes.length ? [['Planes', '/#planes']] : []), ['App para Android', '/#app'], ['Iniciar sesión', '/login']] },
     { titulo: 'Funciones', enlaces: [['Socios y membresías', '/#socios'], ['Entrada con QR', '/#entrada'], ['Ventas e inventario', '/#ventas'], ['Rutinas', '/#app']] },
-    // Sin contacto puesto no llevan a nada: se ven atenuados hasta que se llene CONTACTO_PRODUCTO.
+    // Sin contacto puesto no llevan a nada: se ven atenuados hasta que se escriba en la plataforma.
     { titulo: 'Soporte', enlaces: [['Preguntas frecuentes', '/#preguntas'], ['Contacto', medios.length > 0 && '/#contacto'], ['WhatsApp', enlaceDe('WhatsApp')], ['Correo', enlaceDe('Correo')]] },
-    { titulo: 'Legal', enlaces: enlacesLegales() },
+    { titulo: 'Legal', enlaces: [...enlacesLegales(), ['Reembolsos', politicaReembolso && '/reembolsos']] },
   ];
 
   return (
@@ -48,7 +48,7 @@ const Pie = ({ contacto }) => {
   );
 };
 
-const SECCIONES = [['Funciones', '/#funciones'], ['Cómo empezar', '/#como-empezar'], ['Preguntas', '/#preguntas']];
+const SECCIONES = [['Funciones', '/#funciones'], ['Cómo empezar', '/#como-empezar'], ['Planes', '/#planes'], ['Preguntas', '/#preguntas']];
 
 /** Si la página ya bajó y qué sección se está leyendo: la que cruza la línea a un tercio de la pantalla. */
 const useDesplazamiento = () => {
@@ -77,8 +77,11 @@ const useDesplazamiento = () => {
   return estado;
 };
 
-/** Cabecera y pie de las páginas del producto: la portada y las legales. */
-const Marco = ({ children, contacto = CONTACTO_PRODUCTO }) => {
+const SIN_PRODUCTO = { contacto: CONTACTO_PRODUCTO, planes: [], politicaReembolso: null };
+
+/** Cabecera y pie de las páginas del producto: la portada y las legales. `producto` es lo que da useProducto. */
+const Marco = ({ children, producto = SIN_PRODUCTO }) => {
+  const { contacto, planes } = producto;
   const [menuAbierto, setMenuAbierto] = useState(false);
   const botonMenu = useRef(null);
   const { hash, key } = useLocation();
@@ -104,7 +107,7 @@ const Marco = ({ children, contacto = CONTACTO_PRODUCTO }) => {
       >
         <Marca />
         <nav id="pg-menu" aria-label="Secciones" data-abierto={menuAbierto}>
-          {SECCIONES.map(([texto, destino]) => (
+          {SECCIONES.filter(([, destino]) => destino !== '/#planes' || planes.length > 0).map(([texto, destino]) => (
             <Link key={texto} to={destino} aria-current={seccion === destino ? 'true' : undefined} onClick={() => setMenuAbierto(false)}>{texto}</Link>
           ))}
         </nav>
@@ -125,7 +128,7 @@ const Marco = ({ children, contacto = CONTACTO_PRODUCTO }) => {
         </div>
       </header>
       <main id="contenido" tabIndex={-1}>{children}</main>
-      <Pie contacto={contacto} />
+      <Pie {...producto} />
     </div>
   );
 };

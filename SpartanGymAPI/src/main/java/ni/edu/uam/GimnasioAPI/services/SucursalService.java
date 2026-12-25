@@ -21,6 +21,7 @@ import java.util.UUID;
 public class SucursalService {
 
     private final SucursalRepository repository;
+    private final LimitesPlanService limitesPlan;
 
     @Transactional(readOnly = true)
     public List<SucursalDisponibleResponse> listarDisponibles() {
@@ -36,6 +37,7 @@ public class SucursalService {
 
     @Transactional
     public Sucursal crear(SucursalRequest request) {
+        limitesPlan.exigirLugarParaSucursal();
         Sucursal sucursal = new Sucursal();
         aplicarRequest(sucursal, request, false);
         return repository.save(sucursal);

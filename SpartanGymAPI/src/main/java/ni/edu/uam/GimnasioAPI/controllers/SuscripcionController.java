@@ -8,6 +8,7 @@ import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.DiasRequest;
 import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.PagoRegistradoResponse;
 import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.PagoSuscripcionRequest;
 import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.PrecioRequest;
+import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.ReembolsoRequest;
 import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.SuscripcionDetalle;
 import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.VigenciaRequest;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
@@ -71,6 +72,21 @@ public class SuscripcionController {
                                              @Valid @RequestBody AnularPagoRequest request,
                                              @AuthenticationPrincipal UserDetailsImpl sesion) {
         return suscripcionService.anularPago(id, pagoId, request, sesion.getUsuario());
+    }
+
+    /** Lo que se devolvió de un pago. Repetir la clave devuelve lo mismo sin anotarlo otra vez. */
+    @PostMapping(RUTA + "/pagos/{pagoId}/reembolsos")
+    public PagoRegistradoResponse reembolsar(@PathVariable UUID id, @PathVariable UUID pagoId,
+                                             @Valid @RequestBody ReembolsoRequest request,
+                                             @AuthenticationPrincipal UserDetailsImpl sesion) {
+        return suscripcionService.reembolsar(id, pagoId, request, sesion.getUsuario());
+    }
+
+    @PostMapping(RUTA + "/pagos/{pagoId}/reembolsos/{reembolsoId}/anular")
+    public PagoRegistradoResponse anularReembolso(@PathVariable UUID id, @PathVariable UUID pagoId, @PathVariable UUID reembolsoId,
+                                                  @Valid @RequestBody AnularPagoRequest request,
+                                                  @AuthenticationPrincipal UserDetailsImpl sesion) {
+        return suscripcionService.anularReembolso(id, pagoId, reembolsoId, request, sesion.getUsuario());
     }
 
     /** Para el aviso del panel del dueño: el gimnasio sale de su sesión. */

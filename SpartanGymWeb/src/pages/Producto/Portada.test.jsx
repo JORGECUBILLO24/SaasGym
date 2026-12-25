@@ -1,18 +1,58 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../App?raw';
 
 import { enlacesLegales } from '../../utils/marcaProducto';
-import { FUNCIONES } from './contenido';
+import { CARGAS, FUNCIONES } from './contenido';
 import Portada from './Portada';
 
-const mostrar = (contacto) => render(<MemoryRouter><Portada contacto={contacto} /></MemoryRouter>);
+const mocks = vi.hoisted(() => ({ producto: null }));
+vi.mock('../../utils/useProducto', () => ({ useProducto: () => mocks.producto }));
+
+const VACIO = { contacto: { correo: '', whatsapp: '' }, planes: [], politicaReembolso: null, estado: 'listo' };
+const mostrar = (contacto = VACIO.contacto, producto = {}) => {
+  mocks.producto = { ...VACIO, contacto, ...producto };
+  return render(<MemoryRouter><Portada /></MemoryRouter>);
+};
+const PLANES = [
+  { id: 'a', nombre: 'Uno', descripcion: 'Una sede', precio: 20, moneda: 'USD', maxSucursales: 1, maxPersonal: 5, maxSocios: 2000, modulos: ['TIENDA'], promocion: null },
+  { id: 'b', nombre: 'Dos', descripcion: null, precio: 40, moneda: 'USD', maxSucursales: null, maxPersonal: null, maxSocios: null, modulos: ['TIENDA', 'FINANZAS'],
+    promocion: { nombre: 'Apertura', tipo: 'PORCENTAJE', valor: 25, meses: 3, terminaEl: '2027-12-31', precio: 30 } },
+];
+const CON_TODO = { planes: PLANES, politicaReembolso: { texto: 'Hola', cambiadaEl: '2027-01-01' } };
 const CONTACTO = { correo: 'hola@ejemplo.test', whatsapp: '505 5555 0100' };
 
 describe('portada del producto', () => {
+  beforeEach(() => { mocks.producto = VACIO; });
+
+  it('enseña los planes públicos: precio, límites, lo que traen y su promoción', () => {
+    mostrar(CONTACTO, CON_TODO);
+    const planes = within(screen.getByRole('region', { name: 'Planes.' }));
+    const uno = planes.getByRole('article', { name: 'Uno' });
+    ['US$ 20.00 al mes', 'Sucursales1', 'Socios con membresía2,000', 'Finanzas (no incluido)'].forEach((texto) => expect(uno).toHaveTextContent(texto));
+    const dos = planes.getByRole('article', { name: 'Dos' });
+    expect(dos).toHaveTextContent('Antes US$ 40.00US$ 30.00 al mes');
+    expect(dos).toHaveTextContent('Apertura: 25 % menos los primeros 3 meses. Después, US$ 40.00 al mes. Si contratas hasta el 31 dic 2027.');
+    expect(within(dos).getAllByText('Sin límite')).toHaveLength(3);
+    expect(decodeURIComponent(within(dos).getByRole('link', { name: 'Quiero el plan Dos' }).getAttribute('href')))
+      .toBe('https://wa.me/50555550100?text=Hola, quiero el plan Dos de SaasGym para mi gimnasio.');
+    expect(decodeURIComponent(planes.getByRole('link', { name: 'Pedir un plan a la medida' }).getAttribute('href'))).toContain('quiero un plan a la medida');
+    expect(planes.getByRole('link', { name: 'política de reembolso' })).toHaveAttribute('href', '/reembolsos');
+    expect(within(screen.getByRole('navigation', { name: 'Secciones' })).getByRole('link', { name: 'Planes' })).toHaveAttribute('href', '/#planes');
+  });
+
+  it('sin contacto los planes no llevan botones, y sin planes no hay sección', () => {
+    const { unmount } = mostrar(VACIO.contacto, { planes: PLANES });
+    expect(within(screen.getByRole('region', { name: 'Planes.' })).queryAllByRole('link')).toHaveLength(0);
+    unmount();
+    mostrar(CONTACTO);
+    expect(screen.queryByRole('region', { name: 'Planes.' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Planes' })).not.toBeInTheDocument();
+  });
+
   it('cada enlace lleva a una página o a una sección que existe', () => {
-    const { container } = mostrar(CONTACTO);
+    const { container } = mostrar(CONTACTO, CON_TODO);
     const rutas = [...App.matchAll(/path="(\/[^":]*)"/g)].map(([, ruta]) => ruta);
     screen.getAllByRole('link').map((enlace) => enlace.getAttribute('href')).forEach((destino) => {
       if (/^(mailto:|https:\/\/wa\.me\/)/.test(destino)) return;
@@ -59,7 +99,7 @@ describe('portada del producto', () => {
 
   it('los títulos grandes cierran con punto, menos los que preguntan', () => {
     [CONTACTO, { correo: '', whatsapp: '' }].forEach((contacto) => {
-      const { container, unmount } = mostrar(contacto);
+      const { container, unmount } = mostrar(contacto, CON_TODO);
       container.querySelectorAll('h1, main h2').forEach((titulo) => expect(titulo.textContent).toMatch(/^¿.*\?$|^[^¿].*[^.]\.$/));
       unmount();
     });
@@ -75,7 +115,7 @@ describe('portada del producto', () => {
       Producto: ['Cómo funciona', 'Cómo empezar', 'App para Android', 'Iniciar sesión'],
       Funciones: ['Socios y membresías', 'Entrada con QR', 'Ventas e inventario', 'Rutinas'],
       Soporte: ['Preguntas frecuentes', 'Contacto', 'WhatsApp', 'Correo'],
-      Legal: ['Privacidad', 'Términos y condiciones', 'Cookies'],
+      Legal: ['Privacidad', 'Términos y condiciones', 'Cookies', 'Reembolsos'],
     });
     expect(within(pie.getByRole('navigation', { name: 'Legal' })).queryAllByRole('link')).toHaveLength(0);
     expect(pie.getByText(`© ${new Date().getFullYear()} SaasGym. Todos los derechos reservados.`)).toBeInTheDocument();
@@ -102,6 +142,27 @@ describe('portada del producto', () => {
     expect(container.querySelector('video')).toBeNull();
     expect(screen.queryByRole('button', { name: /video de fondo/ })).not.toBeInTheDocument();
     expect(container.querySelector('.pg-barra')).toHaveAttribute('data-cargada', 'true');
+  });
+
+  it('las pesas son adorno: no se anuncian y las tareas se leen completas', () => {
+    const { container } = mostrar();
+    const pesas = [...container.querySelectorAll('.pg-pesa')];
+    expect(pesas.length).toBeGreaterThan(4);
+    pesas.forEach((pesa) => {
+      expect(pesa).toHaveAttribute('alt', '');
+      expect(pesa).toHaveAttribute('loading', 'lazy');
+    });
+    expect(container.querySelectorAll('.pg-orbita .pg-pesa')).toHaveLength(CARGAS.length);
+    const escena = within(screen.getByRole('region', { name: 'El peso lo carga el sistema.' }));
+    expect(escena.getAllByRole('listitem').map((tarea) => tarea.textContent)).toEqual(CARGAS.map(({ titulo, texto }) => `${titulo} ${texto}`));
+  });
+
+  it('el teléfono tiene una pantalla por cada paso y solo se anuncia la última', () => {
+    const { container } = mostrar();
+    const app = container.querySelector('#app');
+    expect(app.querySelectorAll('.pg-pantalla')).toHaveLength(app.querySelectorAll('li').length - 1);
+    app.querySelectorAll('.pg-pantalla').forEach((pantalla) => expect(pantalla).toHaveAttribute('aria-hidden', 'true'));
+    expect(within(app).getAllByRole('img', { name: /^La app en un teléfono/ }).length).toBeGreaterThan(0);
   });
 
   it('repetir el enlace de una sección vuelve a bajar a ella', () => {

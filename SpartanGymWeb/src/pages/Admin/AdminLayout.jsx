@@ -19,6 +19,7 @@ import {
 } from '../../utils/cuentaActual';
 import { useLogosApp } from '../../utils/logosApp';
 import { SucursalProvider, useSucursalGlobal } from '../../context/SucursalContext';
+import { ModulosProvider, useIncluye } from '../../context/ModulosContext';
 import { cerrarSesionServidor, operacionApi } from '../../services/api';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../../utils/configuracionApp';
 
@@ -29,13 +30,23 @@ const OPCIONES_MENU = [
   { to: '/admin/socios', etiqueta: 'Socios', icono: IdCard },
   { to: '/admin/membresias', etiqueta: 'Membresías', icono: CreditCard },
   { to: '/admin/check-in', etiqueta: 'Entrada QR', icono: QrCode },
-  { to: '/admin/rutinas', etiqueta: 'Rutinas', icono: Dumbbell },
+  { to: '/admin/rutinas', etiqueta: 'Rutinas', icono: Dumbbell, modulo: 'RUTINAS' },
   { to: '/admin/usuarios', etiqueta: 'Personal', icono: Users },
-  { to: '/admin/tienda', etiqueta: 'Tienda', icono: ShoppingCart },
+  { to: '/admin/tienda', etiqueta: 'Tienda', icono: ShoppingCart, modulo: 'TIENDA' },
   { to: '/admin/finanzas', tambien: '/admin/reportes', etiqueta: 'Finanzas y reportes', icono: BarChart3 },
   { to: '/admin/mensajes', etiqueta: 'Mensajes', icono: Bell },
   { to: '/admin/configuracion', etiqueta: 'Configuración', icono: Settings },
 ];
+
+/** Finanzas y Reportes comparten opción: si el plan trae una sola, la opción es esa. */
+const opcionesDelPlan = (incluye) => OPCIONES_MENU.flatMap((opcion) => {
+  if (opcion.to !== '/admin/finanzas') return incluye(opcion.modulo) ? [opcion] : [];
+  const finanzas = incluye('FINANZAS');
+  const reportes = incluye('REPORTES');
+  if (finanzas && reportes) return [opcion];
+  if (finanzas) return [{ ...opcion, tambien: undefined, etiqueta: 'Finanzas' }];
+  return reportes ? [{ ...opcion, to: '/admin/reportes', tambien: undefined, etiqueta: 'Reportes' }] : [];
+});
 
 /** Donde la sucursal elegida cambia las cifras. En las demás pantallas no hace nada, así que no se ofrece. */
 const PAGINAS_POR_SUCURSAL = ['/admin', '/admin/finanzas', '/admin/reportes'];
@@ -49,6 +60,11 @@ const PaginaAbierta = ({ ruta }) => {
       <Outlet context={{ unaSucursal: porSucursal && Boolean(sucursalActivaId) }} />
     </div>
   );
+};
+
+const OpcionesMenu = ({ compacto }) => {
+  const incluye = useIncluye();
+  return opcionesDelPlan(incluye).map((opcion) => <ElementoNavegacion key={opcion.to} compacto={compacto} {...opcion} />);
 };
 
 const AdminLayout = () => {
@@ -104,6 +120,7 @@ const AdminLayout = () => {
       case '/admin/tienda/pedidos': return 'Tienda · Pedidos';
       case '/admin/reportes': return 'Reportes';
       case '/admin/configuracion': return 'Configuración';
+      case '/admin/configuracion/plan': return 'Configuración · Mi plan';
       case '/admin/configuracion/mi-pagina': return 'Configuración · Mi página';
       case '/admin/configuracion/sucursales': return 'Configuración · Sucursales';
       case '/admin/membresias': return 'Membresías';
@@ -123,6 +140,7 @@ const AdminLayout = () => {
 
   return (
     <SucursalProvider>
+      <ModulosProvider>
       <div className="admin-theme flex min-h-dvh overflow-hidden bg-[#050505] font-sans text-white transition-colors duration-300">
       <a href="#contenido-admin" className="skip-navigation">Saltar al contenido</a>
       {menuAbierto && (
@@ -166,7 +184,7 @@ const AdminLayout = () => {
             if (event.target.closest('a')) setMenuAbierto(false);
           }}
         >
-          {OPCIONES_MENU.map((opcion) => <ElementoNavegacion key={opcion.to} compacto={menuCompacto} {...opcion} />)}
+          <OpcionesMenu compacto={menuCompacto} />
 
           <div className="mt-4 border-t border-white/5 pt-4">
             <BotonCerrarSesion compacto={menuCompacto} onClick={cerrarSesion} />
@@ -208,6 +226,7 @@ const AdminLayout = () => {
       </div>
       <ControlSesion />
       </div>
+      </ModulosProvider>
     </SucursalProvider>
   );
 };

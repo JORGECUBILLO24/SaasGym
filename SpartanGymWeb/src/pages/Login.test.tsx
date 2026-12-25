@@ -32,11 +32,10 @@ const renderizar = () =>
     </MemoryRouter>,
   );
 
-async function completarYEnviar(rol = '') {
+async function completarYEnviar() {
   const usuario = userEvent.setup();
   await usuario.type(screen.getByLabelText('Correo electrónico'), 'admin@saasgym.com');
   await usuario.type(screen.getByLabelText('Contraseña'), 'clave-de-prueba');
-  if (rol) await usuario.selectOptions(screen.getByLabelText(/^Rol/), rol);
   await usuario.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 }
 
@@ -91,20 +90,10 @@ describe('Login: mensajes de error', () => {
     expect(await screen.findByText('El servicio no esta disponible temporalmente.')).toBeInTheDocument();
   });
 
-  it('el rol elegido no coincide con el de la cuenta: avisa y no deja la sesión guardada', async () => {
-    fetchMock.mockResolvedValue(json({ id: '1', token: 't', email: 'admin@saasgym.com', rol: 'ROLE_ADMIN' }));
-
+  it('no pide elegir el rol', () => {
     renderizar();
-    await completarYEnviar('ROLE_RECEPCIONISTA');
-
-    expect(await screen.findByText('El rol seleccionado no coincide con el usuario autenticado.')).toBeInTheDocument();
-    expect(localStorage.getItem('saasgym_token')).toBeNull();
-  });
-
-  it('el selector no ofrece Superadmin', () => {
-    renderizar();
-
-    expect(screen.queryByRole('option', { name: 'Superadmin' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Rol/)).not.toBeInTheDocument();
   });
 
   it('la cuenta de plataforma no entra por aquí', async () => {
@@ -113,7 +102,7 @@ describe('Login: mensajes de error', () => {
     renderizar();
     await completarYEnviar();
 
-    expect(await screen.findByText('Tu rol no tiene acceso al panel web administrativo.')).toBeInTheDocument();
+    expect(await screen.findByText('Esta cuenta no entra por aquí. Si eres socio o entrenador, usa la app.')).toBeInTheDocument();
     expect(localStorage.getItem('saasgym_token')).toBeNull();
   });
 
@@ -123,7 +112,7 @@ describe('Login: mensajes de error', () => {
     renderizar();
     await completarYEnviar();
 
-    expect(await screen.findByText('Tu rol no tiene acceso al panel web administrativo.')).toBeInTheDocument();
+    expect(await screen.findByText('Esta cuenta no entra por aquí. Si eres socio o entrenador, usa la app.')).toBeInTheDocument();
     expect(localStorage.getItem('saasgym_token')).toBeNull();
   });
 });
@@ -133,7 +122,7 @@ describe('Login: inicio de sesión correcto', () => {
     fetchMock.mockResolvedValue(json({ id: '1', token: 'tok', email: 'admin@saasgym.com', rol: 'ROLE_ADMIN' }));
 
     renderizar();
-    await completarYEnviar('ROLE_ADMIN');
+    await completarYEnviar();
 
     expect(await screen.findByText('Panel de administración')).toBeInTheDocument();
     expect(localStorage.getItem('saasgym_token')).toBe('tok');
@@ -150,7 +139,7 @@ describe('Login: inicio de sesión correcto', () => {
       : json({ id: '1', token: 'tok', email: 'admin@saasgym.com', rol: 'ROLE_ADMIN' })));
 
     renderizar();
-    await completarYEnviar('ROLE_ADMIN');
+    await completarYEnviar();
 
     await screen.findByText('Panel de administración');
     await waitFor(() => expect(JSON.parse(localStorage.getItem('saasGym.settings') ?? '{}')).toMatchObject({

@@ -101,12 +101,6 @@ export const CampoTexto = ({ id, etiqueta, opcional, ayuda, error, icono, onChan
   </Campo>
 );
 
-export const CampoSelector = ({ id, etiqueta, opcional, error, onChange, children, ...resto }) => (
-  <Campo id={id} etiqueta={etiqueta} opcional={opcional} error={error}>
-    {(atributos) => <select {...resto} {...atributos} onChange={(e) => onChange(e.target.value)}>{children}</select>}
-  </Campo>
-);
-
 /** Contraseña con botón para verla. Con `conRequisitos`, la lista se va cumpliendo al escribir. */
 export const CampoClave = ({ id, etiqueta, error, value, onChange, conRequisitos = false, autoComplete = 'new-password', ...resto }) => {
   const [visible, setVisible] = useState(false);

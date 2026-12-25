@@ -7,6 +7,8 @@ import qrClaro from './capturas/qr-claro.webp';
 import qrOscuro from './capturas/qr-oscuro.webp';
 import appClaro from './capturas/app-claro.webp';
 import appOscuro from './capturas/app-oscuro.webp';
+import appAbre from './capturas/app-abre.webp';
+import appRutina from './capturas/app-rutina.webp';
 import sociosClaro from './capturas/socios-claro.webp';
 import sociosOscuro from './capturas/socios-oscuro.webp';
 import { FOTOS } from '../../utils/fotosGimnasio';
@@ -38,6 +40,15 @@ export const PROBLEMAS = [
   },
 ];
 
+/** Las tareas que se encienden junto a la mancuerna. */
+export const CARGAS = [
+  { titulo: 'Socios', texto: 'cada uno con su ficha', objeto: 'credencial' },
+  { titulo: 'Cobros', texto: 'con su factura', objeto: 'monedas' },
+  { titulo: 'Entrada', texto: 'con código QR', objeto: 'qr' },
+  { titulo: 'Inventario', texto: 'baja con cada venta', objeto: 'tarro' },
+  { titulo: 'Rutinas', texto: 'en el teléfono del socio', objeto: 'cronometro' },
+];
+
 export const FUNCIONES = [
   {
     id: 'socios',
@@ -50,6 +61,7 @@ export const FUNCIONES = [
     ],
     captura: { claro: sociosClaro, oscuro: sociosOscuro, ancho: 1200, alto: 979, alt: 'Ficha de un socio con su membresía, su racha de asistencia y sus últimas entradas' },
     foto: FOTOS.mancuernas.src,
+    objetos: ['credencial', 'monedas'],
   },
   {
     id: 'entrada',
@@ -62,6 +74,7 @@ export const FUNCIONES = [
     ],
     captura: { claro: qrClaro, oscuro: qrOscuro, ancho: 1200, alto: 849, alt: 'Pantalla de recepción con el código QR y el tiempo que le queda' },
     foto: FOTOS.salon.src,
+    objetos: ['qr'],
   },
   {
     id: 'ventas',
@@ -74,19 +87,22 @@ export const FUNCIONES = [
     ],
     captura: { claro: inventarioClaro, oscuro: inventarioOscuro, ancho: 1200, alto: 874, alt: 'Catálogo de productos con categoría, sucursal, existencias y precio' },
     foto: FOTOS.manos.src,
+    objetos: ['tarro'],
   },
   {
     id: 'app',
     titulo: 'Rutinas y app',
-    texto: 'Arma la rutina con ejercicios de la biblioteca y asígnala a un socio o a todos. Ellos la siguen desde la app para Android.',
+    texto: 'Arma la rutina con ejercicios de la biblioteca y asígnala a un socio o a todos. Ellos la siguen desde la app para Android y le escriben a su entrenador.',
     puntos: [
-      'Series, repeticiones, peso y descanso por ejercicio',
-      'El socio registra lo que hizo y ve su asistencia',
-      'Mensajes entre el socio y su entrenador',
+      'Abre la app y ve su plan del día',
+      'Entra a su rutina, con series y repeticiones',
+      'Marca lo que hizo y ve cuánto lleva de la semana',
     ],
+    // Las pantallas que pasan antes de la captura, una por cada punto menos el último.
+    pantallas: [appAbre, appRutina],
     captura: { claro: appClaro, oscuro: appOscuro, ancho: 810, alto: 1755, alt: 'La app en un teléfono, con la rutina de hoy, sus ejercicios y la mitad de la semana hecha' },
     foto: FOTOS.piso.src,
-    enTelefono: true,
+    objetos: ['cronometro'],
   },
 ];
 

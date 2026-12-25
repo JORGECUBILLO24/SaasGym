@@ -757,6 +757,12 @@ export interface GimnasioPlataforma {
   /** Último pago confirmado o asistencia; null si todavía no hay. */
   ultimaActividad: string | null;
   suscripcion: SuscripcionResumen;
+  /** Nombre del plan; null si no tiene. */
+  plan: string | null;
+  planId: string | null;
+  /** El número de cliente, para nombrarlo por teléfono o en un recibo. */
+  numero: number;
+  administradores: AdministradorGimnasio[];
 }
 
 /** Contrato en docs/plan-suscripciones.md. Las fechas de cobro son días («2027-03-15»), sin hora. */
@@ -778,6 +784,131 @@ export interface SuscripcionDetalle extends SuscripcionResumen {
   extras: ExtraSuscripcion[];
   seSuspendeEl: string | null;
   suspendidoDesde: string | null;
+  /** Precio base más extras; `total` es eso menos el descuento. */
+  subtotal: number;
+  descuento: DescuentoAplicado | null;
+}
+
+export type TipoDescuento = 'PORCENTAJE' | 'MONTO';
+
+export interface DescuentoAplicado {
+  /** null si es especial, o si la promoción ya se eliminó. */
+  promocionId: string | null;
+  nombre: string;
+  tipo: TipoDescuento;
+  valor: number;
+  /** Lo que rebaja al mes. */
+  monto: number;
+  /** null: mientras sea cliente. */
+  hasta: string | null;
+}
+
+/** Con `promocionId` sale de la promoción; sin él, es uno especial. */
+export type DescuentoRequest = { promocionId: string } | { nombre: string; tipo: TipoDescuento; valor: number; meses: number | null };
+
+export interface PromocionRequest {
+  nombre: string;
+  tipo: TipoDescuento;
+  valor: number;
+  /** Solo si descuenta un monto. */
+  moneda: 'NIO' | 'USD' | null;
+  meses: number | null;
+  /** null: para cualquier plan. */
+  planId: string | null;
+  empiezaEl: string | null;
+  terminaEl: string | null;
+  publica: boolean;
+  activa: boolean;
+}
+
+export interface Promocion extends PromocionRequest {
+  id: string;
+  plan: string | null;
+  gimnasios: number;
+}
+
+/** Lo que la página principal enseña a cualquiera. */
+export interface Producto {
+  contacto: { correo: string | null; whatsapp: string | null };
+  planes: PlanPublico[];
+  politicaReembolso: { texto: string; cambiadaEl: string } | null;
+}
+
+export interface PlanPublico extends Omit<PlanPlataformaRequest, 'activo' | 'publico' | 'aplicarPrecio'> {
+  id: string;
+  /** `precio`: lo que queda pagando al mes con ella. */
+  promocion: { nombre: string; tipo: TipoDescuento; valor: number; meses: number | null; terminaEl: string | null; precio: number } | null;
+}
+
+export interface AjustesProductoRequest {
+  correo: string | null;
+  whatsapp: string | null;
+  politicaReembolso: string | null;
+  politicaPublicada: boolean;
+}
+
+export interface AjustesProducto extends AjustesProductoRequest {
+  politicaCambiadaEl: string | null;
+  actualizadoPor: string | null;
+  actualizadoEn: string | null;
+}
+
+export type ModuloPlan = 'TIENDA' | 'FINANZAS' | 'REPORTES' | 'RUTINAS' | 'PAGINA' | 'COMIDAS_IA';
+
+/** Los máximos en null son «sin límite». */
+export interface PlanPlataformaRequest {
+  nombre: string;
+  descripcion: string | null;
+  precio: number;
+  moneda: 'NIO' | 'USD';
+  maxSucursales: number | null;
+  maxPersonal: number | null;
+  maxSocios: number | null;
+  modulos: ModuloPlan[];
+  /** false: ya no se ofrece, pero quien lo tiene lo conserva. */
+  activo: boolean;
+  /** Se ve en la página principal. */
+  publico: boolean;
+  /** Al editar: cambia también el precio de los gimnasios que pagan el del plan. */
+  aplicarPrecio?: boolean;
+}
+
+export interface PlanPlataforma extends Omit<PlanPlataformaRequest, 'aplicarPrecio'> {
+  id: string;
+  /** Cuántos lo tienen. */
+  gimnasios: number;
+}
+
+/** `maximo` ya suma lo adicional; null es sin límite. */
+export interface CupoPlan { usados: number; maximo: number | null; adicionales: number }
+
+export interface PlanDelGimnasio {
+  id: string | null;
+  nombre: string | null;
+  sucursales: CupoPlan;
+  personal: CupoPlan;
+  /** Socios con membresía vigente, no los registrados. */
+  socios: CupoPlan;
+  modulos: ModuloPlan[];
+  modulosAdicionales: ModuloPlan[];
+}
+
+/** Sin plan basta con `{ planId: null }`. */
+export interface AsignarPlanRequest {
+  planId: string | null;
+  sucursalesAdicionales?: number;
+  personalAdicional?: number;
+  sociosAdicionales?: number;
+  modulosAdicionales?: ModuloPlan[];
+  usarPrecioDelPlan?: boolean;
+}
+
+export interface MiPlan {
+  plan: PlanDelGimnasio;
+  estado: SuscripcionResumen['estado'];
+  enPrueba: boolean;
+  venceEl: string | null;
+  diasRestantes: number | null;
 }
 
 export interface PagoSuscripcion {
@@ -794,13 +925,32 @@ export interface PagoSuscripcion {
   anuladoPor: string | null;
   anuladoEn: string | null;
   anuladoMotivo: string | null;
+  reembolsos: Reembolso[];
 }
 
-export interface GimnasioPlataformaDetalle extends Omit<GimnasioPlataforma, 'suscripcion'> {
+/** Dinero devuelto de un pago que sí se hizo. */
+export interface Reembolso {
+  id: string;
+  fecha: string;
+  monto: number;
+  metodo: string;
+  motivo: string;
+  /** Los meses de servicio que se le quitaron. */
+  meses: number;
+  registradoPor: string;
+  registradoEn: string;
+  anulado: boolean;
+  anuladoPor: string | null;
+  anuladoEn: string | null;
+  anuladoMotivo: string | null;
+}
+
+export interface GimnasioPlataformaDetalle extends Omit<GimnasioPlataforma, 'suscripcion' | 'plan' | 'planId' | 'administradores'> {
   correo: string | null;
   telefono: string | null;
   sociosNuevosPorMes: { mes: string; cantidad: number }[];
   suscripcion: SuscripcionDetalle;
+  plan: PlanDelGimnasio;
   pagos: PagoSuscripcion[];
   historial: { tipo: string; autor: string | null; fecha: string; detalle: string | null }[];
 }
@@ -835,6 +985,7 @@ export interface RegistroGimnasioRequest {
   correo: string;
   telefono: string;
   slug: string;
+  planId?: string;
   administrador: {
     nombres: string;
     apellidos: string;
@@ -866,6 +1017,9 @@ export interface RegistroGimnasioResponse {
 }
 
 const GIMNASIOS_PLATAFORMA = '/plataforma/gimnasios';
+const PLANES_PLATAFORMA = '/plataforma/planes';
+const PROMOCIONES = '/plataforma/promociones';
+const PRODUCTO_PLATAFORMA = '/plataforma/producto';
 
 const cambiarSuscripcion = <T>(id: string, method: 'POST' | 'PUT', ruta: string, datos: object) =>
   apiRequest<T>(`${GIMNASIOS_PLATAFORMA}/${id}/suscripcion/${ruta}`, { method, ignoreSucursal: true, body: JSON.stringify(datos) });
@@ -898,6 +1052,15 @@ export const plataformaApi = {
   ),
   resumen: () => apiRequest<ResumenPlataforma>('/plataforma/resumen', { ignoreSucursal: true }),
   detalle: (id: string) => apiRequest<GimnasioPlataformaDetalle>(`${GIMNASIOS_PLATAFORMA}/${id}`, { ignoreSucursal: true }),
+  planes: () => apiRequest<PlanPlataforma[]>(PLANES_PLATAFORMA, { ignoreSucursal: true }),
+  crearPlan: (datos: PlanPlataformaRequest) => apiRequest<PlanPlataforma>(PLANES_PLATAFORMA, {
+    method: 'POST', ignoreSucursal: true, body: JSON.stringify(datos),
+  }),
+  editarPlan: (id: string, datos: PlanPlataformaRequest) => apiRequest<PlanPlataforma>(`${PLANES_PLATAFORMA}/${id}`, {
+    method: 'PUT', ignoreSucursal: true, body: JSON.stringify(datos),
+  }),
+  eliminarPlan: (id: string) => apiRequest<null>(`${PLANES_PLATAFORMA}/${id}`, { method: 'DELETE', ignoreSucursal: true }),
+  cambiarPlan: (id: string, datos: AsignarPlanRequest) => cambiarSuscripcion<PlanDelGimnasio>(id, 'PUT', 'plan', datos),
   cambiarPrecio: (id: string, datos: { precioBase: number; monedaCobro: 'NIO' | 'USD'; extras: ExtraSuscripcion[] }) =>
     cambiarSuscripcion<SuscripcionDetalle>(id, 'PUT', 'precio', datos),
   cambiarVigencia: (id: string, datos: { modalidad: SuscripcionDetalle['modalidad']; venceEl?: string; confirmarSuspension?: boolean }) =>
@@ -909,11 +1072,38 @@ export const plataformaApi = {
     cambiarSuscripcion<{ pago: PagoSuscripcion; suscripcion: SuscripcionDetalle }>(id, 'POST', 'pagos', datos),
   anularPago: (id: string, pagoId: string, datos: { motivo: string; confirmarSuspension?: boolean }) =>
     cambiarSuscripcion<{ pago: PagoSuscripcion; suscripcion: SuscripcionDetalle }>(id, 'POST', `pagos/${pagoId}/anular`, datos),
+  reembolsar: (
+    id: string,
+    pagoId: string,
+    datos: { clave: string; fecha: string; monto: number; metodo: string; motivo: string; meses: number; confirmarSuspension?: boolean },
+  ) => cambiarSuscripcion<{ pago: PagoSuscripcion; suscripcion: SuscripcionDetalle }>(id, 'POST', `pagos/${pagoId}/reembolsos`, datos),
+  anularReembolso: (id: string, pagoId: string, reembolsoId: string, datos: { motivo: string }) =>
+    cambiarSuscripcion<{ pago: PagoSuscripcion; suscripcion: SuscripcionDetalle }>(id, 'POST', `pagos/${pagoId}/reembolsos/${reembolsoId}/anular`, datos),
+  ponerDescuento: (id: string, datos: DescuentoRequest) => cambiarSuscripcion<SuscripcionDetalle>(id, 'PUT', 'descuento', datos),
+  quitarDescuento: (id: string) =>
+    apiRequest<SuscripcionDetalle>(`${GIMNASIOS_PLATAFORMA}/${id}/suscripcion/descuento`, { method: 'DELETE', ignoreSucursal: true }),
+  promociones: () => apiRequest<Promocion[]>(PROMOCIONES, { ignoreSucursal: true }),
+  crearPromocion: (datos: PromocionRequest) => apiRequest<Promocion>(PROMOCIONES, { method: 'POST', ignoreSucursal: true, body: JSON.stringify(datos) }),
+  editarPromocion: (id: string, datos: PromocionRequest) => apiRequest<Promocion>(`${PROMOCIONES}/${id}`, {
+    method: 'PUT', ignoreSucursal: true, body: JSON.stringify(datos),
+  }),
+  eliminarPromocion: (id: string) => apiRequest<null>(`${PROMOCIONES}/${id}`, { method: 'DELETE', ignoreSucursal: true }),
+  producto: () => apiRequest<AjustesProducto>(PRODUCTO_PLATAFORMA, { ignoreSucursal: true }),
+  guardarProducto: (datos: AjustesProductoRequest) => apiRequest<AjustesProducto>(PRODUCTO_PLATAFORMA, {
+    method: 'PUT', ignoreSucursal: true, body: JSON.stringify(datos),
+  }),
+};
+
+/** Lo que ve cualquiera, sin sesión: planes, contacto y política de reembolso. */
+export const productoApi = {
+  publico: () => apiRequest<Producto>('/producto', { skipAuth: true, ignoreSucursal: true }),
 };
 
 /** Lo que el dueño del gimnasio ve de su propia suscripción. */
 export const suscripcionApi = {
   aviso: () => apiRequest<AvisoSuscripcion>('/suscripcion/aviso', { ignoreSucursal: true }),
+  plan: () => apiRequest<MiPlan>('/suscripcion/plan', { ignoreSucursal: true }),
+  modulos: () => apiRequest<{ modulos: ModuloPlan[] }>('/suscripcion/modulos', { ignoreSucursal: true }),
 };
 
 export const finanzasApi = {

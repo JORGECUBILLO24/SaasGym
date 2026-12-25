@@ -46,6 +46,7 @@ public class AuthService {
     private final TenantLookupService tenantLookupService;
     private final PersonalRepository personalRepository;
     private final VerificacionCorreoService verificacionCorreo;
+    private final LimitesPlanService limitesPlan;
 
     /**
      * APP_VERIFICAR_CORREO: con false las cuentas que la gente crea por su cuenta nacen
@@ -97,6 +98,8 @@ public class AuthService {
 
         Rol rolSocio = rolRepository.findByNombre("ROLE_SOCIO")
                 .orElseThrow(() -> new IllegalStateException("Error: Rol ROLE_SOCIO no encontrado en BD."));
+
+        limitesPlan.exigirLugarParaSocio(autoRegistro);
 
         Usuario usuario = new Usuario();
         usuario.setEmail(email);

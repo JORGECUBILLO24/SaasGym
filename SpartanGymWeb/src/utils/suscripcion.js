@@ -89,11 +89,43 @@ export const FILTROS = [
 
 const normal = (texto) => String(texto || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
+// El id completo de un gimnasio, o al menos su primer tramo: menos letras coincidirían por casualidad.
+const LARGO_ID = 8;
+
+/**
+ * Busca un cliente por lo que se tenga a mano: su número («1001», «n.º 1001»), su id, el gimnasio, el
+ * código, el plan, o el nombre o correo de un administrador. Cada palabra puede estar en un dato distinto.
+ */
+export const buscarClientes = (gimnasios, busqueda = '') => {
+  const palabras = normal(busqueda).replace(/n\.?\s*º|#/g, ' ').split(/\s+/).filter(Boolean);
+  return gimnasios.filter(({ id, numero, nombre, slug, plan, administradores = [] }) => {
+    const datos = [nombre, slug, plan, ...administradores.flatMap((admin) => [admin.nombre, admin.correo])].map(normal);
+    return palabras.every((palabra) => datos.some((dato) => dato.includes(palabra))
+      || String(numero ?? '').startsWith(palabra)
+      || (palabra.length >= LARGO_ID && normal(id).startsWith(palabra)));
+  });
+};
+
 export const filtrarGimnasios = (gimnasios, { busqueda = '', filtro = '' }, ahora = new Date()) => {
-  const buscado = normal(busqueda);
   const { incluye } = FILTROS.find(({ valor }) => valor === filtro) || FILTROS[0];
-  return gimnasios.filter((gimnasio) => incluye(gimnasio, ahora)
-    && (normal(gimnasio.nombre).includes(buscado) || normal(gimnasio.slug).includes(buscado)));
+  return buscarClientes(gimnasios, busqueda).filter((gimnasio) => incluye(gimnasio, ahora));
+};
+
+/** «Ana Pérez», o «Ana Pérez y 2 más». */
+export const nombreAdministradores = ({ administradores = [] }) => {
+  const [primero, ...resto] = administradores;
+  if (!primero) return '';
+  return resto.length ? `${primero.nombre} y ${resto.length} más` : primero.nombre;
+};
+
+/** Lo que todavía se puede devolver de un pago. */
+export const porReembolsar = ({ monto, meses, reembolsos = [] }) => {
+  const hechos = reembolsos.filter(({ anulado }) => !anulado);
+  return {
+    monto: Math.round((monto - hechos.reduce((suma, uno) => suma + uno.monto, 0)) * 100) / 100,
+    meses: meses - hechos.reduce((suma, uno) => suma + uno.meses, 0),
+    hay: hechos.length > 0,
+  };
 };
 
 const ORDEN_ESTADO = ['SUSPENDIDO_POR_PAGO', 'VENCIDO', 'POR_VENCER', 'PRUEBA', 'AL_DIA', 'SIN_COBRO'];

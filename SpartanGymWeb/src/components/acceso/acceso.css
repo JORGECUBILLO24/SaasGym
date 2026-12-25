@@ -66,7 +66,7 @@
 .acceso-campo{ min-width:0; }
 .acceso-campo > label{ display:block; margin-bottom:.375rem; font-size:.9375rem; font-weight:650; }
 .acceso-campo > label span{ color:var(--sp-texto-2); font-weight:400; }
-.acceso .acceso-campo :is(input,select){
+.acceso .acceso-campo input{
 	width:100%;
 	min-height:3rem;
 	padding:.625rem .875rem;
@@ -77,7 +77,7 @@
 	font-size:1rem;
 }
 .acceso .acceso-campo input::placeholder{ color:var(--sp-suave); opacity:1; }
-.acceso .acceso-campo :is(input,select)[aria-invalid="true"]{ border-color:var(--sp-rojo); }
+.acceso .acceso-campo input[aria-invalid="true"]{ border-color:var(--sp-rojo); }
 .acceso-campo-error{ display:flex; align-items:flex-start; gap:.375rem; margin-top:.375rem; color:var(--sp-rojo); font-size:.875rem; font-weight:600; }
 .acceso-campo-error svg{ flex:none; margin-top:.15rem; }
 .acceso-ayuda{ margin-top:.375rem; color:var(--sp-texto-2); font-size:.875rem; }

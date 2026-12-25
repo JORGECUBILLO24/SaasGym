@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Portada from './pages/Producto/Portada.jsx';
+import RequiereModulo from './components/RequiereModulo';
 import { authStorage } from './services/api';
 import { ROL_PLATAFORMA, rutaInicio } from './utils/rutasPorRol';
 import { obtenerNombreGimnasio, sincronizarConfiguracionRemota, useConfiguracionApp } from './utils/configuracionApp';
@@ -16,6 +17,8 @@ const Privacidad = lazy(() => import('./pages/Producto/Legales.jsx').then((m) =>
 const Terminos = lazy(() => import('./pages/Producto/Legales.jsx').then((m) => ({ default: m.Terminos })));
 const Cookies = lazy(() => import('./pages/Producto/Legales.jsx').then((m) => ({ default: m.Cookies })));
 
+const Reembolsos = lazy(() => import('./pages/Producto/Reembolsos.jsx'));
+
 const AdminLayout = lazy(() => import('./pages/Admin/AdminLayout.jsx'));
 const InicioAdmin = lazy(() => import('./pages/Admin/sub_pages/Inicio.jsx'));
 const Usuarios = lazy(() => import('./pages/Admin/sub_pages/Usuarios.jsx'));
@@ -29,6 +32,7 @@ const MembresiasAdmin = lazy(() => import('./pages/Admin/sub_pages/Membresias.js
 const RachasAdmin = lazy(() => import('./pages/Admin/sub_pages/Rachas.jsx'));
 const HorarioAdmin = lazy(() => import('./pages/Admin/sub_pages/Horario.jsx'));
 const MiPagina = lazy(() => import('./pages/Admin/sub_pages/MiPagina.jsx'));
+const MiPlan = lazy(() => import('./pages/Admin/sub_pages/MiPlan.jsx'));
 const Configuracion = lazy(() => import('./pages/Admin/sub_pages/Configuracion.jsx'));
 const SocioAdm = lazy(() => import('./pages/Admin/sub_pages/Socioadm.jsx'));
 const MensajesGlobales = lazy(() => import('./pages/Admin/sub_pages/MensajesGlobales.jsx'));
@@ -40,6 +44,9 @@ const PlataformaLayout = lazy(() => import('./pages/Plataforma/PlataformaLayout.
 const AccesoPlataforma = lazy(() => import('./pages/Plataforma/AccesoPlataforma.jsx'));
 const GimnasiosPlataforma = lazy(() => import('./pages/Plataforma/GimnasiosPlataforma.jsx'));
 const DetalleGimnasio = lazy(() => import('./pages/Plataforma/DetalleGimnasio.jsx'));
+const PlanesPlataforma = lazy(() => import('./pages/Plataforma/PlanesPlataforma.jsx'));
+const PromocionesPlataforma = lazy(() => import('./pages/Plataforma/PromocionesPlataforma.jsx'));
+const PaginaPrincipal = lazy(() => import('./pages/Plataforma/PaginaPrincipal.jsx'));
 const RegistrarGimnasio = lazy(() => import('./pages/Plataforma/RegistrarGimnasio.jsx'));
 
 const RecepcionistaLayout = lazy(() => import('./pages/Recepcionista/RecepcionistaLayout.jsx'));
@@ -175,6 +182,7 @@ function App() {
             <Route path="/privacidad" element={legal(<Privacidad />)} />
             <Route path="/terminos" element={legal(<Terminos />)} />
             <Route path="/cookies" element={legal(<Cookies />)} />
+            <Route path="/reembolsos" element={<Reembolsos />} />
             <Route path="/g/:slug" element={<PaginaGimnasio />}>
               <Route index element={<PortadaGimnasio />} />
             </Route>
@@ -195,12 +203,18 @@ function App() {
             >
               <Route index element={<InicioAdmin />} />
               <Route path="usuarios" element={<Usuarios />} />
-              <Route path="rutinas" element={<Rutinas />} />
+              <Route element={<RequiereModulo modulo="RUTINAS" />}>
+                <Route path="rutinas" element={<Rutinas />} />
+              </Route>
               <Route path="inventario" element={<Navigate to="/admin/tienda/inventario" replace />} />
               <Route path="ventas" element={<Navigate to="/admin/tienda/ventas" replace />} />
               <Route element={<FinanzasUnificadaAdmin />}>
-                <Route path="finanzas" element={<Finanzas />} />
-                <Route path="reportes" element={<Reportes />} />
+                <Route element={<RequiereModulo modulo="FINANZAS" />}>
+                  <Route path="finanzas" element={<Finanzas />} />
+                </Route>
+                <Route element={<RequiereModulo modulo="REPORTES" />}>
+                  <Route path="reportes" element={<Reportes />} />
+                </Route>
               </Route>
               <Route path="sucursales" element={<Navigate to="/admin/configuracion/sucursales" replace />} />
               <Route path="membresias" element={<MembresiasUnificadasAdmin />}>
@@ -209,17 +223,22 @@ function App() {
                 <Route path="renovaciones" element={<Pagos mostrarTransferencias={false} conBuscador conFactura />} />
                 <Route path="transferencias" element={<TransferenciasPendientes />} />
               </Route>
-              <Route path="tienda" element={<TiendaUnificadaAdmin />}>
-                <Route index element={<Navigate to="inventario" replace />} />
-                <Route path="inventario" element={<Inventario />} />
-                <Route path="ventas" element={<VentaProductosAdmin />} />
-                <Route path="pedidos" element={<PedidosApp />} />
+              <Route element={<RequiereModulo modulo="TIENDA" />}>
+                <Route path="tienda" element={<TiendaUnificadaAdmin />}>
+                  <Route index element={<Navigate to="inventario" replace />} />
+                  <Route path="inventario" element={<Inventario />} />
+                  <Route path="ventas" element={<VentaProductosAdmin />} />
+                  <Route path="pedidos" element={<PedidosApp />} />
+                </Route>
               </Route>
               <Route path="rachas" element={<Navigate to="/admin/configuracion/rachas" replace />} />
               <Route path="horario" element={<Navigate to="/admin/configuracion/horario" replace />} />
               <Route path="configuracion" element={<ConfiguracionUnificadaAdmin />}>
                 <Route index element={<Configuracion />} />
-                <Route path="mi-pagina" element={<MiPagina />} />
+                <Route path="plan" element={<MiPlan />} />
+                <Route element={<RequiereModulo modulo="PAGINA" />}>
+                  <Route path="mi-pagina" element={<MiPagina />} />
+                </Route>
                 <Route path="sucursales" element={<Sucursales />} />
                 <Route path="horario" element={<HorarioAdmin />} />
                 <Route path="rachas" element={<RachasAdmin />} />
@@ -252,10 +271,12 @@ function App() {
                 <Route path="renovaciones" element={<Pagos mostrarTransferencias={false} conBuscador />} />
                 <Route path="transferencias" element={<TransferenciasPendientes />} />
               </Route>
-              <Route path="tienda" element={<TiendaUnificadaRecepcion />}>
-                <Route index element={<Navigate to="ventas" replace />} />
-                <Route path="ventas" element={<VentaProductosRecepcion />} />
-                <Route path="pedidos" element={<PedidosApp />} />
+              <Route element={<RequiereModulo modulo="TIENDA" />}>
+                <Route path="tienda" element={<TiendaUnificadaRecepcion />}>
+                  <Route index element={<Navigate to="ventas" replace />} />
+                  <Route path="ventas" element={<VentaProductosRecepcion />} />
+                  <Route path="pedidos" element={<PedidosApp />} />
+                </Route>
               </Route>
               <Route path="asistencias" element={<Asistencias />} />
               <Route path="notificaciones" element={<Notificaciones />} />
@@ -273,6 +294,9 @@ function App() {
             >
               <Route index element={<GimnasiosPlataforma />} />
               <Route path="gimnasios/:id" element={<DetalleGimnasio />} />
+              <Route path="planes" element={<PlanesPlataforma />} />
+              <Route path="promociones" element={<PromocionesPlataforma />} />
+              <Route path="pagina-principal" element={<PaginaPrincipal />} />
               <Route path="registrar" element={<RegistrarGimnasio />} />
             </Route>
 

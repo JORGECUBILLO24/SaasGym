@@ -39,6 +39,7 @@ public class PersonalService {
             "ROLE_ENTRENADOR"
     );
 
+    private final LimitesPlanService limitesPlan;
     private final UsuarioRepository usuarioRepository;
     private final PersonalRepository personalRepository;
     private final SucursalRepository sucursalRepository;
@@ -124,6 +125,8 @@ public class PersonalService {
         String rolSolicitado = normalizarRol(request.getRol());
         Rol rol = rolRepository.findByNombre(rolSolicitado)
                 .orElseThrow(() -> new IllegalStateException("Rol " + rolSolicitado + " no configurado"));
+
+        limitesPlan.exigirLugarParaPersonal();
 
         Usuario usuario = new Usuario();
         usuario.setEmail(email);

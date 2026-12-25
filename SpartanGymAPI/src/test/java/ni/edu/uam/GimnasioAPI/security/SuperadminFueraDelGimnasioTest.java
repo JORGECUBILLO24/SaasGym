@@ -39,7 +39,7 @@ class SuperadminFueraDelGimnasioTest {
     /** Lo que ve cualquiera sin iniciar sesión. */
     private static final Set<String> PUBLICOS = Set.of(
             "GET /api/configuracion", "GET /api/sucursales/disponibles", "GET /api/gimnasio-publico", "GET /api/gimnasio-publico/fotos",
-            "GET /api/salud");
+            "GET /api/salud", "GET /api/producto");
 
     @Autowired private WebApplicationContext contexto;
     @Autowired @Qualifier("requestMappingHandlerMapping") private RequestMappingHandlerMapping rutas;

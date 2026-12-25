@@ -25,6 +25,7 @@ import static org.mockito.Mockito.when;
 class SucursalServiceTest {
 
     @Mock private SucursalRepository repository;
+    @Mock private LimitesPlanService limitesPlan;
     @InjectMocks private SucursalService service;
 
     @Test

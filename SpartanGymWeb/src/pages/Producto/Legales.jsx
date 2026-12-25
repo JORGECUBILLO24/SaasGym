@@ -1,4 +1,5 @@
 import { NOMBRE_PRODUCTO } from '../../utils/marcaProducto';
+import { useProducto } from '../../utils/useProducto';
 import Marco from './Marco';
 
 /*
@@ -7,7 +8,7 @@ import Marco from './Marco';
  */
 
 const Legal = ({ titulo, children }) => (
-  <Marco>
+  <Marco producto={useProducto()}>
     <article className="pg-ancho pg-legal">
       <h1>{titulo}</h1>
       <p className="pg-borrador"><strong>Borrador.</strong> Describe cómo funciona el sistema hoy. Todavía no es el texto definitivo.</p>

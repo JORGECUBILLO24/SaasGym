@@ -9,7 +9,7 @@ import { rutaInicio } from '../utils/rutasPorRol';
 import AccesoGoogle from '../components/AccesoGoogle';
 import VerificarCorreo from '../components/VerificarCorreo';
 import { Building2, Mail } from 'lucide-react';
-import { AvisoError, AvisoServidor, BotonAcceso, CampoClave, CampoSelector, CampoTexto, MarcoAcceso } from '../components/acceso/Acceso';
+import { AvisoError, AvisoServidor, BotonAcceso, CampoClave, CampoTexto, MarcoAcceso } from '../components/acceso/Acceso';
 import { esErrorDeArranque, useDespertarApi } from '../utils/despertarApi';
 
 const clienteGoogle = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
@@ -23,7 +23,6 @@ const roleLabels = {
 const SEGUNDOS_ANTES_DE_AVISAR = 6;
 
 const Login = () => {
-  const [role, setRole] = useState('');
   // 'entrar' | 'recuperar' (pedir el enlace para la contraseña).
   const [vista, setVista] = useState('entrar');
   // ?gimnasio=slug llega en los enlaces de los correos (credenciales, recuperación): así el código
@@ -62,21 +61,11 @@ const Login = () => {
       setServidorLento(false);
     };
   }, [loading]);
-  const [rolMalo, setRolMalo] = useState(false);
 
   const completarSesion = (session) => {
     const apiRole = session.rol?.toUpperCase();
-    const selectedRole = role?.toUpperCase();
-    if (selectedRole && apiRole !== selectedRole) {
-      setError('El rol seleccionado no coincide con el usuario autenticado.');
-      setRolMalo(true);
-      window.setTimeout(() => document.getElementById('login-role')?.focus());
-      authStorage.clear();
-      return;
-    }
-
     if (!roleLabels[apiRole]) {
-      setError('Tu rol no tiene acceso al panel web administrativo.');
+      setError('Esta cuenta no entra por aquí. Si eres socio o entrenador, usa la app.');
       authStorage.clear();
       return;
     }
@@ -114,7 +103,6 @@ const Login = () => {
   const handleLogin = async (e) => {
     e?.preventDefault();
     setError('');
-    setRolMalo(false);
     const completo = revisar({
       gimnasio: errorDeCodigo(),
       email: errorDeCorreo(email),
@@ -162,7 +150,6 @@ const Login = () => {
 
   const handleGoogle = async (credential) => {
     setError('');
-    setRolMalo(false);
     if (!revisar({ gimnasio: errorDeCodigo() })) return;
     setLoading(true);
     try {
@@ -306,20 +293,8 @@ const Login = () => {
           />
           <button type="button" className="acceso-enlace" onClick={() => cambiarVista('recuperar')}>¿Olvidaste tu contraseña?</button>
         </div>
-        <CampoSelector
-          id="login-role"
-          etiqueta="Rol"
-          opcional
-          value={role}
-          onChange={(valor) => { setRole(valor); setRolMalo(false); setError(''); }}
-          error={rolMalo ? error : ''}
-        >
-          <option value="">Detectar automáticamente</option>
-          <option value="ROLE_RECEPCIONISTA">Recepcionista</option>
-          <option value="ROLE_ADMIN">Administrador</option>
-        </CampoSelector>
 
-        {error && !rolMalo && <AvisoError>{error}</AvisoError>}
+        {error && <AvisoError>{error}</AvisoError>}
         {servidorArrancando && <AvisoServidor />}
 
         <BotonAcceso ocupado={loading || activando}>
