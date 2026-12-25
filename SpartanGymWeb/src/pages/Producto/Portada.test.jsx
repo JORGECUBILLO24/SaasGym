@@ -106,7 +106,7 @@ describe('portada del producto', () => {
 
   it('las pesas son adorno: no se anuncian y las tareas se leen completas', () => {
     const { container } = mostrar();
-    const pesas = [...container.querySelectorAll('.pg-pesa, .pg-peso-giro img')];
+    const pesas = [...container.querySelectorAll('.pg-pesa')];
     expect(pesas.length).toBeGreaterThan(4);
     pesas.forEach((pesa) => {
       expect(pesa).toHaveAttribute('alt', '');

@@ -87,7 +87,7 @@ export const FUNCIONES = [
     ],
     captura: { claro: inventarioClaro, oscuro: inventarioOscuro, ancho: 1200, alto: 874, alt: 'Catálogo de productos con categoría, sucursal, existencias y precio' },
     foto: FOTOS.manos.src,
-    objetos: ['termo', 'tarro'],
+    objetos: ['tarro'],
   },
   {
     id: 'app',

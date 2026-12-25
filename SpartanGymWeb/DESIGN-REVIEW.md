@@ -49,7 +49,7 @@ Fotos, con la [licencia de Unsplash](https://unsplash.com/license):
 - `sentadilla.webp` es también la foto del estilo «Foto» de la página de un gimnasio (`/g/:slug`) cuando él no subió la suya.
 - La barra de «Cómo se empieza» es un dibujo propio (`BarraPasos.jsx`).
 - La captura del teléfono es de la app real, con una cuenta inventada en una base local.
-- Las pesas y los objetos de `src/assets/pesas` son dibujos 3D propios, hechos con código. La fuente está en `docs/pesas-3d`.
+- Las pesas y los objetos de `src/assets/pesas` son dibujos 3D propios, hechos con código. La fuente está en `docs/pesas-3d`. La portada los dibuja en vivo con three.js (licencia MIT) y deja las imágenes de respaldo.
 - No se usan los videos anteriores (`gym-campaign`, `gym-barbell`, `gym-dumbbells`) ni `barra-discos.png`: no se pudo confirmar su origen.
 - Los originales no se guardan en el repositorio.
 
