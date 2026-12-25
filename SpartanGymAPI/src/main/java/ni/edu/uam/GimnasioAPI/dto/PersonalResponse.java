@@ -18,4 +18,7 @@ public class PersonalResponse {
     private UUID sucursalId;
     private String sucursal;
     private Boolean activo;
+    /** Su puesto con permisos; null si puede todo lo de su rol. */
+    private UUID puestoId;
+    private String puesto;
 }

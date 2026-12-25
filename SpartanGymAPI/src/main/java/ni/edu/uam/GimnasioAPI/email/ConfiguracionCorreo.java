@@ -5,7 +5,9 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.javamail.JavaMailSender;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.Locale;
 
@@ -22,9 +24,13 @@ import java.util.Locale;
 @Configuration
 public class ConfiguracionCorreo {
 
+    private static final long PAUSA_MS = 2000;
+
     @Bean
-    public EnviadorCorreo enviadorCorreo(
+    public EnviadorConReintentos enviadorCorreo(
             ObjectProvider<JavaMailSender> mailSender,
+            JdbcTemplate jdbc,
+            ObjectMapper json,
             @Value("${app.mail.proveedor:smtp}") String proveedor,
             @Value("${app.mail.from:}") String remitente,
             @Value("${app.mail.api-key:}") String apiKey,
@@ -38,7 +44,7 @@ public class ConfiguracionCorreo {
             log.warn("Transporte de correo {} no configurado (falta MAIL_FROM o MAIL_API_KEY): no se enviarán correos.",
                     enviador.nombre());
         }
-        return enviador;
+        return new EnviadorConReintentos(enviador, jdbc, json, PAUSA_MS);
     }
 
     static EnviadorCorreo crear(String proveedor, JavaMailSender mailSender, String remitente, String apiKey,

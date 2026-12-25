@@ -227,7 +227,7 @@ const RegistroSocioCompartido = ({
             <CampoRegistro icono={Mail} etiqueta="Correo electrónico" nombre="email" type="email" valor={formulario.email} placeholder="correo@ejemplo.com" onChange={actualizarCampo} requerido />
             <CampoRegistro icono={Phone} etiqueta="Teléfono" nombre="telefono" type="tel" valor={formulario.telefono} placeholder="+505 0000 0000" onChange={actualizarCampo} />
             <CampoRegistro icono={IdCard} etiqueta="Cédula" nombre="cedula" valor={formulario.cedula} placeholder="001-010190-0001A" onChange={actualizarCampo} requerido />
-            <CampoRegistro icono={Lock} etiqueta="Contraseña inicial" nombre="password" type="text" valor={formulario.password} placeholder="Mínimo 8 caracteres" onChange={actualizarCampo} minLength={8} requerido />
+            <CampoRegistro icono={Lock} etiqueta="Contraseña inicial (la cambia al entrar)" nombre="password" type="text" valor={formulario.password} placeholder="Mínimo 8 caracteres" onChange={actualizarCampo} minLength={8} requerido />
             <label className="block">
               <span className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">Sucursal</span>
               <select

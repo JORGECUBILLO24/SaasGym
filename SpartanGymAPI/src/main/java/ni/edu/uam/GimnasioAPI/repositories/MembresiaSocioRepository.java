@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Repository
@@ -30,9 +31,20 @@ public interface MembresiaSocioRepository extends JpaRepository<MembresiaSocio, 
 
     List<MembresiaSocio> findAllByOrderByFechaVencimientoAsc();
 
+    List<MembresiaSocio> findBySocio_Sucursal_IdOrderByFechaVencimientoAsc(UUID sucursalId);
+
+    List<MembresiaSocio> findByEstado(String estado);
+
+    /** Los socios que alguna vez tuvieron membresía. */
+    @Query("select distinct m.socio.usuarioId from MembresiaSocio m")
+    Set<UUID> sociosQueTuvieron();
+
     List<MembresiaSocio> findBySocioUsuarioIdOrderByFechaInicioDesc(UUID socioId);
 
     Optional<MembresiaSocio> findByPagoId(UUID pagoId);
+
+    /** Si otra se cobró encima de esta. */
+    boolean existsByAnteriorIdAndEstadoNot(UUID anteriorId, String estado);
 
     Optional<MembresiaSocio> findFirstBySocioUsuarioIdAndEstado(UUID socioId, String estado);
 
@@ -60,7 +72,7 @@ public interface MembresiaSocioRepository extends JpaRepository<MembresiaSocio, 
 
     /**
      * Socios que HOY pueden entrar con el QR: la misma regla de AsistenciaService.decidirAcceso
-     * (membresía Activa que no venció, cuenta activa y acceso no suspendido). Un socio tiene a lo
+     * (membresía Activa que no venció, cuenta activa, sin congelar y acceso no suspendido). Un socio tiene a lo
      * sumo una membresía Activa (índice único), así que contar membresías es contar socios.
      */
     @Query("""
@@ -69,6 +81,7 @@ public interface MembresiaSocioRepository extends JpaRepository<MembresiaSocio, 
               and (m.fechaVencimiento is null or m.fechaVencimiento >= :hoy)
               and m.socio.usuario.activo = true
               and lower(coalesce(m.socio.estadoAcceso, '')) <> 'suspendido'
+              and (m.socio.congeladoDesde is null or :hoy not between m.socio.congeladoDesde and m.socio.congeladoHasta)
             """)
     long contarSociosConAcceso(@Param("hoy") LocalDate hoy);
 
@@ -78,6 +91,7 @@ public interface MembresiaSocioRepository extends JpaRepository<MembresiaSocio, 
               and (m.fechaVencimiento is null or m.fechaVencimiento >= :hoy)
               and m.socio.usuario.activo = true
               and lower(coalesce(m.socio.estadoAcceso, '')) <> 'suspendido'
+              and (m.socio.congeladoDesde is null or :hoy not between m.socio.congeladoDesde and m.socio.congeladoHasta)
               and m.socio.sucursal.id = :sucursalId
             """)
     long contarSociosConAcceso(@Param("hoy") LocalDate hoy, @Param("sucursalId") UUID sucursalId);

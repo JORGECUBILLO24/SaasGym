@@ -1,6 +1,7 @@
 package ni.edu.uam.GimnasioAPI.services;
 
 import ni.edu.uam.GimnasioAPI.dto.EnlaceAcceso;
+import ni.edu.uam.GimnasioAPI.dto.PlanDtos.AsignarPlanRequest;
 import java.security.SecureRandom;
 import java.util.Base64;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +46,7 @@ public class RegistroGimnasioService {
     private final ObjectMapper objectMapper;
     private final PasswordResetService passwordResetService;
     private final SuscripcionService suscripcionService;
+    private final PlanPlataformaService planPlataformaService;
 
     /** Lo que quedó creado, para armar la respuesta. */
     private record Alta(Gimnasio gimnasio, Usuario administrador, Personal ficha, Sucursal sucursal) {}
@@ -60,6 +62,10 @@ public class RegistroGimnasioService {
         new SecureRandom().nextBytes(azar);
         Alta alta = crear(request, Base64.getEncoder().encodeToString(azar));
         suscripcionService.iniciarPrueba(alta.gimnasio().getId(), autor);
+        if (request.planId() != null) {
+            planPlataformaService.asignar(alta.gimnasio().getId(),
+                    AsignarPlanRequest.sinAdicionales(request.planId(), true), autor);
+        }
         return respuesta(alta, passwordResetService.emitirEnlaceAcceso(alta.administrador().getId(), autor));
     }
 

@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
@@ -33,8 +34,9 @@ class NotificacionServiceAntiphishingTest {
     private NotificacionService servicio;
 
     @BeforeEach
-    void preparar() {
+    void preparar() throws Exception {
         when(enviador.estaConfigurado()).thenReturn(true);
+        when(enviador.enviarOGuardar(any())).thenCallRealMethod();
         when(enviador.remitente()).thenReturn("avisos@gimnasio.test");
         when(enviador.nombre()).thenReturn("Prueba");
         config.put("gymName", "Iron Norte");

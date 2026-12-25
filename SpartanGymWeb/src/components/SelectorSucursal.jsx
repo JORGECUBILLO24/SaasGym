@@ -10,15 +10,21 @@ import { useSucursalGlobal } from '../context/SucursalContext';
 const SelectorSucursal = ({ className = '' }) => {
   const { sucursalActivaId, setSucursalActivaId } = useSucursalGlobal();
   const [sucursales, setSucursales] = useState(null);
-  const [error, setError] = useState(false);
   const id = useId();
 
   useEffect(() => {
     let vigente = true;
     sucursalesApi.listar()
-      .then((lista) => { if (vigente) setSucursales(Array.isArray(lista) ? lista : []); })
-      .catch(() => { if (vigente) setError(true); });
+      .then((lista) => {
+        if (!vigente) return;
+        const cargadas = Array.isArray(lista) ? lista : [];
+        setSucursales(cargadas);
+        // La elegida se borró: con ella todas las cifras saldrían en cero.
+        if (sucursalActivaId && !cargadas.some((sucursal) => String(sucursal.id) === sucursalActivaId)) setSucursalActivaId('');
+      })
+      .catch(() => { /* se queda la elegida, y se puede volver a todas */ });
     return () => { vigente = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- la lista se pide una vez
   }, []);
 
   if (!sucursalActivaId && !(sucursales?.length > 1)) return null;
@@ -37,7 +43,7 @@ const SelectorSucursal = ({ className = '' }) => {
         <option value="">Todas las sucursales</option>
         {fueraDeLaLista && (
           <option value={sucursalActivaId}>
-            {sucursales && !error ? 'La sucursal elegida ya no está en la lista' : 'La sucursal elegida antes'}
+            La sucursal elegida antes
           </option>
         )}
         {sucursales?.map((sucursal) => <option key={sucursal.id} value={sucursal.id}>{sucursal.nombre}</option>)}

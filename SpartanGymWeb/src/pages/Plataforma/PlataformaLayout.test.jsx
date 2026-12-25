@@ -18,6 +18,7 @@ const renderizar = (ruta = '/plataforma') => render(
     <Routes>
       <Route path="/plataforma" element={<PlataformaLayout />}>
         <Route index element={<p>Lista de gimnasios</p>} />
+        <Route path="planes" element={<p>Planes</p>} />
         <Route path="gimnasios/:id" element={<p>Detalle</p>} />
       </Route>
       <Route path="/plataforma/acceso" element={<p>Acceso de plataforma</p>} />
@@ -34,7 +35,7 @@ describe('layout de la plataforma', () => {
   it('lleva solo a lo suyo', () => {
     renderizar();
     const enlaces = screen.getAllByRole('link').map((enlace) => enlace.getAttribute('href'));
-    expect(enlaces).toEqual(expect.arrayContaining(['/plataforma', '/plataforma/registrar']));
+    expect(enlaces).toEqual(expect.arrayContaining(['/plataforma', '/plataforma/planes', '/plataforma/promociones', '/plataforma/pagina-principal', '/plataforma/registrar', '/plataforma/sistema', '/plataforma/cuenta']));
     expect(enlaces.filter((href) => /^\/(admin|recepcion)/.test(href))).toEqual([]);
     expect(screen.getByText('Lista de gimnasios')).toBeInTheDocument();
   });
@@ -43,6 +44,11 @@ describe('layout de la plataforma', () => {
     renderizar('/plataforma/gimnasios/g1');
     expect(screen.getByRole('link', { name: 'Gimnasios' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Registrar gimnasio' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('en los planes solo queda marcado «Planes»', () => {
+    renderizar('/plataforma/planes');
+    expect(screen.getAllByRole('link', { current: 'page' }).map((enlace) => enlace.textContent)).toEqual(['Planes']);
   });
 
   it('tiene su propio color, que no es rojo ni el que otro gimnasio dejó en este navegador', () => {

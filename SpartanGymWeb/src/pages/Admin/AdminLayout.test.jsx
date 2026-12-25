@@ -1,15 +1,20 @@
 import { useEffect } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminLayout from './AdminLayout';
 
-const mocks = vi.hoisted(() => ({ rol: 'ROLE_ADMIN' }));
+const mocks = vi.hoisted(() => ({ rol: 'ROLE_ADMIN', modulos: null, mio: vi.fn() }));
 
 vi.mock('../../services/api', () => ({
   authStorage: { getUser: () => ({ rol: mocks.rol }) },
   cerrarSesionServidor: vi.fn(),
-  suscripcionApi: { aviso: () => Promise.resolve({ avisar: true, estado: 'POR_VENCER', enPrueba: false, venceEl: '2027-03-15', diasRestantes: 5, seSuspendeEl: '2027-03-19' }) },
+  puestosApi: { mio: mocks.mio },
+  fiscalApi: { activa: () => Promise.resolve({ activa: false }) },
+  suscripcionApi: {
+    modulos: () => (mocks.modulos ? Promise.resolve({ modulos: mocks.modulos }) : Promise.reject(new Error('sin conexión'))),
+    aviso: () => Promise.resolve({ avisar: true, estado: 'POR_VENCER', enPrueba: false, venceEl: '2027-03-15', diasRestantes: 5, seSuspendeEl: '2027-03-19' }),
+  },
   operacionApi: { perfil: () => Promise.resolve({ fotoUrl: '' }) },
   sucursalesApi: { listar: () => Promise.resolve([{ id: 's1', nombre: 'Centro' }, { id: 's2', nombre: 'Norte' }]) },
 }));
@@ -43,19 +48,47 @@ const renderizar = (ruta = '/admin') => render(
 describe('navegación del panel de administración', () => {
   beforeEach(() => {
     mocks.rol = 'ROLE_ADMIN';
+    mocks.modulos = null;
+    mocks.mio.mockResolvedValue({ todo: true, puesto: null, permisos: [] });
     montajes.mockClear();
     window.localStorage.clear();
   });
 
-  it('tiene diez opciones y ninguna repetida', () => {
+  it('el menú solo trae lo que deja el puesto', async () => {
+    mocks.mio.mockResolvedValue({ todo: false, puesto: 'Contabilidad', permisos: ['FINANZAS', 'HISTORIAL'] });
+    renderizar();
+    const menu = within(screen.getByRole('navigation'));
+    expect(await menu.findByRole('link', { name: 'Historial' })).toHaveAttribute('href', '/admin/usuarios/historial');
+    expect(menu.getByRole('link', { name: 'Finanzas' })).toBeInTheDocument();
+    for (const nombre of ['Personal', 'Tienda', 'Cierre de caja', 'Mensajes', 'Configuración', 'Entrada QR']) {
+      expect(menu.queryByRole('link', { name: nombre })).toBeNull();
+    }
+  });
+
+  it.each([
+    [[], []],
+    [['TIENDA', 'REPORTES'], ['Tienda', 'Reportes']],
+    [['RUTINAS', 'FINANZAS'], ['Rutinas', 'Finanzas']],
+    [['FINANZAS', 'REPORTES'], ['Finanzas y reportes']],
+  ])('con %j en el plan, el menú solo enseña eso y lo básico', async (modulos, visibles) => {
+    mocks.modulos = modulos;
+    renderizar();
+    const menu = within(screen.getByRole('navigation', { name: 'Principal' }));
+    const basicas = ['Inicio', 'Socios', 'Membresías', 'Entrada QR', 'Personal', 'Cierre de caja', 'Mensajes', 'Seguimiento', 'Clases', 'Configuración'];
+    await waitFor(() => expect(menu.getAllByRole('link')).toHaveLength(basicas.length + visibles.length));
+    const nombres = menu.getAllByRole('link').map((enlace) => enlace.textContent.trim());
+    expect(nombres.filter((nombre) => !basicas.includes(nombre))).toEqual(visibles);
+  });
+
+  it('tiene trece opciones y ninguna repetida', () => {
     renderizar();
     const enlaces = within(screen.getByRole('navigation', { name: 'Principal' })).getAllByRole('link');
 
     expect(enlaces.map((enlace) => enlace.textContent.trim())).toEqual([
-      'Inicio', 'Socios', 'Membresías', 'Entrada QR', 'Rutinas',
-      'Personal', 'Tienda', 'Finanzas y reportes', 'Mensajes', 'Configuración',
+      'Inicio', 'Socios', 'Seguimiento', 'Membresías', 'Entrada QR', 'Clases', 'Rutinas',
+      'Personal', 'Tienda', 'Cierre de caja', 'Finanzas y reportes', 'Mensajes', 'Configuración',
     ]);
-    expect(new Set(enlaces.map((enlace) => enlace.getAttribute('href'))).size).toBe(10);
+    expect(new Set(enlaces.map((enlace) => enlace.getAttribute('href'))).size).toBe(13);
   });
 
   it('avisa al dueño que su suscripción está por vencer', async () => {

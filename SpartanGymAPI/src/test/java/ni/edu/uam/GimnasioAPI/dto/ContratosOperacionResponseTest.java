@@ -36,7 +36,8 @@ class ContratosOperacionResponseTest {
     @Test
     void dtoDePagoYMembresiaConservanLosCamposQueAntesSeProyectabanEnMapas() {
         PagoOperacionResponse pago = new PagoOperacionResponse(
-                UUID.randomUUID(), UUID.randomUUID(), "Ana Pérez", null, "Efectivo", "Pagado", null
+                UUID.randomUUID(), UUID.randomUUID(), "Ana Pérez", null, "Efectivo", "Pagado", null,
+                null, null, null, null, null
         );
         MembresiaOperacionResponse membresia = new MembresiaOperacionResponse(
                 UUID.randomUUID(), UUID.randomUUID(), "Ana Pérez", "Mensual", null, null, "Pendiente", null
@@ -45,7 +46,7 @@ class ContratosOperacionResponseTest {
         JsonNode pagoJson = objectMapper.valueToTree(pago);
         JsonNode membresiaJson = objectMapper.valueToTree(membresia);
 
-        assertThat(pagoJson.size()).isEqualTo(7);
+        assertThat(pagoJson.size()).isEqualTo(12);
         assertThat(pagoJson.has("fechaTransaccion")).isTrue();
         assertThat(membresiaJson.size()).isEqualTo(8);
         assertThat(membresiaJson.has("pagoId")).isTrue();

@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import ni.edu.uam.GimnasioAPI.dto.AuthResponse;
 import ni.edu.uam.GimnasioAPI.dto.LoginRequest;
 import ni.edu.uam.GimnasioAPI.dto.RegisterRequest;
+import ni.edu.uam.GimnasioAPI.models.Gimnasio;
 import ni.edu.uam.GimnasioAPI.models.Rol;
 import ni.edu.uam.GimnasioAPI.models.Socio;
 import ni.edu.uam.GimnasioAPI.models.Sucursal;
@@ -46,6 +47,8 @@ public class AuthService {
     private final TenantLookupService tenantLookupService;
     private final PersonalRepository personalRepository;
     private final VerificacionCorreoService verificacionCorreo;
+    private final LimitesPlanService limitesPlan;
+    private final SegundoFactorService segundoFactor;
 
     /**
      * APP_VERIFICAR_CORREO: con false las cuentas que la gente crea por su cuenta nacen
@@ -98,6 +101,8 @@ public class AuthService {
         Rol rolSocio = rolRepository.findByNombre("ROLE_SOCIO")
                 .orElseThrow(() -> new IllegalStateException("Error: Rol ROLE_SOCIO no encontrado en BD."));
 
+        limitesPlan.exigirLugarParaSocio(autoRegistro);
+
         Usuario usuario = new Usuario();
         usuario.setEmail(email);
         usuario.setPasswordHash(passwordEncoder.encode(password));
@@ -105,6 +110,8 @@ public class AuthService {
         usuario.setActivo(true);
         boolean pideCodigo = autoRegistro && exigirVerificacionDeCorreo;
         usuario.setCorreoVerificado(!pideCodigo);
+        // Si la creó el personal, la contraseña la conoce otra persona: se cambia al entrar.
+        usuario.setDebeCambiarPassword(!autoRegistro);
         // Hibernate asigna @TenantId recién en el INSERT; sin esto el JWT y el correo de
         // bienvenida veían el usuario sin gimnasio.
         usuario.setGimnasioId(TenantContext.requireTenantId());
@@ -175,6 +182,9 @@ public class AuthService {
             // Le llega un código vigente (respeta la espera de 60 s entre envíos).
             verificacionCorreo.reenviar(email);
             throw new CorreoNoVerificadoException();
+        }
+        if (Gimnasio.PLATAFORMA_ID.equals(usuario.getGimnasioId())) {
+            segundoFactor.exigir(usuario.getId(), request.getCodigo());
         }
 
         return iniciarSesion(usuario);

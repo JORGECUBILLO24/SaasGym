@@ -72,6 +72,19 @@ class PantallaInicioEsperaTest {
     }
 
     @Test
+    fun laAppDeUnGimnasioNoPreguntaElCodigo() {
+        RetrofitClient.init(app, "gimnasio-ejemplo")
+        try {
+            abrir(AppConfigResponse(gymName = "Gimnasio Ejemplo"))
+            assertFalse(pantalla.hay("Código del gimnasio"))
+            assertTrue(pantalla.hay("Bienvenido a Gimnasio Ejemplo"))
+            org.junit.Assert.assertEquals("gimnasio-ejemplo", RetrofitClient.gimnasioActual())
+        } finally {
+            RetrofitClient.init(app, "")
+        }
+    }
+
+    @Test
     fun conElCodigoVacioNoSaleLaMarcaDeNingunGimnasio() {
         abrir(AppConfigResponse(gymName = "Spartan Gym", appName = "Spartan Gym"))
 

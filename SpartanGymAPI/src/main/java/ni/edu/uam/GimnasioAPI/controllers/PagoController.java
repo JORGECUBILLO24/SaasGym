@@ -1,6 +1,7 @@
 package ni.edu.uam.GimnasioAPI.controllers;
 
 import lombok.RequiredArgsConstructor;
+import ni.edu.uam.GimnasioAPI.dto.AnularRequest;
 import ni.edu.uam.GimnasioAPI.dto.FacturaMembresiaResponse;
 import ni.edu.uam.GimnasioAPI.dto.PagoRequest;
 import ni.edu.uam.GimnasioAPI.dto.RechazoSolicitudRequest;
@@ -24,6 +25,7 @@ public class PagoController {
     private final PagoService pagoService;
     private final TransferenciaService transferenciaService;
     private final ni.edu.uam.GimnasioAPI.services.EnviosUnicos enviosUnicos;
+    private final ni.edu.uam.GimnasioAPI.services.AnulacionService anulacionService;
 
     // Cobro hecho en mostrador a nombre de un socio: lo registra el personal, no el socio.
     // Recepción solo cobra a socios de su sucursal.
@@ -55,6 +57,13 @@ public class PagoController {
     public ResponseEntity<Void> confirmarPago(@PathVariable UUID idPago, Authentication auth) {
         pagoService.confirmarPago(idPago, auth);
         return ResponseEntity.ok().build();
+    }
+
+    /** Un cobro mal hecho: no se borra, queda anulado con quién y por qué. */
+    @PostMapping("/{idPago}/anular")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Object> anular(@PathVariable UUID idPago, @RequestBody AnularRequest request) {
+        return enviosUnicos.unaVez(request, () -> anulacionService.anularPago(idPago, request.motivo()));
     }
 
     @GetMapping("/solicitudes")

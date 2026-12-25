@@ -36,8 +36,6 @@
 .pg main:focus{ outline:none; }
 .pg :is(h1,h2){ font-stretch:112%; font-weight:750; letter-spacing:-.02em; line-height:1.08; text-wrap:balance; }
 .pg h2{ font-size:clamp(1.75rem,3.4vw,2.75rem); }
-.pg-punto{ color:var(--pg-acento); }
-.pg-cierre .pg-punto{ color:#9abcf5; }
 .pg h3{ font-size:1.375rem; font-weight:700; line-height:1.25; }
 .pg p{ text-wrap:pretty; }
 .pg a:focus-visible,.pg button:focus-visible,.pg summary:focus-visible{ outline:3px solid var(--pg-acento); outline-offset:3px; border-radius:.25rem; }
@@ -111,6 +109,7 @@
 /* El inicio va siempre sobre foto oscura, en los dos temas; la captura asoma por debajo. */
 .pg-inicio{ position:relative; isolation:isolate; padding-bottom:clamp(3.5rem,7vw,6rem); }
 .pg-fondo{ position:absolute; inset:0 0 clamp(9rem,28vw,26rem); z-index:-1; overflow:hidden; background:#0b1420; }
+.pg-fondo-mueve{ position:absolute; inset:0; }
 .pg-fondo::after{ content:""; position:absolute; inset:0; background:linear-gradient(90deg,#0b1420 36%,rgb(11 20 32 / .78) 47%,rgb(11 20 32 / 0) 64%); }
 /* La lámpara clara queda justo detrás de la primera línea del título: se apaga ahí, no en la persona. */
 .pg-inicio .pg-fondo::before{ content:""; position:absolute; z-index:1; top:0; left:34%; width:36%; height:min(48%,17vw); background:radial-gradient(closest-side at 46% 52%,rgb(11 20 32 / .88) 40%,rgb(11 20 32 / 0)); }
@@ -157,18 +156,81 @@
 /* La foto sale hasta el borde de la pantalla y la captura queda delante, montada hacia el texto. */
 .pg-escena{ position:relative; padding-block:clamp(2.5rem,5vw,4.5rem); }
 .pg-escena-foto{ position:absolute; inset-block:0; left:22%; width:calc(78% + var(--pg-margen)); height:100%; max-width:none; object-fit:cover; border-radius:.625rem 0 0 .625rem; }
-.pg-funcion:nth-of-type(even) > div{ order:1; }
+.pg-funcion:nth-of-type(even) > .pg-funcion-texto{ order:1; }
 .pg-funcion:nth-of-type(even) .pg-escena-foto{ left:calc(-1 * var(--pg-margen)); border-radius:0 .625rem .625rem 0; }
 .pg-funcion:nth-of-type(even) .pg-escena .pg-captura{ margin-left:8%; }
 .pg-funcion:nth-of-type(even){ grid-template-columns:minmax(0,7fr) minmax(0,5fr); }
 .pg-escena .pg-telefono{ position:relative; width:min(19rem,72%); margin-inline:auto; padding:.625rem; border-radius:1.875rem; background:#0a0c0f; box-shadow:0 0 0 1px #4a5260,0 1.5rem 4rem rgb(5 12 24 / .55); }
 .pg-funcion .pg-escena .pg-telefono .pg-captura{ width:100%; margin-left:0; border:0; border-radius:1.25rem; box-shadow:none; }
+.pg-pantallas{ position:relative; overflow:hidden; border-radius:1.25rem; }
+.pg-pantalla{ display:none; position:absolute; inset:0; }
+.pg-pantalla img{ width:100%; height:100%; }
+.pg-toque{ position:absolute; width:18%; aspect-ratio:1; margin:-9% 0 0 -9%; border-radius:50%; background:rgb(31 92 184 / .35); box-shadow:0 0 0 2px rgb(255 255 255 / .9),0 0 0 4px rgb(31 92 184 / .7); }
+/* El botón «Ver mi rutina» y el primer ejercicio. */
+.pg-pantalla--1 .pg-toque{ left:31%; top:35.6%; }
+.pg-pantalla--2 .pg-toque{ left:14%; top:63%; }
 .pg-escena .pg-captura{ position:relative; width:92%; box-shadow:0 1.5rem 4rem rgb(5 12 24 / .45); }
 
-.pg-barra{ --pg-barra-metal:#8b96a3; --pg-barra-tope:#5d6874; display:block; width:100%; height:auto; margin-top:2.5rem; }
-.pg-disco{ fill:var(--pg-boton); stroke:var(--pg-panel); stroke-width:3; }
-g:nth-of-type(even) > .pg-disco{ fill:#0f2c57; }
-:root:not([data-theme="light"]) g:nth-of-type(even) > .pg-disco{ fill:#6d9ee6; }
+/* Pesas en 3D, hechas para la portada (docs/pesas-3d). Las sueltas van detrás del texto. */
+.pg-pesa{ position:absolute; z-index:-1; height:auto; max-width:none; pointer-events:none; user-select:none; }
+.pg-con-pesa{ position:relative; isolation:isolate; }
+.pg-inicio figure{ position:relative; }
+.pg-pesa--inicio{ top:-12.5rem; right:-3rem; width:clamp(12rem,25vw,23rem); }
+.pg-pesa--cambios{ top:clamp(1rem,3vw,2.5rem); right:max(2vw,calc(var(--pg-margen) - 3rem)); width:clamp(8rem,17vw,15rem); }
+.pg-pesa--funciones{ top:.5rem; right:3vw; width:clamp(11rem,30vw,25rem); }
+.pg-pesa--preguntas{ top:clamp(16rem,22vw,19rem); left:max(1rem,calc(var(--pg-margen) - 4rem)); width:clamp(10rem,19vw,16rem); }
+
+/* La escena de la mancuerna es oscura en los dos temas, como el inicio y la franja. */
+.pg-peso{ --pg-tinta:#fff; --pg-suave:#d5e2f6; --pg-acento:#fff; position:relative; background:#0b1420; color:var(--pg-tinta); }
+.pg-peso-fijo{ position:relative; isolation:isolate; display:flex; align-items:center; overflow:hidden; padding-block:clamp(4rem,8vw,7rem); background:#184b98; }
+.pg-peso h2{ max-width:11ch; font-size:clamp(2.5rem,5.6vw,4.75rem); font-stretch:118%; font-weight:800; line-height:1; letter-spacing:-.03em; }
+.pg-peso p{ margin-top:1.25rem; color:#d5dee9; font-size:1.25rem; }
+.pg-peso ul{ display:grid; gap:.5rem; margin-top:clamp(1.5rem,4vh,3rem); }
+.pg-peso li{ transform-origin:0 50%; }
+.pg-peso li strong{ font-size:clamp(1.375rem,2.1vw,1.875rem); font-stretch:112%; font-weight:750; line-height:1.2; }
+.pg-peso li span{ margin-left:.5rem; color:#e4ecf8; }
+.pg-pesa--peso{ top:50%; left:71%; width:clamp(18rem,34vw,36rem); transform:translate(-50%,-50%); }
+/* De aquí se agarra la mancuerna para girarla. */
+.pg-mango{ display:none; position:absolute; top:12%; bottom:12%; left:48%; right:0; cursor:grab; touch-action:pan-y; }
+.pg-mango:active{ cursor:grabbing; }
+.pg[data-objetos] .pg-mango{ display:block; }
+/* La escena en 3D: encima de la página, debajo de la cabecera, y no recibe toques. */
+.pg-objetos{ position:fixed; inset:0; z-index:5; width:100%; height:100%; pointer-events:none; }
+.pg[data-objetos] .pg-pesa{ visibility:hidden; }
+/* Los cinco objetos rodean la mancuerna. */
+.pg-orbita{ position:absolute; inset:0; z-index:-1; }
+.pg-orbita .pg-pesa{ z-index:auto; }
+.pg-pesa--orbita-1{ top:13%; left:46%; width:15vw; }
+.pg-pesa--orbita-2{ top:11%; left:86%; width:8.5vw; }
+.pg-pesa--orbita-3{ top:66%; left:47%; width:11.5vw; }
+.pg-pesa--orbita-4{ top:71%; left:69%; width:9vw; }
+.pg-pesa--orbita-5{ top:9%; left:67%; width:7.5vw; }
+
+/* Objetos sobre las capturas: van en las esquinas de afuera, donde no tapan datos. */
+.pg-inicio figure .pg-pesa:not(.pg-pesa--inicio),.pg-escena > .pg-pesa{ z-index:1; }
+.pg-pesa--inicio-socio{ top:38%; left:-10.5rem; width:13rem; }
+.pg-pesa--inicio-cobro{ top:52%; right:-7.5rem; width:9.5rem; }
+.pg-pesa--inicio-qr{ bottom:5rem; left:-8.75rem; width:10rem; }
+.pg-pesa--funcion-1{ right:-1.5rem; bottom:-1.5rem; width:min(11rem,15vw); }
+.pg-pesa--funcion-2{ right:-3.5rem; top:0; width:min(7.5rem,10vw); }
+#socios .pg-pesa--funcion-1{ right:-3.5rem; bottom:-3.5rem; width:min(16rem,21vw); }
+#ventas .pg-pesa--funcion-1{ right:-3rem; bottom:-3.5rem; }
+.pg-funcion:nth-of-type(even) .pg-pesa--funcion-1{ right:auto; left:-2.5rem; }
+#app .pg-pesa--funcion-1{ left:auto; right:0; bottom:12%; }
+
+/* Cierre: todo se junta alrededor de la invitación. */
+.pg-reunion{ position:absolute; inset:0; z-index:-1; }
+.pg-reunion .pg-pesa{ z-index:auto; }
+.pg-pesa--cierre-1{ top:52%; left:2%; width:clamp(9rem,23vw,21rem); }
+.pg-pesa--cierre-2{ top:9%; left:7%; width:clamp(7rem,16vw,15rem); }
+.pg-pesa--cierre-3{ top:47%; right:4%; width:clamp(5.5rem,12vw,11rem); }
+.pg-pesa--cierre-4{ top:8%; right:9%; width:clamp(5rem,10.5vw,9.5rem); }
+.pg-pesa--cierre-5{ top:68%; right:20%; width:clamp(4rem,7vw,6.5rem); }
+.pg-pesa--cierre-6{ top:5%; left:33%; width:clamp(4rem,6.5vw,6rem); }
+
+.pg-barra{ display:block; width:100%; height:auto; margin-top:2rem; overflow:visible; }
+/* Los colores van en BarraPasos.jsx: el metal y la goma se ven igual en los dos temas. */
+.pg-disco-gira{ transform-box:view-box; transform-origin:0 0; }
 .pg-pasos{ counter-reset:paso; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:2rem; margin-top:2.5rem; }
 .pg-pasos li{ counter-increment:paso; }
 .pg-pasos li::before{ content:counter(paso); display:block; margin-bottom:.75rem; color:var(--pg-acento); font-size:2.5rem; font-weight:800; font-stretch:118%; line-height:1; }
@@ -185,16 +247,43 @@ g:nth-of-type(even) > .pg-disco{ fill:#0f2c57; }
 .pg-preguntas details[open] summary svg{ transform:rotate(45deg); }
 .pg-preguntas details p{ max-width:42rem; padding-bottom:1.25rem; color:var(--pg-suave); }
 
-.pg-cierre{ position:relative; isolation:isolate; overflow:hidden; background:#12305c; color:#fff; padding-block:clamp(3rem,6vw,5rem); }
+.pg-cierre{ position:relative; isolation:isolate; overflow:hidden; background:#12305c; color:#fff; display:grid; align-items:center; min-height:min(44rem,90vh); padding-block:clamp(4rem,8vw,7rem); }
 .pg-cierre > img{ position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover; object-position:50% 32%; }
-.pg-cierre::before{ content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,rgb(18 48 92 / .96) 34%,rgb(18 48 92 / .5) 80%); }
-.pg-cierre > div{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:2rem; }
+.pg-cierre::before{ content:""; position:absolute; inset:0; z-index:-1; background:rgb(14 38 76 / .88); }
+.pg-cierre > div{ display:grid; justify-items:center; gap:2.25rem; text-align:center; }
+.pg-cierre h2{ max-width:15ch; margin-inline:auto; font-size:clamp(2.25rem,5vw,4.25rem); font-stretch:118%; line-height:1.02; letter-spacing:-.03em; text-wrap:balance; }
 .pg-cierre p{ margin-top:.75rem; color:#d5e2f6; }
 .pg-cierre ul{ margin-top:.75rem; }
 .pg-cierre li a{ display:inline-flex; align-items:center; min-height:2.75rem; text-decoration:underline; text-underline-offset:.25em; overflow-wrap:anywhere; }
 .pg-cierre .pg-boton{ background:#fff; border-color:#fff; color:#12305c; }
 .pg-cierre .pg-boton:hover{ background:#d5e2f6; }
 .pg-cierre a:focus-visible{ outline-color:#fff; }
+
+/* Planes: una hoja con una columna por plan; los renglones quedan a la misma altura. */
+.pg-planes{ padding-block:clamp(3.5rem,7vw,6rem) 0; }
+.pg-planes-todos{ margin-top:.75rem; color:var(--pg-suave); }
+.pg-hoja{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); margin-top:2.5rem; border-block:2px solid var(--pg-tinta); }
+.pg-hoja > article{ display:grid; grid-row:span 6; grid-template-rows:subgrid; gap:0; align-content:start; padding:1.75rem clamp(1rem,2.2vw,2rem); border-left:1px solid var(--pg-linea); }
+.pg-hoja > article:first-child{ border-left:0; }
+.pg-hoja h3{ font-stretch:112%; font-weight:750; }
+.pg-plan-para{ margin-top:.25rem; color:var(--pg-suave); }
+.pg-precio{ margin-top:1.5rem; color:var(--pg-suave); }
+.pg-precio strong{ color:var(--pg-tinta); font-size:clamp(2rem,3.2vw,2.75rem); font-stretch:112%; font-weight:800; letter-spacing:-.02em; line-height:1.1; white-space:nowrap; }
+.pg-precio s{ display:block; }
+.pg-promocion{ margin-top:.5rem; font-size:.9375rem; }
+.pg-promocion strong{ color:var(--pg-acento); }
+.pg-hoja dl{ margin-top:1.5rem; }
+.pg-hoja dl > div{ display:flex; justify-content:space-between; gap:1rem; padding-block:.5rem; border-top:1px solid var(--pg-linea); }
+.pg-hoja dt{ color:var(--pg-suave); }
+.pg-hoja dd{ font-weight:650; font-variant-numeric:tabular-nums; }
+.pg-hoja ul{ display:grid; align-content:start; gap:.5rem; padding-top:1.25rem; border-top:1px solid var(--pg-linea); }
+.pg-hoja li{ display:flex; align-items:center; gap:.625rem; }
+.pg-hoja li svg{ flex:none; color:var(--pg-acento); }
+.pg-hoja li[data-incluido="false"],.pg-hoja li[data-incluido="false"] svg{ color:var(--pg-suave); }
+.pg-hoja .pg-boton{ margin-top:1.75rem; white-space:normal; text-align:center; }
+.pg-especial{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1.25rem 2rem; margin-top:2rem; }
+.pg-especial p{ margin-top:.25rem; color:var(--pg-suave); }
+.pg-planes .pg-nota a{ color:var(--pg-acento); text-decoration:underline; text-underline-offset:.2em; }
 
 /* Legales */
 .pg-legal{ max-width:48rem; padding-block:calc(clamp(2.5rem,6vw,5rem) + 5rem) clamp(2.5rem,6vw,5rem); }
@@ -209,6 +298,8 @@ g:nth-of-type(even) > .pg-disco{ fill:#0f2c57; }
 .pg-legal dd{ color:var(--pg-suave); }
 
 @media (max-width:1023px){
+	/* Con «Planes» en el menú no cabe todo; la demo ya está en el inicio. */
+	.pg-cabecera .pg-solo-ancho{ display:none; }
 	.pg-preguntas{ grid-template-columns:minmax(0,1fr); }
 	.pg-pasos{ grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
@@ -220,11 +311,39 @@ g:nth-of-type(even) > .pg-disco{ fill:#0f2c57; }
 	.pg-cabecera nav{ display:none; }
 	.pg-cabecera nav[data-abierto="true"]{ position:absolute; inset:calc(100% + .5rem) -1px auto; display:grid; padding:.5rem; border:1px solid rgb(255 255 255 / .18); border-radius:.875rem; background:#0c1118; }
 	.pg-funcion,.pg-funcion:nth-of-type(even){ grid-template-columns:minmax(0,1fr); }
-	.pg-funcion:nth-of-type(even) > div{ order:0; }
+	.pg-funcion:nth-of-type(even) > .pg-funcion-texto{ order:0; }
 	.pg-funcion:nth-of-type(even) .pg-escena .pg-captura{ margin-left:0; }
 	.pg-franja{ align-items:flex-end; padding-bottom:1.75rem; }
 	.pg-franja .pg-fondo::after{ display:block; background:linear-gradient(rgb(11 20 32 / 0) 45%,rgb(11 20 32 / .9) 88%); }
 	.pg-franja p{ width:auto; margin-left:0; }
+	.pg-peso-fijo{ align-items:flex-end; min-height:42rem; padding-block:21rem 3.5rem; }
+	.pg-pesa--peso{ top:13rem; left:51%; width:min(24rem,72vw); }
+	.pg-mango{ top:5rem; bottom:auto; left:0; height:18rem; }
+	.pg-peso h2{ font-size:clamp(2.125rem,9.4vw,3.5rem); }
+	.pg-pesa--orbita-1{ top:5.25rem; left:3%; width:min(8rem,30vw); }
+	.pg-pesa--orbita-2{ top:5.5rem; left:80%; width:min(4.5rem,15vw); }
+	.pg-pesa--orbita-3{ top:17.5rem; left:72%; width:min(6rem,22vw); }
+	.pg-pesa--orbita-4{ top:15.5rem; left:4%; width:min(4.75rem,17vw); }
+	.pg-pesa--orbita-5{ top:4.75rem; left:48%; width:min(4rem,14vw); }
+	.pg-pesa--inicio-socio{ top:auto; bottom:3.25rem; left:-1.25rem; width:min(7rem,25vw); }
+	.pg-pesa--inicio-cobro{ top:auto; bottom:2.75rem; right:-.75rem; width:min(5rem,19vw); }
+	.pg-pesa--inicio-qr{ display:none; }
+	.pg-pesa--funcion-1,.pg-funcion:nth-of-type(even) .pg-pesa--funcion-1{ left:auto; right:-.5rem; bottom:-2.25rem; width:min(7rem,24vw); }
+	#socios .pg-pesa--funcion-1{ right:-.75rem; bottom:-3rem; width:min(10rem,36vw); }
+	#ventas .pg-pesa--funcion-1{ right:-.5rem; width:min(6rem,20vw); }
+	.pg-pesa--funcion-2{ top:1.5rem; right:.5rem; width:min(6rem,20vw); }
+	#app .pg-pesa--funcion-1{ right:-.5rem; bottom:8%; }
+	.pg-cierre{ min-height:44rem; padding-block:14rem 15rem; }
+	.pg-pesa--cierre-1{ top:auto; bottom:2.5rem; left:-5%; width:min(15rem,52vw); }
+	.pg-pesa--cierre-2{ top:4.5rem; left:4%; width:min(10rem,40vw); }
+	.pg-pesa--cierre-3{ top:auto; bottom:2rem; right:3%; width:min(8rem,29vw); }
+	.pg-pesa--cierre-4{ top:2.5rem; right:5%; width:min(8rem,30vw); }
+	.pg-pesa--cierre-5{ display:none; }
+	.pg-pesa--cierre-6{ display:none; }
+	.pg-pesa--inicio{ top:-7rem; right:-3rem; }
+	.pg-pesa--cambios{ top:-1.5rem; right:1.25rem; width:6.5rem; }
+	.pg-pesa--funciones{ top:-3.5rem; right:-3rem; }
+	.pg-pesa--preguntas{ display:none; }
 	/* En celular la foto se ve arriba y el título empieza donde ella se apaga. */
 	.pg-fondo::after{ display:none; }
 	.pg-inicio .pg-fondo::before{ display:none; }
@@ -240,6 +359,9 @@ g:nth-of-type(even) > .pg-disco{ fill:#0f2c57; }
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){ .pg .pg-cabecera{ background:#0c1118; } }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ .pg .pg-cabecera{ background:rgb(12 17 24 / .95); } }
 @media (max-width:599px){
+	.pg-hoja > article{ border-left:0; border-top:1px solid var(--pg-linea); padding-inline:0; }
+	.pg-hoja > article:first-child{ border-top:0; }
+	.pg-especial .pg-boton{ width:100%; }
 	.pg-cambios [role="row"]{ grid-template-columns:minmax(0,1fr); }
 	.pg-cambios .pg-cambios-titulos{ display:none; }
 	.pg-pasos{ grid-template-columns:minmax(0,1fr); }
@@ -248,22 +370,61 @@ g:nth-of-type(even) > .pg-disco{ fill:#0f2c57; }
 	.pg-acciones .pg-boton,.pg-cierre .pg-boton{ width:100%; }
 	.pg-legal dl > div{ grid-template-columns:minmax(0,1fr); }
 }
-@media screen and (prefers-reduced-motion:no-preference){
-	[data-aparece="espera"]:not(:focus-within){ opacity:0; translate:0 1.5rem; }
-	[data-aparece="lista"]{ transition:opacity .6s ease-out,translate .6s cubic-bezier(.2,.8,.3,1); }
-}
 @media (prefers-reduced-motion:no-preference){
 	html:has(.pg){ scroll-behavior:smooth; }
 	.pg-disco{ transition:transform .55s cubic-bezier(.2,.9,.3,1),opacity .25s; transition-delay:calc(.35s + var(--paso) * .4s); }
-	.pg-barra[data-cargada="false"] .pg-disco{ transform:translateX(-180px); opacity:0; transition:none; }
-	.pg-barra[data-cargada="false"] .pg-disco--derecho{ transform:translateX(180px); }
-	/* La foto se mueve un poco menos que la captura al bajar. Donde no hay soporte, queda quieta. */
-	@supports (animation-timeline:view()){
-		.pg-escena{ view-timeline:--escena; }
-		.pg-escena-foto{ animation:pg-foto linear both; animation-timeline:--escena; }
-		.pg-escena > .pg-captura,.pg-telefono{ animation:pg-delante linear both; animation-timeline:--escena; }
+	.pg-barra[data-cargada="false"] .pg-disco{ transform:translateX(-220px); opacity:0; transition:none; }
+	.pg-barra[data-cargada="false"] .pg-disco--derecho{ transform:translateX(220px); }
+	.pg-inicio .pg-captura{ rotate:y calc(var(--px,0) * 2.5deg); transition:rotate .35s ease-out; }
+}
+/* Con movimiento (useMovimiento.js): las secciones que se detienen y el espacio para lo que se corre. */
+.pg[data-movimiento]{
+	& h2{ transform-origin:0 50%; }
+	& .pg-cierre h2{ transform-origin:50% 50%; }
+	& .pg-inicio figure{ perspective:1600px; }
+	& .pg-inicio .pg-captura{ transform-origin:50% 100%; }
+	& .pg-franja{ overflow:clip; }
+	& .pg-cierre > img{ inset:-15% 0 auto; height:130%; }
+	& .pg-escena{ perspective:1500px; }
+	& .pg-escena-foto{ inset-block:0; }
+	& .pg-pesa{ will-change:transform; }
+	@media (min-height:40rem){
+		& .pg-peso{ height:300vh; height:300svh; }
+		& .pg-peso-fijo{ position:sticky; top:0; height:100vh; height:100svh; min-height:0; }
+		/* La app en uso: el teléfono se queda y pasa de pantalla con cada toque. */
+		& .pg-app{ height:270vh; height:270svh; align-items:start; padding-block:0; }
+		& .pg-app .pg-carril{ height:100%; }
+		& .pg-app .pg-funcion-texto,& .pg-app figure{ position:sticky; top:0; }
+		& .pg-app figure{ display:grid; align-items:center; height:100vh; height:100svh; padding-block:5.5rem 1.5rem; }
+		& .pg-app figure .pg-escena-foto{ inset-block:4.5rem 0; height:calc(100% - 4.5rem); }
+		& .pg-app .pg-pantalla{ display:block; }
+		/* La que llega tapa a la anterior. */
+		& .pg-pantallas{ isolation:isolate; }
+		& .pg-pantalla--2{ z-index:1; }
+		& .pg-app .pg-pantallas > .pg-captura{ z-index:2; }
+		/* Las pantallas previas son claras: la última también, para que el teléfono no cambie de tema. */
+		& .pg-pantallas > .pg-solo-claro.pg-captura{ display:block; }
+		& .pg-pantallas > .pg-solo-oscuro.pg-captura{ display:none; }
+		/* El teléfono entra de lado, con su grosor, y se pone de frente. */
+		& .pg-app .pg-telefono{ width:min(19rem,72%,calc((100svh - 9rem) * .45)); transform-style:preserve-3d; }
+		& .pg-app .pg-telefono::before{ content:""; position:absolute; inset:0; border-radius:inherit; background:linear-gradient(90deg,#7e8a98,#2c343e 30%,#59646f); transform:translateZ(-1.1rem); }
+		& .pg-app .pg-telefono::after{ content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit; background:#1a1f26; transform:translateZ(-.55rem); }
+	}
+	@media (min-height:40rem) and (min-width:860px){
+		& .pg-app .pg-funcion-texto{ display:grid; align-content:center; height:100vh; height:100svh; }
+	}
+	@media (min-height:40rem) and (max-width:859px){
+		& .pg-peso-fijo{ padding-block:5rem clamp(1.5rem,6svh,5rem); }
+		& .pg-pesa--peso{ top:28svh; width:min(38rem,72vw,43svh); }
+		& .pg-mango{ top:5rem; height:44svh; }
+		& .pg-pesa--orbita-1{ top:max(5.25rem,11svh); }
+		& .pg-pesa--orbita-2{ top:max(5.5rem,12svh); }
+		& .pg-pesa--orbita-3{ top:36svh; }
+		& .pg-pesa--orbita-4{ top:35svh; }
+		& .pg-pesa--orbita-5{ top:max(5rem,10svh); }
+		& .pg-app .pg-funcion-texto{ position:static; }
+		& .pg-app{ height:auto; padding-top:clamp(2.5rem,5vw,4rem); }
+		& .pg-app .pg-carril{ height:270vh; height:270svh; }
 	}
 }
-@keyframes pg-foto{ from{ object-position:50% 20%; } to{ object-position:50% 80%; } }
-@keyframes pg-delante{ from{ transform:translateY(1.75rem); } to{ transform:translateY(-1.75rem); } }
 @media (prefers-reduced-motion:reduce){ .pg *{ transition:none !important; } }

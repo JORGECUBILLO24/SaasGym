@@ -59,8 +59,8 @@ class OperacionControllerPerfilTest {
         AlcanceSucursal alcance = mock(AlcanceSucursal.class);
         when(auth.getName()).thenReturn("recepcion@ejemplo.com");
         when(usuarioRepository.findByEmail("recepcion@ejemplo.com")).thenReturn(Optional.of(new Usuario()));
-        when(asistencias.findAll()).thenReturn(List.of(asistencia));
-        when(alcance.alcanzaSocio(any(), any())).thenReturn(true);
+        when(asistencias.findTop50ByOrderByFechaHoraDesc()).thenReturn(List.of(asistencia));
+        when(alcance.sucursalRestringida(any())).thenReturn(Optional.empty());
 
         var filas = new OperacionController(usuarioRepository, socioRepository, personalRepository, gimnasioRepository,
                 null, null, asistencias, null, null, null, null, null, alcance).asistenciasRecientes(auth).getBody();

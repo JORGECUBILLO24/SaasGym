@@ -2,7 +2,6 @@ package ni.edu.uam.GimnasioAPI.util;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 
 /**
  * Lo que va del mes en el calendario del gimnasio y el mismo tramo del mes anterior.
@@ -21,30 +20,19 @@ public record TramoMes(LocalDate inicio, LocalDate fin, LocalDate inicioAnterior
 
     /** Primer instante del tramo actual, en la hora con que el servidor guarda las fechas. */
     public LocalDateTime desdeEnServidor() {
-        return enServidor(inicio);
+        return FechaNegocio.inicioEnServidor(inicio);
     }
 
     /** Primer instante después del tramo actual (límite excluido). */
     public LocalDateTime hastaEnServidor() {
-        return enServidor(fin.plusDays(1));
+        return FechaNegocio.inicioEnServidor(fin.plusDays(1));
     }
 
     public LocalDateTime desdeAnteriorEnServidor() {
-        return enServidor(inicioAnterior);
+        return FechaNegocio.inicioEnServidor(inicioAnterior);
     }
 
     public LocalDateTime hastaAnteriorEnServidor() {
-        return enServidor(finAnterior.plusDays(1));
-    }
-
-    /**
-     * Medianoche del gimnasio convertida a la zona del servidor. En Render (UTC) el 1 de
-     * diciembre a las 00:00 de Managua es el 1 de diciembre a las 06:00: un pago del 30 de
-     * noviembre a las 19:00 de Managua, guardado como 1 de diciembre 01:00, queda en noviembre.
-     */
-    private static LocalDateTime enServidor(LocalDate dia) {
-        return dia.atStartOfDay(FechaNegocio.zona())
-                .withZoneSameInstant(ZoneId.systemDefault())
-                .toLocalDateTime();
+        return FechaNegocio.inicioEnServidor(finAnterior.plusDays(1));
     }
 }

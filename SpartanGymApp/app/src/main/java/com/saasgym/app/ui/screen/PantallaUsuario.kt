@@ -714,6 +714,7 @@ fun PantallaUsuario(
                         planesConComidas = tiposMembresia.orEmpty().filter { it.incluyeComidas == true }.mapNotNull { it.nombre },
                         onVerPlanes = { fechaComidas = null; subPantalla = "membresia" }
                     )
+                    subPantalla == "clases" -> ClasesSocio(onVolver = { subPantalla = "" })
                     subPantalla == "horario" -> HorarioGymUsuario(onVolver = { subPantalla = "" })
                     subPantalla == "objetivo" -> ObjetivoFisicoUsuario(
                         onVolver = { subPantalla = "" },
@@ -775,7 +776,8 @@ fun PantallaUsuario(
                             conComidas = conComidas,
                             comidasBloqueadas = dashboard != null && comidasConCandado(planActivo, dashboard.sinPlan(), tiposMembresia),
                             onObjetivo = { subPantalla = "objetivo" },
-                            onHorario = { subPantalla = "horario" }
+                            onHorario = { subPantalla = "horario" },
+                            onClases = { subPantalla = "clases" }
                         )
                         1 -> {
                         Column(Modifier.padding(horizontal = 20.dp)) { AvisoSubida(subida, reintentarSubida, descartarSubida) }
@@ -915,7 +917,8 @@ private fun TabInicio(
     /** El plan no abre Comidas: sale con candado y lleva a ver qué planes la tienen. */
     comidasBloqueadas: Boolean,
     onObjetivo: () -> Unit,
-    onHorario: () -> Unit
+    onHorario: () -> Unit,
+    onClases: () -> Unit
 ) {
     val nombreCorto = nombre.trim().substringBefore(" ").ifBlank { "Socio" }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -970,6 +973,7 @@ private fun TabInicio(
             if (conComidas || comidasBloqueadas) AccionRapida("Comidas", Icons.Rounded.Restaurant, Modifier.weight(1f), bloqueada = comidasBloqueadas, onClick = onComidas)
             AccionRapida("Mi objetivo", Icons.Rounded.Flag, Modifier.weight(1f), onObjetivo)
         }
+        TarjetaClases(onClases)
         TarjetaHorarioHoy(onHorario, recarga, esperando)
         ResumenMembresia(dashboard, onMembresia, sinDato)
     }
@@ -1514,7 +1518,7 @@ private fun DetalleRutinaUsuario(
 // gimnasio (las publica administración en la web), transfiere y reporta la referencia.
 // La membresía se activa cuando recepción confirma el dinero en el banco.
 @Composable
-private fun RenovarMembresiaUsuario(
+internal fun RenovarMembresiaUsuario(
     tipos: List<TipoMembresiaResponse>?,
     appConfig: AppConfigResponse,
     onRenovado: () -> Unit,
@@ -1523,6 +1527,7 @@ private fun RenovarMembresiaUsuario(
     val scope = rememberCoroutineScope()
     @Suppress("DEPRECATION")
     val portapapeles = androidx.compose.ui.platform.LocalClipboardManager.current
+    val navegador = androidx.compose.ui.platform.LocalUriHandler.current
     var seleccionId by remember { mutableStateOf<Int?>(null) }
     var cuentaId by remember { mutableStateOf<String?>(null) }
     var referencia by remember { mutableStateOf("") }
@@ -1734,6 +1739,7 @@ private fun RenovarMembresiaUsuario(
                     color = if (activa) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Superficie,
                     border = BorderStroke(1.dp, if (activa) MaterialTheme.colorScheme.primary else BordeSutil)
                 ) {
+                    Column {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("${cuenta.banco.apiValor()} · ${cuenta.tipoCuenta.apiValor()} · ${cuenta.moneda.apiValor()}",
@@ -1749,6 +1755,17 @@ private fun RenovarMembresiaUsuario(
                         }) {
                             Text(if (copiado == cuenta.id) "Copiado" else "Copiar", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         }
+                    }
+                    enlaceDePago(cuenta)?.let { enlace ->
+                        TextButton(
+                            onClick = {
+                                cuentaId = cuenta.id
+                                // Sin navegador no hay quien lo abra.
+                                try { navegador.openUri(enlace) } catch (_: Exception) { errorEnvio = "No se pudo abrir la página de pago." }
+                            },
+                            modifier = Modifier.padding(start = 6.dp, bottom = 4.dp).heightIn(min = 48.dp)
+                        ) { Text("Pagar con tarjeta", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
+                    }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -1971,6 +1988,7 @@ internal fun TabQrAsistencia(appConfig: AppConfigResponse) {
     var ultimoTokenEnviado by rememberSaveable { mutableStateOf("") }
     var intentoEscaneo by remember { mutableStateOf(0) }
     var conCamara by remember { mutableStateOf(false) }
+    var paraPuerta by rememberSaveable { mutableStateOf(false) }
 
     fun validarTokenQrWeb(token: String) {
         val tokenLimpio = token.trim()
@@ -2027,9 +2045,15 @@ internal fun TabQrAsistencia(appConfig: AppConfigResponse) {
 
     Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
         SeccionHeader("Registrar entrada", appConfig.nombreVisibleApp())
-        Spacer(Modifier.height(16.dp))
+        TextButton(onClick = { paraPuerta = !paraPuerta }) {
+            Text(
+                if (paraPuerta) "Escanear el QR de recepción" else "Mostrar mi código para la puerta",
+                color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold
+            )
+        }
+        Spacer(Modifier.height(8.dp))
 
-        Surface(
+        if (paraPuerta) CodigoPuerta() else Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             color = Superficie,

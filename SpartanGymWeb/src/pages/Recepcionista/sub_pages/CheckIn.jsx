@@ -1,30 +1,28 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   AlertCircle,
-  Calendar,
   Camera,
   CheckCircle2,
   Clock,
-  CreditCard,
   Loader2,
   MonitorPlay,
   QrCode,
   RefreshCw,
   RotateCcw,
-  Search,
-  User,
+  TriangleAlert,
   XCircle,
 } from 'lucide-react';
+import Avatar from '../../../components/Avatar';
+import { filtrarSocios } from '../../../components/BuscadorSocio';
+import { Aviso, Boton, Buscar, Encabezado, Pantalla, Tabla } from '../../../components/pantalla/Pantalla';
 import { asistenciasApi, operacionApi, sociosApi, urlArchivoApi } from '../../../services/api';
 import { abrirPantallaAsistencia, SEGUNDOS_RESULTADO } from '../../PantallaAsistencia/canalAsistencia';
-import { claseEstado, textoVisible } from '../../../utils/textos';
+import { claseEstado, plural, textoVisible } from '../../../utils/textos';
 import { usePublicadorAsistencia } from '../../PantallaAsistencia/usePublicadorAsistencia';
+import './checkin.css';
 
-const formularioManualInicial = {
-  nombre: '',
-  apellido: '',
-};
+const MAXIMO_RESULTADOS = 6;
 
 const normalizarTexto = (valor) =>
   String(valor || '')
@@ -32,27 +30,6 @@ const normalizarTexto = (valor) =>
     .replace(/[\u0300-\u036f]/g, '')
     .trim()
     .toLowerCase();
-
-const buscarSocioPorNombre = (socios, formulario) => {
-  const nombreBuscado = normalizarTexto(formulario.nombre);
-  const apellidoBuscado = normalizarTexto(formulario.apellido);
-
-  if (!nombreBuscado || !apellidoBuscado) return null;
-
-  const primeraPalabra = (texto) => normalizarTexto(texto).split(/\s+/)[0] || '';
-
-  return socios.find((socio) => {
-    const primerNombre = primeraPalabra(socio.nombres);
-    const primerApellido = primeraPalabra(socio.apellidos);
-    const nombresCompletos = normalizarTexto(socio.nombres);
-    const apellidosCompletos = normalizarTexto(socio.apellidos);
-
-    const coincideNombre = primerNombre === nombreBuscado || nombresCompletos === nombreBuscado;
-    const coincideApellido = primerApellido === apellidoBuscado || apellidosCompletos === apellidoBuscado;
-
-    return coincideNombre && coincideApellido;
-  });
-};
 
 const extraerMensajeError = (error, respaldo) => {
   const mensaje = error?.message || '';
@@ -65,32 +42,7 @@ const extraerMensajeError = (error, respaldo) => {
   }
 };
 
-
 const formatearFecha = (valor) => (valor ? new Date(valor).toLocaleString('es-NI') : 'N/A');
-
-const estiloDe = (color) => ({
-  borderColor: `color-mix(in srgb, var(${color}) 35%, transparent)`,
-  backgroundColor: `color-mix(in srgb, var(${color}) 12%, transparent)`,
-  color: `var(${color})`,
-});
-
-const estilosEstadoQr = {
-  cargando: {
-    borderColor: 'rgba(var(--accent-rgb), 0.3)',
-    backgroundColor: 'rgba(var(--accent-rgb), 0.12)',
-    color: 'var(--accent-texto)',
-  },
-  pendiente: {
-    borderColor: 'rgba(var(--accent-rgb), 0.3)',
-    backgroundColor: 'rgba(var(--accent-rgb), 0.12)',
-    color: 'var(--accent-texto)',
-  },
-  validado: estiloDe('--sp-verde'),
-  expirado: estiloDe('--sp-ambar'),
-  error: estiloDe('--sp-rojo'),
-};
-
-const obtenerEstiloEstadoQr = (estado) => estilosEstadoQr[estado] || estilosEstadoQr.pendiente;
 
 const CheckIn = () => {
   const [socios, setSocios] = useState([]);
@@ -98,7 +50,9 @@ const CheckIn = () => {
   const [errorManual, setErrorManual] = useState('');
   const [errorQr, setErrorQr] = useState('');
   const [mensajeQr, setMensajeQr] = useState('');
-  const [formularioManual, setFormularioManual] = useState(formularioManualInicial);
+  const [consulta, setConsulta] = useState('');
+  const [sociosListos, setSociosListos] = useState(false);
+  const resultadoRef = useRef(null);
   const [historialAccesos, setHistorialAccesos] = useState([]);
   const [validando, setValidando] = useState(false);
   const [cargandoQr, setCargandoQr] = useState(false);
@@ -117,6 +71,7 @@ const CheckIn = () => {
     try {
       const sociosData = await sociosApi.listar();
       setSocios(sociosData);
+      setSociosListos(true);
     } catch (e) {
       console.error("Error loading socios:", e);
       throw e;
@@ -147,6 +102,7 @@ const CheckIn = () => {
       origenAcceso,
       fechaHoraValidacion: respuesta.fechaHora,
       mensajeValidacion: respuesta.mensaje || 'Asistencia validada.',
+      reingreso: Boolean(respuesta.reingreso),
       fotoUrl: respuesta.fotoUrl || socioApi?.fotoUrl || '',
     });
     anunciarAcceso({
@@ -292,17 +248,8 @@ const CheckIn = () => {
   }), [accesoPantalla, estadoQr, qrImagen, qrSesion?.expiraMs, qrSesion?.ttlSegundos]);
   const pantallaConectada = usePublicadorAsistencia(estadoPantalla);
 
-  const actualizarCampoManual = (evento) => {
-    setFormularioManual({ ...formularioManual, [evento.target.name]: evento.target.value });
-    setErrorManual('');
-  };
-
   const registrarAcceso = async (socio, origen) => {
-    if (!socio) {
-      setSocioValidado(null);
-      setErrorManual('No encontramos un socio con esos datos.');
-      return;
-    }
+    if (validando) return;
 
     setValidando(true);
     setErrorManual('');
@@ -318,23 +265,26 @@ const CheckIn = () => {
         origenAcceso: origen,
         fechaHoraValidacion: respuesta?.fechaHora || new Date().toISOString(),
         mensajeValidacion: respuesta?.mensaje || 'Asistencia validada.',
+        reingreso: Boolean(respuesta?.reingreso),
       });
       anunciarAcceso({
         nombre: `${socio.nombres} ${socio.apellidos}`.trim(),
         foto: urlArchivoApi(socio.fotoUrl) || '',
         permitido: normalizarTexto(respuesta?.estado || 'Permitido') === 'permitido',
       });
-      setFormularioManual(formularioManualInicial);
-      await cargarDatos();
+      // Si ya se está escribiendo el nombre de la próxima persona, no se borra.
+      setConsulta((actual) => (actual === consulta ? '' : actual));
+      // La entrada ya quedó: si la lista no se actualiza, no puede parecer que falló o se repetiría.
+      await cargarDatos().catch(() => {});
     } catch (error) {
       setSocioValidado({
         ...socio,
         nombreCompleto: `${socio.nombres} ${socio.apellidos}`,
         estadoAccesoValidado: 'Denegado',
         origenAcceso: origen,
+        mensajeValidacion: extraerMensajeError(error, 'Acceso denegado por la API.'),
+        sinRegistrar: true,
       });
-      const motivo = extraerMensajeError(error, 'Acceso denegado por la API.');
-      setErrorManual(motivo);
       anunciarAcceso({
         nombre: `${socio.nombres} ${socio.apellidos}`.trim(),
         foto: urlArchivoApi(socio.fotoUrl) || '',
@@ -345,9 +295,12 @@ const CheckIn = () => {
     }
   };
 
-  const validarManual = (evento) => {
-    evento.preventDefault();
-    registrarAcceso(buscarSocioPorNombre(socios, formularioManual), 'Manual');
+  const registrarManual = async (socio) => {
+    await registrarAcceso(socio, 'Manual');
+    // En celular el resultado queda arriba del buscador: se trae a la vista.
+    resultadoRef.current?.scrollIntoView?.({ block: 'nearest' });
+    // El botón que se tocó ya no está; con Enter, el foco sigue en el buscador para la próxima persona.
+    if (!document.activeElement?.matches('input')) resultadoRef.current?.focus({ preventScroll: true });
   };
 
   const reiniciarValidacion = () => {
@@ -355,288 +308,190 @@ const CheckIn = () => {
     setErrorManual('');
     setErrorQr('');
     setMensajeQr('');
-    setFormularioManual(formularioManualInicial);
+    setConsulta('');
     generarSesionQr();
   };
 
-  const esAccesoPermitido = socioValidado?.estadoAccesoValidado === 'Permitido';
-  const qrValidado = estadoQr === 'validado';
-
   return (
-    <div className="workspace-page">
-      <div className="workspace-grid workspace-grid--split-wide">
-        <section className="tarjeta-sistema relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#111111] p-4 shadow-2xl sm:p-5 lg:p-6">
-          <div className="relative z-10 flex flex-col gap-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-white">
-                <span className="h-2 w-2 rounded-full bg-red-500" />
-                <h3 className="text-sm font-black tracking-wide">Validación de acceso</h3>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={abrirPantallaAsistencia}
-                title="Abre la pantalla para la entrada; arrástrala al monitor que ven los socios"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-black text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <MonitorPlay size={16} />
-                Pantalla de asistencia
-                {pantallaConectada && (
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-green-400">
-                    <span className="h-1.5 w-1.5 rounded-full bg-green-400" aria-hidden="true" />
-                    Conectada
-                  </span>
-                )}
-              </button>
-              {(socioValidado || errorManual || errorQr || mensajeQr) && (
-                <button
-                  type="button"
-                  onClick={reiniciarValidacion}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-black text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
-                >
-                  <RotateCcw size={16} />
-                  Limpiar
-                </button>
-              )}
-              </div>
-            </div>
-
-            <div className="panel-qr-validacion rounded-2xl border border-white/10 bg-[#0a0a0a]/70 p-4">
-              <div className="mb-4 flex items-start gap-3">
-                <span className="rounded-xl bg-red-600/10 p-2 text-red-500">
-                  <QrCode size={18} />
-                </span>
-                <div>
-                  <h4 className="text-sm font-black text-white">QR para validar desde móvil</h4>
-                  <p className="mt-1 text-xs leading-5 text-gray-500">
-                    Muestra este código en recepción. El socio lo escanea en su app y confirma su asistencia.
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid gap-4 lg:grid-cols-[minmax(220px,320px)_1fr] lg:items-center">
-                <div className="qr-validacion-marco relative mx-auto flex aspect-square w-full max-w-[320px] items-center justify-center overflow-hidden rounded-2xl border-2 border-red-600/30 bg-white p-4">
-                  {cargandoQr && (
-                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white text-[#111111]">
-                      <Loader2 size={34} className="mb-3 animate-spin text-red-600" />
-                      <span className="text-sm font-black">Generando QR</span>
-                    </div>
-                  )}
-
-                  {qrImagen ? (
-                    <img src={qrImagen} alt="QR de validación web" className="h-full w-full object-contain" />
-                  ) : (
-                    <QrCode size={86} className="text-black/10" strokeWidth={1.2} />
-                  )}
-                </div>
-
-                <div className="space-y-3">
-                  <EstadoQr estadoQr={estadoQr} segundosRestantes={segundosRestantes} />
-                  <DatoQr icono={Clock} etiqueta="Expira" valor={expiraMs ? formatearFecha(expiraMs) : 'N/A'} />
-                </div>
-              </div>
-
-              {mensajeQr && (
-                <div
-                  className="mt-4 flex items-center gap-2 rounded-xl border p-3 text-xs font-bold"
-                  style={obtenerEstiloEstadoQr(estadoQr)}
-                >
-                  {qrValidado ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
-                  {mensajeQr}
-                </div>
-              )}
-
-              {errorQr && (
-                <div
-                  className="mt-4 flex items-center gap-2 rounded-xl border p-3 text-xs font-bold"
-                  style={obtenerEstiloEstadoQr('error')}
-                >
-                  <AlertCircle size={15} />
-                  {errorQr}
-                </div>
-              )}
-
-              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  onClick={generarSesionQr}
-                  disabled={cargandoQr}
-                  className="boton-primario inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-black text-white shadow-lg shadow-red-900/20 transition-colors hover:bg-red-700 disabled:cursor-wait disabled:opacity-60"
-                >
-                  <RefreshCw size={16} />
-                  {cargandoQr ? 'Generando...' : 'Generar nuevo QR'}
-                </button>
-              </div>
-            </div>
-
-            <form onSubmit={validarManual} className="panel-validacion-manual rounded-2xl border border-white/10 bg-[#0a0a0a]/70 p-4">
-              <div className="mb-4 flex items-start gap-3">
-                <span className="rounded-xl bg-red-600/10 p-2 text-red-500">
-                  <Search size={18} />
-                </span>
-                <div>
-                  <h4 className="text-sm font-black text-white">Validación manual</h4>
-                  <p className="mt-1 text-xs leading-5 text-gray-500">Busca al socio por nombre y apellido registrados en la API.</p>
-                </div>
-              </div>
-
-              {errorManual && (
-                <div className="mb-4 flex items-center gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs font-bold text-error">
-                  <AlertCircle size={15} />
-                  {errorManual}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <CampoManual etiqueta="Nombre" nombre="nombre" valor={formularioManual.nombre} placeholder="Ej. Carlos" onChange={actualizarCampoManual} />
-                <CampoManual etiqueta="Apellido" nombre="apellido" valor={formularioManual.apellido} placeholder="Ej. Ramirez" onChange={actualizarCampoManual} />
-              </div>
-
-              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:justify-end">
-                <button
-                  type="submit"
-                  disabled={validando}
-                  className="boton-primario inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-black text-white shadow-lg shadow-red-900/20 transition-colors hover:bg-red-700 disabled:cursor-wait disabled:opacity-60"
-                >
-                  <CheckCircle2 size={16} />
-                  Validar manual
-                </button>
-              </div>
-            </form>
-          </div>
-        </section>
-
-        <section className="tarjeta-sistema relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#111111] p-4 shadow-2xl sm:p-5">
-          <h3 className="mb-6 text-sm font-black uppercase tracking-wider text-gray-400">Información del socio</h3>
-
-          {socioValidado ? (
-            <div className="animate-fade-in relative z-10 flex flex-1 flex-col items-center pt-4">
-              
-              {/* Profile Photo Placeholder */}
-              <div className="relative mb-4 flex h-32 w-32 items-center justify-center rounded-3xl border-2 border-red-600/40 bg-[#1a1a1a] shadow-[0_0_20px_rgba(220,38,38,0.15)]">
-                {urlArchivoApi(socioValidado.fotoUrl) ? (
-                  <img
-                    src={urlArchivoApi(socioValidado.fotoUrl)}
-                    alt={`Foto de ${socioValidado.nombreCompleto || 'el socio'}`}
-                    className="h-full w-full rounded-3xl object-cover"
-                  />
-                ) : (
-                  <Camera size={40} className="text-gray-500 opacity-50" aria-hidden="true" />
-                )}
-                {esAccesoPermitido ? (
-                  <div className="absolute -bottom-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full bg-green-500 text-white shadow-lg shadow-green-900/50">
-                    <CheckCircle2 size={18} />
-                  </div>
-                ) : (
-                  <div className="absolute -bottom-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full bg-[#b91c1c] text-white shadow-lg">
-                    <XCircle size={18} />
-                  </div>
-                )}
-              </div>
-
-              {/* Name and Subtitle */}
-              <h2 className="mb-1 text-2xl font-black text-white text-center">
-                {socioValidado.nombreCompleto || `${socioValidado.nombres} ${socioValidado.apellidos}`.trim()}
-              </h2>
-              <p className="mb-6 text-sm font-medium text-gray-400">
-                {socioValidado.email || 'Sin correo registrado'}
-              </p>
-
-              {/* Validation Status Message */}
-              <div className={`mb-6 w-full rounded-xl p-3 text-center text-sm font-bold border ${esAccesoPermitido ? 'border-ok/30 bg-ok/10 text-ok' : 'border-error/30 bg-error/10 text-error'}`}>
-                {socioValidado.mensajeValidacion || (esAccesoPermitido ? 'Asistencia validada con éxito.' : 'Acceso denegado por la API.')}
-              </div>
-
-              {/* Info Cards */}
-              <div className="w-full space-y-3">
-                <div className="flex items-center gap-4 rounded-xl border border-white/5 bg-[#1a1a1a] p-4">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-800 text-gray-400">
-                    <CreditCard size={20} />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Plan actual</p>
-                    <p className="font-bold text-white">{textoVisible(socioValidado.tipoMembresia) || 'Sin membresía'}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-4 rounded-xl border border-white/5 bg-[#1a1a1a] p-4">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-800 text-gray-400">
-                    <Calendar size={20} />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Vencimiento de membresía</p>
-                    <p className="font-bold text-white">{socioValidado.fechaVencimiento || 'N/A'}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-4 rounded-xl border border-white/5 bg-[#1a1a1a] p-4">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-800 text-gray-400">
-                    <Clock size={20} />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Hora de validación</p>
-                    <p className="font-bold text-white">{formatearFecha(socioValidado.fechaHoraValidacion)}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="animate-fade-in flex flex-1 flex-col items-center justify-center text-center text-gray-500">
-              <QrCode size={60} className="mb-4 opacity-30" />
-              <p className="text-lg font-bold">Esperando validación móvil o manual...</p>
-            </div>
+    <Pantalla>
+      <Encabezado titulo="Validación de acceso">
+        <div className="pantalla-acciones checkin-acciones">
+          {(socioValidado || errorManual || errorQr || mensajeQr) && (
+            <Boton icono={RotateCcw} onClick={reiniciarValidacion}>Limpiar</Boton>
           )}
+          <Boton icono={MonitorPlay} onClick={abrirPantallaAsistencia} title="Abre la pantalla para la entrada; arrástrala al monitor que ven los socios">
+            Pantalla de asistencia
+            {pantallaConectada && <span className="checkin-conectada">Conectada</span>}
+          </Boton>
+        </div>
+      </Encabezado>
+
+      <div className="checkin">
+        <div ref={resultadoRef} tabIndex={-1} className="checkin-resultado">
+          <ResultadoEntrada socio={socioValidado} />
+        </div>
+
+        <section className="pantalla-panel checkin-qr" aria-labelledby="checkin-qr">
+          <h3 id="checkin-qr">QR para validar desde móvil</h3>
+          <p className="pantalla-nota">Muestra este código en recepción. El socio lo escanea en su app y confirma su asistencia.</p>
+
+          <div className="checkin-qr-marco">
+            {cargandoQr && (
+              <div className="checkin-qr-velo">
+                <Loader2 size={40} className="animate-spin" aria-hidden="true" />
+                Generando QR
+              </div>
+            )}
+            {qrImagen
+              ? <img src={qrImagen} alt="QR de validación web" />
+              : <QrCode size={86} strokeWidth={1.2} className="checkin-qr-hueco" aria-hidden="true" />}
+          </div>
+
+          <div className="checkin-qr-datos">
+            <EstadoQr estadoQr={estadoQr} segundosRestantes={segundosRestantes} />
+            <p className="checkin-expira"><span>Expira</span> {expiraMs ? formatearFecha(expiraMs) : 'N/A'}</p>
+            <Boton icono={RefreshCw} onClick={generarSesionQr} disabled={cargandoQr}>
+              {cargandoQr ? 'Generando...' : 'Generar nuevo QR'}
+            </Boton>
+          </div>
+          {mensajeQr && <p className="pantalla-nota">{mensajeQr}</p>}
+          {errorQr && <Aviso tipo="error">{errorQr}</Aviso>}
         </section>
+
+        <BusquedaManual
+          socios={socios}
+          listos={sociosListos}
+          error={errorManual}
+          consulta={consulta}
+          onConsulta={(valor) => { setConsulta(valor); setErrorManual(''); }}
+          validando={validando}
+          onRegistrar={registrarManual}
+        />
       </div>
 
-      <section className="tarjeta-sistema flex flex-col rounded-2xl border border-white/10 bg-[#111111] p-5 shadow-2xl">
-        <div className="mb-4 flex items-center gap-3 text-white">
-          <Clock size={20} className="text-red-500" />
-          <h3 className="font-black">Historial reciente</h3>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full whitespace-nowrap text-left text-sm">
-            <thead>
-              <tr className="border-b border-white/5 text-gray-500">
-                <th className="pb-3 pr-4 font-bold">Socio</th>
-                <th className="pb-3 pr-4 font-bold">Hora</th>
-                <th className="pb-3 font-bold">Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {historialAccesos.map((acceso) => (
-                <tr key={acceso.id} className="border-b border-white/5 transition-colors last:border-0 hover:bg-white/5">
-                  <td className="py-3 pr-4">
-                    <span className="workspace-table-cell-content">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#2a0808] text-red-500">
-                      <User size={12} />
-                    </span>
-                    <span className="font-bold text-white">{acceso.socio}</span>
-                    </span>
-                  </td>
-                  <td className="py-3 pr-4 text-gray-400">{formatearFecha(acceso.fechaHora)}</td>
-                  <td className="py-3">
-                    <span className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-xs font-bold ${claseEstado(acceso.estado || 'Permitido')}`}>
-                      {!acceso.estado || acceso.estado === 'Permitido' ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
-                      {textoVisible(acceso.estado) || 'Permitido'}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-
-              {historialAccesos.length === 0 && (
-                <tr>
-                  <td colSpan="3" className="py-8 text-center text-gray-500">
-                    No hay asistencias recientes.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+      <section className="pantalla-panel" aria-labelledby="checkin-historial">
+        <h3 id="checkin-historial" className="checkin-historial-titulo">Historial reciente</h3>
+        {historialAccesos.length === 0
+          ? <p className="pantalla-vacio">No hay asistencias recientes.</p>
+          : <Tabla etiqueta="Historial reciente" columnas={COLUMNAS_HISTORIAL} filas={historialAccesos} />}
       </section>
-    </div>
+    </Pantalla>
+  );
+};
+
+const COLUMNAS_HISTORIAL = [
+  { id: 'socio', titulo: 'Socio', principal: true, ancho: '45%', celda: (acceso) => <strong>{acceso.socio}</strong> },
+  { id: 'hora', titulo: 'Hora', celda: (acceso) => formatearFecha(acceso.fechaHora) },
+  {
+    id: 'estado',
+    titulo: 'Estado',
+    celda: (acceso) => (
+      <span className={`pantalla-estado ${claseEstado(acceso.estado || 'Permitido')}`}>{textoVisible(acceso.estado) || 'Permitido'}</span>
+    ),
+  },
+];
+
+// Título, color e icono de cada respuesta de la API. El motivo es el mensaje que ella manda.
+const RESULTADOS = {
+  permitido: { titulo: 'Puede entrar', clase: 'ok', icono: CheckCircle2 },
+  'sin membresia': { titulo: 'Sin membresía activa', clase: 'aviso', icono: TriangleAlert },
+  suspendido: { titulo: 'Acceso suspendido', clase: 'no', icono: XCircle },
+};
+const DENEGADO = { titulo: 'Acceso denegado', clase: 'no', icono: XCircle };
+const SIN_REGISTRAR = { titulo: 'No se registró la entrada', clase: 'no', icono: XCircle };
+
+/** Lo que recepción tiene que leer de lejos: si entra o no, quién es y por qué. */
+const ResultadoEntrada = ({ socio }) => {
+  const resultado = socio && (socio.sinRegistrar ? SIN_REGISTRAR : RESULTADOS[normalizarTexto(socio.estadoAccesoValidado)] || DENEGADO);
+  const Icono = resultado?.icono;
+  const nombre = socio && (socio.nombreCompleto || `${socio.nombres} ${socio.apellidos}`.trim());
+  const foto = socio && urlArchivoApi(socio.fotoUrl);
+
+  return (
+    <section className="pantalla-panel checkin-ficha" aria-label="Información del socio">
+      <div role="status" className={`checkin-veredicto ${resultado ? `checkin-veredicto--${resultado.clase}` : ''}`}>
+        {resultado ? (
+          <>
+            <Icono className="checkin-veredicto-icono" strokeWidth={2.4} aria-hidden="true" />
+            <div>
+              <p className="checkin-veredicto-titulo">{socio.reingreso && resultado.clase === 'ok' ? 'Puede volver a entrar' : resultado.titulo}</p>
+              <p className="checkin-veredicto-motivo">
+                {socio.mensajeValidacion || (resultado.clase === 'ok' ? 'Asistencia validada con éxito.' : 'Acceso denegado por la API.')}
+              </p>
+            </div>
+          </>
+        ) : (
+          <>
+            <QrCode size={32} aria-hidden="true" />
+            <p>Esperando validación móvil o manual...</p>
+          </>
+        )}
+      </div>
+
+      {socio && (
+        <div className="checkin-socio">
+          <div className="checkin-foto">
+            {foto
+              ? <img src={foto} alt={`Foto de ${nombre || 'el socio'}`} />
+              : <Camera size={36} aria-hidden="true" />}
+          </div>
+          <div className="checkin-socio-nombre">
+            <h3>{nombre}</h3>
+            <p className="pantalla-nota">{socio.email || 'Sin correo registrado'}</p>
+          </div>
+          <dl>
+            <div><dt>Plan actual</dt><dd>{textoVisible(socio.tipoMembresia) || 'Sin membresía'}</dd></div>
+            <div><dt>Vencimiento de membresía</dt><dd>{socio.fechaVencimiento || 'N/A'}</dd></div>
+            <div><dt>Hora de entrada</dt><dd>{formatearFecha(socio.fechaHoraValidacion)}</dd></div>
+          </dl>
+        </div>
+      )}
+    </section>
+  );
+};
+
+/** Se escribe parte del nombre y se toca a la persona: la entrada queda registrada en un paso. */
+const BusquedaManual = ({ socios, listos, error, consulta, onConsulta, validando, onRegistrar }) => {
+  const encontrados = useMemo(() => filtrarSocios(socios, consulta), [socios, consulta]);
+  const visibles = encontrados.slice(0, MAXIMO_RESULTADOS);
+  const buscando = Boolean(consulta.trim());
+
+  const enviar = (evento) => {
+    evento.preventDefault();
+    // Enter solo registra si no hay duda de quién es.
+    if (encontrados.length === 1) onRegistrar(encontrados[0]);
+  };
+
+  return (
+    <form onSubmit={enviar} className="pantalla-panel checkin-busqueda" aria-labelledby="checkin-manual">
+      <h3 id="checkin-manual">Validación manual</h3>
+      <Buscar etiqueta="Buscar socio por nombre" valor={consulta} onCambio={onConsulta} />
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      <p role="status" className="pantalla-nota">
+        {!buscando ? 'Escribe el nombre o el apellido, sin importar las tildes.'
+          : !listos ? 'Cargando socios…'
+            : !encontrados.length ? 'No encontramos un socio con esos datos.'
+              : encontrados.length > MAXIMO_RESULTADOS ? `Mostrando ${MAXIMO_RESULTADOS} de ${encontrados.length}. Escribe más para afinar.`
+                : encontrados.length === 1 ? '1 socio. Pulsa Enter para registrar su entrada.' : plural(encontrados.length, 'socio', 'socios')}
+      </p>
+      {visibles.length > 0 && (
+        <ul className="checkin-encontrados">
+          {visibles.map((socio) => {
+            const nombre = `${socio.nombres || ''} ${socio.apellidos || ''}`.trim();
+            return (
+              <li key={socio.usuarioId || socio.id}>
+                <span aria-hidden="true"><Avatar fotoUrl={urlArchivoApi(socio.fotoUrl)} nombre={nombre} respaldo="SO" tamano={40} /></span>
+                <span className="checkin-encontrado">
+                  <strong>{nombre}</strong>
+                  <small>{[textoVisible(socio.tipoMembresia) || 'Sin membresía', socio.email].filter(Boolean).join(' · ')}</small>
+                </span>
+                <Boton principal disabled={validando} aria-label={`Registrar entrada de ${nombre}`} onClick={() => onRegistrar(socio)}>Registrar entrada</Boton>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </form>
   );
 };
 
@@ -648,43 +503,14 @@ const EstadoQr = ({ estadoQr, segundosRestantes }) => {
     expirado: 'QR expirado',
     error: 'Error de QR',
   };
+  const Icono = { validado: CheckCircle2, error: AlertCircle }[estadoQr] || Clock;
 
   return (
-    <div
-      className="flex items-center gap-2 rounded-xl border p-3 text-xs font-black"
-      style={obtenerEstiloEstadoQr(estadoQr)}
-    >
-      {estadoQr === 'validado' ? <CheckCircle2 size={15} /> : <Clock size={15} />}
+    <p className={`checkin-estado-qr checkin-estado-qr--${estadoQr}`}>
+      <Icono size={18} aria-hidden="true" />
       {textos[estadoQr] || textos.pendiente}
-    </div>
+    </p>
   );
 };
-
-const DatoQr = ({ icono: Icono, etiqueta, valor }) => (
-  <div className="dato-qr-validacion flex items-start gap-3 rounded-xl border border-white/5 bg-[#050505] p-3">
-    <span className="mt-0.5 rounded-lg bg-[#2a0808] p-2 text-red-500">
-      <Icono size={16} />
-    </span>
-    <div className="min-w-0">
-      <p className="text-xs font-black uppercase tracking-widest text-gray-500">{etiqueta}</p>
-      <p className="break-words text-sm font-bold text-white">{valor}</p>
-    </div>
-  </div>
-);
-
-const CampoManual = ({ etiqueta, nombre, valor, placeholder, onChange }) => (
-  <label className="block">
-    <span className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">{etiqueta}</span>
-    <input
-      type="text"
-      name={nombre}
-      required
-      value={valor}
-      onChange={onChange}
-      placeholder={placeholder}
-      className="campo-sistema w-full rounded-xl border border-white/10 bg-[#050505] px-4 py-3 text-sm font-bold text-white outline-none transition-all focus:border-red-600"
-    />
-  </label>
-);
 
 export default CheckIn;

@@ -72,6 +72,7 @@ public class PasswordResetService {
 
     private final PlataformaRepository plataformaRepository;
     private final TenantLookupService tenantLookupService;
+    private final PuestoService puestoService;
     private final Environment environment;
 
     @Transactional
@@ -196,6 +197,11 @@ public class PasswordResetService {
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
         validarPermisoGestion(actor, usuario);
+        String rolObjetivo = usuario.getRol().getNombre();
+        // Entre administradores cada uno cambia la suya; si la olvidó, la plataforma restaura el acceso.
+        if ("ROLE_ADMIN".equals(rolObjetivo) && !actor.getId().equals(usuario.getId())) {
+            throw new AccesoDenegadoException("Cada administrador cambia su propia contraseña.");
+        }
 
         usuario.setPasswordHash(passwordEncoder.encode(nuevaPassword));
         // La conoce quien la puso: el usuario debe cambiarla al entrar.
@@ -203,6 +209,10 @@ public class PasswordResetService {
         usuario.cerrarSesionesAbiertas();
         usuarioRepository.save(usuario);
         invalidarTokensActivos(usuario.getId(), true);
+        if ("ROLE_SOCIO".equals(rolObjetivo)) {
+            notificacionService.registrarNotificacion(usuario, "SEGURIDAD", "Cambiaron tu contraseña",
+                    "El personal del gimnasio te puso una contraseña nueva. Si no lo pediste, avisa en recepción.");
+        }
         log.info("{} cambió directamente la contraseña de {}", actor.getEmail(), usuario.getEmail());
     }
 
@@ -301,7 +311,10 @@ public class PasswordResetService {
         // El rol real: a un superadmin no le cambia la contraseña ningún administrador de su gimnasio.
         String rolObjetivo = objetivo.getRol().getNombre();
 
-        if ("ROLE_ADMIN".equals(rolActor) && !"ROLE_SUPERADMIN".equals(rolObjetivo)) {
+        // Con un puesto solo se atiende a socios: ponerle la contraseña a otro del personal sería usar su puesto.
+        if ("ROLE_ADMIN".equals(rolActor) && !"ROLE_SUPERADMIN".equals(rolObjetivo)
+                && ("ROLE_SOCIO".equals(rolObjetivo) || actor.getId().equals(objetivo.getId())
+                || puestoService.permisosDe(actor.getId()).isEmpty())) {
             return;
         }
         if ("ROLE_RECEPCIONISTA".equals(rolActor) && "ROLE_SOCIO".equals(rolObjetivo)) {

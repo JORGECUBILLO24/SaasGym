@@ -26,6 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import ni.edu.uam.GimnasioAPI.security.Actor;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 @Service
@@ -130,6 +131,7 @@ public class PagoService {
         pago.setMetodoPago(metodoPagoValidado);
         pago.setNumeroFactura(generarNumeroFactura());
         pago.setFechaTransaccion(LocalDateTime.now());
+        pago.setCobradoPor(Actor.correo());
         if (descuento != null) {
             pago.setDescuentoPorcentaje(descuento.porcentaje());
             pago.setDescuentoMonto(descuento.monto());
@@ -146,6 +148,8 @@ public class PagoService {
                 ? actual.getFechaVencimiento().plusDays(tipoMembresia.getDuracionDias())
                 : baseVencimiento.plusDays(tipoMembresia.getDuracionDias()));
         nuevaMembresia.setEstado(programar ? "Programada" : "Activa");
+        nuevaMembresia.setAnteriorId(actual != null ? actual.getId() : null);
+        nuevaMembresia.setPlanPedido(esPlanSiguiente);
         MembresiaSocio guardada = membresiaSocioRepository.save(nuevaMembresia);
 
         if (esPlanSiguiente) {

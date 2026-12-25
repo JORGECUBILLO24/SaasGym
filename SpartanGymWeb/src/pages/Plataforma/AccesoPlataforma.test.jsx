@@ -69,6 +69,21 @@ describe('acceso a la plataforma', () => {
     expect(mocks.setSession).not.toHaveBeenCalled();
   });
 
+  it('si la cuenta tiene código, lo pide después de la contraseña', async () => {
+    mocks.loginPlataforma.mockRejectedValueOnce(Object.assign(new Error('Escribe el código.'), { status: 403, codigo: 'FALTA_CODIGO' }));
+    renderizar();
+    entrar();
+    const codigo = await screen.findByLabelText('Código de tu aplicación o de respaldo');
+    expect(codigo).toHaveFocus();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    mocks.loginPlataforma.mockResolvedValue(SESION);
+    fireEvent.change(codigo, { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    expect(await screen.findByText('Panel de plataforma')).toBeInTheDocument();
+    expect(mocks.loginPlataforma).toHaveBeenLastCalledWith('plataforma@ejemplo.com', 'clave-de-prueba', '123456');
+  });
+
   it('un fallo de conexión no culpa a la contraseña', async () => {
     mocks.loginPlataforma.mockRejectedValue(new TypeError('Failed to fetch'));
     renderizar();

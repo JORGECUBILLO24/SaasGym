@@ -27,8 +27,9 @@ public class MembresiaSocio {
     @JoinColumn(name = "tipo_membresia_id", nullable = false)
     private TipoMembresia tipoMembresia;
 
+    /** Sin cobro si se importó: se pagó antes de usar el sistema. */
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "pago_id", nullable = false)
+    @JoinColumn(name = "pago_id")
     private Pago pago;
 
     @Column(name = "fecha_inicio", nullable = false)
@@ -39,4 +40,12 @@ public class MembresiaSocio {
 
     @Column(length = 20)
     private String estado = "Activa";
+
+    /** La que estaba vigente al cobrar esta: si el cobro se anula, vuelve. */
+    @Column(name = "anterior_id")
+    private UUID anteriorId;
+
+    /** Era el cambio de plan que el socio había pedido. */
+    @Column(name = "plan_pedido", nullable = false)
+    private boolean planPedido;
 }

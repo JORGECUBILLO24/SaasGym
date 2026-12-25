@@ -13,16 +13,21 @@ const mocks = vi.hoisted(() => ({
   personalEliminar: vi.fn(),
   personalActualizarRol: vi.fn(),
   personalActualizarSucursal: vi.fn(),
+  personalAsignarPuesto: vi.fn(),
+  puestosListar: vi.fn(),
 }));
 
 vi.mock('../../../services/api', () => ({
+  authStorage: { getUser: () => ({ id: 'yo' }) },
   personalApi: {
     listar: mocks.personalListar,
     registrar: mocks.personalRegistrar,
     eliminar: mocks.personalEliminar,
     actualizarRol: mocks.personalActualizarRol,
     actualizarSucursal: mocks.personalActualizarSucursal,
+    asignarPuesto: mocks.personalAsignarPuesto,
   },
+  puestosApi: { listar: mocks.puestosListar },
   sucursalesApi: { listar: mocks.sucursalesListar },
   usuariosApi: {
     enviarEnlacePassword: mocks.usuariosEnviarEnlace,
@@ -46,6 +51,7 @@ const gestionar = async (accion) => {
 describe('registro de foto del personal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.puestosListar.mockResolvedValue({ puestos: [], permisos: [] });
     mocks.personalListar.mockResolvedValue([]);
     mocks.personalRegistrar.mockResolvedValue({});
     mocks.sucursalesListar.mockResolvedValue([{ id: 'sucursal-1', nombre: 'Central' }]);
@@ -79,6 +85,7 @@ describe('registro de foto del personal', () => {
 describe('HU-74: desbloquear una cuenta', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.puestosListar.mockResolvedValue({ puestos: [], permisos: [] });
     mocks.personalListar.mockResolvedValue([
       { id: 'p1', nombres: 'Carla', apellidos: 'Ruiz', email: 'carla@ejemplo.com', rol: 'ROLE_RECEPCIONISTA', activo: true },
     ]);
@@ -98,6 +105,7 @@ describe('HU-74: desbloquear una cuenta', () => {
 describe('desactivar una cuenta del personal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.puestosListar.mockResolvedValue({ puestos: [], permisos: [] });
     mocks.personalListar.mockResolvedValue([
       { id: 'p1', nombres: 'Carla', apellidos: 'Ruiz', email: 'carla@ejemplo.com', rol: 'ROLE_RECEPCIONISTA', activo: true },
     ]);
@@ -124,6 +132,7 @@ describe('desactivar una cuenta del personal', () => {
 describe('registrar y cambiar la contraseña', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.puestosListar.mockResolvedValue({ puestos: [], permisos: [] });
     mocks.personalListar.mockResolvedValue([
       { id: 'p1', nombres: 'Carla', apellidos: 'Ruiz', email: 'carla@ejemplo.com', rol: 'ROLE_RECEPCIONISTA', activo: true },
     ]);
@@ -161,5 +170,55 @@ describe('registrar y cambiar la contraseña', () => {
     fireEvent.change(campo, { target: { value: 'mas-larga-1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
     await waitFor(() => expect(mocks.usuariosCambiarPassword).toHaveBeenCalledWith('p1', 'mas-larga-1'));
+  });
+});
+
+describe('contraseñas entre administradores', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.puestosListar.mockResolvedValue({ puestos: [], permisos: [] });
+    mocks.sucursalesListar.mockResolvedValue([]);
+  });
+
+  it.each([
+    ['otro', 'otro', 0],
+    ['la propia cuenta', 'yo', 1],
+  ])('cambiar la contraseña de un administrador: %s', async (_caso, id, botones) => {
+    mocks.personalListar.mockResolvedValue([
+      { id, nombres: 'Carla', apellidos: 'Ruiz', email: 'carla@ejemplo.com', rol: 'ROLE_ADMIN', activo: true },
+    ]);
+    render(<Usuarios />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Gestionar la cuenta de Carla Ruiz' }));
+
+    expect(screen.queryAllByRole('button', { name: 'Cambiar contraseña' })).toHaveLength(botones);
+    expect(screen.getByRole('button', { name: /Enviar enlace/ })).toBeInTheDocument();
+  });
+});
+
+describe('puesto del personal', () => {
+  const carla = { id: 'u1', nombres: 'Carla', apellidos: 'Ruiz', email: 'carla@ejemplo.test', rol: 'ROLE_RECEPCIONISTA', sucursalId: 'sucursal-1', activo: true };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.sucursalesListar.mockResolvedValue([{ id: 'sucursal-1', nombre: 'Central' }]);
+    mocks.puestosListar.mockResolvedValue({ puestos: [{ id: 'p1', nombre: 'Cajera', rol: 'ROLE_RECEPCIONISTA' }], permisos: [] });
+    mocks.personalAsignarPuesto.mockResolvedValue({});
+    mocks.personalActualizarRol.mockResolvedValue({});
+  });
+
+  it('se elige junto al rol', async () => {
+    mocks.personalListar.mockResolvedValue([carla]);
+    render(<Usuarios />);
+    fireEvent.change(await screen.findByLabelText('Cambiar rol de Carla Ruiz'), { target: { value: 'p1' } });
+    await waitFor(() => expect(mocks.personalAsignarPuesto).toHaveBeenCalledWith('u1', 'p1'));
+    expect(mocks.personalActualizarRol).not.toHaveBeenCalled();
+  });
+
+  it('dar un rol le quita el puesto', async () => {
+    mocks.personalListar.mockResolvedValue([{ ...carla, puestoId: 'p1', puesto: 'Cajera' }]);
+    render(<Usuarios />);
+    const lista = await screen.findByLabelText('Cambiar rol de Carla Ruiz');
+    expect(lista).toHaveValue('p1');
+    fireEvent.change(lista, { target: { value: 'Recepcionista' } });
+    await waitFor(() => expect(mocks.personalActualizarRol).toHaveBeenCalled());
   });
 });

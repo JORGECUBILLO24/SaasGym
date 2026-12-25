@@ -57,6 +57,7 @@ const FondoVideo = ({ src, foto, fotoCelular, alLlegar = false }) => {
   return (
     <>
       <div className="pg-fondo" aria-hidden="true">
+        <div className="pg-fondo-mueve">
         <picture>
           <source media="(max-width: 859px)" srcSet={fotoCelular} />
           <img src={foto} alt="" loading={alLlegar ? 'lazy' : 'eager'} fetchPriority={alLlegar ? 'auto' : 'high'} />
@@ -74,6 +75,7 @@ const FondoVideo = ({ src, foto, fotoCelular, alLlegar = false }) => {
             onError={() => setConVideo(false)}
           />
         )}
+        </div>
       </div>
       {conVideo && (
         <button type="button" className="pg-pausa" onClick={() => setPausado(!pausado)} aria-label={pausado ? 'Reproducir el video de fondo' : 'Pausar el video de fondo'}>

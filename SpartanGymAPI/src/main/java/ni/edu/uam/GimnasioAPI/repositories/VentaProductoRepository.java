@@ -12,6 +12,8 @@ import java.util.UUID;
 public interface VentaProductoRepository extends JpaRepository<VentaProducto, UUID> {
     List<VentaProducto> findAllByOrderByFechaCreacionDesc();
 
+    boolean existsBy();
+
     List<VentaProducto> findBySucursal_IdOrderByFechaCreacionDesc(UUID sucursalId);
 
     java.util.Optional<VentaProducto> findByCodigoPedidoIgnoreCase(String codigoPedido);

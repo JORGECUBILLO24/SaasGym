@@ -40,9 +40,26 @@ public class EjercicioCompletadoService {
     public ProgresoSemana calcularProgreso(Rutina rutina) {
         RangoSemana semana = RangoSemana.deLunesADomingo(FechaNegocio.hoy());
 
-        Map<Long, List<LocalDate>> hechoEn = ejercicioCompletadoRepository
-                .findByRutinaIdAndFechaBetween(rutina.getId(), semana.inicio(), semana.fin())
-                .stream()
+        return progreso(rutina, ejercicioCompletadoRepository
+                .findByRutinaIdAndFechaBetween(rutina.getId(), semana.inicio(), semana.fin()));
+    }
+
+    /** El de varias rutinas con una sola consulta. */
+    @Transactional(readOnly = true)
+    public Map<UUID, ProgresoSemana> calcularProgresos(List<Rutina> rutinas) {
+        if (rutinas.isEmpty()) {
+            return Map.of();
+        }
+        RangoSemana semana = RangoSemana.deLunesADomingo(FechaNegocio.hoy());
+        Map<UUID, List<EjercicioCompletado>> completados = ejercicioCompletadoRepository
+                .findByRutinaIdInAndFechaBetween(rutinas.stream().map(Rutina::getId).toList(), semana.inicio(), semana.fin()).stream()
+                .collect(Collectors.groupingBy(EjercicioCompletado::getRutinaId));
+        return rutinas.stream().collect(Collectors.toMap(Rutina::getId,
+                rutina -> progreso(rutina, completados.getOrDefault(rutina.getId(), List.of()))));
+    }
+
+    private static ProgresoSemana progreso(Rutina rutina, List<EjercicioCompletado> completados) {
+        Map<Long, List<LocalDate>> hechoEn = completados.stream()
                 .collect(Collectors.groupingBy(EjercicioCompletado::getEjercicioId,
                         Collectors.mapping(EjercicioCompletado::getFecha, Collectors.toList())));
 

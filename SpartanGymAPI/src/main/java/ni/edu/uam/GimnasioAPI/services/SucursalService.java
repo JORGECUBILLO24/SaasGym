@@ -21,6 +21,7 @@ import java.util.UUID;
 public class SucursalService {
 
     private final SucursalRepository repository;
+    private final LimitesPlanService limitesPlan;
 
     @Transactional(readOnly = true)
     public List<SucursalDisponibleResponse> listarDisponibles() {
@@ -36,6 +37,7 @@ public class SucursalService {
 
     @Transactional
     public Sucursal crear(SucursalRequest request) {
+        limitesPlan.exigirLugarParaSucursal();
         Sucursal sucursal = new Sucursal();
         aplicarRequest(sucursal, request, false);
         return repository.save(sucursal);
@@ -54,6 +56,7 @@ public class SucursalService {
     public Sucursal marcarPrincipal(UUID id) {
         Sucursal sucursal = repository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Sucursal no encontrada"));
+        ni.edu.uam.GimnasioAPI.security.CambiosDePeticion.anotarSobre(sucursal.getNombre());
         desmarcarPrincipalAnterior(sucursal);
         sucursal.setPrincipal(true);
         return repository.save(sucursal);

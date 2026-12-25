@@ -40,9 +40,7 @@ public class RutinaService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listarRutinas() {
-        return Rutina.vigentesPrimero(rutinaRepository.findByQuitadaEnIsNull()).stream()
-                .map(this::mapearRutina)
-                .toList();
+        return mapear(rutinaRepository.findByQuitadaEnIsNull());
     }
 
     @Transactional(readOnly = true)
@@ -67,11 +65,7 @@ public class RutinaService {
         if (sucursalId == null) {
             return List.of();
         }
-        return Rutina.vigentesPrimero(rutinaRepository.findByQuitadaEnIsNull()).stream()
-                .filter(rutina -> rutina.getSocio().getSucursal() != null
-                        && sucursalId.equals(rutina.getSocio().getSucursal().getId()))
-                .map(this::mapearRutina)
-                .toList();
+        return mapear(rutinaRepository.findByQuitadaEnIsNullAndSocio_Sucursal_Id(sucursalId));
     }
 
     /** Deja de verse; no se borra, así que lo que el socio entrenó con ella queda. */
@@ -171,11 +165,10 @@ public class RutinaService {
                 ? entrenador.getSucursal().getId()
                 : null;
 
-        List<Socio> sociosActivos = socioRepository.findAll().stream()
+        List<Socio> socios = sucursalEntrenador == null ? socioRepository.findAll() : socioRepository.findBySucursal_Id(sucursalEntrenador);
+        List<Socio> sociosActivos = socios.stream()
                 .filter(socio -> socio.getUsuario() != null)
                 .filter(socio -> Boolean.TRUE.equals(socio.getUsuario().getActivo()))
-                .filter(socio -> sucursalEntrenador == null
-                        || (socio.getSucursal() != null && sucursalEntrenador.equals(socio.getSucursal().getId())))
                 .toList();
 
         if (sociosActivos.isEmpty()) {
@@ -337,6 +330,13 @@ public class RutinaService {
 
     private String limpiarTexto(String valor) {
         return valor == null ? null : valor.trim();
+    }
+
+    private List<Map<String, Object>> mapear(List<Rutina> rutinas) {
+        Map<UUID, ProgresoSemana> progresos = ejercicioCompletadoService.calcularProgresos(rutinas);
+        return Rutina.vigentesPrimero(rutinas).stream()
+                .map(rutina -> rutinaResponseMapper.mapear(rutina, progresos.get(rutina.getId())))
+                .toList();
     }
 
     private Map<String, Object> mapearRutina(Rutina rutina) {

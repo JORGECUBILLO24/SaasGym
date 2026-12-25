@@ -1,0 +1,13 @@
+/* Cierre de caja: lo cobrado y, al lado, lo que se cuenta. */
+.caja{ display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:1rem; }
+@container workspace (min-width: 52rem){
+	.caja{ grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); }
+}
+.caja h3, .caja-subtitulo{ font-size:1.0625rem; font-weight:750; }
+.caja-contar{ display:grid; gap:1rem; }
+.caja dl > div, .caja-detalle > div{ display:flex; align-items:baseline; justify-content:space-between; gap:1rem; padding-block:.5rem; border-bottom:1px solid var(--sp-linea); }
+.caja dt, .caja-detalle dt{ flex:none; color:var(--sp-suave); font-size:.875rem; }
+.caja dd, .caja-detalle dd{ min-width:0; font-weight:700; text-align:right; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.caja-diferencia{ padding:.625rem .875rem; border:1px solid currentColor; border-radius:.625rem; color:var(--sp-verde); font-weight:750; font-variant-numeric:tabular-nums; }
+.caja-diferencia.es-distinta{ color:var(--sp-ambar); }
+.caja-monto{ font-variant-numeric:tabular-nums; white-space:nowrap; }

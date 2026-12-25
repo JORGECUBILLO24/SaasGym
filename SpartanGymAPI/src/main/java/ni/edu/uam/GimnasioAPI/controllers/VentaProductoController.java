@@ -1,6 +1,7 @@
 package ni.edu.uam.GimnasioAPI.controllers;
 
 import lombok.RequiredArgsConstructor;
+import ni.edu.uam.GimnasioAPI.dto.AnularRequest;
 import ni.edu.uam.GimnasioAPI.dto.ConfirmarPedidoRequest;
 import ni.edu.uam.GimnasioAPI.dto.PedidoSocioRequest;
 import ni.edu.uam.GimnasioAPI.dto.VentaProductoDetalleRequest;
@@ -43,6 +44,12 @@ public class VentaProductoController {
     @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
     public ResponseEntity<Object> vender(@RequestBody VentaProductoRequest request, Authentication auth) {
         return enviosUnicos.unaVez(request, () -> service.vender(request, auth));
+    }
+
+    @PostMapping("/{id}/anular")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Object> anular(@PathVariable UUID id, @RequestBody AnularRequest request, Authentication auth) {
+        return enviosUnicos.unaVez(request, () -> service.anular(id, request.motivo(), auth));
     }
 
     // El entrenador vende desde la app; la sucursal sale de su perfil.

@@ -355,10 +355,10 @@ export const authApi = {
     });
   },
   /** La cuenta que administra la plataforma: no pertenece a ningún gimnasio, así que no lleva slug. */
-  loginPlataforma: (email: string, password: string) => apiRequest<SesionUsuario>('/auth/plataforma/login', {
+  loginPlataforma: (email: string, password: string, codigo?: string) => apiRequest<SesionUsuario>('/auth/plataforma/login', {
     method: 'POST',
     skipAuth: true,
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, codigo }),
   }),
   solicitarRestablecimiento: (email: string, gimnasioSlug = authStorage.getGymSlug()) => {
     authStorage.setGymSlug(gimnasioSlug);
@@ -439,7 +439,61 @@ export const personalApi = {
     method: 'PATCH',
     body: JSON.stringify({ sucursalId }),
   }),
+  /** Le da el puesto y el rol del que parte. Para quitárselo se le da un rol. */
+  asignarPuesto: (usuarioId: string, puestoId: string) => apiRequest(`/personal/${usuarioId}/puesto`, {
+    method: 'PATCH',
+    body: JSON.stringify({ puestoId }),
+  }),
   eliminar: (usuarioId: string) => apiRequest(`/personal/${usuarioId}`, { method: 'DELETE' }),
+};
+
+/** todo: no tiene puesto, así que puede todo lo de su rol. */
+export interface MisPermisos { todo: boolean; puesto: string | null; permisos: string[] }
+export interface PuestoRequest { nombre: string; rol: string; permisos: string[] }
+
+/** Puestos: un rol al que se le quita lo que no toca. */
+export const puestosApi = {
+  mio: () => apiRequest<MisPermisos>('/puestos/mio', { ignoreSucursal: true }),
+  listar: () => apiRequest('/puestos'),
+  crear: (puesto: PuestoRequest) => apiRequest('/puestos', { method: 'POST', body: JSON.stringify(puesto) }),
+  cambiar: (id: string, puesto: PuestoRequest) => apiRequest(`/puestos/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(puesto) }),
+  quitar: (id: string) => apiRequest(`/puestos/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
+
+/** Quién cambió qué. `antesDe` es el id del último que ya se ve. */
+export const historialApi = {
+  buscar: (filtros: { desde?: string; hasta?: string; texto?: string; antesDe?: number }) => {
+    const datos = Object.entries(filtros).filter(([, valor]) => valor).map(([campo, valor]) => [campo, String(valor)]);
+    return apiRequest(`/historial?${new URLSearchParams(datos)}`);
+  },
+};
+
+/** Claves de puertas y de otros sistemas. La clave solo viene al crearla. */
+export const clavesApi = {
+  listar: () => apiRequest('/claves'),
+  crear: (clave: { tipo: 'PUERTA' | 'SISTEMA'; nombre: string; sucursalId: string | null; todasLasSucursales: boolean }) => apiRequest('/claves', {
+    method: 'POST',
+    body: JSON.stringify(clave),
+  }),
+  quitar: (id: string) => apiRequest(`/claves/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
+
+export type CobroFiscal = { pagoId: string } | { ventaId: string };
+
+export const fiscalApi = {
+  activa: () => apiRequest<{ activa: boolean }>('/fiscal/activa', { ignoreSucursal: true }),
+  datos: () => apiRequest('/fiscal/datos'),
+  guardarDatos: (datos: Record<string, unknown>) => apiRequest('/fiscal/datos', { method: 'PUT', body: JSON.stringify(datos) }),
+  guardarSerie: (sucursalId: string, serie: Record<string, unknown>) => apiRequest(`/fiscal/series/${encodeURIComponent(sucursalId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(serie),
+  }),
+  /** Si se puede facturar un cobro, a nombre de quién, y la factura si ya la tiene. */
+  cobro: (cobro: CobroFiscal) => apiRequest(`/fiscal/cobro?${new URLSearchParams(cobro)}`),
+  /** Pedirla dos veces devuelve la misma. */
+  emitir: (datos: CobroFiscal & { cliente: string; clienteIdentificacion: string }) => apiRequest('/fiscal/facturas', { method: 'POST', body: JSON.stringify(datos) }),
+  facturas: (desde: string, hasta: string) => apiRequest(`/fiscal/facturas?${new URLSearchParams({ desde, hasta })}`),
+  anular: (id: string, motivo: string) => anular(`/fiscal/facturas/${encodeURIComponent(id)}`, motivo),
 };
 
 export const sociosApi = {
@@ -452,6 +506,10 @@ export const sociosApi = {
   cambios: (socioId: string) => apiRequest<CambioSocio[]>(`/socios/${socioId}/cambios`),
   /** HU-07: datos, membresía vigente y últimas asistencias (recepción: solo su sucursal). */
   ficha: (socioId: string) => apiRequest<FichaSocio>(`/socios/${socioId}/ficha`),
+  /** Por vencer, vencidos y los que dejaron de venir. */
+  seguimiento: () => apiRequest('/socios/seguimiento'),
+  congelar: (socioId: string, pausa: { hasta: string; motivo: string | null }) => apiRequest<FichaSocio>(`/socios/${socioId}/congelar`, { method: 'POST', body: JSON.stringify(pausa) }),
+  reanudar: (socioId: string) => apiRequest<FichaSocio>(`/socios/${socioId}/reanudar`, { method: 'POST' }),
   asignarEntrenador: (socioId: string, entrenadorId: string | null) =>
     apiRequest(`/socios/${socioId}/entrenador`, {
       method: 'PUT',
@@ -584,6 +642,12 @@ export const horarioApi = {
   quitarDia: (fecha: string) => apiRequest(`/horario/dias/${fecha}`, { method: 'DELETE' }),
 };
 
+const anular = (ruta: string, motivo: string, clave?: string) => apiRequest(`${ruta}/anular`, {
+  method: 'POST',
+  headers: conClave(clave),
+  body: JSON.stringify({ motivo }),
+});
+
 export const pagosApi = {
   renovar: ({ idSocio, idTipoMembresia, metodoPago }: { idSocio: string; idTipoMembresia: number; metodoPago: string }, clave?: string) => apiRequest('/pagos/renovar', {
     method: 'POST',
@@ -593,6 +657,7 @@ export const pagosApi = {
   confirmar: (idPago: string) => apiRequest(`/pagos/${encodeURIComponent(idPago)}/confirmar`, {
     method: 'POST',
   }),
+  anular: (idPago: string, motivo: string, clave?: string) => anular(`/pagos/${encodeURIComponent(idPago)}`, motivo, clave),
 };
 
 export const asistenciasApi = {
@@ -638,6 +703,7 @@ export const ventasApi = {
     headers: conClave(clave),
     body: JSON.stringify(venta),
   }),
+  anular: (id: string, motivo: string, clave?: string) => anular(`/ventas/productos/${encodeURIComponent(id)}`, motivo, clave),
   facturaProducto: (id: string) => apiRequest(`/ventas/productos/${id}`),
   buscarPedido: (codigo: string) => apiRequest(`/ventas/productos/pedido/${encodeURIComponent(codigo.trim())}`),
   confirmarPedido: (codigo: string, datos: { montoRecibido?: number | null; referenciaPago?: string | null } = {}, clave?: string) =>
@@ -760,6 +826,12 @@ export interface GimnasioPlataforma {
   /** Último pago confirmado o asistencia; null si todavía no hay. */
   ultimaActividad: string | null;
   suscripcion: SuscripcionResumen;
+  /** Nombre del plan; null si no tiene. */
+  plan: string | null;
+  planId: string | null;
+  /** El número de cliente, para nombrarlo por teléfono o en un recibo. */
+  numero: number;
+  administradores: AdministradorGimnasio[];
 }
 
 /** Contrato en docs/plan-suscripciones.md. Las fechas de cobro son días («2027-03-15»), sin hora. */
@@ -781,6 +853,131 @@ export interface SuscripcionDetalle extends SuscripcionResumen {
   extras: ExtraSuscripcion[];
   seSuspendeEl: string | null;
   suspendidoDesde: string | null;
+  /** Precio base más extras; `total` es eso menos el descuento. */
+  subtotal: number;
+  descuento: DescuentoAplicado | null;
+}
+
+export type TipoDescuento = 'PORCENTAJE' | 'MONTO';
+
+export interface DescuentoAplicado {
+  /** null si es especial, o si la promoción ya se eliminó. */
+  promocionId: string | null;
+  nombre: string;
+  tipo: TipoDescuento;
+  valor: number;
+  /** Lo que rebaja al mes. */
+  monto: number;
+  /** null: mientras sea cliente. */
+  hasta: string | null;
+}
+
+/** Con `promocionId` sale de la promoción; sin él, es uno especial. */
+export type DescuentoRequest = { promocionId: string } | { nombre: string; tipo: TipoDescuento; valor: number; meses: number | null };
+
+export interface PromocionRequest {
+  nombre: string;
+  tipo: TipoDescuento;
+  valor: number;
+  /** Solo si descuenta un monto. */
+  moneda: 'NIO' | 'USD' | null;
+  meses: number | null;
+  /** null: para cualquier plan. */
+  planId: string | null;
+  empiezaEl: string | null;
+  terminaEl: string | null;
+  publica: boolean;
+  activa: boolean;
+}
+
+export interface Promocion extends PromocionRequest {
+  id: string;
+  plan: string | null;
+  gimnasios: number;
+}
+
+/** Lo que la página principal enseña a cualquiera. */
+export interface Producto {
+  contacto: { correo: string | null; whatsapp: string | null };
+  planes: PlanPublico[];
+  politicaReembolso: { texto: string; cambiadaEl: string } | null;
+}
+
+export interface PlanPublico extends Omit<PlanPlataformaRequest, 'activo' | 'publico' | 'aplicarPrecio'> {
+  id: string;
+  /** `precio`: lo que queda pagando al mes con ella. */
+  promocion: { nombre: string; tipo: TipoDescuento; valor: number; meses: number | null; terminaEl: string | null; precio: number } | null;
+}
+
+export interface AjustesProductoRequest {
+  correo: string | null;
+  whatsapp: string | null;
+  politicaReembolso: string | null;
+  politicaPublicada: boolean;
+}
+
+export interface AjustesProducto extends AjustesProductoRequest {
+  politicaCambiadaEl: string | null;
+  actualizadoPor: string | null;
+  actualizadoEn: string | null;
+}
+
+export type ModuloPlan = 'TIENDA' | 'FINANZAS' | 'REPORTES' | 'RUTINAS' | 'PAGINA' | 'COMIDAS_IA';
+
+/** Los máximos en null son «sin límite». */
+export interface PlanPlataformaRequest {
+  nombre: string;
+  descripcion: string | null;
+  precio: number;
+  moneda: 'NIO' | 'USD';
+  maxSucursales: number | null;
+  maxPersonal: number | null;
+  maxSocios: number | null;
+  modulos: ModuloPlan[];
+  /** false: ya no se ofrece, pero quien lo tiene lo conserva. */
+  activo: boolean;
+  /** Se ve en la página principal. */
+  publico: boolean;
+  /** Al editar: cambia también el precio de los gimnasios que pagan el del plan. */
+  aplicarPrecio?: boolean;
+}
+
+export interface PlanPlataforma extends Omit<PlanPlataformaRequest, 'aplicarPrecio'> {
+  id: string;
+  /** Cuántos lo tienen. */
+  gimnasios: number;
+}
+
+/** `maximo` ya suma lo adicional; null es sin límite. */
+export interface CupoPlan { usados: number; maximo: number | null; adicionales: number }
+
+export interface PlanDelGimnasio {
+  id: string | null;
+  nombre: string | null;
+  sucursales: CupoPlan;
+  personal: CupoPlan;
+  /** Socios con membresía vigente, no los registrados. */
+  socios: CupoPlan;
+  modulos: ModuloPlan[];
+  modulosAdicionales: ModuloPlan[];
+}
+
+/** Sin plan basta con `{ planId: null }`. */
+export interface AsignarPlanRequest {
+  planId: string | null;
+  sucursalesAdicionales?: number;
+  personalAdicional?: number;
+  sociosAdicionales?: number;
+  modulosAdicionales?: ModuloPlan[];
+  usarPrecioDelPlan?: boolean;
+}
+
+export interface MiPlan {
+  plan: PlanDelGimnasio;
+  estado: SuscripcionResumen['estado'];
+  enPrueba: boolean;
+  venceEl: string | null;
+  diasRestantes: number | null;
 }
 
 export interface PagoSuscripcion {
@@ -797,13 +994,32 @@ export interface PagoSuscripcion {
   anuladoPor: string | null;
   anuladoEn: string | null;
   anuladoMotivo: string | null;
+  reembolsos: Reembolso[];
 }
 
-export interface GimnasioPlataformaDetalle extends Omit<GimnasioPlataforma, 'suscripcion'> {
+/** Dinero devuelto de un pago que sí se hizo. */
+export interface Reembolso {
+  id: string;
+  fecha: string;
+  monto: number;
+  metodo: string;
+  motivo: string;
+  /** Los meses de servicio que se le quitaron. */
+  meses: number;
+  registradoPor: string;
+  registradoEn: string;
+  anulado: boolean;
+  anuladoPor: string | null;
+  anuladoEn: string | null;
+  anuladoMotivo: string | null;
+}
+
+export interface GimnasioPlataformaDetalle extends Omit<GimnasioPlataforma, 'suscripcion' | 'plan' | 'planId' | 'administradores'> {
   correo: string | null;
   telefono: string | null;
   sociosNuevosPorMes: { mes: string; cantidad: number }[];
   suscripcion: SuscripcionDetalle;
+  plan: PlanDelGimnasio;
   pagos: PagoSuscripcion[];
   historial: { tipo: string; autor: string | null; fecha: string; detalle: string | null }[];
 }
@@ -838,6 +1054,7 @@ export interface RegistroGimnasioRequest {
   correo: string;
   telefono: string;
   slug: string;
+  planId?: string;
   administrador: {
     nombres: string;
     apellidos: string;
@@ -869,11 +1086,25 @@ export interface RegistroGimnasioResponse {
 }
 
 const GIMNASIOS_PLATAFORMA = '/plataforma/gimnasios';
+const PLANES_PLATAFORMA = '/plataforma/planes';
+const PROMOCIONES = '/plataforma/promociones';
+const PRODUCTO_PLATAFORMA = '/plataforma/producto';
 
 const cambiarSuscripcion = <T>(id: string, method: 'POST' | 'PUT', ruta: string, datos: object) =>
   apiRequest<T>(`${GIMNASIOS_PLATAFORMA}/${id}/suscripcion/${ruta}`, { method, ignoreSucursal: true, body: JSON.stringify(datos) });
 
 /** Solo para la cuenta de plataforma. */
+const SISTEMA = '/plataforma/sistema';
+const SEGUNDO_FACTOR = '/plataforma/segundo-factor';
+const cambiarSegundoFactor = <T>(accion: string, datos: { password?: string; codigo?: string }) =>
+  apiRequest<T>(`${SEGUNDO_FACTOR}/${accion}`, { method: 'POST', ignoreSucursal: true, body: JSON.stringify(datos) });
+
+interface EstadoSistema {
+  correo: { configurado: boolean; proveedor: string; pendientes: number; fallidos: number; ultimoError: string | null };
+  ultimoRespaldo: string | null;
+  incidentes: { id: string; origen: string; mensaje: string; excepcion: string | null; veces: number; primeraVez: string; ultimaVez: string }[];
+}
+
 export const plataformaApi = {
   listar: () => apiRequest<GimnasioPlataforma[]>(GIMNASIOS_PLATAFORMA, { ignoreSucursal: true }),
   /** HU-01: da de alta un gimnasio con su administrador y su sucursal principal. */
@@ -901,6 +1132,15 @@ export const plataformaApi = {
   ),
   resumen: () => apiRequest<ResumenPlataforma>('/plataforma/resumen', { ignoreSucursal: true }),
   detalle: (id: string) => apiRequest<GimnasioPlataformaDetalle>(`${GIMNASIOS_PLATAFORMA}/${id}`, { ignoreSucursal: true }),
+  planes: () => apiRequest<PlanPlataforma[]>(PLANES_PLATAFORMA, { ignoreSucursal: true }),
+  crearPlan: (datos: PlanPlataformaRequest) => apiRequest<PlanPlataforma>(PLANES_PLATAFORMA, {
+    method: 'POST', ignoreSucursal: true, body: JSON.stringify(datos),
+  }),
+  editarPlan: (id: string, datos: PlanPlataformaRequest) => apiRequest<PlanPlataforma>(`${PLANES_PLATAFORMA}/${id}`, {
+    method: 'PUT', ignoreSucursal: true, body: JSON.stringify(datos),
+  }),
+  eliminarPlan: (id: string) => apiRequest<null>(`${PLANES_PLATAFORMA}/${id}`, { method: 'DELETE', ignoreSucursal: true }),
+  cambiarPlan: (id: string, datos: AsignarPlanRequest) => cambiarSuscripcion<PlanDelGimnasio>(id, 'PUT', 'plan', datos),
   cambiarPrecio: (id: string, datos: { precioBase: number; monedaCobro: 'NIO' | 'USD'; extras: ExtraSuscripcion[] }) =>
     cambiarSuscripcion<SuscripcionDetalle>(id, 'PUT', 'precio', datos),
   cambiarVigencia: (id: string, datos: { modalidad: SuscripcionDetalle['modalidad']; venceEl?: string; confirmarSuspension?: boolean }) =>
@@ -912,19 +1152,113 @@ export const plataformaApi = {
     cambiarSuscripcion<{ pago: PagoSuscripcion; suscripcion: SuscripcionDetalle }>(id, 'POST', 'pagos', datos),
   anularPago: (id: string, pagoId: string, datos: { motivo: string; confirmarSuspension?: boolean }) =>
     cambiarSuscripcion<{ pago: PagoSuscripcion; suscripcion: SuscripcionDetalle }>(id, 'POST', `pagos/${pagoId}/anular`, datos),
+  reembolsar: (
+    id: string,
+    pagoId: string,
+    datos: { clave: string; fecha: string; monto: number; metodo: string; motivo: string; meses: number; confirmarSuspension?: boolean },
+  ) => cambiarSuscripcion<{ pago: PagoSuscripcion; suscripcion: SuscripcionDetalle }>(id, 'POST', `pagos/${pagoId}/reembolsos`, datos),
+  anularReembolso: (id: string, pagoId: string, reembolsoId: string, datos: { motivo: string }) =>
+    cambiarSuscripcion<{ pago: PagoSuscripcion; suscripcion: SuscripcionDetalle }>(id, 'POST', `pagos/${pagoId}/reembolsos/${reembolsoId}/anular`, datos),
+  ponerDescuento: (id: string, datos: DescuentoRequest) => cambiarSuscripcion<SuscripcionDetalle>(id, 'PUT', 'descuento', datos),
+  quitarDescuento: (id: string) =>
+    apiRequest<SuscripcionDetalle>(`${GIMNASIOS_PLATAFORMA}/${id}/suscripcion/descuento`, { method: 'DELETE', ignoreSucursal: true }),
+  promociones: () => apiRequest<Promocion[]>(PROMOCIONES, { ignoreSucursal: true }),
+  crearPromocion: (datos: PromocionRequest) => apiRequest<Promocion>(PROMOCIONES, { method: 'POST', ignoreSucursal: true, body: JSON.stringify(datos) }),
+  editarPromocion: (id: string, datos: PromocionRequest) => apiRequest<Promocion>(`${PROMOCIONES}/${id}`, {
+    method: 'PUT', ignoreSucursal: true, body: JSON.stringify(datos),
+  }),
+  eliminarPromocion: (id: string) => apiRequest<null>(`${PROMOCIONES}/${id}`, { method: 'DELETE', ignoreSucursal: true }),
+  producto: () => apiRequest<AjustesProducto>(PRODUCTO_PLATAFORMA, { ignoreSucursal: true }),
+  guardarProducto: (datos: AjustesProductoRequest) => apiRequest<AjustesProducto>(PRODUCTO_PLATAFORMA, {
+    method: 'PUT', ignoreSucursal: true, body: JSON.stringify(datos),
+  }),
+  sistema: () => apiRequest<EstadoSistema>(SISTEMA, { ignoreSucursal: true }),
+  resolverIncidente: (id: string) => apiRequest<EstadoSistema>(`${SISTEMA}/incidentes/${id}/resolver`, { method: 'POST', ignoreSucursal: true }),
+  quitarCorreosFallidos: () => apiRequest<EstadoSistema>(`${SISTEMA}/correos-fallidos`, { method: 'DELETE', ignoreSucursal: true }),
+  segundoFactor: () => apiRequest<{ activo: boolean; codigosRestantes: number }>(SEGUNDO_FACTOR, { ignoreSucursal: true }),
+  iniciarSegundoFactor: (password: string) => cambiarSegundoFactor<{ secreto: string; uri: string }>('iniciar', { password }),
+  activarSegundoFactor: (codigo: string) => cambiarSegundoFactor<{ codigos: string[] }>('activar', { codigo }),
+  desactivarSegundoFactor: (password: string, codigo: string) =>
+    cambiarSegundoFactor<{ activo: boolean; codigosRestantes: number }>('desactivar', { password, codigo }),
+};
+
+/** Lo que ve cualquiera, sin sesión: planes, contacto y política de reembolso. */
+export const productoApi = {
+  publico: () => apiRequest<Producto>('/producto', { skipAuth: true, ignoreSucursal: true }),
 };
 
 /** Lo que el dueño del gimnasio ve de su propia suscripción. */
 export const suscripcionApi = {
   aviso: () => apiRequest<AvisoSuscripcion>('/suscripcion/aviso', { ignoreSucursal: true }),
+  plan: () => apiRequest<MiPlan>('/suscripcion/plan', { ignoreSucursal: true }),
+  modulos: () => apiRequest<{ modulos: ModuloPlan[] }>('/suscripcion/modulos', { ignoreSucursal: true }),
 };
 
 export const finanzasApi = {
   listar: () => apiRequest('/finanzas'),
+  /** Lo que puede estar mal contado: movimientos sin sucursal y membresías anotadas a mano. */
+  avisos: () => apiRequest('/finanzas/avisos'),
+  anular: (id: string, motivo: string, clave?: string) => anular(`/finanzas/${encodeURIComponent(id)}`, motivo, clave),
   crear: (movimiento: MovimientoFinancieroRequest, clave?: string) => apiRequest('/finanzas', {
     method: 'POST',
     headers: conClave(clave),
     body: JSON.stringify(movimiento),
+  }),
+};
+
+const deSucursal = (sucursalId?: string) => (sucursalId ? `?sucursalId=${encodeURIComponent(sucursalId)}` : '');
+
+export interface FilaSocio {
+  nombres?: string; apellidos?: string; cedula?: string; correo?: string; telefono?: string; sucursal?: string; plan?: string; vence?: string;
+}
+
+/** Pasar los socios desde un Excel. */
+export const importacionesApi = {
+  listar: () => apiRequest('/socios/importaciones'),
+  /** Qué pasaría con el archivo, sin guardar nada. */
+  revisar: (datos: { archivo: string; filas: FilaSocio[] }) => apiRequest('/socios/importaciones/revisar', { method: 'POST', body: JSON.stringify(datos) }),
+  importar: (datos: { archivo: string; filas: FilaSocio[] }, clave?: string) => apiRequest('/socios/importaciones', {
+    method: 'POST',
+    headers: conClave(clave),
+    body: JSON.stringify(datos),
+  }),
+  deshacer: (id: string) => apiRequest(`/socios/importaciones/${encodeURIComponent(id)}/deshacer`, { method: 'POST' }),
+  invitar: (id: string) => apiRequest(`/socios/importaciones/${encodeURIComponent(id)}/invitar`, { method: 'POST' }),
+};
+
+export interface ClaseRequest {
+  nombre: string; descripcion: string | null; instructor: string | null; sucursalId: string;
+  diaSemana: number; hora: string; minutos: number; cupo: number;
+}
+
+/** Clases que se repiten cada semana, y quién apartó lugar en cada día. */
+export const clasesApi = {
+  semana: () => apiRequest('/clases'),
+  crear: (clase: ClaseRequest, clave?: string) => apiRequest('/clases', { method: 'POST', headers: conClave(clave), body: JSON.stringify(clase) }),
+  cambiar: (id: string, clase: ClaseRequest) => apiRequest(`/clases/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(clase) }),
+  quitar: (id: string) => apiRequest(`/clases/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  reservas: (id: string, fecha: string) => apiRequest(`/clases/${encodeURIComponent(id)}/reservas?fecha=${encodeURIComponent(fecha)}`),
+  reservar: (id: string, reserva: { fecha: string; socioId: string }, clave?: string) => apiRequest(`/clases/${encodeURIComponent(id)}/reservas`, {
+    method: 'POST',
+    headers: conClave(clave),
+    body: JSON.stringify(reserva),
+  }),
+  soltar: (reservaId: string) => apiRequest(`/clases/reservas/${encodeURIComponent(reservaId)}`, { method: 'DELETE' }),
+  asistencia: (reservaId: string, asistio: boolean) => apiRequest(`/clases/reservas/${encodeURIComponent(reservaId)}/asistencia`, {
+    method: 'PUT',
+    body: JSON.stringify({ asistio }),
+  }),
+};
+
+/** La caja de una sucursal. Sin decir cuál, la de quien pregunta. */
+export const cajaApi = {
+  abierta: (sucursalId?: string) => apiRequest(`/caja${deSucursal(sucursalId)}`),
+  cierres: (sucursalId?: string) => apiRequest(`/caja/cierres${deSucursal(sucursalId)}`),
+  cierre: (id: string) => apiRequest(`/caja/cierres/${encodeURIComponent(id)}`),
+  cerrar: (datos: { sucursalId: string; fondo: number; contado: number; nota: string | null }, clave?: string) => apiRequest('/caja/cierres', {
+    method: 'POST',
+    headers: conClave(clave),
+    body: JSON.stringify(datos),
   }),
 };
 
@@ -980,6 +1314,8 @@ export interface CuentaBancaria {
   titular: string;
   moneda: 'NIO' | 'USD';
   activa: boolean;
+  /** Página del banco o la pasarela donde el socio paga con tarjeta. */
+  enlacePago?: string | null;
 }
 
 export type CuentaBancariaRequest = Omit<CuentaBancaria, 'id'>;

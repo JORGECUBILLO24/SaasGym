@@ -9,6 +9,7 @@ import ni.edu.uam.GimnasioAPI.repositories.PaginaGimnasioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SucursalRepository;
 import ni.edu.uam.GimnasioAPI.repositories.TipoMembresiaRepository;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
+import ni.edu.uam.GimnasioAPI.util.ModuloPlan;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +33,7 @@ public class GimnasioPublicoService {
     private final HorarioService horarioService;
     private final PaginaGimnasioRepository paginaRepository;
     private final ObjectMapper objectMapper;
+    private final LimitesPlanService limitesPlan;
 
     /** Lo que el gimnasio escondió no sale de aquí: no basta con que la web no lo pinte. */
     @Transactional(readOnly = true)
@@ -64,7 +66,11 @@ public class GimnasioPublicoService {
         return editada.mostrar().galeria() ? fotos : new GimnasioPublicoResponse.Fotos(fotos.principal(), List.of());
     }
 
+    /** Sin ese módulo la página sigue, porque por ella se entra, pero con el diseño básico. */
     private PaginaGimnasioDto.Pagina editada() {
+        if (!limitesPlan.incluye(ModuloPlan.PAGINA)) {
+            return null;
+        }
         return paginaRepository.contenidoDe(TenantContext.requireTenantId())
                 .map(json -> objectMapper.readValue(json, PaginaGimnasioDto.Pagina.class)).orElse(null);
     }

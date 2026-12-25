@@ -7,8 +7,9 @@ export const LEMA_PRODUCTO = 'Todo tu gimnasio, en orden.';
 export const DESCRIPCION_PRODUCTO = 'Plataforma para gimnasios de Nicaragua: socios, membresías, entrada con QR, ventas, inventario y rutinas.';
 
 /**
- * Contacto de ventas y soporte. Vacío a propósito hasta que esté decidido: sin correo ni WhatsApp no
- * se muestran «Pedir una demo» ni «Contacto». WhatsApp va con código de país, solo dígitos.
+ * Contacto de ventas y soporte por si la API no trae uno: el de verdad se escribe en /plataforma, en
+ * «Página principal». Sin correo ni WhatsApp no se muestran «Pedir una demo» ni «Contacto». WhatsApp va
+ * con código de país, solo dígitos.
  */
 export const CONTACTO_PRODUCTO = { correo: '', whatsapp: '' };
 
@@ -25,16 +26,17 @@ export const enlacesLegales = (activas = LEGALES_ACTIVAS) => [
   ['Cookies', activas && '/cookies'],
 ];
 
-/** Los medios que sí están puestos, en el orden en que se ofrecen. */
-export const mediosDeContacto = ({ correo = '', whatsapp = '' } = {}) => {
+/** Los medios que sí están puestos, en el orden en que se ofrecen. `pide` es lo que lleva escrito el mensaje: «una demo». */
+export const mediosDeContacto = ({ correo = '', whatsapp = '' } = {}, pide = 'una demo') => {
   const digitos = whatsapp.replace(/\D/g, '');
-  const mensaje = encodeURIComponent(`Hola, quiero una demo de ${NOMBRE_PRODUCTO} para mi gimnasio.`);
+  const mensaje = encodeURIComponent(`Hola, quiero ${pide} de ${NOMBRE_PRODUCTO} para mi gimnasio.`);
+  const asunto = encodeURIComponent(`${pide.replace(/^una? /, '').replace(/^./, (letra) => letra.toUpperCase())} de ${NOMBRE_PRODUCTO}`);
   return [
     digitos && { tipo: 'WhatsApp', texto: `+${digitos}`, enlace: `https://wa.me/${digitos}`, demo: `https://wa.me/${digitos}?text=${mensaje}` },
-    correo.includes('@') && { tipo: 'Correo', texto: correo, enlace: `mailto:${correo}`, demo: `mailto:${correo}?subject=${encodeURIComponent(`Demo de ${NOMBRE_PRODUCTO}`)}` },
+    correo.includes('@') && { tipo: 'Correo', texto: correo, enlace: `mailto:${correo}`, demo: `mailto:${correo}?subject=${asunto}` },
   ].filter(Boolean);
 };
 
 /** Páginas del producto y de cada gimnasio: ninguna usa la marca guardada del último gimnasio. */
-export const esPaginaDelProducto = (ruta) => /^\/(privacidad|terminos|cookies)?\/?$/.test(ruta);
+export const esPaginaDelProducto = (ruta) => /^\/(privacidad|terminos|cookies|reembolsos)?\/?$/.test(ruta);
 export const esPaginaDeGimnasio = (ruta) => /^\/g(\/|$)/.test(ruta);

@@ -3,7 +3,7 @@ import { Banknote, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { cuentasBancariasApi } from '../services/api';
 import DialogoConfirmar from './DialogoConfirmar';
 
-const CUENTA_VACIA = { banco: '', tipoCuenta: 'Ahorro', numeroCuenta: '', titular: '', moneda: 'NIO', activa: true };
+const CUENTA_VACIA = { banco: '', tipoCuenta: 'Ahorro', numeroCuenta: '', titular: '', moneda: 'NIO', activa: true, enlacePago: '' };
 
 /**
  * Cuentas del gimnasio para recibir transferencias. Lo que se guarda aquí es lo que el socio ve
@@ -43,11 +43,12 @@ const CuentasBancarias = () => {
     evento.preventDefault();
     setGuardando(true);
     setMensaje(null);
+    const datos = { ...formulario, enlacePago: formulario.enlacePago.trim() || null };
     try {
       if (editandoId) {
-        await cuentasBancariasApi.actualizar(editandoId, formulario);
+        await cuentasBancariasApi.actualizar(editandoId, datos);
       } else {
-        await cuentasBancariasApi.crear(formulario);
+        await cuentasBancariasApi.crear(datos);
       }
       setMensaje({ tipo: 'exito', texto: editandoId ? 'Cuenta actualizada.' : 'Cuenta agregada. Ya aparece en la app.' });
       limpiar();
@@ -68,6 +69,7 @@ const CuentasBancarias = () => {
       titular: cuenta.titular,
       moneda: cuenta.moneda,
       activa: cuenta.activa,
+      enlacePago: cuenta.enlacePago || '',
     });
   };
 
@@ -109,6 +111,10 @@ const CuentasBancarias = () => {
         <label className="block text-xs font-semibold text-gray-400 sm:col-span-1 lg:col-span-2">Titular
           <input name="titular" required maxLength={120} value={formulario.titular} onChange={cambiar} placeholder="Nombre o razón social de la cuenta" className="mt-1 w-full rounded-xl border border-white/10 bg-[#090909] px-3 py-2.5 text-sm text-white outline-none focus:border-red-600" />
         </label>
+        <label className="block text-xs font-semibold text-gray-400 sm:col-span-2 lg:col-span-3">Enlace para pagar con tarjeta (opcional)
+          <input name="enlacePago" type="url" pattern="https://.+" title="Empieza con https://" maxLength={300} value={formulario.enlacePago} onChange={cambiar} placeholder="https://" aria-describedby="ayuda-enlace-pago" className="mt-1 w-full rounded-xl border border-white/10 bg-[#090909] px-3 py-2.5 text-sm text-white outline-none focus:border-red-600" />
+          <span id="ayuda-enlace-pago" className="mt-1 block font-normal">El que te da tu banco o tu pasarela. El socio lo abre desde la app, paga y sube el comprobante; tú lo validas como una transferencia.</span>
+        </label>
         <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-3">
           <button type="submit" disabled={guardando} className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-60">
             {editandoId ? <Save size={15} /> : <Plus size={15} />} {editandoId ? 'Guardar cambios' : 'Agregar cuenta'}
@@ -128,6 +134,7 @@ const CuentasBancarias = () => {
             <div className="min-w-0">
               <p className="text-sm font-bold text-white">{cuenta.banco} · {cuenta.tipoCuenta} · {cuenta.moneda}</p>
               <p className="font-mono text-xs text-gray-400">{cuenta.numeroCuenta} — {cuenta.titular}{cuenta.activa ? '' : ' (oculta)'}</p>
+              {cuenta.enlacePago && <p className="break-all text-xs text-gray-400">Con tarjeta: {cuenta.enlacePago}</p>}
             </div>
             <div className="flex gap-1">
               <button type="button" onClick={() => editar(cuenta)} aria-label={`Editar cuenta ${cuenta.banco}`} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 hover:bg-white/10 hover:text-white"><Pencil size={15} /></button>

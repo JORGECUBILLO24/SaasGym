@@ -26,13 +26,18 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
+import ni.edu.uam.GimnasioAPI.security.TenantContext;
+import ni.edu.uam.GimnasioAPI.security.AlcanceSucursal;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 @Service
@@ -44,6 +49,7 @@ public class AsistenciaService {
     private static final long QR_TTL_SECONDS = 180;
     private static final long MARGEN_CONSULTA_QR_SEGUNDOS = 60;
     private static final String HMAC_ALGORITHM = "HmacSHA256";
+    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
     private static final int LARGO_MINIMO_SECRETO = 32;
     // Solo se usa en el perfil "local". Fuera de ese perfil, app.qr.secret es obligatorio.
     private static final String SECRETO_DESARROLLO = "secreto-qr-solo-para-desarrollo-local-no-usar-en-produccion";
@@ -54,6 +60,7 @@ public class AsistenciaService {
     private final MembresiaSocioRepository membresiaSocioRepository;
     private final QrWebSessionStore sesionesQrWeb;
     private final Environment environment;
+    private final AlcanceSucursal alcanceSucursal;
 
     @Value("${app.qr.secret:}")
     private String qrSecret;
@@ -81,23 +88,27 @@ public class AsistenciaService {
 
     @Transactional
     public Asistencia registrarEntrada(AsistenciaRequest request) {
+        return registrarAsistencia(buscarSocio(request), null).asistencia();
+    }
+
+    private Socio buscarSocio(AsistenciaRequest request) {
         if (request.getIdSocio() == null) {
             throw new ReglaNegocioException("Indica qué socio está entrando.");
         }
-        Socio socio = socioRepository.findById(request.getIdSocio())
+        return socioRepository.findById(request.getIdSocio())
                 .orElseThrow(() -> new RecursoNoEncontradoException("Error: Socio no encontrado."));
-
-        return registrarAsistencia(socio);
     }
 
     /** Check-in manual: registra la entrada y devuelve la decision de acceso para mostrarla. */
     @Transactional
     public ni.edu.uam.GimnasioAPI.dto.AsistenciaResponse registrarEntradaConDecision(AsistenciaRequest request) {
-        Asistencia asistencia = registrarEntrada(request);
+        Entrada entrada = registrarAsistencia(buscarSocio(request), null);
+        Asistencia asistencia = entrada.asistencia();
         DecisionAcceso decision = decidirAcceso(asistencia.getSocio());
         ni.edu.uam.GimnasioAPI.dto.AsistenciaResponse respuesta = ni.edu.uam.GimnasioAPI.dto.AsistenciaResponse.desde(asistencia);
         respuesta.setEstado(decision.estado());
-        respuesta.setMensaje(decision.mensaje());
+        respuesta.setMensaje(mensaje(entrada, decision));
+        respuesta.setReingreso(entrada.reingreso());
         return respuesta;
     }
 
@@ -146,23 +157,62 @@ public class AsistenciaService {
 
     @Transactional
     public AsistenciaQrValidationResponse registrarEntradaQr(AsistenciaQrRequest request, String emailUsuario) {
-        buscarUsuarioAutenticado(emailUsuario);
+        Usuario actor = buscarUsuarioAutenticado(emailUsuario);
 
         QrSocioPayload payload = validarTokenQrSocio(request != null ? request.getToken() : null);
 
-        if (asistenciaRepository.existsByQrTokenHash(payload.tokenHash())) {
+        if (qrGastado(payload.tokenHash())) {
             throw new ConflictoException("QR ya utilizado. Solicita al socio generar uno nuevo.");
         }
 
         Socio socio = socioRepository.findById(payload.socioId())
                 .orElseThrow(() -> new ReglaNegocioException("QR inválido: socio no encontrado."));
+        if (!alcanceSucursal.alcanzaSocio(actor, socio)) {
+            throw new AccesoDenegadoException("Ese socio pertenece a otra sucursal");
+        }
 
         try {
-            Asistencia asistencia = registrarAsistencia(socio, payload.tokenHash());
-            return construirRespuestaValidacion(asistencia, socio, "Asistencia validada.");
+            return construirRespuestaValidacion(registrarAsistencia(socio, payload.tokenHash()), null);
         } catch (DataIntegrityViolationException e) {
             throw new ConflictoException("QR ya utilizado. Solicita al socio generar uno nuevo.");
         }
+    }
+
+    /**
+     * Lo que decide una puerta con el código que el socio muestra en su app. Un código que no vale no es un
+     * error de la puerta: se responde que no se abre y por qué.
+     *
+     * @param sucursalId la de la puerta; null si deja pasar a socios de cualquiera
+     */
+    @Transactional
+    public EntradaPorPuerta entrarPorPuerta(String token, UUID sucursalId) {
+        QrSocioPayload payload;
+        try {
+            payload = validarTokenQrSocio(token == null ? null : token.strip());
+        } catch (ReglaNegocioException e) {
+            return new EntradaPorPuerta(false, "Codigo", e.getMessage(), null);
+        }
+        Socio socio = socioRepository.findById(payload.socioId()).orElse(null);
+        if (socio == null) {
+            return new EntradaPorPuerta(false, "Codigo", "Ese código no es de este gimnasio.", null);
+        }
+        // Antes de mirar si ya se usó: dos lectores con el mismo código a la vez abren una sola vez.
+        asistenciaRepository.bloquearSocio(socio.getUsuarioId());
+        if (qrGastado(payload.tokenHash())) {
+            return new EntradaPorPuerta(false, "Codigo", "Ese código ya se usó. Genera otro en la app.", null);
+        }
+        if (sucursalId != null && socio.getSucursal() != null && !sucursalId.equals(socio.getSucursal().getId())) {
+            return new EntradaPorPuerta(false, "Otra sucursal", "Tu membresía es de la sucursal " + socio.getSucursal().getNombre() + ".", null);
+        }
+        Entrada entrada = registrarAsistencia(socio, payload.tokenHash());
+        DecisionAcceso decision = decidirAcceso(socio);
+        return new EntradaPorPuerta(decision.permitido(), decision.estado(),
+                decision.permitido() ? "Bienvenido, " + socio.getNombres() + "." : "Pasa por recepción para revisar tu membresía.",
+                entrada.asistencia().getId());
+    }
+
+    /** @param entrada null si no quedó anotado ningún intento */
+    public record EntradaPorPuerta(boolean abrir, String estado, String mensaje, UUID entrada) {
     }
 
     @Transactional
@@ -179,13 +229,12 @@ public class AsistenciaService {
 
         exigirMismoGimnasio(sesion);
 
-        if (asistenciaRepository.existsByQrTokenHash(payload.tokenHash())) {
+        if (qrGastado(payload.tokenHash())) {
             throw new ConflictoException("QR ya utilizado. Solicita a recepción que genere uno nuevo.");
         }
 
         try {
-            Asistencia asistencia = registrarAsistencia(socio, payload.tokenHash());
-            return construirRespuestaValidacion(asistencia, socio, "Asistencia validada.", payload.sessionId());
+            return construirRespuestaValidacion(registrarAsistencia(socio, payload.tokenHash()), payload.sessionId());
         } catch (DataIntegrityViolationException e) {
             throw new ConflictoException("QR ya utilizado. Solicita a recepción que genere uno nuevo.");
         }
@@ -264,36 +313,67 @@ public class AsistenciaService {
                 .orElseThrow(() -> new NoAutenticadoException("Usuario autenticado no encontrado."));
     }
 
-    private Asistencia registrarAsistencia(Socio socio) {
-        return registrarAsistencia(socio, null);
+    /** @param reingreso ya había entrado hoy: es la misma entrada de antes, no una nueva */
+    private record Entrada(Asistencia asistencia, boolean reingreso) {
     }
 
-    private Asistencia registrarAsistencia(Socio socio, String qrTokenHash) {
-        // Permitir el registro de asistencia sin bloquear por estado_acceso.
-        // El recepcionista verá en pantalla si la membresía está activa o vencida.
+    private boolean qrGastado(String tokenHash) {
+        return asistenciaRepository.existsByQrTokenHash(tokenHash) || asistenciaRepository.existeReingreso(tokenHash);
+    }
+
+    /**
+     * Un día es una sola asistencia, entre las veces que entre: quien ya entró hoy y sigue teniendo acceso
+     * vuelve a pasar sin que se le cuente otra. El acceso se decide de nuevo cada vez: si en el medio lo
+     * suspendieron o se le venció la membresía, no pasa, y ese intento sí queda aparte.
+     *
+     * <p>No se bloquea el registro por falta de acceso: recepción ve en pantalla la decisión.
+     */
+    private Entrada registrarAsistencia(Socio socio, String qrTokenHash) {
+        asistenciaRepository.bloquearSocio(socio.getUsuarioId());
+        // Se guarda la decisión de ese momento: la racha solo cuenta las entradas permitidas.
+        String estado = decidirAcceso(socio).estado();
+        LocalDate hoy = FechaNegocio.hoy();
+        Asistencia deHoy = asistenciaRepository
+                .findFirstBySocioUsuarioIdAndEstadoAccesoAndFechaHoraGreaterThanEqualAndFechaHoraLessThanOrderByFechaHoraAsc(
+                        socio.getUsuarioId(), estado, enElServidor(hoy), enElServidor(hoy.plusDays(1)))
+                .orElse(null);
+        if (deHoy != null) {
+            if (qrTokenHash != null) {
+                asistenciaRepository.anotarReingreso(qrTokenHash, deHoy.getGimnasioId(), deHoy.getId(), FechaNegocio.instante());
+            }
+            return new Entrada(deHoy, true);
+        }
 
         Asistencia asistencia = new Asistencia();
         asistencia.setSocio(socio);
-        asistencia.setFechaHora(LocalDateTime.now());
+        asistencia.setFechaHora(LocalDateTime.ofInstant(FechaNegocio.instante(), ZoneId.systemDefault()));
         asistencia.setQrTokenHash(qrTokenHash);
-        // Se guarda la decisión de ese momento: la racha solo cuenta las entradas permitidas.
-        asistencia.setEstadoAcceso(decidirAcceso(socio).estado());
+        asistencia.setEstadoAcceso(estado);
 
         Asistencia asistenciaGuardada = asistenciaRepository.save(asistencia);
         if (qrTokenHash != null) {
             asistenciaRepository.flush();
         }
-        return asistenciaGuardada;
+        return new Entrada(asistenciaGuardada, false);
+    }
+
+    /** La medianoche del gimnasio en el reloj del servidor, que es como se guardan las entradas. */
+    private static LocalDateTime enElServidor(LocalDate dia) {
+        return dia.atStartOfDay(FechaNegocio.zona()).withZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
+    }
+
+    private static String mensaje(Entrada entrada, DecisionAcceso decision) {
+        return entrada.reingreso() && decision.permitido()
+                ? "Ya había entrado hoy a las " + HORA.format(FechaNegocio.enElGimnasio(entrada.asistencia().getFechaHora()))
+                        + ". Puede volver a pasar."
+                : decision.mensaje();
     }
 
     private AsistenciaQrValidationResponse consultarEstadoQrValidacion(UUID sessionId, String tokenHash, boolean expirado) {
-        return asistenciaRepository.findByQrTokenHash(tokenHash)
-                .map((asistencia) -> construirRespuestaValidacion(
-                        asistencia,
-                        asistencia.getSocio(),
-                        "Asistencia validada.",
-                        sessionId
-                ))
+        return asistenciaRepository.findByQrTokenHash(tokenHash).map(asistencia -> new Entrada(asistencia, false))
+                .or(() -> asistenciaRepository.buscarPorReingreso(tokenHash, TenantContext.gimnasioActual())
+                        .map(asistencia -> new Entrada(asistencia, true)))
+                .map(entrada -> construirRespuestaValidacion(entrada, sessionId))
                 .orElseGet(() -> AsistenciaQrValidationResponse.builder()
                         .sessionId(sessionId)
                         .estado(expirado ? "Expirado" : "Pendiente")
@@ -303,20 +383,17 @@ public class AsistenciaService {
                         .build());
     }
 
-    private AsistenciaQrValidationResponse construirRespuestaValidacion(Asistencia asistencia, Socio socio, String mensaje) {
-        return construirRespuestaValidacion(asistencia, socio, mensaje, null);
-    }
-
-    private AsistenciaQrValidationResponse construirRespuestaValidacion(Asistencia asistencia, Socio socio, String mensaje, UUID sessionId) {
+    private AsistenciaQrValidationResponse construirRespuestaValidacion(Entrada entrada, UUID sessionId) {
+        Asistencia asistencia = entrada.asistencia();
+        Socio socio = asistencia.getSocio();
         MembresiaSocio membresiaActiva = membresiaSocioRepository
                 .findBySocioUsuarioIdAndEstado(socio.getUsuarioId(), "Activa")
                 .orElse(null);
         String tipoMembresia = membresiaActiva != null
                 ? membresiaActiva.getTipoMembresia().getNombre()
                 : "Sin membresia";
-        DecisionAcceso decision = decidirAcceso(socio, membresiaActiva, mensaje);
+        DecisionAcceso decision = decidirAcceso(socio, membresiaActiva);
         String estado = decision.estado();
-        String mensajeFinal = decision.mensaje();
 
         return AsistenciaQrValidationResponse.builder()
                 .id(asistencia.getId())
@@ -330,7 +407,8 @@ public class AsistenciaService {
                 .fechaVencimiento(membresiaActiva != null ? membresiaActiva.getFechaVencimiento() : null)
                 .estado(estado)
                 .fechaHora(FechaNegocio.enElGimnasio(asistencia.getFechaHora()))
-                .mensaje(mensajeFinal)
+                .mensaje(mensaje(entrada, decision))
+                .reingreso(entrada.reingreso())
                 .build();
     }
 
@@ -343,10 +421,10 @@ public class AsistenciaService {
         MembresiaSocio membresiaActiva = membresiaSocioRepository
                 .findBySocioUsuarioIdAndEstado(socio.getUsuarioId(), "Activa")
                 .orElse(null);
-        return decidirAcceso(socio, membresiaActiva, "Asistencia validada.");
+        return decidirAcceso(socio, membresiaActiva);
     }
 
-    private DecisionAcceso decidirAcceso(Socio socio, MembresiaSocio membresiaActiva, String mensajePermitido) {
+    private DecisionAcceso decidirAcceso(Socio socio, MembresiaSocio membresiaActiva) {
         Usuario usuario = socio.getUsuario();
         if (usuario != null && !Boolean.TRUE.equals(usuario.getActivo())) {
             return new DecisionAcceso("Denegado",
@@ -363,7 +441,12 @@ public class AsistenciaService {
             return new DecisionAcceso("Sin membresia",
                     "Entrada registrada sin membresía activa. El socio debe renovarla en recepción.");
         }
-        return new DecisionAcceso("Permitido", mensajePermitido);
+        if (socio.congeladoEl(FechaNegocio.hoy())) {
+            return new DecisionAcceso("Denegado", "Su membresía está congelada hasta el "
+                    + socio.getCongeladoHasta().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    + ". Si ya volvió, reanúdala en su ficha.");
+        }
+        return new DecisionAcceso("Permitido", "Asistencia validada.");
     }
 
     public record DecisionAcceso(String estado, String mensaje) {

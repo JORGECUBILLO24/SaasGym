@@ -403,30 +403,33 @@ fun PantallaInicio(
                             )
                         }
                     }
-                    CampoInicio(
-                        label = "Código del gimnasio",
-                        value = gimnasioSlug,
-                        onValueChange = { gimnasioSlug = it.replace(" ", "-").lowercase() },
-                        placeholder = "Ej. mi-gimnasio",
-                        fieldBackground = fieldBackground,
-                        fieldBorder = fieldBorder,
-                        acentoMarca = acentoMarca,
-                        textLabel = textLabel,
-                        textPlaceholder = textPlaceholder,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Ascii,
-                            autoCorrectEnabled = false,
-                            imeAction = ImeAction.Next
-                        ),
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Business,
-                                contentDescription = null,
-                                tint = textPlaceholder,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    )
+                    // La app de un gimnasio ya sabe cuál es.
+                    if (com.saasgym.app.network.RetrofitClient.gimnasioFijo.isEmpty()) {
+                        CampoInicio(
+                            label = "Código del gimnasio",
+                            value = gimnasioSlug,
+                            onValueChange = { gimnasioSlug = it.replace(" ", "-").lowercase() },
+                            placeholder = "Ej. mi-gimnasio",
+                            fieldBackground = fieldBackground,
+                            fieldBorder = fieldBorder,
+                            acentoMarca = acentoMarca,
+                            textLabel = textLabel,
+                            textPlaceholder = textPlaceholder,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Ascii,
+                                autoCorrectEnabled = false,
+                                imeAction = ImeAction.Next
+                            ),
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Business,
+                                    contentDescription = null,
+                                    tint = textPlaceholder,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        )
+                    }
                     CampoInicio(
                         label = "Correo electrónico",
                         value = correo,

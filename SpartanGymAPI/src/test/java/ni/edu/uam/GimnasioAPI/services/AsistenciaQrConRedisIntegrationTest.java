@@ -60,7 +60,8 @@ class AsistenciaQrConRedisIntegrationTest {
     void preparar() {
         redis = RedisPruebas.conectar(RedisPruebas.url());
         servicio = new AsistenciaService(asistencias, socios, usuarios, membresias,
-                new RedisQrWebSessionStore(redis.plantilla()), new MockEnvironment());
+                new RedisQrWebSessionStore(redis.plantilla()), new MockEnvironment(),
+                org.mockito.Mockito.mock(ni.edu.uam.GimnasioAPI.security.AlcanceSucursal.class, llamada -> true));
         ReflectionTestUtils.setField(servicio, "qrSecret", SECRETO);
 
         Usuario recepcion = new Usuario();

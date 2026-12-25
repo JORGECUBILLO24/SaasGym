@@ -241,7 +241,9 @@ class CriteriosSprint2Test {
                 org.mockito.Mockito.mock(org.springframework.security.authentication.AuthenticationManager.class),
                 org.mockito.Mockito.mock(ni.edu.uam.GimnasioAPI.services.NotificacionService.class),
                 tenantLookupService, personalRepository,
-                org.mockito.Mockito.mock(ni.edu.uam.GimnasioAPI.services.VerificacionCorreoService.class));
+                org.mockito.Mockito.mock(ni.edu.uam.GimnasioAPI.services.VerificacionCorreoService.class),
+                org.mockito.Mockito.mock(ni.edu.uam.GimnasioAPI.services.LimitesPlanService.class),
+                org.mockito.Mockito.mock(ni.edu.uam.GimnasioAPI.services.SegundoFactorService.class));
         ni.edu.uam.GimnasioAPI.dto.RegisterRequest request = new ni.edu.uam.GimnasioAPI.dto.RegisterRequest();
         request.setNombres("Socio");
         request.setApellidos("De Prueba");

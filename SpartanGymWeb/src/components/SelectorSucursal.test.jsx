@@ -26,12 +26,12 @@ describe('sucursal que filtra el inicio y los reportes', () => {
     expect(window.localStorage.getItem('global_sucursal_id')).toBeNull();
   });
 
-  it('avisa si la sucursal guardada ya no está en la lista, en vez de mostrar «Todas»', async () => {
+  it('si la sucursal guardada se borró vuelve a «Todas»: con ella todo saldría en cero', async () => {
     window.localStorage.setItem('global_sucursal_id', 'suc-vieja');
     abrir();
 
-    expect(await screen.findByRole('option', { name: /ya no está/i })).toBeInTheDocument();
-    expect(await selector()).toHaveValue('suc-vieja');
+    await waitFor(() => expect(window.localStorage.getItem('global_sucursal_id')).toBeNull());
+    expect(await selector()).toHaveValue('');
   });
 
   it('si no se pueden cargar deja volver a todas', async () => {

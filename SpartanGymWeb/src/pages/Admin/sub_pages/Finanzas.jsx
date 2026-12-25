@@ -15,8 +15,11 @@ import {
   useConfiguracionApp,
 } from '../../../utils/configuracionApp';
 import { finanzasApi } from '../../../services/api';
+import { usePermisos } from '../../../context/ModulosContext';
 import { resumirFinanzas, tipoDeMovimiento } from '../../../utils/finanzas';
+import DialogoConfirmar from '../../../components/DialogoConfirmar';
 import CuentasBancarias from '../../../components/CuentasBancarias';
+import { plural } from '../../../utils/textos';
 import { useEnvios } from '../../../utils/envios';
 import { useALaVista } from '../../../utils/useALaVista';
 
@@ -40,6 +43,9 @@ const Finanzas = () => {
   const [actualizando, setActualizando] = useState(false);
   const [errorApi, setErrorApi] = useState('');
   const [avisoRepetido, setAvisoRepetido] = useState('');
+  const [avisos, setAvisos] = useState(null);
+  const [porAnular, setPorAnular] = useState(null);
+  const puedeAnular = usePermisos().puede('ANULAR');
   const refAviso = useALaVista(errorApi || avisoRepetido);
 
   const { ingresos, egresos, balance, ingresosCount, porCategoria } = useMemo(
@@ -48,7 +54,9 @@ const Finanzas = () => {
   );
 
   const cargarTransacciones = async () => {
-    setTransacciones(await finanzasApi.listar());
+    const [lista, dudas] = await Promise.all([finanzasApi.listar(), finanzasApi.avisos().catch(() => null)]);
+    setTransacciones(lista);
+    setAvisos(dudas);
   };
 
   useEffect(() => {
@@ -66,6 +74,13 @@ const Finanzas = () => {
       setErrorApi('No se pudieron actualizar los movimientos.');
     }
     setActualizando(false);
+  };
+
+  const anular = async (motivo) => {
+    await enviar(`anular-${porAnular.id}`, (clave) => finanzasApi.anular(porAnular.id, motivo, clave));
+    setPorAnular(null);
+    setAvisoRepetido(`«${porAnular.concepto}» quedó anulado y ya no suma.`);
+    await cargarTransacciones().catch(() => setErrorApi('El movimiento se anuló, pero la lista no se pudo actualizar.'));
   };
 
   const transaccionesFiltradas = transacciones.filter((transaccion) =>
@@ -155,6 +170,8 @@ const Finanzas = () => {
         </div>
       )}
 
+      <Dudas avisos={avisos} onAnular={puedeAnular ? setPorAnular : null} formatearMonto={formatearMonto} />
+
       <section className="finance-categories" aria-labelledby="finance-category-title">
         <h2 id="finance-category-title">Balance por categoría</h2>
         <dl className="finance-category-grid">
@@ -164,7 +181,7 @@ const Finanzas = () => {
               <dd className={item.balance > 0 ? 'text-ok' : item.balance < 0 ? 'text-error' : 'text-gray-200'}>
                 {formatearMonto(item.balance)}
               </dd>
-              <small>{item.movimientos} {item.movimientos === 1 ? 'movimiento' : 'movimientos'}</small>
+              <dd><small>{item.movimientos} {item.movimientos === 1 ? 'movimiento' : 'movimientos'}</small></dd>
             </div>
           ))}
         </dl>
@@ -310,6 +327,9 @@ const Finanzas = () => {
                 <strong className={`finance-transaction-amount ${tipoDeMovimiento(transaccion) === 'ingreso' ? 'is-income' : 'is-expense'}`}>
                   {tipoDeMovimiento(transaccion) === 'ingreso' ? '+' : '−'} {formatearMonto(transaccion.monto)}
                 </strong>
+                {puedeAnular && transaccion.origen === 'MANUAL' && (
+                  <button type="button" className="finance-void" aria-label={`Anular ${transaccion.concepto}`} onClick={() => setPorAnular(transaccion)}>Anular</button>
+                )}
               </li>
             ))}
             {!transaccionesFiltradas.length && (
@@ -322,8 +342,45 @@ const Finanzas = () => {
         </section>
       </div>
 
+      {porAnular && (
+        <DialogoConfirmar
+          titulo="Anular este movimiento"
+          mensaje={`«${porAnular.concepto}», ${formatearMonto(porAnular.monto)}. Deja de sumar en Finanzas y Reportes. Queda registrado y no se puede deshacer.`}
+          textoConfirmar="Anular movimiento"
+          campo={{ etiqueta: 'Motivo', minLength: 3, maxLength: 255 }}
+          onConfirmar={anular}
+          onCancelar={() => setPorAnular(null)}
+        />
+      )}
+
       <CuentasBancarias />
     </div>
+  );
+};
+
+/** Lo que puede estar mal contado. No se corrige solo: el gimnasio decide si esas membresías ya se cobraron. */
+const Dudas = ({ avisos, onAnular, formatearMonto }) => {
+  const aMano = avisos?.membresiasAMano ?? [];
+  if (!aMano.length && !avisos?.sinSucursal) return null;
+  return (
+    <section className="finance-warning" aria-label="Para revisar">
+      {avisos.sinSucursal > 0 && (
+        <p><strong>{plural(avisos.sinSucursal, 'movimiento sin sucursal', 'movimientos sin sucursal')}.</strong> Solo se ven al elegir «Todas las sucursales».</p>
+      )}
+      {aMano.length > 0 && (
+        <details>
+          <summary><strong>{plural(aMano.length, 'membresía anotada a mano', 'membresías anotadas a mano')}.</strong> Si también se cobró en Renovaciones, cuenta dos veces: anula la que sobre.</summary>
+          <ul className="finance-transaction-list">
+            {aMano.map((movimiento) => (
+              <li key={movimiento.id} className="finance-transaction-row">
+                <span className="min-w-0">{movimiento.concepto} · {formatearFecha(movimiento.fechaTransaccion)} · {formatearMonto(movimiento.monto)}</span>
+                {onAnular && <button type="button" className="finance-void" aria-label={`Anular la membresía anotada: ${movimiento.concepto}`} onClick={() => onAnular(movimiento)}>Anular</button>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
   );
 };
 

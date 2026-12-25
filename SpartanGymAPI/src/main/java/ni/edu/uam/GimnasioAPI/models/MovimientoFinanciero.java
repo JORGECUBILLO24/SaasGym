@@ -44,6 +44,23 @@ public class MovimientoFinanciero {
     @JoinColumn(name = "sucursal_id")
     private Sucursal sucursal;
 
+    /** La venta de la que salió; null si se anotó a mano. */
+    @JsonIgnore
+    @Column(name = "venta_id", updatable = false)
+    private UUID ventaId;
+
+    @JsonIgnore
+    @Column(name = "anulado_en")
+    private LocalDateTime anuladoEn;
+
+    @JsonIgnore
+    @Column(name = "anulado_por", length = 150)
+    private String anuladoPor;
+
+    @JsonIgnore
+    @Column(name = "anulado_motivo", length = 255)
+    private String anuladoMotivo;
+
     /** En la hora del servidor (UTC en Render). */
     @JsonIgnore
     @Column(name = "fecha_transaccion", updatable = false)

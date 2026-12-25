@@ -1,30 +1,25 @@
-import { useEffect, useMemo, useState } from 'react';
-import {
-  AlertCircle,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  CreditCard,
-  DollarSign,
-  PlusCircle,
-  RefreshCw,
-  Save,
-  Search,
-  User,
-} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Ban, Check, Clock, CreditCard, DollarSign, RefreshCw, Save, User } from 'lucide-react';
 import { membresiasApi, operacionApi, pagosApi, sociosApi } from '../../../services/api';
 import TransferenciasPendientes from '../../../components/TransferenciasPendientes';
 import BuscadorSocio from '../../../components/BuscadorSocio';
+import DialogoConfirmar from '../../../components/DialogoConfirmar';
 import {
   FacturaMembresiaModal,
   FacturaMembresiaResumen,
   descargarFacturaMembresiaPdf,
   imprimirFacturaMembresia,
 } from '../../../components/FacturaMembresia';
+import { Lista } from '../../../components/pantalla/Estados';
+import { Aviso, Boton, Buscar, Campo, Encabezado, Estado, Filtros, Opciones, Pantalla } from '../../../components/pantalla/Pantalla';
+import BotonFacturaFiscal from '../../../components/FacturaFiscal';
+import { usePermisos } from '../../../context/ModulosContext';
 import { formatearMoneda, useConfiguracionApp } from '../../../utils/configuracionApp';
 import { etiquetaEstadoPago, resumirPagos } from '../../../utils/pagos';
 import { useEnvios } from '../../../utils/envios';
 import { useALaVista } from '../../../utils/useALaVista';
+import { useCarga } from '../../../utils/useCarga';
+import './pagos.css';
 
 const pagoVacio = {
   idSocio: '',
@@ -32,7 +27,7 @@ const pagoVacio = {
   metodoPago: 'Efectivo',
 };
 
-const metodosPago = ['Efectivo', 'Tarjeta', 'Transferencia'];
+const metodosPago = ['Efectivo', 'Tarjeta', 'Transferencia'].map((valor) => ({ valor, etiqueta: valor }));
 
 // El mayor descuento por racha que el socio ya alcanzó (la API lo aplica igual al cobrar).
 export const descuentoDeRacha = (racha) => (racha?.alcanzadas ?? [])
@@ -48,7 +43,10 @@ const precioConDescuento = (precio, porcentaje) => {
  * Renovar planes y ver los pagos de membresía. Administración la usa con buscador de socios y
  * factura (lo que antes hacía desde Finanzas).
  */
-const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura = false }) => {
+const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura = false, puedeAnular: conAnular = false }) => {
+  const { puede, conFiscal } = usePermisos();
+  const puedeAnular = conAnular && puede('ANULAR');
+  const facturaFiscal = conFiscal && puede('FACTURAS');
   const [historialPagos, setHistorialPagos] = useState([]);
   const enviar = useEnvios('cobros');
   const [socios, setSocios] = useState([]);
@@ -58,14 +56,16 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
   const refAviso = useALaVista(mensaje);
+  // De quién es el descuento: al cambiar de socio, el del anterior no puede quedarse en el resumen.
   const [descuento, setDescuento] = useState(null);
   const [factura, setFactura] = useState(null);
+  const [porAnular, setPorAnular] = useState(null);
   const [facturaAbierta, setFacturaAbierta] = useState(false);
   const [descargandoFactura, setDescargandoFactura] = useState(false);
   const configuracion = useConfiguracionApp();
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
 
-  const cargarDatos = async () => {
+  const cargarDatos = useCallback(async () => {
     const [pagos, sociosData, tipos] = await Promise.all([
       operacionApi.pagos(),
       sociosApi.listar(),
@@ -74,28 +74,23 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
     setHistorialPagos(pagos);
     setSocios(sociosData);
     setTiposMembresia(tipos);
-  };
-
-  useEffect(() => {
-    Promise.resolve()
-      .then(cargarDatos)
-      .catch(() => {
-        setMensaje({ tipo: 'error', texto: 'No se pudieron cargar los pagos.' });
-      });
   }, []);
+  const carga = useCarga(cargarDatos);
 
   // Al elegir socio, recepción ve si su racha le da descuento antes de cobrar.
   useEffect(() => {
     if (!datosPago.idSocio) return undefined;
     let vigente = true;
-    sociosApi.ficha(datosPago.idSocio)
-      .then((ficha) => { if (vigente) setDescuento(descuentoDeRacha(ficha?.racha)); })
-      .catch(() => { if (vigente) setDescuento(null); });
+    const { idSocio } = datosPago;
+    sociosApi.ficha(idSocio)
+      .then((ficha) => { if (vigente) setDescuento({ idSocio, valor: descuentoDeRacha(ficha?.racha) }); })
+      .catch(() => { if (vigente) setDescuento({ idSocio, valor: null, fallo: true }); });
     return () => { vigente = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo importa el socio
   }, [datosPago.idSocio]);
 
-  const actualizar = () => cargarDatos()
-    .catch(() => setMensaje({ tipo: 'error', texto: 'No se pudieron actualizar los pagos.' }));
+  const actualizar = () => (carga.estado === 'error' ? carga.reintentar() : cargarDatos()
+    .catch(() => setMensaje({ tipo: 'error', texto: 'No se pudieron actualizar los pagos.' })));
 
   // Al elegir socio se propone el plan que pidió, si todavía existe. Si no pidió, se conserva el ya
   // elegido, salvo que fuera la propuesta del socio anterior.
@@ -147,6 +142,13 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
     }
   };
 
+  const anular = async (motivo) => {
+    await enviar(`anular-${porAnular.id}`, (clave) => pagosApi.anular(porAnular.id, motivo, clave));
+    setPorAnular(null);
+    setMensaje({ tipo: 'exito', texto: `Cobro de ${porAnular.socio} anulado. Ya no suma y la membresía que pagó quedó cancelada.` });
+    await cargarDatos().catch(() => setMensaje({ tipo: 'exito', texto: 'Cobro anulado. La lista no se pudo actualizar.' }));
+  };
+
   const pagosFiltrados = historialPagos.filter((pago) =>
     String(pago.socio || '').toLowerCase().includes(terminoBusqueda.toLowerCase().trim())
   );
@@ -154,35 +156,117 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
   const resumenPagos = useMemo(() => resumirPagos(historialPagos), [historialPagos]);
   const socioSeleccionado = socios.find((socio) => String(socio.id) === datosPago.idSocio);
   const planSeleccionado = tiposMembresia.find((tipo) => String(tipo.id) === String(datosPago.idTipoMembresia));
-  const descuentoVisible = datosPago.idSocio ? descuento : null;
+  const descuentoRevisado = datosPago.idSocio && descuento?.idSocio === datosPago.idSocio ? descuento : null;
+  const descuentoVisible = descuentoRevisado?.valor;
+  const total = planSeleccionado && (descuentoVisible
+    ? precioConDescuento(planSeleccionado.precio, descuentoVisible.porcentaje)
+    : planSeleccionado.precio);
   const nombrePlanSiguiente = socioSeleccionado?.tipoMembresiaSiguiente
     || tiposMembresia.find((tipo) => String(tipo.id) === String(socioSeleccionado?.tipoMembresiaSiguienteId))?.nombre;
 
+  const cargando = carga.estado === 'cargando';
+  const nombreSocio = socioSeleccionado && `${socioSeleccionado.nombres || ''} ${socioSeleccionado.apellidos || ''}`.trim();
+
   return (
-    <div className="workspace-page">
-      <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-white/5 bg-[#111111] p-4 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-xl font-bold text-white">Renovaciones</h2>
-          <p className="text-sm text-gray-400">Renueva planes y revisa los pagos de membresía.</p>
-        </div>
-        <button
-          type="button"
-          onClick={actualizar}
-          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#050505] px-4 py-2 text-sm font-bold text-gray-300 hover:bg-white/5"
-        >
-          <RefreshCw size={15} />
-          Actualizar
-        </button>
-      </div>
+    <Pantalla>
+      <Encabezado titulo="Renovaciones" detalle="Renueva planes y revisa los pagos de membresía.">
+        <Boton icono={RefreshCw} onClick={actualizar}>Actualizar</Boton>
+      </Encabezado>
 
-      {mostrarTransferencias && <TransferenciasPendientes onAprobada={actualizar} />}
+      {mensaje ? (
+        <div ref={refAviso} className="scroll-mt-20"><Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso></div>
+      ) : carga.estado === 'error' && <Aviso tipo="error">No se pudieron cargar los pagos.</Aviso>}
 
-      <div className="workspace-grid--cards">
+      {puede('COBRAR') && <form onSubmit={registrarPago} className="renovar" aria-labelledby="renovar-titulo">
+        <section className="pantalla-panel">
+          <h3 id="renovar-titulo">Registrar pago</h3>
+          <ol className="renovar-pasos">
+            <Paso numero={1} listo={Boolean(datosPago.idSocio)}>
+              {conBuscador ? (
+                <BuscadorSocio
+                  socios={socios}
+                  valorId={datosPago.idSocio}
+                  onSeleccionar={(socio) => elegirSocio(socio ? String(socio.id) : '')}
+                  claseEtiqueta="block"
+                />
+              ) : (
+                <Campo etiqueta="Socio" como="select" required value={datosPago.idSocio} onChange={(evento) => elegirSocio(evento.target.value)}>
+                  <option value="">Selecciona socio</option>
+                  {socios.map((socio) => (
+                    <option key={socio.id} value={socio.id}>{socio.nombres} {socio.apellidos}</option>
+                  ))}
+                </Campo>
+              )}
+              {nombrePlanSiguiente && <p role="status" className="renovar-nota renovar-nota--aviso">El socio pidió cambiar a {nombrePlanSiguiente}</p>}
+            </Paso>
+
+            <Paso numero={2} listo={Boolean(planSeleccionado)}>
+              <Campo etiqueta="Membresía" como="select" required value={datosPago.idTipoMembresia}
+                onChange={(evento) => setDatosPago({ ...datosPago, idTipoMembresia: evento.target.value })}>
+                <option value="">Selecciona plan</option>
+                {tiposMembresia.map((tipo) => (
+                  <option key={tipo.id} value={tipo.id}>{tipo.nombre} - {formatearMonto(tipo.precio)}</option>
+                ))}
+              </Campo>
+            </Paso>
+
+            <Paso numero={3} listo>
+              <Opciones etiqueta="Método" visible opciones={metodosPago} valor={datosPago.metodoPago}
+                onCambio={(metodoPago) => setDatosPago({ ...datosPago, metodoPago })} />
+              <Campo etiqueta="Promoción" como="select" disabled value="">
+                <option value="">Sin promociones disponibles</option>
+              </Campo>
+            </Paso>
+          </ol>
+        </section>
+
+        <section className="pantalla-panel renovar-resumen" aria-labelledby="renovar-resumen">
+          <h3 id="renovar-resumen">Revisa antes de guardar</h3>
+          <dl>
+            <div><dt>Socio</dt><dd>{nombreSocio || <Falta>Falta elegir</Falta>}</dd></div>
+            <div><dt>Membresía</dt><dd>{planSeleccionado?.nombre || <Falta>Falta elegir</Falta>}</dd></div>
+            <div><dt>Método</dt><dd>{datosPago.metodoPago}</dd></div>
+            <div className="renovar-total"><dt>Total a cobrar</dt><dd>{planSeleccionado ? formatearMonto(total) : '—'}</dd></div>
+          </dl>
+          {descuentoVisible ? (
+            <p role="status" aria-label="Descuento por racha" className="renovar-nota renovar-nota--ok">
+              Descuento por racha: {descuentoVisible.porcentaje} % ({descuentoVisible.titulo}).
+              {planSeleccionado && ` Se cobrará ${formatearMonto(total)} en vez de ${formatearMonto(planSeleccionado.precio)}.`}
+            </p>
+          ) : datosPago.idSocio && (!descuentoRevisado || descuentoRevisado.fallo) && (
+            <p className="pantalla-nota">
+              {descuentoRevisado ? 'No se pudo revisar si tiene descuento por racha. Si lo tiene, se aplica al guardar.' : 'Revisando si tiene descuento por racha…'}
+            </p>
+          )}
+          <Boton
+            type="submit"
+            principal
+            icono={Save}
+            // El buscador deja escribir sin elegir a nadie: sin socio no hay a quién cobrar.
+            disabled={guardando || (conBuscador && !datosPago.idSocio)}
+          >
+            {guardando ? 'Guardando...' : 'Guardar pago'}
+          </Boton>
+          {factura && (
+            <FacturaMembresiaResumen
+              factura={factura}
+              formatearMonto={formatearMonto}
+              onAbrir={() => setFacturaAbierta(true)}
+            />
+          )}
+        </section>
+      </form>}
+
+      {mostrarTransferencias && puede('COBRAR') && <TransferenciasPendientes onAprobada={actualizar} />}
+
+      <h3 className="renovar-subtitulo">Pagos de membresía</h3>
+      <div className="renovar-cifras">
         <Resumen
           icon={DollarSign}
           title="Total recaudado"
           value={formatearMonto(resumenPagos.recaudado)}
           detail={`${resumenPagos.confirmados} ${resumenPagos.confirmados === 1 ? 'pago confirmado' : 'pagos confirmados'}`}
+          cargando={cargando && !tiposMembresia.length}
         />
         {resumenPagos.pendientes > 0 && (
           <Resumen
@@ -192,185 +276,46 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
             detail={`${resumenPagos.pendientes} ${resumenPagos.pendientes === 1 ? 'pago' : 'pagos'}`}
           />
         )}
-        <Resumen icon={CreditCard} title="Planes activos" value={tiposMembresia.length} detail="Disponibles para renovar" />
-        <Resumen icon={User} title="Socios" value={socios.length} detail="Registrados" />
+        <Resumen icon={CreditCard} title="Planes activos" value={tiposMembresia.length} detail="Disponibles para renovar" cargando={cargando && !tiposMembresia.length} />
+        <Resumen icon={User} title="Socios" value={socios.length} detail="Registrados" cargando={cargando && !tiposMembresia.length} />
       </div>
+      <Filtros><Buscar etiqueta="Buscar por socio" valor={terminoBusqueda} onCambio={setTerminoBusqueda} /></Filtros>
+      <Lista
+        carga={carga}
+        nombre="pagos"
+        etiqueta="Pagos de membresía"
+        columnas={[
+          { id: 'socio', titulo: 'Socio', principal: true, ancho: '20%', celda: (pago) => <strong>{pago.socio}</strong> },
+          { id: 'monto', titulo: 'Monto', celda: (pago) => <strong className="renovar-monto">{formatearMonto(pago.monto)}</strong> },
+          { id: 'fecha', titulo: 'Fecha y hora', celda: (pago) => (pago.fechaTransaccion ? new Date(pago.fechaTransaccion).toLocaleString('es-NI') : 'N/A') },
+          { id: 'metodo', titulo: 'Método', celda: (pago) => <span className="whitespace-nowrap">{pago.metodoPago}</span> },
+          { id: 'estado', titulo: 'Estado', silueta: 'etiqueta', celda: (pago) => <EstadoPago pago={pago} /> },
+          { id: 'cobro', titulo: 'Cobró', celda: (pago) => <span className="renovar-correo">{pago.cobradoPor || 'Sin registro'}</span> },
+          ...(puedeAnular || facturaFiscal ? [{
+            id: 'accion', titulo: 'Acciones', silueta: 'boton', celda: (pago) => (etiquetaEstadoPago(pago) !== 'Confirmado' ? '—' : (
+              <span className="renovar-acciones">
+                <BotonFacturaFiscal cobro={{ pagoId: pago.id }} de={`el cobro de ${pago.socio}`} />
+                {puedeAnular && <Boton icono={Ban} aria-label={`Anular el cobro de ${pago.socio}`} onClick={() => setPorAnular(pago)}>Anular</Boton>}
+              </span>
+            )),
+          }] : []),
+        ]}
+        filas={pagosFiltrados}
+        total={historialPagos.length}
+        vacio={{ icono: DollarSign, titulo: 'Todavía no hay pagos', detalle: 'Aquí se ven los pagos de membresía al registrarlos.' }}
+        onQuitarFiltros={() => setTerminoBusqueda('')}
+      />
 
-      {mensaje && (
-        <div ref={refAviso} className="scroll-mt-20">
-          <div className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-bold ${
-            mensaje.tipo === 'exito'
-              ? 'border-green-500/20 bg-green-500/10 text-green-400'
-              : 'border-error/30 bg-error/10 text-error'
-          }`}>
-            {mensaje.tipo === 'exito' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
-            {mensaje.texto}
-          </div>
-        </div>
+      {porAnular && (
+        <DialogoConfirmar
+          titulo="Anular este cobro"
+          mensaje={`${porAnular.socio}, ${formatearMonto(porAnular.monto)}. El cobro deja de sumar, la membresía que pagó se cancela y vuelve la que tenía antes, si sigue vigente. Queda registrado y no se puede deshacer.`}
+          textoConfirmar="Anular cobro"
+          campo={{ etiqueta: 'Motivo', minLength: 3, maxLength: 255, ayuda: 'Por ejemplo: se cobró el plan equivocado.' }}
+          onConfirmar={anular}
+          onCancelar={() => setPorAnular(null)}
+        />
       )}
-
-      <div className="workspace-grid workspace-grid--split-wide">
-        <section className="rounded-2xl border border-white/5 bg-[#111111] p-5 shadow-lg">
-          <div className="mb-6 flex flex-col items-stretch justify-between gap-4 md:flex-row md:items-center">
-            <div className="flex items-center gap-3 text-white">
-              <DollarSign className="text-red-500" size={20} />
-              <h3 className="font-bold">Pagos de membresía</h3>
-            </div>
-
-            <div className="relative flex-1 md:max-w-xs">
-              <Search className="absolute left-3 top-2.5 text-gray-500" size={16} />
-              <input
-                type="text"
-                aria-label="Buscar por socio" placeholder="Buscar por socio..."
-                value={terminoBusqueda}
-                onChange={(evento) => setTerminoBusqueda(evento.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#050505] py-2 pl-9 pr-4 text-sm text-white outline-none transition-colors focus:border-red-500/50"
-              />
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full whitespace-nowrap text-left text-sm">
-              <thead>
-                <tr className="border-b border-white/5 text-gray-500">
-                  <th className="pb-3 pr-4 font-medium">Socio</th>
-                  <th className="pb-3 pr-4 font-medium">Monto</th>
-                  <th className="pb-3 pr-4 font-medium">Fecha y hora</th>
-                  <th className="pb-3 pr-4 font-medium">Método</th>
-                  <th className="pb-3 font-medium">Estado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pagosFiltrados.map((pago) => (
-                  <tr key={pago.id} className="border-b border-white/5 transition-colors last:border-0 hover:bg-white/5">
-                    <td className="py-3.5 pr-4">
-                      <span className="workspace-table-cell-content">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2a0808] text-red-500">
-                        <User size={14} />
-                      </span>
-                      <span className="font-medium text-white">{pago.socio}</span>
-                      </span>
-                    </td>
-                    <td className="py-3.5 pr-4 font-bold text-white">{formatearMonto(pago.monto)}</td>
-                    <td className="py-3.5 pr-4 text-gray-400">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Calendar size={12} className="text-gray-600" />
-                        {pago.fechaTransaccion ? new Date(pago.fechaTransaccion).toLocaleString('es-NI') : 'N/A'}
-                      </span>
-                    </td>
-                    <td className="py-3.5 pr-4 text-gray-400">{pago.metodoPago}</td>
-                    <td className="py-3.5"><EstadoPago pago={pago} /></td>
-                  </tr>
-                ))}
-                {!pagosFiltrados.length && (
-                  <tr>
-                    <td colSpan="5" className="py-10 text-center text-sm font-medium text-gray-500">
-                      No hay pagos para esta búsqueda.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <form onSubmit={registrarPago} className="h-fit rounded-2xl border border-white/5 bg-[#111111] p-5 shadow-lg">
-          <div className="mb-5 flex items-center gap-3">
-            <PlusCircle className="text-red-500" size={22} />
-            <h3 className="font-black text-white">Registrar pago</h3>
-          </div>
-
-          <div className="space-y-4">
-            {conBuscador ? (
-              <BuscadorSocio
-                socios={socios}
-                valorId={datosPago.idSocio}
-                onSeleccionar={(socio) => elegirSocio(socio ? String(socio.id) : '')}
-                claseEtiqueta="mb-2 block text-xs font-bold uppercase text-gray-500"
-              />
-            ) : (
-              <label className="block">
-                <span className="mb-2 block text-xs font-bold uppercase text-gray-500">Socio</span>
-                <select
-                  required
-                  value={datosPago.idSocio}
-                  onChange={(evento) => elegirSocio(evento.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-[#050505] px-4 py-3 text-sm text-white outline-none focus:border-red-600"
-                >
-                  <option value="">Selecciona socio</option>
-                  {socios.map((socio) => (
-                    <option key={socio.id} value={socio.id}>{socio.nombres} {socio.apellidos}</option>
-                  ))}
-                </select>
-              </label>
-            )}
-
-            {nombrePlanSiguiente && (
-              <p role="status" className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-300">
-                El socio pidió cambiar a {nombrePlanSiguiente}
-              </p>
-            )}
-
-            <label className="block">
-              <span className="mb-2 block text-xs font-bold uppercase text-gray-500">Membresía</span>
-              <select
-                required
-                value={datosPago.idTipoMembresia}
-                onChange={(evento) => setDatosPago({ ...datosPago, idTipoMembresia: evento.target.value })}
-                className="w-full rounded-xl border border-white/10 bg-[#050505] px-4 py-3 text-sm text-white outline-none focus:border-red-600"
-              >
-                <option value="">Selecciona plan</option>
-                {tiposMembresia.map((tipo) => (
-                  <option key={tipo.id} value={tipo.id}>{tipo.nombre} - {formatearMonto(tipo.precio)}</option>
-                ))}
-              </select>
-            </label>
-
-            {descuentoVisible && (
-              <p role="status" aria-label="Descuento por racha" className="rounded-xl border border-green-500/20 bg-green-500/10 px-3 py-2 text-xs font-bold text-green-300">
-                Descuento por racha: {descuentoVisible.porcentaje} % ({descuentoVisible.titulo}).
-                {planSeleccionado && ` Se cobrará ${formatearMonto(precioConDescuento(planSeleccionado.precio, descuentoVisible.porcentaje))} en vez de ${formatearMonto(planSeleccionado.precio)}.`}
-              </p>
-            )}
-
-            <label className="block">
-              <span className="mb-2 block text-xs font-bold uppercase text-gray-500">Método</span>
-              <select
-                value={datosPago.metodoPago}
-                onChange={(evento) => setDatosPago({ ...datosPago, metodoPago: evento.target.value })}
-                className="w-full rounded-xl border border-white/10 bg-[#050505] px-4 py-3 text-sm text-white outline-none focus:border-red-600"
-              >
-                {metodosPago.map((metodo) => <option key={metodo} value={metodo}>{metodo}</option>)}
-              </select>
-            </label>
-
-            <label className="block">
-              <span className="mb-2 block text-xs font-bold uppercase text-gray-500">Promoción</span>
-              <select disabled value="" className="w-full rounded-xl border border-white/10 bg-[#050505] px-4 py-3 text-sm text-gray-500">
-                <option value="">Sin promociones disponibles</option>
-              </select>
-            </label>
-          </div>
-
-          <button
-            type="submit"
-            // El buscador deja escribir sin elegir a nadie: sin socio no hay a quién cobrar.
-            disabled={guardando || (conBuscador && !datosPago.idSocio)}
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 py-3 text-sm font-black uppercase tracking-wide text-white transition-all hover:bg-red-700 disabled:cursor-wait disabled:opacity-60"
-          >
-            <Save size={18} />
-            {guardando ? 'Guardando...' : 'Guardar pago'}
-          </button>
-
-          {factura && (
-            <FacturaMembresiaResumen
-              factura={factura}
-              formatearMonto={formatearMonto}
-              onAbrir={() => setFacturaAbierta(true)}
-            />
-          )}
-        </form>
-      </div>
 
       {factura && facturaAbierta && (
         <FacturaMembresiaModal
@@ -390,34 +335,32 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
           }}
         />
       )}
-    </div>
+    </Pantalla>
   );
 };
 
-const COLOR_ESTADO = {
-  Confirmado: 'border-green-500/20 bg-green-500/10 text-green-400',
-  Pendiente: 'border-amber-500/20 bg-amber-500/10 text-amber-300',
-};
+/** Un paso del cobro: su número pasa a una marca cuando ya está completo. */
+const Paso = ({ numero, listo, children }) => (
+  <li>
+    <span className={`renovar-numero ${listo ? 'es-listo' : ''}`} aria-hidden="true">{listo ? <Check size={16} strokeWidth={3} /> : numero}</span>
+    <div>{children}</div>
+  </li>
+);
 
-const EstadoPago = ({ pago }) => {
-  const etiqueta = etiquetaEstadoPago(pago);
-  return (
-    <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-bold ${COLOR_ESTADO[etiqueta] || 'border-white/10 text-gray-400'}`}>
-      {etiqueta}
-    </span>
-  );
-};
+const EstadoPago = ({ pago }) => (
+  <>
+    <Estado>{etiquetaEstadoPago(pago)}</Estado>
+    {pago.anuladoMotivo && <small className="renovar-motivo">{pago.anuladoMotivo}{pago.anuladoPor && ` · ${pago.anuladoPor}`}</small>}
+  </>
+);
 
-const Resumen = ({ icon: Icon, title, value, detail }) => (
-  <div className="flex items-center justify-between rounded-2xl border border-white/5 bg-[#111111] p-5">
-    <div>
-      <span className="text-xs font-bold uppercase tracking-wider text-gray-400">{title}</span>
-      <h3 className="mt-1 text-2xl font-black text-white">{value}</h3>
-      <p className="mt-2 text-xs text-gray-500">{detail}</p>
-    </div>
-    <div className="rounded-xl border border-red-500/10 bg-red-500/10 p-4 text-red-500">
-      <Icon size={24} />
-    </div>
+const Falta = ({ children }) => <span className="renovar-falta">{children}</span>;
+
+const Resumen = ({ icon: Icon, title, value, detail, cargando = false }) => (
+  <div className="pantalla-panel renovar-cifra">
+    <p className="renovar-cifra-titulo"><Icon size={18} aria-hidden="true" /> {title}</p>
+    <strong>{cargando ? '…' : value}</strong>
+    <small>{detail}</small>
   </div>
 );
 

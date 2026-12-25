@@ -15,6 +15,7 @@ public class CuentaBancariaResponse {
     private String numeroCuenta;
     private String titular;
     private String moneda;
+    private String enlacePago;
     private Boolean activa;
 
     public static CuentaBancariaResponse desde(CuentaBancaria cuenta) {
@@ -25,6 +26,7 @@ public class CuentaBancariaResponse {
                 .numeroCuenta(cuenta.getNumeroCuenta())
                 .titular(cuenta.getTitular())
                 .moneda(cuenta.getMoneda())
+                .enlacePago(cuenta.getEnlacePago())
                 .activa(cuenta.getActiva())
                 .build();
     }

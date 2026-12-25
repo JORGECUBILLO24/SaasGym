@@ -1,0 +1,54 @@
+/* Inicio de recepción: acciones, pendientes y números, en ese orden. */
+.recepcion-acciones{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
+.recepcion-accion{
+	position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:.75rem; min-width:0; min-height:7rem;
+	overflow:hidden; padding:1rem; border:1px solid var(--sp-borde-campo); border-radius:.875rem;
+	background:var(--sp-panel); color:var(--sp-texto); text-align:left; transition:background-color .15s;
+}
+.recepcion-accion:hover{ background:var(--sp-campo); }
+.recepcion-accion > span{ min-width:0; }
+.recepcion-accion strong{ display:block; font-size:1.0625rem; font-weight:800; line-height:1.25; }
+.recepcion-accion small{ display:none; margin-top:.25rem; color:var(--sp-suave); font-size:.875rem; line-height:1.4; }
+.recepcion-accion-icono{ flex:none; color:var(--accent-texto); }
+.recepcion-accion-dibujo{ display:none; }
+.recepcion-accion--principal{ border-color:transparent; background:var(--accent-color); color:#fff; color:oklch(from var(--accent-color) clamp(0,(.585 - l) * 1000,1) 0 0); }
+.recepcion-accion--principal:hover{ background:color-mix(in oklab,var(--accent-color) 92%,#000); }
+.recepcion-accion--principal :is(small,.recepcion-accion-icono){ color:inherit; }
+@container workspace (min-width: 40rem){
+	.recepcion-accion{ min-height:8rem; padding:1.25rem; }
+	.recepcion-accion small{ display:block; }
+	.recepcion-accion-dibujo{ position:absolute; top:.75rem; right:1rem; display:block; opacity:.28; }
+}
+@container workspace (min-width: 62rem){
+	.recepcion-acciones{ grid-template-columns:repeat(2,minmax(0,1.35fr)) repeat(2,minmax(0,1fr)); }
+}
+
+.recepcion-titulo{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:.75rem; }
+.recepcion-titulo h3{ font-size:1.0625rem; font-weight:750; }
+.recepcion-nada{ padding-block:1.25rem; color:var(--sp-suave); text-align:center; }
+.recepcion-vencimientos{ display:grid; column-gap:2.5rem; }
+.recepcion-vencimientos li{ display:flex; align-items:center; justify-content:space-between; gap:1rem; min-width:0; padding-block:.625rem; border-top:1px solid var(--sp-linea); }
+.recepcion-dias{ flex:none; color:var(--sp-ambar); font-weight:800; }
+.recepcion-persona{ display:flex; align-items:center; gap:.75rem; min-width:0; }
+.recepcion-persona > span:first-child{ flex:none; }
+.recepcion-persona > span:last-child{ min-width:0; overflow-wrap:anywhere; }
+.recepcion-persona strong{ display:block; font-weight:700; }
+.recepcion-persona small{ display:block; color:var(--sp-suave); font-size:.8125rem; }
+.recepcion-pendiente{ display:flex; align-items:center; justify-content:space-between; gap:1rem; width:100%; min-height:3rem; margin-top:.75rem; padding:.625rem 1rem; border:1px solid var(--sp-ambar); border-radius:.625rem; color:var(--sp-ambar); font-weight:700; text-align:left; }
+.recepcion-pendiente:hover{ background:var(--sp-campo); }
+@container workspace (min-width: 46rem){
+	.recepcion-vencimientos{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+.recepcion-cifras{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
+.recepcion-cifra{ display:flex; flex-direction:column; align-items:flex-start; min-width:0; padding:1rem; border:1px solid var(--sp-linea); border-radius:.875rem; background:var(--sp-panel); color:var(--sp-texto); text-align:left; }
+.recepcion-cifra:hover{ background:var(--sp-campo); }
+.recepcion-cifra:first-child{ grid-column:1 / -1; }
+.recepcion-cifra-titulo{ display:flex; align-items:center; gap:.5rem; color:var(--sp-texto-2); font-size:.875rem; font-weight:650; }
+.recepcion-cifra strong{ margin-top:.375rem; font-size:1.625rem; font-weight:800; line-height:1.2; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.recepcion-cifra small{ color:var(--sp-suave); font-size:.8125rem; }
+.recepcion-monto{ font-variant-numeric:tabular-nums; white-space:nowrap; }
+@container workspace (min-width: 40rem){
+	.recepcion-cifras{ grid-template-columns:repeat(3,minmax(0,1fr)); }
+	.recepcion-cifra:first-child{ grid-column:auto; }
+}

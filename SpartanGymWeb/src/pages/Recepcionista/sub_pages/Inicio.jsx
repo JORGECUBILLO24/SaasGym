@@ -1,19 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertCircle,
   CalendarClock,
   ChevronRight,
+  CreditCard,
   DollarSign,
   MonitorSmartphone,
   QrCode,
-  User,
+  ShoppingCart,
   UserPlus,
+  Users,
 } from 'lucide-react';
+import Avatar from '../../../components/Avatar';
+import { AvisoCarga, ErrorCarga, Lista } from '../../../components/pantalla/Estados';
+import { Boton, Encabezado, Estado, Pantalla } from '../../../components/pantalla/Pantalla';
 import { formatearMoneda, useConfiguracionApp } from '../../../utils/configuracionApp';
+import { useIncluye } from '../../../context/ModulosContext';
 import { operacionApi } from '../../../services/api';
 import { resumirPagos } from '../../../utils/pagos';
-import { claseEstado, plural } from '../../../utils/textos';
+import { plural } from '../../../utils/textos';
+import { useCarga } from '../../../utils/useCarga';
+import './inicio.css';
 
 const estadoInicialRecepcion = {
   sociosActivos: 0,
@@ -46,241 +53,154 @@ const calcularDiasRestantes = (fecha) => {
   return plural(dias, 'día', 'días');
 };
 
+// Lo que más se hace con alguien esperando: va primero y no depende de que carguen los datos.
+const ACCIONES = [
+  {
+    ruta: '/recepcion/check-in',
+    icono: QrCode,
+    titulo: <>Registrar <span className="whitespace-nowrap">check-in</span></>,
+    detalle: 'Valida membresías activas y registra la entrada al gimnasio.',
+    dibujo: QrCode,
+    principal: true,
+  },
+  {
+    ruta: '/recepcion/registrar-socio',
+    icono: UserPlus,
+    titulo: 'Registrar socio',
+    detalle: 'Crea el registro y asigna el plan de membresía correcto.',
+    dibujo: MonitorSmartphone,
+  },
+  { ruta: '/recepcion/membresias/renovaciones', icono: CreditCard, titulo: 'Renovar membresía', detalle: 'Cobra y extiende el plan.' },
+  { ruta: '/recepcion/tienda/ventas', icono: ShoppingCart, titulo: 'Vender productos', detalle: 'Abre la caja de la tienda.', modulo: 'TIENDA' },
+];
+
 const Inicio = () => {
   const navegar = useNavigate();
+  const incluye = useIncluye();
   const configuracion = useConfiguracionApp();
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
   const [datosInicio, setDatosInicio] = useState(estadoInicialRecepcion);
-  const [errorApi, setErrorApi] = useState('');
-
-  useEffect(() => {
-    operacionApi.inicioRecepcion()
-      .then((datos) => setDatosInicio({ ...estadoInicialRecepcion, ...datos }))
-      .catch(() => setErrorApi('No se pudo cargar el resumen de recepción desde la API.'));
+  const cargar = useCallback(async () => {
+    const datos = await operacionApi.inicioRecepcion();
+    setDatosInicio({ ...estadoInicialRecepcion, ...datos });
   }, []);
+  const carga = useCarga(cargar);
+  const cargando = carga.estado === 'cargando';
 
   const pagosRecientes = datosInicio.pagosRecientes || [];
   const proximosVencimientos = datosInicio.proximosVencimientos || [];
   const { recaudado, confirmados, pendientes } = resumirPagos(pagosRecientes);
   const detallePagos = `${confirmados} ${confirmados === 1 ? 'confirmado' : 'confirmados'}${
     pendientes ? `, sin sumar ${pendientes} ${pendientes === 1 ? 'pendiente' : 'pendientes'}` : ''}`;
-  const indicadoresRecepcion = [
-    { icono: QrCode, titulo: 'Acceso', valor: 'Check-in', detalle: 'Registrar una entrada', ruta: '/recepcion/check-in' },
+
+  const cifras = [
     { icono: DollarSign, titulo: 'Últimos 8 pagos', valor: formatearMonto(recaudado), detalle: detallePagos, ruta: '/recepcion/membresias/renovaciones' },
     { icono: CalendarClock, titulo: 'Vencimientos', valor: String(proximosVencimientos.length), detalle: 'Próximos días', ruta: '/recepcion/membresias/planes' },
-    { icono: UserPlus, titulo: 'Socios activos', valor: String(datosInicio.sociosActivos || 0), detalle: 'Con membresía activa', ruta: '/recepcion/registrar-socio' },
+    { icono: Users, titulo: 'Socios activos', valor: String(datosInicio.sociosActivos || 0), detalle: 'Con membresía activa', ruta: '/recepcion/registrar-socio' },
+  ];
+
+  const columnasPagos = [
+    { id: 'socio', titulo: 'Socio', principal: true, ancho: '30%', celda: (pago) => <Persona nombre={pago.socio} /> },
+    { id: 'membresia', titulo: 'Membresía', celda: (pago) => pago.membresia || pago.tipoMembresia || 'Pago registrado' },
+    { id: 'monto', titulo: 'Monto', celda: (pago) => <strong className="recepcion-monto">{formatearMonto(pago.monto)}</strong> },
+    { id: 'fecha', titulo: 'Fecha', celda: (pago) => formatearFecha(pago.fechaTransaccion) },
+    { id: 'estado', titulo: 'Estado', silueta: 'etiqueta', celda: (pago) => <Estado>{pago.estado || 'Sin estado'}</Estado> },
   ];
 
   return (
-    <div className="workspace-page">
-      {errorApi && (
-        <div className="flex items-center gap-2 rounded-xl border border-error/30 bg-error/10 p-3 text-xs font-bold text-error">
-          <AlertCircle size={15} />
-          {errorApi}
-        </div>
-      )}
+    <Pantalla>
+      <Encabezado
+        titulo="Flujo rápido para acceso, caja y socios"
+        detalle="Ten a mano check-in, pagos, vencimientos y registro sin perder tiempo entre pantallas."
+      />
 
-      <section className="tarjeta-sistema relative overflow-hidden rounded-2xl border border-white/10 bg-[#111111] p-5 shadow-2xl sm:p-6 lg:p-7">
-        <div className="brillo-panel" />
-        <div className="relative z-10">
-          <h2 className="text-2xl font-black leading-tight text-white sm:text-3xl">
-            Flujo rápido para acceso, caja y socios
-          </h2>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-gray-400">
-            Ten a mano check-in, pagos, vencimientos y registro sin perder tiempo entre pantallas.
-          </p>
-        </div>
-      </section>
-
-      <div className="workspace-grid--metrics">
-        {indicadoresRecepcion.map((indicador) => (
-          <TarjetaResumen
-            key={indicador.titulo}
-            {...indicador}
-            onClick={() => navegar(indicador.ruta)}
-          />
+      <div role="group" aria-label="Acciones frecuentes" className="recepcion-acciones">
+        {ACCIONES.filter(({ modulo }) => incluye(modulo)).map(({ ruta, icono: Icono, titulo, detalle, dibujo: Dibujo, principal }) => (
+          <button key={ruta} type="button" onClick={() => navegar(ruta)} className={`recepcion-accion ${principal ? 'recepcion-accion--principal' : ''}`}>
+            <Icono size={26} className="recepcion-accion-icono" aria-hidden="true" />
+            <span>
+              <strong>{titulo}</strong>
+              <small>{detalle}</small>
+            </span>
+            {Dibujo && <Dibujo size={72} strokeWidth={1} className="recepcion-accion-dibujo" aria-hidden="true" />}
+          </button>
         ))}
       </div>
 
-      <div className="workspace-grid workspace-grid--split">
-        <TarjetaAccion
-          icono={QrCode}
-          titulo="Control de acceso"
-          descripcion="Valida membresías activas y registra el check-in para ingresar al gimnasio."
-          boton="Registrar check-in"
-          onClick={() => navegar('/recepcion/check-in')}
-        >
-          <VisualQr />
-        </TarjetaAccion>
+      {carga.estado === 'error' ? (
+        <div className="pantalla-panel">
+          <ErrorCarga titulo="No se pudo cargar el resumen de recepción" detalle={carga.detalle} onReintentar={carga.reintentar} />
+        </div>
+      ) : (
+        <>
+          <section className="pantalla-panel" aria-labelledby="recepcion-vencimientos" aria-busy={cargando}>
+            <div className="recepcion-titulo">
+              <h3 id="recepcion-vencimientos">Próximos vencimientos</h3>
+              <Boton onClick={() => navegar('/recepcion/membresias/planes')}>Ver vencimientos <ChevronRight size={16} aria-hidden="true" /></Boton>
+            </div>
+            {cargando ? (
+              <>
+                <AvisoCarga>Cargando el resumen…</AvisoCarga>
+                <p className="recepcion-nada" aria-hidden="true">…</p>
+              </>
+            ) : proximosVencimientos.length === 0 ? (
+              <p className="recepcion-nada">No hay vencimientos próximos.</p>
+            ) : (
+              <ul className="recepcion-vencimientos">
+                {proximosVencimientos.map((vencimiento) => (
+                  <li key={vencimiento.id}>
+                    <Persona nombre={vencimiento.socio} detalle={`${vencimiento.tipoMembresia} · vence el ${formatearFecha(vencimiento.fechaVencimiento)}`} />
+                    <strong className="recepcion-dias"><span className="sr-only">Días restantes: </span>{calcularDiasRestantes(vencimiento.fechaVencimiento)}</strong>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!cargando && pendientes > 0 && (
+              <button type="button" className="recepcion-pendiente" onClick={() => navegar('/recepcion/membresias/planes')}>
+                <span>{plural(pendientes, 'pago sin confirmar', 'pagos sin confirmar')} entre los últimos 8</span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+            )}
+          </section>
 
-        <TarjetaAccion
-          icono={UserPlus}
-          titulo="Registro de nuevos socios"
-          descripcion="Crea registros y asigna el plan de membresía correcto desde recepción."
-          boton="Registrar socio"
-          onClick={() => navegar('/recepcion/registrar-socio')}
-        >
-          <div className="flex h-full min-h-40 items-center justify-center rounded-xl border border-white/10 bg-[#050505]">
-            <MonitorSmartphone size={84} className="text-gray-400 opacity-40" strokeWidth={1} />
+          <section aria-label="Números" className="recepcion-cifras">
+            {cifras.map(({ icono: Icono, titulo, valor, detalle, ruta }) => (
+              <button key={titulo} type="button" className="recepcion-cifra" onClick={() => navegar(ruta)}>
+                <span className="recepcion-cifra-titulo"><Icono size={18} aria-hidden="true" /> {titulo}</span>
+                <strong>{cargando ? '…' : valor}</strong>
+                <small>{cargando ? 'Cargando' : detalle}</small>
+              </button>
+            ))}
+          </section>
+
+          <div>
+            <div className="recepcion-titulo">
+              <h3>Pagos recientes</h3>
+              <Boton onClick={() => navegar('/recepcion/membresias/renovaciones')}>Ver todos los pagos <ChevronRight size={16} aria-hidden="true" /></Boton>
+            </div>
+            <Lista
+              carga={carga}
+              nombre="pagos"
+              etiqueta="Pagos recientes"
+              columnas={columnasPagos}
+              filas={pagosRecientes}
+              total={pagosRecientes.length}
+              vacio={{ icono: DollarSign, titulo: 'No hay pagos registrados.' }}
+            />
           </div>
-        </TarjetaAccion>
-      </div>
-
-      <div className="workspace-grid workspace-grid--split">
-        <TablaInicio
-          titulo="Pagos recientes"
-          icono={DollarSign}
-          columnas={['Socio', 'Membresía', 'Monto', 'Fecha', 'Estado']}
-          accion="Ver todos los pagos"
-          onClick={() => navegar('/recepcion/membresias/renovaciones')}
-        >
-          {pagosRecientes.map((pago) => (
-            <tr key={pago.id} className="border-b border-white/5 last:border-0 hover:bg-white/5">
-              <td className="py-3 pr-4">
-                <span className="workspace-table-cell-content">
-                <AvatarSocio />
-                {pago.socio}
-                </span>
-              </td>
-              <td className="py-3 pr-4 text-gray-400">{pago.membresia || pago.tipoMembresia || 'Pago registrado'}</td>
-              <td className="py-3 pr-4 font-bold text-white">{formatearMonto(pago.monto)}</td>
-              <td className="py-3 pr-4 text-gray-400">{formatearFecha(pago.fechaTransaccion)}</td>
-              <td className="py-3">
-                <span className={`rounded-lg border px-2 py-1 text-xs font-bold ${claseEstado(pago.estado)}`}>
-                  {pago.estado || 'Sin estado'}
-                </span>
-              </td>
-            </tr>
-          ))}
-          {pagosRecientes.length === 0 && (
-            <tr>
-              <td colSpan="5" className="py-8 text-center text-sm text-gray-500">
-                No hay pagos registrados.
-              </td>
-            </tr>
-          )}
-        </TablaInicio>
-
-        <TablaInicio
-          titulo="Próximos vencimientos"
-          icono={CalendarClock}
-          columnas={['Socio', 'Membresía', 'Vence el', 'Días restantes']}
-          accion="Ver vencimientos"
-          onClick={() => navegar('/recepcion/membresias/planes')}
-        >
-          {proximosVencimientos.map((vencimiento) => (
-            <tr key={vencimiento.id} className="border-b border-white/5 last:border-0 hover:bg-white/5">
-              <td className="py-3 pr-4">
-                <span className="workspace-table-cell-content">
-                <AvatarSocio />
-                {vencimiento.socio}
-                </span>
-              </td>
-              <td className="py-3 pr-4 text-gray-400">{vencimiento.tipoMembresia}</td>
-              <td className="py-3 pr-4 text-gray-400">{formatearFecha(vencimiento.fechaVencimiento)}</td>
-              <td className="py-3 text-right font-bold text-orange-400">{calcularDiasRestantes(vencimiento.fechaVencimiento)}</td>
-            </tr>
-          ))}
-          {proximosVencimientos.length === 0 && (
-            <tr>
-              <td colSpan="4" className="py-8 text-center text-sm text-gray-500">
-                No hay vencimientos próximos.
-              </td>
-            </tr>
-          )}
-        </TablaInicio>
-      </div>
-    </div>
+        </>
+      )}
+    </Pantalla>
   );
 };
 
-const TarjetaResumen = ({ icono: Icono, titulo, valor, detalle, onClick }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className="tarjeta-sistema group flex min-h-32 flex-col items-start justify-between rounded-2xl border border-white/10 bg-[#111111] p-4 text-left shadow-xl sm:min-h-28 sm:flex-row sm:items-center"
-  >
-    <div className="flex flex-col sm:flex-row sm:items-center sm:gap-4">
-      <div className="mb-3 rounded-xl bg-[#2a0808] p-3 text-red-500 transition-colors group-hover:bg-red-600 group-hover:text-white sm:mb-0">
-        <Icono size={20} />
-      </div>
-      <div>
-        <span className="text-xs font-bold uppercase tracking-wider text-gray-500">{titulo}</span>
-        <p className="mt-1 text-2xl font-black text-white">{valor}</p>
-        <span className="text-xs font-bold text-gray-500">{detalle}</span>
-      </div>
-    </div>
-    <ChevronRight size={16} className="self-end text-gray-600 transition-colors group-hover:text-white sm:self-auto" />
-  </button>
-);
-
-const TarjetaAccion = ({ icono: Icono, titulo, descripcion, boton, onClick, children }) => (
-  <article className="tarjeta-sistema relative flex min-h-[230px] items-stretch overflow-hidden rounded-2xl border border-white/10 bg-[#111111] p-5 shadow-2xl lg:p-7">
-    <div className="brillo-panel" />
-    <div className="relative z-10 flex w-full flex-col justify-between lg:w-[60%]">
-      <div>
-        <div className="mb-3 flex items-center gap-3 text-white">
-          <div className="rounded-xl bg-red-600/10 p-2 text-red-500">
-            <Icono size={22} />
-          </div>
-          <h3 className="text-base font-black">{titulo}</h3>
-        </div>
-        <p className="max-w-sm text-sm leading-6 text-gray-400">{descripcion}</p>
-      </div>
-      <button
-        type="button"
-        onClick={onClick}
-        className="boton-primario mt-5 inline-flex w-fit items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-black text-white shadow-lg shadow-red-900/20 hover:bg-red-700"
-      >
-        {boton} <ChevronRight size={16} />
-      </button>
-    </div>
-    <div className="absolute bottom-5 right-5 top-5 hidden w-[35%] opacity-85 lg:block">
-      {children}
-    </div>
-  </article>
-);
-
-const VisualQr = () => (
-  <div className="flex h-full min-h-40 flex-col items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#050505]">
-    <p className="mb-4 text-xs font-bold text-gray-500">Mostrar QR web</p>
-    <div className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-xl border-2 border-red-600/40 bg-red-500/5">
-      <QrCode size={48} className="text-gray-400" />
-    </div>
-  </div>
-);
-
-const TablaInicio = ({ titulo, icono: Icono, columnas, accion, onClick, children }) => (
-  <section className="tarjeta-sistema flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#111111] p-5 shadow-2xl">
-    <div className="mb-5 flex items-center gap-3 text-white">
-      <div className="text-red-500"><Icono size={20} /></div>
-      <h3 className="font-black">{titulo}</h3>
-    </div>
-    <div className="overflow-x-auto pb-2">
-      <table className="w-full whitespace-nowrap text-left text-sm">
-        <thead>
-          <tr className="border-b border-white/5 text-gray-500">
-            {columnas.map((columna) => (
-              <th key={columna} className="pb-3 pr-4 font-bold">{columna}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
-    <button
-      type="button"
-      onClick={onClick}
-      className="mt-auto flex w-fit items-center gap-1 pt-4 text-sm font-bold text-red-500 transition-colors hover:text-red-400"
-    >
-      {accion} <ChevronRight size={16} />
-    </button>
-  </section>
-);
-
-const AvatarSocio = () => (
-  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#2a0808] text-red-500">
-    <User size={12} />
+const Persona = ({ nombre, detalle }) => (
+  <span className="recepcion-persona">
+    <span aria-hidden="true"><Avatar nombre={nombre} respaldo="SO" tamano={36} /></span>
+    <span>
+      <strong>{nombre}</strong>
+      {detalle && <small>{detalle}</small>}
+    </span>
   </span>
 );
 

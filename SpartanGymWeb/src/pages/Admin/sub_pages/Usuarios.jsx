@@ -5,7 +5,7 @@ import {
   Aviso, Boton, Buscar, Campo, Dialogo, Encabezado, enfocarPrimerError, Estado, Filtros, Formulario, Pantalla, Seccion,
 } from '../../../components/pantalla/Pantalla';
 import { Lista } from '../../../components/pantalla/Estados';
-import { personalApi, sucursalesApi, usuariosApi } from '../../../services/api';
+import { authStorage, personalApi, puestosApi, sucursalesApi, usuariosApi } from '../../../services/api';
 import { normalizar } from '../../../utils/busquedaEjercicios';
 import { crearClaveTemporal } from '../../../utils/claveTemporal';
 import { prepararImagen } from '../../../utils/imagen';
@@ -35,6 +35,8 @@ const mapearPersonalApi = (persona) => ({
   correo: persona.email || '',
   telefono: persona.telefono || '',
   rol: ETIQUETAS_ROL[persona.rol] || persona.rol || 'Sin rol',
+  puestoId: persona.puestoId || '',
+  puesto: persona.puesto || '',
   sucursalId: persona.sucursalId || '',
   activo: Boolean(persona.activo),
 });
@@ -50,9 +52,13 @@ const revisar = (datos) => {
   return errores;
 };
 
+// La API lo rechaza igual: esto solo evita ofrecer un botón que no va a funcionar.
+const esOtroAdministrador = (persona) => persona.rol === 'Administrador' && persona.id !== authStorage.getUser()?.id;
+
 const Usuarios = () => {
   const [personal, setPersonal] = useState([]);
   const [sucursales, setSucursales] = useState([]);
+  const [puestos, setPuestos] = useState([]);
   const [mensaje, setMensaje] = useState(null);
   const [formulario, setFormulario] = useState(crearFormularioInicial);
   const [registrando, setRegistrando] = useState(false);
@@ -63,7 +69,10 @@ const Usuarios = () => {
   const [rol, setRol] = useState('');
 
   const cargarPersonal = useCallback(async () => {
-    const [lista, sedes] = await Promise.all([personalApi.listar(), sucursalesApi.listar()]);
+    const [lista, sedes, conPuestos] = await Promise.all([
+      personalApi.listar(), sucursalesApi.listar(), puestosApi.listar().catch(() => null), // sin puestos se siguen dando roles
+    ]);
+    setPuestos(conPuestos?.puestos || []);
     setPersonal(lista.map(mapearPersonalApi));
     setSucursales(sedes);
     setFormulario((actual) => ({ ...actual, sucursalId: actual.sucursalId || sedes[0]?.id || '' }));
@@ -88,6 +97,11 @@ const Usuarios = () => {
   const cambiarRol = (persona, nuevo) => ejecutar(
     () => personalApi.actualizarRol(persona.id, ROL_API_POR_UI[nuevo]),
     `Rol de ${persona.nombre} actualizado a ${nuevo}.`, 'No se pudo actualizar el rol.', true,
+  );
+
+  const darPuesto = (persona, puesto) => ejecutar(
+    () => personalApi.asignarPuesto(persona.id, puesto.id),
+    `${persona.nombre} ahora tiene el puesto ${puesto.nombre}.`, 'No se pudo dar el puesto.', true,
   );
 
   // HU-04 CA3: solo administración llega a esta pantalla; la API además lo exige (403).
@@ -134,13 +148,27 @@ const Usuarios = () => {
     { id: 'usuario', titulo: 'Usuario', principal: true, ancho: '26%', celda: (p) => <><strong>{p.nombre}</strong><small>{p.correo || p.telefono || 'Sin contacto'}</small></> },
     {
       id: 'rol',
-      titulo: 'Rol',
+      titulo: 'Rol o puesto',
       ancho: '22%',
       silueta: 'campo',
       celda: (p) => (
-        <select value={p.rol} disabled={!p.activo} onChange={(e) => cambiarRol(p, e.target.value)} aria-label={`Cambiar rol de ${p.nombre}`}>
+        <select
+          value={p.puestoId || p.rol}
+          disabled={!p.activo}
+          onChange={(e) => {
+            const puesto = puestos.find((x) => x.id === e.target.value);
+            return puesto ? darPuesto(p, puesto) : cambiarRol(p, e.target.value);
+          }}
+          aria-label={`Cambiar rol de ${p.nombre}`}
+        >
           {!ROLES.includes(p.rol) && <option value={p.rol}>{p.rol}</option>}
           {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+          {puestos.length > 0 && (
+            <optgroup label="Puestos">
+              {puestos.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+            </optgroup>
+          )}
+          {p.puestoId && !puestos.some((x) => x.id === p.puestoId) && <option value={p.puestoId}>{p.puesto}</option>}
         </select>
       ),
     },
@@ -203,7 +231,11 @@ const Usuarios = () => {
               () => usuariosApi.enviarEnlacePassword(gestionando.id),
               `Enlace de restablecimiento enviado a ${gestionando.correo}.`, 'No se pudo enviar el enlace de restablecimiento.',
             )}>Enviar enlace para restablecer la contraseña</Boton>
-            <Boton icono={KeyRound} onClick={() => { setMensaje(null); setCambiandoClave(gestionando); setGestionando(null); }}>Cambiar contraseña</Boton>
+            {esOtroAdministrador(gestionando) ? (
+              <p className="pantalla-ayuda">Cada administrador cambia su propia contraseña. Si la olvidó, envíale el enlace.</p>
+            ) : (
+              <Boton icono={KeyRound} onClick={() => { setMensaje(null); setCambiandoClave(gestionando); setGestionando(null); }}>Cambiar contraseña</Boton>
+            )}
             <div>
               <Boton icono={Unlock} onClick={() => ejecutar(
                 () => usuariosApi.desbloquear(gestionando.id),

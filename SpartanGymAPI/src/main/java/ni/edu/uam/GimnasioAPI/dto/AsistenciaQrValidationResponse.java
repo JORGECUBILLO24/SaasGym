@@ -23,4 +23,6 @@ public class AsistenciaQrValidationResponse {
     private String estado;
     private OffsetDateTime fechaHora;
     private String mensaje;
+    /** Ya había entrado hoy: no se contó otra asistencia. */
+    private boolean reingreso;
 }
