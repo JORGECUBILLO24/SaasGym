@@ -14,6 +14,7 @@ import ni.edu.uam.GimnasioAPI.models.Usuario;
 import ni.edu.uam.GimnasioAPI.repositories.SucursalRepository;
 import ni.edu.uam.GimnasioAPI.repositories.UsuarioRepository;
 import ni.edu.uam.GimnasioAPI.security.AlcanceSucursal;
+import ni.edu.uam.GimnasioAPI.security.CambiosDePeticion;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -111,6 +112,8 @@ public class CajaService {
             throw new ReglaNegocioException("Lo contado no coincide con lo esperado: escribe en la nota qué pasó.");
         }
         jdbc.update("UPDATE cierres_caja SET neto = ?, esperado = ? WHERE id = ?", neto(metodos), esperado, id);
+        CambiosDePeticion.anotarSobre(sucursal.getNombre());
+        CambiosDePeticion.anotar("Contado", esperado.toPlainString(), contado.toPlainString());
         return buscar(id).orElseThrow();
     }
 

@@ -35,6 +35,7 @@ public class AnulacionService {
     private final MovimientoFinancieroRepository movimientoRepository;
     private final NotificacionService notificacionService;
     private final CongelacionService congelacionService;
+    private final FacturaFiscalService facturaFiscal;
 
     static String motivoValido(String motivo) {
         String limpio = motivo == null ? "" : motivo.trim();
@@ -60,6 +61,7 @@ public class AnulacionService {
         pago.setAnuladoPor(Actor.correo());
         pago.setAnuladoMotivo(limpio);
         pagoRepository.save(pago);
+        facturaFiscal.anularDe(idPago, null, limpio);
         avisar(pago);
         return PagoOperacionResponse.desde(pago);
     }

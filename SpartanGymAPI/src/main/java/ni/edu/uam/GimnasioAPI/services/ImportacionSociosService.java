@@ -11,6 +11,7 @@ import ni.edu.uam.GimnasioAPI.exceptions.LimiteDelPlanException;
 import ni.edu.uam.GimnasioAPI.exceptions.RecursoNoEncontradoException;
 import ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException;
 import ni.edu.uam.GimnasioAPI.security.Actor;
+import ni.edu.uam.GimnasioAPI.security.CambiosDePeticion;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import ni.edu.uam.GimnasioAPI.util.ValidacionCuenta;
@@ -87,6 +88,7 @@ public class ImportacionSociosService {
 
         UUID id = UUID.randomUUID();
         String archivo = pedido.archivo() == null || pedido.archivo().isBlank() ? null : pedido.archivo().trim();
+        CambiosDePeticion.anotarSobre(pedido.archivo());
         jdbc.update("INSERT INTO socio_importaciones (id, gimnasio_id, archivo, importados, creada_por) VALUES (?, ?, ?, ?, ?)",
                 id, gimnasio, archivo != null && archivo.length() > 150 ? archivo.substring(0, 150) : archivo, nuevos.size(), Actor.correo());
         Integer rol = jdbc.queryForObject("SELECT id FROM roles WHERE nombre = 'ROLE_SOCIO'", Integer.class);

@@ -39,6 +39,7 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final TenantContextFilter tenantContextFilter;
+    private final ClaveAccesoFilter claveAccesoFilter;
     private final UserDetailsService userDetailsService;
     private final RespuestaError respuestaError;
 
@@ -67,6 +68,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/animaciones/**").permitAll()
                         // Imágenes fijas de la web y la app (fondos, portadas, logo por defecto).
                         .requestMatchers(HttpMethod.GET, "/imagenes/**").permitAll()
+                        // Aquí no se entra con una cuenta sino con una clave: la de una puerta o la de otro sistema.
+                        .requestMatchers("/api/puerta/**").hasRole("PUERTA")
+                        .requestMatchers("/api/v1/**").hasRole("SISTEMA")
                         // Toda la ruta, para que un endpoint nuevo quede cerrado sin tener que acordarse.
                         .requestMatchers("/api/plataforma/**").hasRole("SUPERADMIN")
                         // Y a la inversa: quien administra la plataforma no entra a nada de un gimnasio.
@@ -88,6 +92,7 @@ public class SecurityConfig {
                                 "No tienes permisos para realizar esta acción.", request)))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         http.addFilterBefore(tenantContextFilter, JwtAuthenticationFilter.class);
+        http.addFilterBefore(claveAccesoFilter, TenantContextFilter.class);
 
         return http.build();
     }
@@ -96,6 +101,13 @@ public class SecurityConfig {
     public FilterRegistrationBean<TenantContextFilter> tenantContextFilterRegistration(
             TenantContextFilter filter) {
         FilterRegistrationBean<TenantContextFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    public FilterRegistrationBean<ClaveAccesoFilter> claveAccesoFilterRegistration(ClaveAccesoFilter filter) {
+        FilterRegistrationBean<ClaveAccesoFilter> registration = new FilterRegistrationBean<>(filter);
         registration.setEnabled(false);
         return registration;
     }

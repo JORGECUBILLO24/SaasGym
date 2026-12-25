@@ -72,6 +72,7 @@ public class VentaProductoService {
     private final NotificacionService notificacionService;
     private final AvisoPedido avisoPedido;
     private final EntityManager entityManager;
+    private final FacturaFiscalService facturaFiscal;
 
     private static final Map<String, Object> ESPERA_BLOQUEO = Map.of("jakarta.persistence.lock.timeout", 5000);
 
@@ -405,6 +406,7 @@ public class VentaProductoService {
         venta.setAnuladaEn(ahora);
         venta.setAnuladaPor(auth.getName());
         venta.setAnuladaMotivo(limpio);
+        facturaFiscal.anularDe(null, id, limpio);
         movimientoRepository.findByVentaId(id).ifPresent(movimiento -> {
             movimiento.setAnuladoEn(ahora);
             movimiento.setAnuladoPor(auth.getName());

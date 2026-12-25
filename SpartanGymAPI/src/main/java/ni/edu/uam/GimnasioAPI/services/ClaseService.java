@@ -17,6 +17,7 @@ import ni.edu.uam.GimnasioAPI.repositories.MembresiaSocioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SocioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.UsuarioRepository;
 import ni.edu.uam.GimnasioAPI.security.AlcanceSucursal;
+import ni.edu.uam.GimnasioAPI.security.CambiosDePeticion;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import ni.edu.uam.GimnasioAPI.util.ValidacionCuenta;
@@ -104,6 +105,7 @@ public class ClaseService {
         UUID id = UUID.randomUUID();
         UUID gimnasio = TenantContext.requireTenantId();
         ClaseResponse clase = validar(id, pedido, gimnasio);
+        CambiosDePeticion.anotarSobre(pedido.nombre());
         jdbc.update("INSERT INTO clases (id, gimnasio_id, nombre, descripcion, instructor, sucursal_id, dia_semana, hora, minutos, cupo) "
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?::time, ?, ?)", id, gimnasio, clase.nombre(), clase.descripcion(), clase.instructor(),
                 clase.sucursalId(), clase.diaSemana(), clase.hora(), clase.minutos(), clase.cupo());
@@ -115,6 +117,7 @@ public class ClaseService {
         UUID gimnasio = TenantContext.requireTenantId();
         ClaseResponse antes = bloquear(id, gimnasio);
         ClaseResponse clase = validar(id, pedido, gimnasio);
+        CambiosDePeticion.anotarSobre(pedido.nombre());
         jdbc.update("UPDATE clases SET nombre = ?, descripcion = ?, instructor = ?, sucursal_id = ?, dia_semana = ?, hora = ?::time, minutos = ?, cupo = ? WHERE id = ?",
                 clase.nombre(), clase.descripcion(), clase.instructor(), clase.sucursalId(), clase.diaSemana(), clase.hora(), clase.minutos(), clase.cupo(), id);
         if (antes.diaSemana() != clase.diaSemana() || !antes.hora().equals(clase.hora()) || !antes.sucursalId().equals(clase.sucursalId())) {
@@ -128,6 +131,7 @@ public class ClaseService {
     public void quitar(UUID id) {
         UUID gimnasio = TenantContext.requireTenantId();
         ClaseResponse clase = bloquear(id, gimnasio);
+        jdbc.queryForList("SELECT nombre FROM clases WHERE id = ?", String.class, id).forEach(CambiosDePeticion::anotarSobre);
         jdbc.update("UPDATE clases SET quitada_en = now() WHERE id = ?", id);
         liberar(id, gimnasio, "Se canceló una clase", "La clase " + clase.nombre() + " ya no se da. Tu lugar quedó cancelado.");
     }
