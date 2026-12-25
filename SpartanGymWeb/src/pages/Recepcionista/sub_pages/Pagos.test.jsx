@@ -160,9 +160,44 @@ describe('pagos de recepción', () => {
     render(<Pagos />);
 
     const fila = async (socio) => within((await screen.findByText(socio)).closest('tr'));
-    expect(screen.getByRole('columnheader', { name: 'Estado' })).toBeInTheDocument();
     expect((await fila('Socio a')).getByText('Confirmado')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Estado' })).toBeInTheDocument();
     expect((await fila('Socio b')).getByText('Pendiente')).toBeInTheDocument();
+  });
+
+  it('el resumen muestra a quién, qué y cuánto antes de guardar', async () => {
+    mocks.ficha.mockResolvedValue({ racha: { alcanzadas: [{ id: 'r1', dias: 15, titulo: 'Racha', tipo: 'DESCUENTO', porcentaje: 10 }] } });
+    render(<Pagos />);
+    const [socio] = await screen.findAllByRole('combobox');
+    await screen.findByRole('option', { name: 'Ana López' });
+    const resumen = within(screen.getByRole('region', { name: 'Revisa antes de guardar' }));
+    expect(resumen.getAllByText('Falta elegir')).toHaveLength(2);
+
+    fireEvent.change(socio, { target: { value: 'socio-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tarjeta' }));
+    expect(await resumen.findByText('C$ 18')).toBeInTheDocument();
+    expect(resumen.getByText('Ana López')).toBeInTheDocument();
+    expect(resumen.getByText('Plan Plus')).toBeInTheDocument();
+
+    fireEvent.click(resumen.getByRole('button', { name: 'Guardar pago' }));
+    await waitFor(() => expect(mocks.renovar).toHaveBeenCalledWith(
+      { idSocio: 'socio-1', idTipoMembresia: 2, metodoPago: 'Tarjeta' }, expect.any(String),
+    ));
+  });
+
+  it('al cambiar de socio no arrastra el descuento del anterior', async () => {
+    mocks.listarSocios.mockResolvedValue([{ id: 's1', nombres: 'Ana', apellidos: 'López' }, { id: 's2', nombres: 'Luis', apellidos: 'Mora' }]);
+    mocks.ficha.mockResolvedValueOnce({ racha: { alcanzadas: [{ id: 'r1', dias: 15, titulo: 'Racha', tipo: 'DESCUENTO', porcentaje: 10 }] } })
+      .mockReturnValue(new Promise(() => {}));
+    render(<Pagos />);
+    const [socio] = await screen.findAllByRole('combobox');
+    await screen.findByRole('option', { name: 'Luis Mora' });
+    fireEvent.change(socio, { target: { value: 's1' } });
+    await screen.findByRole('status', { name: 'Descuento por racha' });
+
+    fireEvent.change(socio, { target: { value: 's2' } });
+    expect(screen.queryByRole('status', { name: 'Descuento por racha' })).not.toBeInTheDocument();
+    expect(screen.getByText('Revisando si tiene descuento por racha…')).toBeInTheDocument();
   });
 
   describe('total recaudado', () => {

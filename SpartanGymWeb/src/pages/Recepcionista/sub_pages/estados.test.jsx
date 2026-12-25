@@ -50,18 +50,17 @@ describe('filtro del control de asistencias', () => {
     render(<Asistencias />);
     await screen.findByText('Socio Raro');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
-    expect(screen.getByRole('button', { name: 'Permitido' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Permitido' }));
+    expect(screen.getByRole('button', { name: 'Permitido', pressed: true })).toBeInTheDocument();
     const permitidos = visibles();
     expect(permitidos).toEqual(['Socio Permitido', 'Socio Antiguo']);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Permitido' }));
-    expect(screen.getByRole('button', { name: 'Denegado' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Denegado' }));
     const denegados = visibles();
     expect(denegados).toEqual(['Socio Sin Plan', 'Socio Suspendido', 'Socio Denegado', 'Socio Raro']);
     expect([...permitidos, ...denegados].sort()).toEqual(TODOS.map((a) => a.socio).sort());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Denegado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
     expect(visibles()).toHaveLength(TODOS.length);
   });
 

@@ -27,6 +27,7 @@ La próxima migración libre es la V36.
 
 ## Hecho
 
+- Panel de recepción con la estructura del de administración: acciones primero en Inicio, QR y resultado grandes en Check-in, búsqueda por nombre y resumen antes de cobrar en Renovaciones. Check-in y Renovaciones cambian también en administración. No toca la API.
 - #104, app 1.3: con la API dormida espera y carga sola; no presenta como dato lo que no cargó; un ejercicio en dos días se marca y avanza por separado; se desliza para recargar.
 - #102: el mismo ejercicio puede ir en dos días de una rutina, cada día cuenta aparte y «Copiar este día a» avisa lo que omite (V35).
 - #101: la factura de membresía ya no repite «Membresía» en el concepto.

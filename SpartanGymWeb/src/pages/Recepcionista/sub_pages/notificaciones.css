@@ -1,0 +1,15 @@
+/* Notificaciones de recepción. Las leídas se distinguen por el peso del título, no por bajarles el contraste. */
+.notificaciones > li{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:.875rem; padding-block:1rem; border-top:1px solid var(--sp-linea); }
+.notificaciones > li:first-child{ padding-top:0; border-top:0; }
+.notificaciones > li:last-child{ padding-bottom:0; }
+.notificacion-icono{ display:grid; width:2.75rem; height:2.75rem; place-items:center; border-radius:50%; background:var(--sp-campo); color:var(--sp-texto-2); }
+.notificacion-icono--alerta{ color:var(--sp-ambar); }
+.notificacion-icono--exito{ color:var(--sp-verde); }
+.notificacion-icono--global{ color:var(--accent-texto); }
+.notificacion-titulo{ display:flex; flex-wrap:wrap; align-items:center; gap:.375rem .625rem; }
+.pantalla-panel .notificacion-titulo h3{ font-size:.9375rem; font-weight:500; }
+.pantalla-panel .es-nueva .notificacion-titulo h3{ font-weight:750; }
+.notificaciones p{ max-width:70ch; margin-top:.125rem; color:var(--sp-texto-2); overflow-wrap:anywhere; }
+.notificaciones small{ display:block; margin-top:.25rem; color:var(--sp-suave); font-size:.8125rem; }
+.notificacion-etiqueta{ padding:.0625rem .5rem; border:1px solid var(--sp-linea); border-radius:.375rem; color:var(--sp-texto-2); font-size:.75rem; font-weight:650; }
+.notificacion-etiqueta--nueva{ border-color:currentColor; color:var(--accent-texto); }
