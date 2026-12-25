@@ -61,6 +61,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/gimnasio-publico", "/api/gimnasio-publico/fotos").permitAll()
                         // Health check de Render: sin sesión ni gimnasio, solo dice que la API está arriba.
                         .requestMatchers(HttpMethod.GET, "/api/salud").permitAll()
+                        // La página principal: planes a la venta, contacto y política de reembolso.
+                        .requestMatchers(HttpMethod.GET, "/api/producto").permitAll()
                         // Animaciones de los ejercicios: contenido público y sin datos de usuarios.
                         .requestMatchers(HttpMethod.GET, "/animaciones/**").permitAll()
                         // Imágenes fijas de la web y la app (fondos, portadas, logo por defecto).

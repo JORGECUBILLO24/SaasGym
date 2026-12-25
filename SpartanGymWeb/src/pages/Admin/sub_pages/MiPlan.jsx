@@ -5,9 +5,11 @@ import { ErrorCarga } from '../../../components/pantalla/Estados';
 import { Encabezado, Pantalla } from '../../../components/pantalla/Pantalla';
 import { suscripcionApi } from '../../../services/api';
 import { fechaDia } from '../../../utils/fechaLocal';
+import { NOMBRE_PRODUCTO, mediosDeContacto } from '../../../utils/marcaProducto';
 import { MODULOS } from '../../../utils/modulosPlan';
 import { plazo } from '../../../utils/suscripcion';
 import { useCarga } from '../../../utils/useCarga';
+import { useProducto } from '../../../utils/useProducto';
 import './miPlan.css';
 
 const vigencia = ({ enPrueba, venceEl, diasRestantes }) => {
@@ -21,6 +23,7 @@ const MiPlan = () => {
   const [datos, setDatos] = useState(null);
   const cargar = useCallback(async () => setDatos(await suscripcionApi.plan()), []);
   const carga = useCarga(cargar);
+  const { contacto, politicaReembolso } = useProducto();
 
   if (carga.estado === 'error') {
     return <Pantalla><div className="pantalla-panel"><ErrorCarga titulo="No se pudo cargar tu plan" detalle={carga.detalle} onReintentar={carga.reintentar} /></div></Pantalla>;
@@ -28,6 +31,7 @@ const MiPlan = () => {
   if (!datos) return <Pantalla><p role="status">Cargando tu plan…</p></Pantalla>;
 
   const { plan } = datos;
+  const medios = mediosDeContacto(contacto, 'cambiar mi plan');
   return (
     <Pantalla>
       <Encabezado titulo={plan.nombre || 'Sin límites'} detalle={vigencia(datos)} />
@@ -54,7 +58,11 @@ const MiPlan = () => {
           <p className="pantalla-nota">Socios, membresías, entrada con QR, personal, sucursales y mensajes van en todos los planes.</p>
         </section>
       </div>
-      <p className="pantalla-nota">Para ampliar tu plan o cambiarlo, habla con el soporte de SaasGym.</p>
+      <p className="pantalla-nota mi-plan-contacto">
+        Para ampliar tu plan o cambiarlo, habla con el soporte de {NOMBRE_PRODUCTO}{medios.length ? ': ' : '.'}
+        {medios.map(({ tipo, texto, demo }, i) => <span key={tipo}>{i > 0 && ' o '}<a href={demo}>{tipo} {texto}</a></span>)}{medios.length > 0 && '.'}
+        {politicaReembolso && <> Lee la <a href="/reembolsos" target="_blank" rel="noreferrer">política de reembolso</a>.</>}
+      </p>
     </Pantalla>
   );
 };

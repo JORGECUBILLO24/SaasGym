@@ -573,7 +573,7 @@ class SuscripcionesIntegracionTest extends SuscripcionesPostgresBase {
 
         assertThat(detalle.propertyNames()).containsExactlyInAnyOrder("id", "nombre", "slug", "moneda", "activo", "suspendidoManual",
                 "fechaAlta", "sucursales", "sociosRegistrados", "sociosConAccesoHoy", "ultimaActividad", "correo", "telefono",
-                "sociosNuevosPorMes", "suscripcion", "pagos", "historial", "plan");
+                "sociosNuevosPorMes", "suscripcion", "pagos", "historial", "plan", "numero");
         assertThat(detalle.get("correo").asString()).isEqualTo("contacto@integracion.test");
         assertThat(detalle.get("telefono").asString()).isEqualTo("88880000");
         assertThat(detalle.get("pagos")).isEmpty();

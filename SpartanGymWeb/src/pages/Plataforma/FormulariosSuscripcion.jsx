@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { plataformaApi } from '../../services/api';
 import { formatearMoneda } from '../../utils/configuracionApp';
+import { conDescuento, cuantoDescuenta, precioPorMeses } from '../../utils/descuentos';
 import { fechaDia, hoyLocal } from '../../utils/fechaLocal';
+import { plural } from '../../utils/textos';
+import { porReembolsar } from '../../utils/suscripcion';
 import { Campo, Entrada, SelectorMoneda } from './Campos';
 import Dialogo from './Dialogo';
 
@@ -14,10 +17,16 @@ const opcional = (texto) => texto.trim() || undefined;
 /** Una por formulario abierto: reintentar no suma dos veces. */
 const useClave = () => useState(() => crypto.randomUUID())[0];
 
+const Metodo = ({ valor, onValor }) => (
+  <select value={valor} onChange={(evento) => onValor(evento.target.value)} className="pf-entrada">
+    {['Transferencia', 'Efectivo', 'Tarjeta', 'Otro'].map((nombre) => <option key={nombre}>{nombre}</option>)}
+  </select>
+);
+const Motivo = ({ title, ...props }) => <Campo etiqueta="Motivo"><Entrada required maxLength={300} pattern=".*\S.*" title={title} {...props} /></Campo>;
 const Nota = (props) => <Campo etiqueta="Nota (opcional)"><Entrada maxLength={300} {...props} /></Campo>;
 
 export const RegistrarPago = ({ gimnasio, onHecho, onCerrar }) => {
-  const { total, monedaCobro, estado } = gimnasio.suscripcion;
+  const { monedaCobro, estado, descuento } = gimnasio.suscripcion;
   const clave = useClave();
   const hoy = hoyLocal();
   const [fecha, setFecha] = useState(hoy);
@@ -26,7 +35,8 @@ export const RegistrarPago = ({ gimnasio, onHecho, onCerrar }) => {
   const [metodo, setMetodo] = useState('Transferencia');
   const [nota, setNota] = useState('');
   // Mientras no se escriba otro, el monto es el precio por los meses.
-  const monto = montoEscrito ?? (total > 0 ? String(centavos(total * Number(meses))) : '');
+  const sugerido = precioPorMeses(gimnasio.suscripcion, Number(meses), hoy);
+  const monto = montoEscrito ?? (sugerido > 0 ? String(sugerido) : '');
 
   const enviar = async () => {
     await plataformaApi.registrarPago(gimnasio.id, { clave, fecha, monto: Number(monto), metodo, meses: Number(meses), nota: opcional(nota) });
@@ -42,12 +52,15 @@ export const RegistrarPago = ({ gimnasio, onHecho, onCerrar }) => {
           <Entrada type="number" inputMode="decimal" required min={0.01} step={0.01} value={monto} onValor={setMontoEscrito} />
         </Campo>
         <Campo etiqueta="Método">
-          <select value={metodo} onChange={(evento) => setMetodo(evento.target.value)} className="pf-entrada">
-            {['Transferencia', 'Efectivo', 'Tarjeta', 'Otro'].map((nombre) => <option key={nombre}>{nombre}</option>)}
-          </select>
+          <Metodo valor={metodo} onValor={setMetodo} />
         </Campo>
       </div>
       <Nota value={nota} onValor={setNota} />
+      {descuento && (
+        <p className="pf-nota">
+          Lleva «{descuento.nombre}», {cuantoDescuenta(descuento, monedaCobro)} menos{descuento.hasta ? ` hasta el ${fechaDia(descuento.hasta)}; los meses que empiezan después van a precio completo` : ''}.
+        </p>
+      )}
       <p className="pf-nota">{explicarPago(estado)}</p>
     </Dialogo>
   );
@@ -84,11 +97,13 @@ export const DarDias = ({ gimnasio, onHecho, onCerrar }) => {
 };
 
 export const CambiarPrecio = ({ gimnasio, onHecho, onCerrar }) => {
-  const { precioBase, monedaCobro, extras: actuales } = gimnasio.suscripcion;
+  const { precioBase, monedaCobro, extras: actuales, descuento } = gimnasio.suscripcion;
   const [base, setBase] = useState(String(precioBase ?? ''));
   const [moneda, setMoneda] = useState(monedaCobro);
   const [extras, setExtras] = useState(() => actuales.map(({ nombre, monto }) => ({ clave: crypto.randomUUID(), nombre, monto: String(monto) })));
   const total = centavos(extras.reduce((suma, { monto }) => suma + centavos(monto), centavos(base)));
+
+  const pierdeDescuento = descuento?.tipo === 'MONTO' && moneda !== monedaCobro;
 
   const poner = (clave, cambio) => setExtras((lista) => lista.map((extra) => (extra.clave === clave ? { ...extra, ...cambio } : extra)));
   const enviar = async () => {
@@ -125,6 +140,9 @@ export const CambiarPrecio = ({ gimnasio, onHecho, onCerrar }) => {
         </div>
       )}
       <p aria-live="polite">Total al mes: <strong className="pf-cifra">{formatearMoneda(total, moneda)}</strong></p>
+      {descuento && (pierdeDescuento
+        ? <p role="status" className="pf-aviso">Su descuento «{descuento.nombre}» es de {formatearMoneda(descuento.valor, monedaCobro)}: al cambiar de moneda se quita.</p>
+        : <p className="pf-nota">Con su descuento «{descuento.nombre}» pagará {formatearMoneda(conDescuento(total, descuento), moneda)}{descuento.hasta && ` hasta el ${fechaDia(descuento.hasta)}`}.</p>)}
       <p className="pf-nota">Los extras solo suman al precio: no activan ni apagan funciones; eso va en su plan. Los pagos ya registrados no cambian.</p>
     </Dialogo>
   );
@@ -181,7 +199,63 @@ export const AnularPago = ({ gimnasio, pago, onHecho, onCerrar }) => {
         {formatearMoneda(pago.monto, pago.moneda)} del {fechaDia(pago.fecha)}. Se le quita a {gimnasio.nombre} el tiempo que cubría.
         El pago queda en la lista, marcado como anulado.
       </p>
-      <Campo etiqueta="Motivo"><Entrada required maxLength={300} pattern=".*\S.*" title="Escribe por qué se anula." value={motivo} onValor={setMotivo} data-foco-inicial /></Campo>
+      <p>Úsalo si se anotó mal. Si devolviste el dinero, cancela y elige «Reembolsar».</p>
+      <Motivo title="Escribe por qué se anula." value={motivo} onValor={setMotivo} data-foco-inicial />
+    </Dialogo>
+  );
+};
+
+/** Dinero devuelto de un pago que sí se hizo: todo o una parte, con o sin quitarle tiempo. */
+export const Reembolsar = ({ gimnasio, pago, onHecho, onCerrar }) => {
+  const clave = useClave();
+  const hoy = hoyLocal();
+  const queda = porReembolsar(pago);
+  const [fecha, setFecha] = useState(hoy);
+  const [monto, setMonto] = useState(String(queda.monto));
+  const [metodo, setMetodo] = useState(pago.metodo);
+  const [meses, setMeses] = useState(String(queda.meses));
+  const [motivo, setMotivo] = useState('');
+
+  const enviar = async (confirmado) => {
+    await plataformaApi.reembolsar(gimnasio.id, pago.id, {
+      clave, fecha, monto: Number(monto), metodo, motivo: motivo.trim(), meses: Number(meses), ...(confirmado && { confirmarSuspension: true }),
+    });
+    onHecho('Reembolso registrado.');
+  };
+
+  return (
+    <Dialogo titulo="Reembolsar un pago" textoEnviar="Registrar reembolso" textoEnviando="Registrando…" onEnviar={enviar} onCerrar={onCerrar}>
+      <p>
+        Pago de {formatearMoneda(pago.monto, pago.moneda)} del {fechaDia(pago.fecha)}, por {plural(pago.meses, 'mes', 'meses')}.
+        {queda.monto < pago.monto && ` Ya se devolvió una parte: quedan ${formatearMoneda(queda.monto, pago.moneda)}.`}
+      </p>
+      <div className="pf-dos">
+        <Campo etiqueta={`Cuánto se devuelve, en ${NOMBRE_MONEDA[pago.moneda]}`}>
+          <Entrada type="number" inputMode="decimal" required min={0.01} max={queda.monto} step={0.01} value={monto} onValor={setMonto} data-foco-inicial />
+        </Campo>
+        <Campo etiqueta="Meses que se le quitan"><Entrada type="number" required min={0} max={queda.meses} step={1} value={meses} onValor={setMeses} /></Campo>
+        <Campo etiqueta="Fecha del reembolso"><Entrada type="date" required min={pago.fecha} max={hoy} value={fecha} onValor={setFecha} /></Campo>
+        <Campo etiqueta="Método"><Metodo valor={metodo} onValor={setMetodo} /></Campo>
+      </div>
+      <Motivo title="Escribe por qué se reembolsa." value={motivo} onValor={setMotivo} />
+      <p className="pf-nota">Pon 0 meses si conserva el tiempo que pagó. El sistema solo lo anota: el dinero lo devuelves tú.</p>
+    </Dialogo>
+  );
+};
+
+export const AnularReembolso = ({ gimnasio, pago, reembolso, onHecho, onCerrar }) => {
+  const [motivo, setMotivo] = useState('');
+  const enviar = async () => {
+    await plataformaApi.anularReembolso(gimnasio.id, pago.id, reembolso.id, { motivo: motivo.trim() });
+    onHecho('Reembolso anulado.');
+  };
+  return (
+    <Dialogo titulo="¿Anular este reembolso?" textoEnviar="Anular reembolso" textoEnviando="Anulando…" peligro onEnviar={enviar} onCerrar={onCerrar}>
+      <p>
+        {formatearMoneda(reembolso.monto, pago.moneda)} del {fechaDia(reembolso.fecha)}.
+        {reembolso.meses > 0 && ` Se le devuelven a ${gimnasio.nombre} ${plural(reembolso.meses, 'mes', 'meses')} de servicio.`} Queda en la lista, marcado como anulado.
+      </p>
+      <Motivo title="Escribe por qué se anula." value={motivo} onValor={setMotivo} data-foco-inicial />
     </Dialogo>
   );
 };

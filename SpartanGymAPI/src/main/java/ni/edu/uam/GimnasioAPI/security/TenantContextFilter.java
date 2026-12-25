@@ -66,6 +66,10 @@ public class TenantContextFilter extends OncePerRequestFilter {
 
     private HttpServletRequest resolverTenant(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
+        if (esDelProducto(request)) {
+            // No es de ningún gimnasio: una sesión vencida o de uno suspendido no debe dejar sin planes la portada.
+            return request;
+        }
         if (esLogin(request) || esLoginPlataforma(request)) {
             CachedBodyRequest cachedRequest = new CachedBodyRequest(request);
             // El login se lee entero en memoria para sacar el slug: con tope, para que un cuerpo
@@ -193,6 +197,10 @@ public class TenantContextFilter extends OncePerRequestFilter {
         } catch (JacksonException e) {
             return null;
         }
+    }
+
+    private static boolean esDelProducto(HttpServletRequest request) {
+        return HttpMethod.GET.matches(request.getMethod()) && "/api/producto".equals(request.getRequestURI());
     }
 
     private static boolean esLogin(HttpServletRequest request) {

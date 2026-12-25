@@ -6,7 +6,8 @@ import { ModulosProvider } from '../../../context/ModulosContext';
 import MiPlan from './MiPlan';
 
 const mocks = vi.hoisted(() => ({ plan: vi.fn(), modulos: vi.fn() }));
-vi.mock('../../../services/api', () => ({ suscripcionApi: mocks }));
+const producto = vi.hoisted(() => ({ publico: vi.fn() }));
+vi.mock('../../../services/api', () => ({ suscripcionApi: mocks, productoApi: producto }));
 
 const PLAN = {
   id: 'p1', nombre: 'Uno', sucursales: { usados: 1, maximo: 1, adicionales: 0 }, personal: { usados: 2, maximo: 6, adicionales: 1 },
@@ -14,7 +15,18 @@ const PLAN = {
 };
 
 describe('mi plan', () => {
-  beforeEach(() => vi.resetAllMocks());
+  beforeEach(() => {
+    vi.resetAllMocks();
+    producto.publico.mockRejectedValue(new Error('sin conexión'));
+  });
+
+  it('dice a quién escribirle y enlaza la política de reembolso, si están puestos', async () => {
+    mocks.plan.mockResolvedValue({ plan: PLAN, estado: 'AL_DIA', enPrueba: false, venceEl: null, diasRestantes: null });
+    producto.publico.mockResolvedValue({ contacto: { correo: null, whatsapp: '50555550100' }, planes: [], politicaReembolso: { texto: 'Hola', cambiadaEl: '2027-01-01' } });
+    render(<MiPlan />);
+    expect(await screen.findByRole('link', { name: 'WhatsApp +50555550100' })).toHaveAttribute('href', expect.stringContaining('https://wa.me/50555550100?text='));
+    expect(screen.getByRole('link', { name: 'política de reembolso' })).toHaveAttribute('href', '/reembolsos');
+  });
 
   it('dice cuánto usa, qué incluye y cuándo vence', async () => {
     mocks.plan.mockResolvedValue({ plan: PLAN, estado: 'AL_DIA', enPrueba: false, venceEl: '2027-03-15', diasRestantes: 12 });

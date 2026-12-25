@@ -17,6 +17,8 @@ const Privacidad = lazy(() => import('./pages/Producto/Legales.jsx').then((m) =>
 const Terminos = lazy(() => import('./pages/Producto/Legales.jsx').then((m) => ({ default: m.Terminos })));
 const Cookies = lazy(() => import('./pages/Producto/Legales.jsx').then((m) => ({ default: m.Cookies })));
 
+const Reembolsos = lazy(() => import('./pages/Producto/Reembolsos.jsx'));
+
 const AdminLayout = lazy(() => import('./pages/Admin/AdminLayout.jsx'));
 const InicioAdmin = lazy(() => import('./pages/Admin/sub_pages/Inicio.jsx'));
 const Usuarios = lazy(() => import('./pages/Admin/sub_pages/Usuarios.jsx'));
@@ -43,6 +45,8 @@ const AccesoPlataforma = lazy(() => import('./pages/Plataforma/AccesoPlataforma.
 const GimnasiosPlataforma = lazy(() => import('./pages/Plataforma/GimnasiosPlataforma.jsx'));
 const DetalleGimnasio = lazy(() => import('./pages/Plataforma/DetalleGimnasio.jsx'));
 const PlanesPlataforma = lazy(() => import('./pages/Plataforma/PlanesPlataforma.jsx'));
+const PromocionesPlataforma = lazy(() => import('./pages/Plataforma/PromocionesPlataforma.jsx'));
+const PaginaPrincipal = lazy(() => import('./pages/Plataforma/PaginaPrincipal.jsx'));
 const RegistrarGimnasio = lazy(() => import('./pages/Plataforma/RegistrarGimnasio.jsx'));
 
 const RecepcionistaLayout = lazy(() => import('./pages/Recepcionista/RecepcionistaLayout.jsx'));
@@ -178,6 +182,7 @@ function App() {
             <Route path="/privacidad" element={legal(<Privacidad />)} />
             <Route path="/terminos" element={legal(<Terminos />)} />
             <Route path="/cookies" element={legal(<Cookies />)} />
+            <Route path="/reembolsos" element={<Reembolsos />} />
             <Route path="/g/:slug" element={<PaginaGimnasio />}>
               <Route index element={<PortadaGimnasio />} />
             </Route>
@@ -290,6 +295,8 @@ function App() {
               <Route index element={<GimnasiosPlataforma />} />
               <Route path="gimnasios/:id" element={<DetalleGimnasio />} />
               <Route path="planes" element={<PlanesPlataforma />} />
+              <Route path="promociones" element={<PromocionesPlataforma />} />
+              <Route path="pagina-principal" element={<PaginaPrincipal />} />
               <Route path="registrar" element={<RegistrarGimnasio />} />
             </Route>
 

@@ -31,6 +31,7 @@ public final class PlanDtos {
      *
      * @param aplicarPrecio al editar: cambia también el precio de los gimnasios que pagan el del plan. Los
      *                      que tienen un precio especial lo conservan
+     * @param publico       sale en la página principal; si no, es un plan especial que se asigna a mano
      */
     public record PlanRequest(
             @NotBlank(message = "Escribe el nombre del plan.")
@@ -59,7 +60,8 @@ public final class PlanDtos {
             @NotNull(message = "Indica qué partes incluye; si ninguna, una lista vacía.")
             Set<@NotNull(message = "Hay una parte vacía.") ModuloPlan> modulos,
             @NotNull(message = "Indica si el plan se ofrece.") Boolean activo,
-            Boolean aplicarPrecio
+            Boolean aplicarPrecio,
+            Boolean publico
     ) {}
 
     /** @param gimnasios cuántos lo tienen */
@@ -74,7 +76,8 @@ public final class PlanDtos {
             Integer maxSocios,
             List<ModuloPlan> modulos,
             boolean activo,
-            long gimnasios
+            long gimnasios,
+            boolean publico
     ) {}
 
     /** @param planId null deja al gimnasio sin plan: sin límites y con todo */

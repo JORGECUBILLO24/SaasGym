@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { plataformaApi } from '../../services/api';
 import { formatearMoneda } from '../../utils/configuracionApp';
 import { MODULOS, nombreModulo } from '../../utils/modulosPlan';
+import ClientesPorPlan from './ClientesPorPlan';
 import Estado from './Estado';
 import { EliminarPlan, FormularioPlan } from './FormulariosPlan';
+import { useListaConDialogos } from './useListaConDialogos';
 
 const numero = new Intl.NumberFormat('en-US');
 const tope = (maximo) => (maximo === null ? 'Sin límite' : numero.format(maximo));
@@ -13,30 +16,22 @@ const partes = (modulos) => {
   return modulos.map(nombreModulo).join(', ') || 'Solo lo básico';
 };
 
-/** Los planes que se venden: lo que cuestan, hasta dónde llegan y qué traen. */
+/** Los planes que se venden, lo que traen y quién tiene cada uno. */
 const PlanesPlataforma = () => {
-  const [planes, setPlanes] = useState(null);
-  const [error, setError] = useState(false);
-  const [aviso, setAviso] = useState('');
-  const [abierto, setAbierto] = useState(null);
-  const avisoRef = useRef(null);
-
-  const pedir = useCallback(
-    () => plataformaApi.planes().then((lista) => { setPlanes(lista); setError(false); }).catch(() => setError(true)), [],
+  const { datos: planes, error, aviso, avisoRef, abierto, pedir, abrir, cerrar, alTerminar } = useListaConDialogos(plataformaApi.planes);
+  const [gimnasios, setGimnasios] = useState(null);
+  const [errorClientes, setErrorClientes] = useState(false);
+  const [, setParametros] = useSearchParams();
+  const pedirClientes = useCallback(
+    () => plataformaApi.listar().then((lista) => { setGimnasios(lista); setErrorClientes(false); }).catch(() => setErrorClientes(true)), [],
   );
-  useEffect(() => { void pedir(); }, [pedir]);
-  // El botón que abrió el diálogo puede ya no existir: el foco pasa a lo que se hizo.
-  useEffect(() => { if (aviso) avisoRef.current?.focus(); }, [aviso]);
+  useEffect(() => { void pedirClientes(); }, [pedirClientes]);
 
-  const abrir = (nombre, plan) => { setAviso(''); setAbierto({ nombre, plan }); };
-  const cerrar = (revisar) => {
-    setAbierto(null);
-    if (revisar) void pedir();
-  };
-  const alTerminar = (mensaje) => {
-    setAbierto(null);
-    setAviso(mensaje);
-    void pedir();
+  const verClientes = (plan) => {
+    setParametros({ plan: plan.id }, { replace: true });
+    const titulo = document.getElementById('titulo-clientes');
+    titulo?.focus();
+    titulo?.scrollIntoView?.();
   };
 
   return (
@@ -76,13 +71,18 @@ const PlanesPlataforma = () => {
                     <strong>{plan.nombre}</strong>
                     {plan.descripcion && <small>{plan.descripcion}</small>}
                     {!plan.activo && <Estado etiqueta="Ya no se ofrece" tono="neutro" />}
+                    {plan.activo && <Estado {...(plan.publico ? { etiqueta: 'En la página principal', tono: 'ok' } : { etiqueta: 'Solo a clientes elegidos', tono: 'neutro' })} />}
                   </td>
                   <td role="cell" data-etiqueta="Precio al mes" className="pf-cifra">{formatearMoneda(plan.precio, plan.moneda)}</td>
                   <td role="cell" data-etiqueta="Sucursales" className="pf-cifra">{tope(plan.maxSucursales)}</td>
                   <td role="cell" data-etiqueta="Personal" className="pf-cifra">{tope(plan.maxPersonal)}</td>
                   <td role="cell" data-etiqueta="Socios" className="pf-cifra">{tope(plan.maxSocios)}</td>
                   <td role="cell" data-etiqueta="Incluye">{partes(plan.modulos)}</td>
-                  <td role="cell" data-etiqueta="Gimnasios" className="pf-cifra">{numero.format(plan.gimnasios)}</td>
+                  <td role="cell" data-etiqueta="Gimnasios" className="pf-cifra">
+                    {plan.gimnasios > 0
+                      ? <button type="button" onClick={() => verClientes(plan)} aria-label={`Ver quién tiene ${plan.nombre}: ${plan.gimnasios}`} className="pf-enlace">{numero.format(plan.gimnasios)}</button>
+                      : 0}
+                  </td>
                   <td role="cell">
                     <div className="pf-acciones">
                       <button type="button" onClick={() => abrir('editar', plan)} aria-label={`Editar ${plan.nombre}`} className="pf-boton pf-boton-chico">Editar</button>
@@ -97,8 +97,9 @@ const PlanesPlataforma = () => {
           </table>
         </div>
       )}
-      {abierto?.nombre === 'editar' && <FormularioPlan plan={abierto.plan} onHecho={alTerminar} onCerrar={cerrar} />}
-      {abierto?.nombre === 'eliminar' && <EliminarPlan plan={abierto.plan} onHecho={alTerminar} onCerrar={cerrar} />}
+      {planes && <ClientesPorPlan gimnasios={gimnasios} planes={planes} error={errorClientes} onReintentar={pedirClientes} />}
+      {abierto?.nombre === 'editar' && <FormularioPlan plan={abierto.elemento} onHecho={alTerminar} onCerrar={cerrar} />}
+      {abierto?.nombre === 'eliminar' && <EliminarPlan plan={abierto.elemento} onHecho={alTerminar} onCerrar={cerrar} />}
     </div>
   );
 };

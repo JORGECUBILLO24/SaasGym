@@ -63,7 +63,7 @@
 .pf-marca{ font-family:var(--font-display); font-size:1.5rem; font-weight:700; line-height:1.1; }
 .pf-cuenta{ display:flex; align-items:center; gap:.75rem; margin-left:auto; min-width:0; color:var(--pf-tinta-2); font-size:.8125rem; }
 .pf-cuenta > span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.pf-menu{ display:flex; gap:.25rem; }
+.pf-menu{ display:flex; flex-wrap:wrap; gap:.25rem; }
 .pf-menu a{
 	display:inline-flex;
 	align-items:center;
@@ -169,6 +169,7 @@
 .pf-nombre:hover{ text-decoration:underline; }
 
 @media (max-width:63.99rem){
+	.pf-menu{ order:3; width:100%; }
 	.pf-herramientas > .pf-solo-angosto{ display:flex; align-items:end; gap:.5rem; }
 	.pf-solo-angosto > .pf-campo{ flex:1; min-width:0; }
 	.pf-tabla,.pf-tabla tbody{ display:block; min-width:0; }
@@ -185,7 +186,6 @@
 }
 @media (max-width:39.99rem){
 	.pf-cuenta > span{ display:none; }
-	.pf-menu{ order:3; width:100%; }
 	.pf-resumen{ grid-template-columns:repeat(2,minmax(0,1fr)); }
 	.pf-resumen > div{ padding:.75rem 1rem; }
 	.pf-resumen > div:nth-child(odd){ border-left:0; }
@@ -211,6 +211,27 @@
 	.pf-tabla-planes td .pf-acciones{ justify-content:flex-start; }
 }
 
+/* Promociones y clientes: igual que los planes, pero con otras columnas. */
+.pf-tabla-promociones tbody tr:hover{ background:transparent; }
+.pf-tabla-promociones td .pf-acciones{ flex-wrap:nowrap; justify-content:flex-end; }
+@media (max-width:63.99rem){
+	:is(.pf-tabla-promociones,.pf-tabla-clientes) tbody tr{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+	:is(.pf-tabla-promociones,.pf-tabla-clientes) td:nth-child(n){ grid-column:auto; text-align:left; }
+	.pf-tabla-promociones td:is(:first-child,:last-child){ grid-column:1 / -1; }
+	.pf-tabla-promociones td .pf-acciones{ justify-content:flex-start; }
+}
+
+/* Página principal */
+.pf-politica{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr)); gap:1.25rem; }
+.pf-politica > div{ align-content:start; }
+.pf-politica textarea{ resize:vertical; line-height:1.5; }
+.pf-vista{ max-height:32rem; overflow-y:auto; padding:1rem; border:1px solid var(--pf-linea); border-radius:.375rem; }
+.pf-vista > * + *{ margin-top:.75rem; }
+.pf-vista h2{ font-size:1.0625rem; font-weight:700; }
+.pf-vista h2:not(:first-child){ margin-top:1.25rem; }
+.pf-vista ul{ display:grid; gap:.25rem; padding-left:1.25rem; list-style:disc; }
+.pf-alinear{ align-items:center; gap:.5rem 1rem; }
+
 /* Detalle */
 .pf-detalle{ display:grid; grid-template-columns:minmax(0,1fr) 21rem; gap:1.25rem; align-items:start; }
 @media (max-width:63.99rem){ .pf-detalle{ grid-template-columns:minmax(0,1fr); } }
@@ -222,6 +243,8 @@
 .pf-lista > li{ padding:.75rem 0; border-top:1px solid var(--pf-linea); }
 .pf-lista > li:first-child{ border-top:0; padding-top:0; }
 .pf-lista > li:last-child{ padding-bottom:0; }
+.pf-reembolsos{ margin-top:.75rem; padding-left:1rem; border-left:2px solid var(--pf-linea); }
+.pf-reembolsos > li + li{ margin-top:.75rem; }
 .pf-anulado{ color:var(--pf-tinta-2); text-decoration:line-through; }
 
 /* La línea de fechas: dónde está hoy entre el último día pagado y el cierre. Lo que ya pasó va lleno. */

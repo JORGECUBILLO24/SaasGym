@@ -82,6 +82,29 @@ class MigracionSuscripcionesIntegracionTest {
         jdbc.update("INSERT INTO suscripcion_movimientos (gimnasio_id, tipo, pago_id) VALUES (?, 'PAGO', ?)", gimnasio, pago);
     }
 
+    @Test
+    void losClientesQueYaEstabanRecibenSuNumeroPorOrdenDeAltaYNingunPlanSePublicaSolo() {
+        flyway().target("37").load().migrate();
+        UUID segundo = gimnasio(true);
+        UUID primero = gimnasio(true);
+        jdbc.update("UPDATE gimnasios SET fecha_alta = '2020-01-02' WHERE id = ?", segundo);
+        jdbc.update("UPDATE gimnasios SET fecha_alta = '2020-01-01' WHERE id = ?", primero);
+        jdbc.update("INSERT INTO planes_plataforma (nombre, precio, moneda) VALUES ('Uno', 1, 'USD')");
+
+        flyway().load().migrate();
+
+        assertThat(numero(primero)).isEqualTo(1001);
+        assertThat(numero(segundo)).isEqualTo(1002);
+        assertThat(jdbc.queryForObject("SELECT numero FROM gimnasios WHERE es_plataforma", Integer.class)).isNull();
+        // 1003 es el gimnasio con que nace la base.
+        assertThat(numero(gimnasio(true))).isEqualTo(1004);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM planes_plataforma WHERE publico", Integer.class)).isZero();
+    }
+
+    private Integer numero(UUID gimnasio) {
+        return jdbc.queryForObject("SELECT numero FROM gimnasios WHERE id = ?", Integer.class, gimnasio);
+    }
+
     private void rechaza(String sql) {
         assertThatThrownBy(() -> jdbc.execute(sql)).as(sql).isInstanceOf(DataIntegrityViolationException.class);
     }

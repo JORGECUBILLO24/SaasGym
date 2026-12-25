@@ -5,3 +5,4 @@
 .mi-plan li{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:.625rem; }
 .mi-plan li svg{ margin-top:.125rem; color:var(--sp-verde); }
 .mi-plan li[data-incluido="false"] :is(svg,strong,span){ color:var(--sp-suave); }
+.mi-plan-contacto a{ color:var(--accent-texto,inherit); text-decoration:underline; text-underline-offset:.2em; overflow-wrap:anywhere; }

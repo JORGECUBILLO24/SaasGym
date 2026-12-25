@@ -72,6 +72,17 @@ describe('gimnasios de la plataforma', () => {
     ['Suspendido', 'Sin cobro', 'Sin actividad'].forEach((texto) => expect(sur).toHaveTextContent(texto));
   });
 
+  it('enseña el número y el administrador, y también se busca por ellos', async () => {
+    const administradores = [{ id: 'u1', nombre: 'Ana Pérez', correo: 'ana@ejemplo.test' }, { id: 'u2', nombre: 'Luis Mora', correo: 'luis@ejemplo.test' }];
+    mocks.listar.mockResolvedValue([{ ...LISTA[0], numero: 1001, administradores }, { ...LISTA[2], numero: 1002, administradores: [] }]);
+    abrir();
+    expect(await fila('Iron Norte')).toHaveTextContent('N.º 1001, norteAna Pérez y 1 más');
+    fireEvent.change(screen.getByLabelText('Buscar gimnasio'), { target: { value: 'luis' } });
+    expect(await nombres()).toEqual(['Iron Norte']);
+    fireEvent.change(screen.getByLabelText('Buscar gimnasio'), { target: { value: '1002' } });
+    expect(await nombres()).toEqual(['Atlas Este']);
+  });
+
   it('«Necesitan atención» sale solo si hay algo', async () => {
     const { unmount } = abrir();
     const seccion = await screen.findByRole('region', { name: 'Necesitan atención' });

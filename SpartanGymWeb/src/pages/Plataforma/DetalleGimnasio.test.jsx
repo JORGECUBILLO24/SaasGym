@@ -7,16 +7,17 @@ import DetalleGimnasio from './DetalleGimnasio';
 const mocks = vi.hoisted(() => Object.fromEntries([
   'detalle', 'administradores', 'enlaceAcceso', 'cambiarEstado', 'cambiarMoneda',
   'cambiarPrecio', 'cambiarVigencia', 'darDias', 'registrarPago', 'anularPago', 'planes', 'cambiarPlan',
+  'reembolsar', 'anularReembolso', 'promociones', 'ponerDescuento', 'quitarDescuento',
 ].map((nombre) => [nombre, vi.fn()])));
 vi.mock('../../services/api', () => ({ plataformaApi: mocks }));
 
 const SUSCRIPCION = {
   estado: 'POR_VENCER', enPrueba: false, proximoCobro: '2027-03-15', diasRestantes: 5, total: 13.5, monedaCobro: 'USD', porDarDeBaja: false,
-  modalidad: 'COBRO', precioBase: 10, extras: [{ nombre: 'Sucursal extra', monto: 3.5 }], seSuspendeEl: '2027-03-19', suspendidoDesde: null,
+  modalidad: 'COBRO', precioBase: 10, extras: [{ nombre: 'Sucursal extra', monto: 3.5 }], seSuspendeEl: '2027-03-19', suspendidoDesde: null, subtotal: 13.5, descuento: null,
 };
 const PAGO = {
   id: 'p1', fecha: '2027-02-14', monto: 13.5, moneda: 'USD', metodo: 'Transferencia', meses: 1, nota: 'Recibo 12', registradoPor: 'plataforma@ejemplo.test',
-  registradoEn: '2027-02-14T16:00:00Z', anulado: false, anuladoPor: null, anuladoEn: null, anuladoMotivo: null,
+  registradoEn: '2027-02-14T16:00:00Z', anulado: false, anuladoPor: null, anuladoEn: null, anuladoMotivo: null, reembolsos: [],
 };
 const TODO = ['TIENDA', 'FINANZAS', 'REPORTES', 'RUTINAS', 'PAGINA', 'COMIDAS_IA'];
 const PLANES = [
@@ -118,6 +119,86 @@ describe('detalle de un gimnasio', () => {
     expect(dialogo().getByRole('checkbox', { name: /Cobrarle US\$ 25.00 al mes/ })).toBeChecked();
     pulsar('Guardar plan', dialogo());
     await waitFor(() => expect(mocks.cambiarPlan).toHaveBeenCalledWith('g1', expect.objectContaining({ planId: 'dos', usarPrecioDelPlan: true })));
+  });
+
+  const DESCUENTO = { promocionId: 'x', nombre: 'Apertura', tipo: 'PORCENTAJE', valor: 20, monto: 2.7, hasta: '2027-05-15' };
+  const promocion = (id, cambios = {}) => ({
+    id, nombre: id, tipo: 'PORCENTAJE', valor: 50, moneda: null, meses: 2, planId: null, empiezaEl: null, terminaEl: null, publica: true, activa: true, ...cambios,
+  });
+
+  it('el descuento se ve en el precio, y se puede quitar', async () => {
+    mocks.quitarDescuento.mockResolvedValue({});
+    await abrir(conSuscripcion({ total: 10.8, descuento: DESCUENTO }));
+    const suscripcion = screen.getByRole('region', { name: 'Suscripción' });
+    ['US$ 10.80', 'Apertura, 20 % (hasta el 15 may 2027)', '- US$ 2.70'].forEach((texto) => expect(suscripcion).toHaveTextContent(texto));
+    pulsar('Quitar descuento');
+    expect(screen.getByRole('dialog')).toHaveTextContent('vuelve a pagar US$ 13.50 al mes');
+    pulsar('Sí, quitar', dialogo());
+    await waitFor(() => expect(mocks.quitarDescuento).toHaveBeenCalledWith('g1'));
+  });
+
+  it('solo ofrece las promociones que hoy le sirven', async () => {
+    mocks.promociones.mockResolvedValue([
+      promocion('Buena'), promocion('De otro plan', { planId: 'dos' }), promocion('Retirada', { activa: false }),
+      promocion('En córdobas', { tipo: 'MONTO', moneda: 'NIO' }), promocion('Terminada', { terminaEl: '2020-01-01' }),
+    ]);
+    mocks.ponerDescuento.mockResolvedValue({});
+    await abrir();
+    pulsar('Dar descuento');
+    const opciones = within(await dialogo().findByLabelText('Promoción')).getAllByRole('option').map((opcion) => opcion.textContent);
+    expect(opciones).toEqual(['Buena: 50 % menos los primeros 2 meses', 'Un descuento solo para este cliente']);
+    expect(screen.getByRole('dialog')).toHaveTextContent('Pagará US$ 6.75 al mes en vez de US$ 13.50. 2 meses desde el 15 mar 2027');
+    pulsar('Guardar descuento', dialogo());
+    await waitFor(() => expect(mocks.ponerDescuento).toHaveBeenCalledWith('g1', { promocionId: 'Buena' }));
+  });
+
+  it('a un cliente se le da un descuento solo suyo', async () => {
+    mocks.promociones.mockResolvedValue([]);
+    mocks.ponerDescuento.mockResolvedValue({});
+    await abrir();
+    pulsar('Dar descuento');
+    await dialogo().findByText(/Ninguna promoción de hoy/);
+    escribir('Nombre del descuento', ' Fundador ');
+    fireEvent.change(dialogo().getByLabelText('Descuenta'), { target: { value: 'MONTO' } });
+    escribir('Monto al mes', '3.5');
+    pulsar('Guardar descuento', dialogo());
+    await waitFor(() => expect(mocks.ponerDescuento).toHaveBeenCalledWith('g1', { nombre: 'Fundador', tipo: 'MONTO', valor: 3.5, meses: null }));
+  });
+
+  it('al pagar varios meses, los que empiezan sin descuento van a precio completo', async () => {
+    await abrir(conSuscripcion({ total: 10.8, descuento: DESCUENTO }));
+    pulsar('Registrar pago');
+    escribir('Meses que cubre', '3');
+    // 15 mar y 15 abr con descuento; el 15 may ya no.
+    expect(dialogo().getByLabelText('Monto en dólares')).toHaveValue(35.1);
+  });
+
+  it('reembolsa una parte con una sola clave, y pregunta si eso lo suspende', async () => {
+    mocks.reembolsar.mockRejectedValueOnce(problema('CONFIRMAR_SUSPENSION', 'Quedaría suspendido.')).mockResolvedValue({});
+    await abrir({ ...GIMNASIO, pagos: [{ ...PAGO, fecha: '2026-02-14' }] });
+    pulsar('Reembolsar el pago del 14 feb 2026');
+    expect(dialogo().getByLabelText('Meses que se le quitan')).toHaveValue(1);
+    escribir('Cuánto se devuelve, en dólares', '5');
+    escribir('Motivo', ' Se fue ');
+    pulsar('Registrar reembolso', dialogo());
+    expect(await dialogo().findByRole('alert')).toHaveTextContent('Quedaría suspendido.');
+    pulsar('Sí, suspender ahora', dialogo());
+    await waitFor(() => expect(mocks.reembolsar).toHaveBeenCalledTimes(2));
+    const [primero, segundo] = mocks.reembolsar.mock.calls;
+    expect(primero).toEqual(['g1', 'p1', { clave: expect.any(String), fecha: hoyLocal(), monto: 5, metodo: 'Transferencia', motivo: 'Se fue', meses: 1 }]);
+    expect(segundo[2]).toEqual({ ...primero[2], confirmarSuspension: true });
+  });
+
+  it('un pago con reembolso no se anula; el reembolso sí', async () => {
+    const reembolso = { id: 'r1', fecha: '2027-02-20', monto: 13.5, metodo: 'Efectivo', motivo: 'Se fue', meses: 1, registradoPor: 'plataforma@ejemplo.test', anulado: false };
+    mocks.anularReembolso.mockResolvedValue({});
+    await abrir({ ...GIMNASIO, pagos: [{ ...PAGO, reembolsos: [reembolso] }] });
+    expect(screen.getByRole('list', { name: 'Reembolsos del pago del 14 feb 2027' })).toHaveTextContent('Se devolvieron US$ 13.50 el 20 feb 2027');
+    expect(screen.queryByRole('button', { name: /^(Anular|Reembolsar) el pago/ })).not.toBeInTheDocument();
+    pulsar('Anular el reembolso del 20 feb 2027');
+    escribir('Motivo', 'Se anotó mal');
+    pulsar('Anular reembolso', dialogo());
+    await waitFor(() => expect(mocks.anularReembolso).toHaveBeenCalledWith('g1', 'p1', 'r1', { motivo: 'Se anotó mal' }));
   });
 
   it('se le puede quitar el plan', async () => {

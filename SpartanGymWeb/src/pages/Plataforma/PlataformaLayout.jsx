@@ -11,6 +11,8 @@ const RUTA_ACCESO = rutaAcceso(ROL_PLATAFORMA);
 const SECCIONES = [
   { ruta: '/plataforma', nombre: 'Gimnasios' },
   { ruta: '/plataforma/planes', nombre: 'Planes' },
+  { ruta: '/plataforma/promociones', nombre: 'Promociones' },
+  { ruta: '/plataforma/pagina-principal', nombre: 'Página principal' },
   { ruta: '/plataforma/registrar', nombre: 'Registrar gimnasio' },
 ];
 

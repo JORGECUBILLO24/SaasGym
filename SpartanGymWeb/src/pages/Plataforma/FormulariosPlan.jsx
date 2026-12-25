@@ -20,6 +20,7 @@ export const FormularioPlan = ({ plan, onHecho, onCerrar }) => {
   const [maximos, setMaximos] = useState(() => Object.fromEntries(CUPOS.map(({ enElPlan }) => [enElPlan, String(plan?.[enElPlan] ?? '')])));
   const [modulos, setModulos] = useState(plan?.modulos || TODOS);
   const [activo, setActivo] = useState(plan?.activo ?? true);
+  const [publico, setPublico] = useState(plan?.publico ?? false);
   const [aplicarPrecio, setAplicarPrecio] = useState(false);
   const enUso = plan?.gimnasios > 0;
   const cambiaPrecio = enUso && (Number(precio) !== Number(plan.precio) || moneda !== plan.moneda);
@@ -33,6 +34,7 @@ export const FormularioPlan = ({ plan, onHecho, onCerrar }) => {
       ...Object.fromEntries(CUPOS.map(({ enElPlan }) => [enElPlan, limite(maximos[enElPlan])])),
       modulos,
       activo,
+      publico,
       aplicarPrecio: Boolean(cambiaPrecio && aplicarPrecio),
     };
     await (plan ? plataformaApi.editarPlan(plan.id, datos) : plataformaApi.crearPlan(datos));
@@ -71,6 +73,8 @@ export const FormularioPlan = ({ plan, onHecho, onCerrar }) => {
         ))}
       </fieldset>
       <Casilla marcada={activo} onCambio={setActivo} titulo="Se ofrece" detalle="Si lo quitas, no se puede asignar a más gimnasios. Quien lo tiene lo conserva." />
+      <Casilla marcada={publico} onCambio={setPublico} titulo="Se ve en la página principal" detalle="Con su precio, para cualquiera. Déjalo sin marcar si es un plan especial para clientes elegidos." />
+      {publico && !activo && <p role="status" className="pf-aviso">Mientras no se ofrezca, no sale en la página principal.</p>}
       {enUso && (
         <p className="pf-nota">
           Lo tiene {plural(plan.gimnasios, 'gimnasio', 'gimnasios')}. Los límites y lo que incluye cambian para ellos al guardar;
@@ -88,7 +92,7 @@ export const EliminarPlan = ({ plan, onHecho, onCerrar }) => {
   };
   return (
     <Dialogo titulo={`¿Eliminar ${plan.nombre}?`} textoEnviar="Sí, eliminar" textoEnviando="Eliminando…" peligro onEnviar={enviar} onCerrar={onCerrar}>
-      <p>Ningún gimnasio lo tiene. No se puede deshacer.</p>
+      <p>Ningún gimnasio lo tiene. También se eliminan las promociones que eran solo para él. No se puede deshacer.</p>
     </Dialogo>
   );
 };

@@ -1,15 +1,17 @@
 import { Link } from 'react-router-dom';
 import { ArrowDown, Plus } from 'lucide-react';
 import { FOTOS } from '../../utils/fotosGimnasio';
-import { CONTACTO_PRODUCTO, LEMA_PRODUCTO, NOMBRE_PRODUCTO, mediosDeContacto } from '../../utils/marcaProducto';
+import { LEMA_PRODUCTO, NOMBRE_PRODUCTO, mediosDeContacto } from '../../utils/marcaProducto';
 import { CAPTURA_INICIO, FUNCIONES, PASOS, PREGUNTAS, PROBLEMAS } from './contenido';
 import Marco, { BotonDemo } from './Marco';
+import PlanesProducto from './PlanesProducto';
 import useMovimiento from './useMovimiento';
 import useObjetos3d from './useObjetos3d';
 import usePuntero from './usePuntero';
 import BarraPasos from './BarraPasos';
 import EscenaPeso, { Pesa } from './Pesas';
 import FondoVideo from './FondoVideo';
+import { useProducto } from '../../utils/useProducto';
 import videoFranja from '../../assets/gimnasio/franja.mp4';
 import fotoFranja from '../../assets/gimnasio/franja.webp';
 import fotoFranjaCelular from '../../assets/gimnasio/franja-movil.webp';
@@ -49,14 +51,16 @@ const Telefono = ({ captura, pantallas }) => (
   </div>
 );
 
-const Portada = ({ contacto = CONTACTO_PRODUCTO }) => {
+const Portada = () => {
+  const producto = useProducto();
+  const { contacto, planes, politicaReembolso } = producto;
   const medios = mediosDeContacto(contacto);
   useMovimiento();
   useObjetos3d();
   usePuntero();
 
   return (
-    <Marco contacto={contacto}>
+    <Marco producto={producto}>
       <section className="pg-inicio" data-puntero="" aria-labelledby="pg-titulo">
         <FondoVideo src={videoInicio} foto={fotoInicio} fotoCelular={fotoInicioCelular} />
         <div className="pg-ancho">
@@ -145,6 +149,8 @@ const Portada = ({ contacto = CONTACTO_PRODUCTO }) => {
           </ol>
         </div>
       </section>
+
+      {planes.length > 0 && <PlanesProducto planes={planes} contacto={contacto} politica={politicaReembolso} />}
 
       <section id="preguntas" className="pg-ancho pg-preguntas pg-con-pesa" aria-labelledby="pg-preguntas">
         <Pesa tipo="mancuerna" lugar="preguntas" />

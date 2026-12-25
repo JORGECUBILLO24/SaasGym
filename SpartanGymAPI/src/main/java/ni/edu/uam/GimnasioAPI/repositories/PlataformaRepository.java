@@ -6,6 +6,7 @@ import ni.edu.uam.GimnasioAPI.dto.GimnasioPlataformaResponse;
 import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.SociosNuevosMes;
 import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.SuscripcionResumen;
 import ni.edu.uam.GimnasioAPI.models.Usuario;
+import ni.edu.uam.GimnasioAPI.util.Descuento;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import ni.edu.uam.GimnasioAPI.util.ReglaSuscripcion;
 import ni.edu.uam.GimnasioAPI.util.ReglaSuscripcion.Modalidad;
@@ -22,6 +23,7 @@ import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,28 +60,44 @@ public class PlataformaRepository {
                    COALESCE(c.modalidad, 'SIN_COBRO') AS modalidad, c.vence_el, c.vigencia_cambiada_en,
                    COALESCE(c.moneda_cobro, 'NIO') AS moneda_cobro,
                    COALESCE(c.precio_base, 0) + COALESCE((SELECT SUM(e.monto) FROM suscripcion_extras e
-                                                          WHERE e.gimnasio_id = g.id), 0) AS total,
-                   p.nombre AS plan
+                                                          WHERE e.gimnasio_id = g.id), 0) AS subtotal,
+                   c.descuento_nombre, c.descuento_tipo, c.descuento_valor, c.descuento_hasta,
+                   p.nombre AS plan, p.id AS plan_id, g.numero
               FROM gimnasios g
               LEFT JOIN suscripciones c ON c.gimnasio_id = g.id
               LEFT JOIN planes_plataforma p ON p.id = c.plan_id
              WHERE NOT g.es_plataforma
             """;
 
+    /** Los activos de todos los gimnasios. Quien la usa le agrega de cuál y el orden. */
+    private static final String ADMINISTRADORES = """
+            SELECT u.id, u.gimnasio_id, u.email,
+                   COALESCE(NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), ''), u.email) AS nombre
+              FROM usuarios u
+              JOIN roles r ON r.id = u.rol_id
+              LEFT JOIN personal p ON p.usuario_id = u.id
+             WHERE u.activo AND r.nombre = 'ROLE_ADMIN'
+            """;
+
     private final JdbcTemplate jdbcTemplate;
 
     /** Los socios con acceso siguen la misma regla que MembresiaSocioRepository.contarSociosConAcceso. */
     public List<GimnasioPlataformaResponse> listar(LocalDate hoy) {
-        return jdbcTemplate.query(LISTA + " ORDER BY LOWER(g.nombre_comercial)", (fila, numero) -> gimnasio(fila, hoy), hoy);
+        Map<UUID, List<AdministradorGimnasioResponse>> administradores = new HashMap<>();
+        jdbcTemplate.query(ADMINISTRADORES + " ORDER BY nombre, u.email", (RowCallbackHandler) fila -> administradores
+                .computeIfAbsent(fila.getObject("gimnasio_id", UUID.class), id -> new ArrayList<>()).add(administrador(fila, 0)));
+        return jdbcTemplate.query(LISTA + " ORDER BY LOWER(g.nombre_comercial)", (fila, numero) -> gimnasio(fila, hoy,
+                administradores.getOrDefault(fila.getObject("id", UUID.class), List.of())), hoy);
     }
 
     /** Vacío si no existe o si es la plataforma. */
     public Optional<GimnasioPlataformaResponse> buscar(UUID gimnasioId, LocalDate hoy) {
-        return jdbcTemplate.query(LISTA + " AND g.id = ?", (fila, numero) -> gimnasio(fila, hoy), hoy, gimnasioId)
+        return jdbcTemplate.query(LISTA + " AND g.id = ?", (fila, numero) -> gimnasio(fila, hoy, administradoresActivos(gimnasioId)), hoy, gimnasioId)
                 .stream().findFirst();
     }
 
-    private static GimnasioPlataformaResponse gimnasio(ResultSet fila, LocalDate hoy) throws SQLException {
+    private static GimnasioPlataformaResponse gimnasio(ResultSet fila, LocalDate hoy,
+                                                       List<AdministradorGimnasioResponse> administradores) throws SQLException {
         return new GimnasioPlataformaResponse(
                 fila.getObject("id", UUID.class),
                 fila.getString("nombre_comercial"),
@@ -93,7 +111,10 @@ public class PlataformaRepository {
                 instante(fila, "ultima_actividad"),
                 !fila.getBoolean("activo"),
                 suscripcion(fila, hoy),
-                fila.getString("plan"));
+                fila.getString("plan"),
+                fila.getObject("plan_id", UUID.class),
+                fila.getInt("numero"),
+                administradores);
     }
 
     private static SuscripcionResumen suscripcion(ResultSet fila, LocalDate hoy) throws SQLException {
@@ -107,7 +128,7 @@ public class PlataformaRepository {
                 modalidad == Modalidad.PRUEBA,
                 venceEl,
                 venceEl == null ? null : ReglaSuscripcion.diasRestantes(venceEl, hoy),
-                fila.getBigDecimal("total"),
+                Descuento.aplicar(fila.getBigDecimal("subtotal"), SuscripcionRepository.descuento(fila), hoy),
                 fila.getString("moneda_cobro"),
                 ReglaSuscripcion.porDarDeBaja(suspendidoDesde, hoy));
     }
@@ -140,18 +161,12 @@ public class PlataformaRepository {
 
     /** Quien no tiene ficha de personal sale con su correo como nombre. */
     public List<AdministradorGimnasioResponse> administradoresActivos(UUID gimnasioId) {
-        return jdbcTemplate.query("""
-                SELECT u.id, u.email,
-                       COALESCE(NULLIF(TRIM(CONCAT(p.nombres, ' ', p.apellidos)), ''), u.email) AS nombre
-                  FROM usuarios u
-                  JOIN roles r ON r.id = u.rol_id
-                  LEFT JOIN personal p ON p.usuario_id = u.id
-                 WHERE u.gimnasio_id = ? AND u.activo AND r.nombre = 'ROLE_ADMIN'
-                 ORDER BY nombre, u.email
-                """,
-                (fila, numero) -> new AdministradorGimnasioResponse(
-                fila.getObject("id", UUID.class), fila.getString("nombre"), fila.getString("email")),
-                gimnasioId);
+        return jdbcTemplate.query(ADMINISTRADORES + " AND u.gimnasio_id = ? ORDER BY nombre, u.email",
+                PlataformaRepository::administrador, gimnasioId);
+    }
+
+    private static AdministradorGimnasioResponse administrador(ResultSet fila, int numero) throws SQLException {
+        return new AdministradorGimnasioResponse(fila.getObject("id", UUID.class), fila.getString("nombre"), fila.getString("email"));
     }
 
     /** Quién, para quién y cuándo. El enlace no se guarda ni se puede reconstruir desde aquí. */

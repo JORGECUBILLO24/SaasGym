@@ -5,7 +5,7 @@ import { plataformaApi } from '../../services/api';
 import { formatearMoneda } from '../../utils/configuracionApp';
 import { fechaDia, fechaYHora, haceCuanto } from '../../utils/fechaLocal';
 import {
-  COLUMNAS, FILTROS, estadoGimnasio, etiquetaSuscripcion, filtrarGimnasios, necesitanAtencion, ordenarGimnasios, plazo, suscripcionDe,
+  COLUMNAS, FILTROS, estadoGimnasio, etiquetaSuscripcion, filtrarGimnasios, necesitanAtencion, nombreAdministradores, ordenarGimnasios, plazo, suscripcionDe,
 } from '../../utils/suscripcion';
 import Estado from './Estado';
 
@@ -159,7 +159,7 @@ const Lista = ({ gimnasios }) => {
       <div className="pf-herramientas">
         <label className="pf-campo">
           <span>Buscar gimnasio</span>
-          <input type="search" value={busqueda} onChange={(evento) => buscar(evento.target.value)} className="pf-entrada" />
+          <input type="search" value={busqueda} onChange={(evento) => buscar(evento.target.value)} placeholder="Nombre, administrador o n.º" className="pf-entrada" />
         </label>
         <label className="pf-campo">
           <span>Mostrar</span>
@@ -218,7 +218,10 @@ const Fila = ({ gimnasio }) => {
   const { proximoCobro, diasRestantes } = suscripcion;
   return (
     <tr role="row">
-      <td role="cell"><Nombre gimnasio={gimnasio} /><small>{gimnasio.slug}</small></td>
+      <td role="cell">
+        <Nombre gimnasio={gimnasio} /><small>{gimnasio.numero ? `N.º ${gimnasio.numero}, ` : ''}{gimnasio.slug}</small>
+        {gimnasio.administradores?.length > 0 && <small>{nombreAdministradores(gimnasio)}</small>}
+      </td>
       <td role="cell"><Estado {...estadoGimnasio(gimnasio)} /></td>
       <td role="cell" data-etiqueta="Suscripción"><Estado {...etiquetaSuscripcion(suscripcion)} />{gimnasio.plan && <small>{gimnasio.plan}</small>}</td>
       <td role="cell" data-etiqueta="Próximo cobro" className="pf-cifra">

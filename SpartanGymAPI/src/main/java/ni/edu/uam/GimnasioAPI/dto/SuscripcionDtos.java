@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import ni.edu.uam.GimnasioAPI.util.Descuento.Tipo;
 import ni.edu.uam.GimnasioAPI.util.ReglaSuscripcion.Estado;
 import ni.edu.uam.GimnasioAPI.util.ReglaSuscripcion.Modalidad;
 
@@ -106,6 +107,34 @@ public final class SuscripcionDtos {
             Boolean confirmarSuspension
     ) {}
 
+    /**
+     * Dinero devuelto de un pago que sí se hizo.
+     *
+     * @param clave la genera la web al abrir el formulario; un doble clic trae la misma
+     * @param meses de servicio que se le quitan con la devolución; 0 si conserva todo
+     */
+    public record ReembolsoRequest(
+            @NotNull(message = "Falta la clave de la operación.") UUID clave,
+            @NotNull(message = "Indica la fecha del reembolso.") LocalDate fecha,
+            @NotNull(message = "Indica cuánto se devolvió.")
+            @DecimalMin(value = "0", inclusive = false, message = "El reembolso debe ser mayor que cero.")
+            @Digits(integer = 10, fraction = 2, message = "El reembolso admite hasta 10 cifras y 2 decimales.")
+            BigDecimal monto,
+            @NotBlank(message = "Indica cómo se devolvió.")
+            @Pattern(regexp = "Efectivo|Transferencia|Tarjeta|Otro",
+                    message = "El método debe ser Efectivo, Transferencia, Tarjeta u Otro.")
+            String metodo,
+            @NotBlank(message = "Escribe por qué se reembolsa.")
+            @Size(max = 300, message = "El motivo admite hasta 300 caracteres.")
+            @Pattern(regexp = SIN_NULOS, message = CON_NULOS)
+            String motivo,
+            @NotNull(message = "Indica cuántos meses se le quitan; si ninguno, 0.")
+            @Min(value = 0, message = "Los meses no pueden ser negativos.")
+            @Max(value = 24, message = "Se pueden quitar hasta 24 meses.")
+            Integer meses,
+            Boolean confirmarSuspension
+    ) {}
+
     // --- Lo que ve la plataforma ---
 
     /**
@@ -126,6 +155,15 @@ public final class SuscripcionDtos {
     ) {}
 
     /**
+     * @param promocionId null si es especial, o si la promoción ya se eliminó
+     * @param monto       lo que rebaja hoy al mes
+     * @param hasta       último día con descuento; null = mientras sea cliente
+     */
+    public record DescuentoAplicado(UUID promocionId, String nombre, Tipo tipo, BigDecimal valor, BigDecimal monto, LocalDate hasta) {}
+
+    /**
+     * @param subtotal        precio base más extras; {@code total} es eso menos el descuento
+     * @param descuento       null si no tiene, o si ya se le terminó
      * @param seSuspendeEl    primer día sin servicio si no paga; null si no se cobra
      * @param suspendidoDesde null si no está suspendido por pago
      */
@@ -141,7 +179,9 @@ public final class SuscripcionDtos {
             BigDecimal precioBase,
             List<Extra> extras,
             LocalDate seSuspendeEl,
-            LocalDate suspendidoDesde
+            LocalDate suspendidoDesde,
+            BigDecimal subtotal,
+            DescuentoAplicado descuento
     ) {}
 
     public record PagoSuscripcion(
@@ -152,6 +192,33 @@ public final class SuscripcionDtos {
             String metodo,
             int meses,
             String nota,
+            String registradoPor,
+            Instant registradoEn,
+            boolean anulado,
+            String anuladoPor,
+            Instant anuladoEn,
+            String anuladoMotivo,
+            List<Reembolso> reembolsos
+    ) {
+        /** Lo devuelto, sin los reembolsos anulados. */
+        public BigDecimal reembolsado() {
+            return reembolsos.stream().filter(reembolso -> !reembolso.anulado()).map(Reembolso::monto)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
+
+        public int mesesQuitados() {
+            return reembolsos.stream().filter(reembolso -> !reembolso.anulado()).mapToInt(Reembolso::meses).sum();
+        }
+    }
+
+    /** En la moneda del pago. */
+    public record Reembolso(
+            UUID id,
+            LocalDate fecha,
+            BigDecimal monto,
+            String metodo,
+            String motivo,
+            int meses,
             String registradoPor,
             Instant registradoEn,
             boolean anulado,
@@ -185,7 +252,8 @@ public final class SuscripcionDtos {
             SuscripcionDetalle suscripcion,
             List<PagoSuscripcion> pagos,
             List<EventoGimnasio> historial,
-            PlanDtos.PlanDelGimnasio plan
+            PlanDtos.PlanDelGimnasio plan,
+            int numero
     ) {}
 
     public record MontoPorMoneda(String moneda, BigDecimal total) {}

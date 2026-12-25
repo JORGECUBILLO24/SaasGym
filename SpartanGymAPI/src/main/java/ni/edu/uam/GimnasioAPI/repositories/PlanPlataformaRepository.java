@@ -50,20 +50,22 @@ public class PlanPlataformaRepository {
     public UUID crear(PlanRequest plan) {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO planes_plataforma
-                    (nombre, descripcion, precio, moneda, max_sucursales, max_personal, max_socios, modulos, activo)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+                    (nombre, descripcion, precio, moneda, max_sucursales, max_personal, max_socios, modulos, activo, publico)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
                 """, UUID.class, plan.nombre().trim(), limpio(plan.descripcion()), plan.precio(), plan.moneda(),
-                plan.maxSucursales(), plan.maxPersonal(), plan.maxSocios(), textos(plan.modulos()), plan.activo());
+                plan.maxSucursales(), plan.maxPersonal(), plan.maxSocios(), textos(plan.modulos()), plan.activo(),
+                Boolean.TRUE.equals(plan.publico()));
     }
 
     public void actualizar(UUID id, PlanRequest plan) {
         jdbcTemplate.update("""
                 UPDATE planes_plataforma
                    SET nombre = ?, descripcion = ?, precio = ?, moneda = ?, max_sucursales = ?, max_personal = ?,
-                       max_socios = ?, modulos = ?, activo = ?
+                       max_socios = ?, modulos = ?, activo = ?, publico = ?
                  WHERE id = ?
                 """, plan.nombre().trim(), limpio(plan.descripcion()), plan.precio(), plan.moneda(), plan.maxSucursales(),
-                plan.maxPersonal(), plan.maxSocios(), textos(plan.modulos()), plan.activo(), id);
+                plan.maxPersonal(), plan.maxSocios(), textos(plan.modulos()), plan.activo(),
+                Boolean.TRUE.equals(plan.publico()), id);
     }
 
     public void eliminar(UUID id) {
@@ -171,7 +173,7 @@ public class PlanPlataformaRepository {
         return new PlanResponse(fila.getObject("id", UUID.class), fila.getString("nombre"), fila.getString("descripcion"),
                 fila.getBigDecimal("precio"), fila.getString("moneda"), entero(fila, "max_sucursales"),
                 entero(fila, "max_personal"), entero(fila, "max_socios"), modulos(fila, "modulos"),
-                fila.getBoolean("activo"), fila.getLong("gimnasios"));
+                fila.getBoolean("activo"), fila.getLong("gimnasios"), fila.getBoolean("publico"));
     }
 
     private static Integer entero(ResultSet fila, String columna) throws SQLException {

@@ -93,7 +93,7 @@ public class PlataformaService {
                 cifras.sociosConAccesoHoy(), cifras.ultimaActividad(), gimnasio.getCorreo(), gimnasio.getTelefono(),
                 plataformaRepository.sociosNuevosPorMes(gimnasioId, hoy), suscripcionService.detalle(gimnasioId),
                 suscripcionService.pagos(gimnasioId), suscripcionService.historial(gimnasioId),
-                planPlataformaService.delGimnasio(gimnasioId));
+                planPlataformaService.delGimnasio(gimnasioId), cifras.numero());
     }
 
     /**

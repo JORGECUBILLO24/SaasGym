@@ -4,7 +4,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.AnularPagoRequest;
 import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.AvisoSuscripcionResponse;
+import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.DescuentoAplicado;
 import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.DiasRequest;
+import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.Reembolso;
+import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.ReembolsoRequest;
 import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.EventoGimnasio;
 import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.Extra;
 import ni.edu.uam.GimnasioAPI.dto.SuscripcionDtos.PagoRegistradoResponse;
@@ -21,7 +24,10 @@ import ni.edu.uam.GimnasioAPI.models.Usuario;
 import ni.edu.uam.GimnasioAPI.repositories.GimnasioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.PlataformaRepository;
 import ni.edu.uam.GimnasioAPI.repositories.SuscripcionRepository;
+import ni.edu.uam.GimnasioAPI.repositories.SuscripcionRepository.ReembolsoGuardado;
 import ni.edu.uam.GimnasioAPI.repositories.SuscripcionRepository.Fila;
+import ni.edu.uam.GimnasioAPI.util.Descuento;
+import ni.edu.uam.GimnasioAPI.util.Descuento.Tipo;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import ni.edu.uam.GimnasioAPI.util.ReglaSuscripcion;
 import ni.edu.uam.GimnasioAPI.util.ReglaSuscripcion.Estado;
@@ -67,6 +73,7 @@ public class SuscripcionService {
     public SuscripcionDetalle detalle(UUID gimnasioId) {
         Fila fila = suscripcionRepository.buscar(gimnasioId);
         List<Extra> extras = suscripcionRepository.extras(gimnasioId);
+        BigDecimal subtotal = total(fila.precioBase(), extras);
         LocalDate hoy = FechaNegocio.hoy();
         LocalDate venceEl = fila.vigencia().venceEl();
         LocalDate suspendidoDesde = ReglaSuscripcion.suspendido(venceEl, hoy)
@@ -76,14 +83,18 @@ public class SuscripcionService {
                 fila.vigencia().modalidad() == Modalidad.PRUEBA,
                 venceEl,
                 venceEl == null ? null : ReglaSuscripcion.diasRestantes(venceEl, hoy),
-                total(fila.precioBase(), extras),
+                Descuento.aplicar(subtotal, fila.descuento(), hoy),
                 fila.monedaCobro(),
                 ReglaSuscripcion.porDarDeBaja(suspendidoDesde, hoy),
                 fila.vigencia().modalidad(),
                 fila.precioBase(),
                 extras,
                 venceEl == null ? null : ReglaSuscripcion.primerDiaSuspendido(venceEl),
-                suspendidoDesde);
+                suspendidoDesde,
+                subtotal,
+                fila.descuento() == null || !fila.descuento().vigente(hoy) ? null
+                        : new DescuentoAplicado(fila.promocionId(), fila.descuento().nombre(), fila.descuento().tipo(),
+                                fila.descuento().valor(), fila.descuento().rebaja(subtotal), fila.descuento().hasta()));
     }
 
     @Transactional(readOnly = true)
@@ -157,7 +168,48 @@ public class SuscripcionService {
                 "De %s %s a %s %s al mes. Base %s; %s.".formatted(
                         total(antes.precioBase(), extrasAntes), antes.monedaCobro(),
                         total(base, extras), request.monedaCobro(), base, desglose));
+        Descuento descuento = antes.descuento();
+        if (descuento != null && descuento.tipo() == Tipo.MONTO && !antes.monedaCobro().equals(request.monedaCobro())) {
+            // Era un monto en la otra moneda, y aquí no se convierte nada.
+            quitar(gimnasioId, antes, autor, " Se quitó porque estaba en " + antes.monedaCobro() + ".");
+        }
         return detalle(gimnasioId);
+    }
+
+    /** Reemplaza el que tuviera. Repetir el mismo no hace nada. */
+    @Transactional
+    public SuscripcionDetalle ponerDescuento(UUID gimnasioId, UUID promocionId, String nombre, Tipo tipo, BigDecimal valor,
+                                             Integer meses, Usuario autor) {
+        Fila antes = bloquear(gimnasioId);
+        LocalDate hoy = FechaNegocio.hoy();
+        Descuento nuevo = new Descuento(nombre, tipo, dosDecimales(valor), Descuento.hasta(meses, antes.vigencia().venceEl(), hoy));
+        if (nuevo.equals(antes.descuento()) && Objects.equals(promocionId, antes.promocionId())) {
+            return detalle(gimnasioId);
+        }
+        suscripcionRepository.guardarDescuento(gimnasioId, promocionId, nuevo);
+        suscripcionRepository.anotarEvento(gimnasioId, "DESCUENTO_APLICADO", autor, FechaNegocio.instante(),
+                describir(nuevo, antes.monedaCobro()) + "."
+                        + (antes.descuento() == null || !antes.descuento().vigente(hoy) ? ""
+                        : " Antes: " + describir(antes.descuento(), antes.monedaCobro()) + "."));
+        return detalle(gimnasioId);
+    }
+
+    @Transactional
+    public SuscripcionDetalle quitarDescuento(UUID gimnasioId, Usuario autor) {
+        Fila antes = bloquear(gimnasioId);
+        if (antes.descuento() != null) {
+            quitar(gimnasioId, antes, autor, "");
+        }
+        return detalle(gimnasioId);
+    }
+
+    private void quitar(UUID gimnasioId, Fila antes, Usuario autor, String porQue) {
+        suscripcionRepository.guardarDescuento(gimnasioId, null, null);
+        // Uno que ya terminó no se le quita a nadie.
+        if (antes.descuento().vigente(FechaNegocio.hoy())) {
+            suscripcionRepository.anotarEvento(gimnasioId, "DESCUENTO_QUITADO", autor, FechaNegocio.instante(),
+                    describir(antes.descuento(), antes.monedaCobro()) + "." + porQue);
+        }
     }
 
     /** Pasa a cobro, a prueba o a sin cobro, o corrige la fecha. Manda sobre los pagos anteriores. */
@@ -235,15 +287,83 @@ public class SuscripcionService {
     @Transactional
     public PagoRegistradoResponse anularPago(UUID gimnasioId, UUID pagoId, AnularPagoRequest request, Usuario autor) {
         Fila antes = bloquear(gimnasioId);
-        PagoSuscripcion pago = suscripcionRepository.pago(gimnasioId, pagoId)
-                .orElseThrow(() -> new RecursoNoEncontradoException("Pago no encontrado"));
+        PagoSuscripcion pago = pagoDe(gimnasioId, pagoId);
         if (!pago.anulado()) {
+            if (pago.reembolsado().signum() > 0) {
+                throw new ConflictoException("Este pago tiene un reembolso. Si el pago nunca se hizo, anula primero el reembolso.");
+            }
             String motivo = request.motivo().trim();
             suscripcionRepository.anularPago(gimnasioId, pagoId, motivo, autor, FechaNegocio.instante());
             recalcular(gimnasioId, antes, Boolean.TRUE.equals(request.confirmarSuspension()), autor, "PAGO_ANULADO",
                     describir(pago) + ". Motivo: " + motivo + ". ");
         }
-        return new PagoRegistradoResponse(suscripcionRepository.pago(gimnasioId, pagoId).orElseThrow(), detalle(gimnasioId));
+        return respuesta(gimnasioId, pagoId);
+    }
+
+    /**
+     * Anota lo que se le devolvió de un pago y, si se pide, le quita los meses que ya no tendrá. El pago
+     * queda como estaba. Repetir la clave no lo anota dos veces.
+     */
+    @Transactional
+    public PagoRegistradoResponse reembolsar(UUID gimnasioId, UUID pagoId, ReembolsoRequest request, Usuario autor) {
+        Fila antes = bloquear(gimnasioId);
+        ReembolsoGuardado repetido = suscripcionRepository.reembolsoPorClave(gimnasioId, request.clave()).orElse(null);
+        if (repetido != null) {
+            if (!mismoReembolso(repetido, pagoId, request)) {
+                throw claveConOtrosDatos();
+            }
+            return respuesta(gimnasioId, pagoId);
+        }
+        PagoSuscripcion pago = pagoDe(gimnasioId, pagoId);
+        LocalDate hoy = FechaNegocio.hoy();
+        if (pago.anulado()) {
+            throw new ConflictoException("Ese pago está anulado: no hay nada que devolver.");
+        }
+        if (request.fecha().isAfter(hoy) || request.fecha().isBefore(pago.fecha())) {
+            throw new ReglaNegocioException("La fecha del reembolso va entre la del pago y hoy.");
+        }
+        BigDecimal queda = pago.monto().subtract(pago.reembolsado());
+        if (request.monto().compareTo(queda) > 0) {
+            throw new ReglaNegocioException(queda.signum() == 0 ? "Ese pago ya se devolvió completo."
+                    : "De ese pago quedan " + dosDecimales(queda) + " " + pago.moneda() + " por devolver.");
+        }
+        int meses = pago.meses() - pago.mesesQuitados();
+        if (request.meses() > meses) {
+            throw new ReglaNegocioException(meses == 0 ? "A ese pago ya se le quitaron todos sus meses."
+                    : "A ese pago le " + (meses == 1 ? "queda 1 mes" : "quedan " + meses + " meses") + " que quitar.");
+        }
+        suscripcionRepository.anotarReembolso(gimnasioId, pagoId, request, autor, FechaNegocio.instante());
+        recalcular(gimnasioId, antes, Boolean.TRUE.equals(request.confirmarSuspension()), autor, "REEMBOLSO_REGISTRADO",
+                "%s %s, %s, del pago del %s. ".formatted(dosDecimales(request.monto()), pago.moneda(), request.metodo(),
+                        FECHA.format(pago.fecha()))
+                        + (request.meses() == 0 ? "" : "Se le " + (request.meses() == 1 ? "quita 1 mes. " : "quitan " + request.meses() + " meses. "))
+                        + "Motivo: " + request.motivo().trim() + ". ");
+        return respuesta(gimnasioId, pagoId);
+    }
+
+    /** Para uno anotado por error: le devuelve los meses que le había quitado. Repetirlo no hace nada. */
+    @Transactional
+    public PagoRegistradoResponse anularReembolso(UUID gimnasioId, UUID pagoId, UUID reembolsoId, AnularPagoRequest request, Usuario autor) {
+        Fila antes = bloquear(gimnasioId);
+        Reembolso reembolso = pagoDe(gimnasioId, pagoId).reembolsos().stream()
+                .filter(encontrado -> encontrado.id().equals(reembolsoId)).findFirst()
+                .orElseThrow(() -> new RecursoNoEncontradoException("Reembolso no encontrado"));
+        if (!reembolso.anulado()) {
+            String motivo = request.motivo().trim();
+            suscripcionRepository.anularReembolso(gimnasioId, reembolsoId, motivo, autor, FechaNegocio.instante());
+            recalcular(gimnasioId, antes, Boolean.TRUE.equals(request.confirmarSuspension()), autor, "REEMBOLSO_ANULADO",
+                    dosDecimales(reembolso.monto()) + ", del " + FECHA.format(reembolso.fecha()) + ". Motivo: " + motivo + ". ");
+        }
+        return respuesta(gimnasioId, pagoId);
+    }
+
+    private PagoSuscripcion pagoDe(UUID gimnasioId, UUID pagoId) {
+        return suscripcionRepository.pago(gimnasioId, pagoId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Pago no encontrado"));
+    }
+
+    private PagoRegistradoResponse respuesta(UUID gimnasioId, UUID pagoId) {
+        return new PagoRegistradoResponse(pagoDe(gimnasioId, pagoId), detalle(gimnasioId));
     }
 
     /** Lo que hace la plataforma con gimnasios.activo. */
@@ -329,6 +449,16 @@ public class SuscripcionService {
                 && Objects.equals(pago.nota(), nota);
     }
 
+    private static boolean mismoReembolso(ReembolsoGuardado guardado, UUID pagoId, ReembolsoRequest request) {
+        Reembolso reembolso = guardado.reembolso();
+        return guardado.pagoId().equals(pagoId)
+                && reembolso.fecha().equals(request.fecha())
+                && reembolso.monto().compareTo(request.monto()) == 0
+                && reembolso.metodo().equals(request.metodo())
+                && reembolso.motivo().equals(request.motivo().trim())
+                && reembolso.meses() == request.meses();
+    }
+
     private static ConflictoException claveConOtrosDatos() {
         return new ConflictoException("Esta operación ya se guardó con otros datos. Actualiza la página y revisa antes de repetirla.");
     }
@@ -348,6 +478,13 @@ public class SuscripcionService {
     private static String describir(PagoSuscripcion pago) {
         return "%s %s, %s, %s, del %s".formatted(dosDecimales(pago.monto()), pago.moneda(), pago.metodo(),
                 pago.meses() == 1 ? "1 mes" : pago.meses() + " meses", FECHA.format(pago.fecha()));
+    }
+
+    private static String describir(Descuento descuento, String moneda) {
+        return "%s: %s menos al mes, %s".formatted(descuento.nombre(),
+                descuento.tipo() == Tipo.PORCENTAJE ? descuento.valor().stripTrailingZeros().toPlainString() + " %"
+                        : dosDecimales(descuento.valor()) + " " + moneda,
+                descuento.hasta() == null ? "sin fecha de fin" : "hasta el " + FECHA.format(descuento.hasta()));
     }
 
     /** Para abrir una frase del historial. */
