@@ -1,5 +1,7 @@
 package ni.edu.uam.GimnasioAPI.integracion;
 
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.Appender;
 import ni.edu.uam.GimnasioAPI.services.IncidentesService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -8,6 +10,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -60,6 +65,23 @@ class SistemaIntegracionTest extends SuscripcionesPostgresBase {
 
     private static void fallarAlCobrar(String persona) {
         LOG.error("No se pudo cobrar a {}", persona, new IllegalStateException("detalle privado"));
+    }
+
+    @Test
+    void siSeReinicianLosLogsVuelveAEscuchar() {
+        // Pasa cuando otro contexto de Spring arranca en el mismo proceso: los oyentes se sueltan sin avisar.
+        ch.qos.logback.classic.Logger raiz = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+        List<Appender<ILoggingEvent>> oyentes = new ArrayList<>();
+        raiz.iteratorForAppenders().forEachRemaining(oyentes::add);
+        oyentes.stream().filter(o -> o.getClass().getName().startsWith(IncidentesService.class.getName())).forEach(o -> {
+            raiz.detachAppender(o);
+            o.stop();
+        });
+
+        incidentes.guardar();
+        LOG.error("Falla rara");
+        incidentes.guardar();
+        assertThat(jdbc.queryForObject("SELECT SUM(veces) FROM incidentes", Integer.class)).isOne();
     }
 
     @Test
