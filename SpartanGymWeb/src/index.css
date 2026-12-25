@@ -2098,6 +2098,8 @@ input,select,textarea{
 .sales-invoice-void, .finance-void { min-height: 2.75rem; border: 1px solid var(--sp-borde-campo); border-radius: .55rem; padding-inline: .75rem; color: var(--sp-texto-2); font-size: .75rem; font-weight: 700; }
 .sales-invoice-void:hover, .finance-void:hover { background: var(--sp-tinte); color: var(--sp-texto); }
 .sales-invoice-void { grid-column: 2; justify-self: end; }
+.sales-invoice-fiscal { grid-column: 1; justify-self: start; }
+.sales-invoice-fiscal:empty { display: none; }
 .finance-warning { display: grid; gap: .5rem; border: 1px solid var(--sp-ambar); border-radius: .65rem; padding: .75rem .9rem; color: var(--sp-texto-2); font-size: .8125rem; line-height: 1.5; }
 .finance-warning strong { color: var(--sp-ambar); }
 .sales-invoice-list > .sales-empty-state { min-height: 4rem; border: 0; border-top: 1px solid var(--sp-linea); }

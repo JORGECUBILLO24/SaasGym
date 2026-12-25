@@ -436,7 +436,61 @@ export const personalApi = {
     method: 'PATCH',
     body: JSON.stringify({ sucursalId }),
   }),
+  /** Le da el puesto y el rol del que parte. Para quitárselo se le da un rol. */
+  asignarPuesto: (usuarioId: string, puestoId: string) => apiRequest(`/personal/${usuarioId}/puesto`, {
+    method: 'PATCH',
+    body: JSON.stringify({ puestoId }),
+  }),
   eliminar: (usuarioId: string) => apiRequest(`/personal/${usuarioId}`, { method: 'DELETE' }),
+};
+
+/** todo: no tiene puesto, así que puede todo lo de su rol. */
+export interface MisPermisos { todo: boolean; puesto: string | null; permisos: string[] }
+export interface PuestoRequest { nombre: string; rol: string; permisos: string[] }
+
+/** Puestos: un rol al que se le quita lo que no toca. */
+export const puestosApi = {
+  mio: () => apiRequest<MisPermisos>('/puestos/mio', { ignoreSucursal: true }),
+  listar: () => apiRequest('/puestos'),
+  crear: (puesto: PuestoRequest) => apiRequest('/puestos', { method: 'POST', body: JSON.stringify(puesto) }),
+  cambiar: (id: string, puesto: PuestoRequest) => apiRequest(`/puestos/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(puesto) }),
+  quitar: (id: string) => apiRequest(`/puestos/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
+
+/** Quién cambió qué. `antesDe` es el id del último que ya se ve. */
+export const historialApi = {
+  buscar: (filtros: { desde?: string; hasta?: string; texto?: string; antesDe?: number }) => {
+    const datos = Object.entries(filtros).filter(([, valor]) => valor).map(([campo, valor]) => [campo, String(valor)]);
+    return apiRequest(`/historial?${new URLSearchParams(datos)}`);
+  },
+};
+
+/** Claves de puertas y de otros sistemas. La clave solo viene al crearla. */
+export const clavesApi = {
+  listar: () => apiRequest('/claves'),
+  crear: (clave: { tipo: 'PUERTA' | 'SISTEMA'; nombre: string; sucursalId: string | null; todasLasSucursales: boolean }) => apiRequest('/claves', {
+    method: 'POST',
+    body: JSON.stringify(clave),
+  }),
+  quitar: (id: string) => apiRequest(`/claves/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
+
+export type CobroFiscal = { pagoId: string } | { ventaId: string };
+
+export const fiscalApi = {
+  activa: () => apiRequest<{ activa: boolean }>('/fiscal/activa', { ignoreSucursal: true }),
+  datos: () => apiRequest('/fiscal/datos'),
+  guardarDatos: (datos: Record<string, unknown>) => apiRequest('/fiscal/datos', { method: 'PUT', body: JSON.stringify(datos) }),
+  guardarSerie: (sucursalId: string, serie: Record<string, unknown>) => apiRequest(`/fiscal/series/${encodeURIComponent(sucursalId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(serie),
+  }),
+  /** Si se puede facturar un cobro, a nombre de quién, y la factura si ya la tiene. */
+  cobro: (cobro: CobroFiscal) => apiRequest(`/fiscal/cobro?${new URLSearchParams(cobro)}`),
+  /** Pedirla dos veces devuelve la misma. */
+  emitir: (datos: CobroFiscal & { cliente: string; clienteIdentificacion: string }) => apiRequest('/fiscal/facturas', { method: 'POST', body: JSON.stringify(datos) }),
+  facturas: (desde: string, hasta: string) => apiRequest(`/fiscal/facturas?${new URLSearchParams({ desde, hasta })}`),
+  anular: (id: string, motivo: string) => anular(`/fiscal/facturas/${encodeURIComponent(id)}`, motivo),
 };
 
 export const sociosApi = {

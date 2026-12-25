@@ -22,7 +22,9 @@ import { formatearMoneda, obtenerNombreGimnasio, useConfiguracionApp } from '../
 import { lineasContacto } from '../utils/contacto';
 import { obtenerLogosApp } from '../utils/logosApp';
 import { inventarioApi, sociosApi, sucursalesApi, ventasApi } from '../services/api';
+import { usePermisos } from '../context/ModulosContext';
 import BuscadorSocio from './BuscadorSocio';
+import BotonFacturaFiscal from './FacturaFiscal';
 import DialogoConfirmar from './DialogoConfirmar';
 import ValidarPedido from './ValidarPedido';
 import { normalizar, terminos } from '../utils/busquedaEjercicios';
@@ -60,9 +62,10 @@ const VentaProductosCompartida = ({
   titulo = 'Vender productos',
   descripcion = 'Registra productos vendidos, descuenta stock y genera una factura sincronizada con caja.',
   mostrarPedidos = true,
-  puedeAnular = false,
+  puedeAnular: conAnular = false,
 }) => {
   const configuracion = useConfiguracionApp();
+  const puedeAnular = usePermisos().puede('ANULAR') && conAnular;
   const formatearMonto = (valor) => formatearMoneda(valor, configuracion.currency);
   const formatearMontoConMoneda = (valor, moneda) => formatearMoneda(valor, moneda || configuracion.currency);
   const [productos, setProductos] = useState([]);
@@ -600,6 +603,7 @@ const VentaProductosCompartida = ({
               </div>
               <strong className="sales-invoice-total">{formatearMonto(venta.total)}</strong>
               {venta.anuladaMotivo && <p className="sales-invoice-note">{venta.anuladaMotivo} · {venta.anuladaPor}</p>}
+              {venta.estado === 'Completada' && <span className="sales-invoice-fiscal"><BotonFacturaFiscal cobro={{ ventaId: venta.id }} de={`la venta ${venta.numeroFactura}`} /></span>}
               {puedeAnular && venta.estado === 'Completada' && (
                 <button type="button" className="sales-invoice-void" aria-label={`Anular la venta ${venta.numeroFactura}`} onClick={() => setPorAnular(venta)}>Anular</button>
               )}

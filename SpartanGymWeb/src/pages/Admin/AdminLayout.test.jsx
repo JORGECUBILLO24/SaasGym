@@ -4,11 +4,13 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminLayout from './AdminLayout';
 
-const mocks = vi.hoisted(() => ({ rol: 'ROLE_ADMIN', modulos: null }));
+const mocks = vi.hoisted(() => ({ rol: 'ROLE_ADMIN', modulos: null, mio: vi.fn() }));
 
 vi.mock('../../services/api', () => ({
   authStorage: { getUser: () => ({ rol: mocks.rol }) },
   cerrarSesionServidor: vi.fn(),
+  puestosApi: { mio: mocks.mio },
+  fiscalApi: { activa: () => Promise.resolve({ activa: false }) },
   suscripcionApi: {
     modulos: () => (mocks.modulos ? Promise.resolve({ modulos: mocks.modulos }) : Promise.reject(new Error('sin conexión'))),
     aviso: () => Promise.resolve({ avisar: true, estado: 'POR_VENCER', enPrueba: false, venceEl: '2027-03-15', diasRestantes: 5, seSuspendeEl: '2027-03-19' }),
@@ -47,8 +49,20 @@ describe('navegación del panel de administración', () => {
   beforeEach(() => {
     mocks.rol = 'ROLE_ADMIN';
     mocks.modulos = null;
+    mocks.mio.mockResolvedValue({ todo: true, puesto: null, permisos: [] });
     montajes.mockClear();
     window.localStorage.clear();
+  });
+
+  it('el menú solo trae lo que deja el puesto', async () => {
+    mocks.mio.mockResolvedValue({ todo: false, puesto: 'Contabilidad', permisos: ['FINANZAS', 'HISTORIAL'] });
+    renderizar();
+    const menu = within(screen.getByRole('navigation'));
+    expect(await menu.findByRole('link', { name: 'Historial' })).toHaveAttribute('href', '/admin/usuarios/historial');
+    expect(menu.getByRole('link', { name: 'Finanzas' })).toBeInTheDocument();
+    for (const nombre of ['Personal', 'Tienda', 'Cierre de caja', 'Mensajes', 'Configuración', 'Entrada QR']) {
+      expect(menu.queryByRole('link', { name: nombre })).toBeNull();
+    }
   });
 
   it.each([

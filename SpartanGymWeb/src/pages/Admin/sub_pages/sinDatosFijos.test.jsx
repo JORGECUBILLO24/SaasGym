@@ -12,6 +12,7 @@ vi.mock('../../../services/api', () => ({
   imagenApi: (nombre) => nombre,
   notificacionesApi: { listarGlobales: mocks.listarGlobales, crearGlobal: mocks.crearGlobal },
   sucursalesApi: { listar: vi.fn(() => Promise.resolve([{ id: 's1', nombre: 'Central', estado: 'Operativa', capacidad: 80 }])), crear: mocks.crearSucursal },
+  puestosApi: { listar: () => Promise.resolve({ puestos: [], permisos: [] }) },
   personalApi: {
     listar: vi.fn(() => Promise.resolve([
       { id: 'p1', nombres: 'Luis', apellidos: 'Demo', email: 'luis@ejemplo.com', rol: 'ROLE_ENTRENADOR', activo: true },
@@ -71,7 +72,7 @@ describe('personal', () => {
   it('no tiene la columna «Creado por», que la API no envía', async () => {
     render(<Usuarios />);
     await screen.findByText('Luis Demo');
-    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Usuario', 'Rol', 'Sucursal asignada', 'Estado', 'Acciones']);
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Usuario', 'Rol o puesto', 'Sucursal asignada', 'Estado', 'Acciones']);
     expect(screen.queryByText('Base de datos')).not.toBeInTheDocument();
   });
 });

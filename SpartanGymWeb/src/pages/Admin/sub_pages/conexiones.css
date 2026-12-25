@@ -1,0 +1,7 @@
+.conexiones{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr)); gap:1rem; }
+.conexiones > section{ display:flex; flex-direction:column; align-items:flex-start; gap:.75rem; }
+.conexiones h3{ display:flex; align-items:center; gap:.5rem; }
+.conexiones p{ flex:1; max-width:60ch; color:var(--sp-texto-2); font-size:.875rem; }
+.conexiones-datos{ display:grid; gap:.75rem; }
+.conexiones-datos dt{ color:var(--sp-suave); font-size:.8125rem; }
+.conexiones-datos code{ display:block; padding:.625rem .75rem; border:1px solid var(--sp-linea); border-radius:.5rem; background:var(--sp-campo); font-size:.875rem; overflow-wrap:anywhere; user-select:all; }

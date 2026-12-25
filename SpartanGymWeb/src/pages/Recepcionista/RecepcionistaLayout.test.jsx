@@ -6,12 +6,15 @@ import RecepcionistaLayout from './RecepcionistaLayout';
 const mocks = vi.hoisted(() => ({
   notificaciones: vi.fn(),
   cerrarSesionServidor: vi.fn(),
+  mio: vi.fn(() => Promise.resolve({ todo: true, puesto: null, permisos: [] })),
   modulos: vi.fn(() => Promise.reject(new Error('sin conexión'))),
 }));
 
 vi.mock('../../services/api', () => ({
   cerrarSesionServidor: mocks.cerrarSesionServidor,
   operacionApi: { notificaciones: mocks.notificaciones },
+  puestosApi: { mio: mocks.mio },
+  fiscalApi: { activa: () => Promise.resolve({ activa: false }) },
   suscripcionApi: { modulos: mocks.modulos },
 }));
 vi.mock('../../utils/logosApp', () => ({ useLogosApp: () => ({ principal: '' }) }));
@@ -51,6 +54,17 @@ it('si el plan no trae la tienda, no la enseña', async () => {
   const menu = within(screen.getByRole('navigation'));
   expect(menu.queryByRole('link', { name: 'Tienda' })).toBeNull();
   expect(menu.getByRole('link', { name: 'Membresías' })).toBeInTheDocument();
+});
+
+it('no enseña lo que el puesto no deja', async () => {
+  mocks.notificaciones.mockResolvedValue([]);
+  mocks.mio.mockResolvedValueOnce({ todo: false, puesto: 'Cajera', permisos: ['COBRAR', 'CAJA'] });
+  renderizar();
+  await act(async () => { await Promise.resolve(); });
+  const menu = within(screen.getByRole('navigation'));
+  expect(menu.getByRole('link', { name: 'Cierre de caja' })).toBeInTheDocument();
+  expect(menu.queryByRole('link', { name: 'Check-in' })).toBeNull();
+  expect(menu.queryByRole('link', { name: 'Tienda' })).toBeNull();
 });
 
 describe('contador de notificaciones de recepción', () => {

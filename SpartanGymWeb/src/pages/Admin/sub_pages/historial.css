@@ -1,0 +1,8 @@
+.historial-fecha{ display:inline-flex; align-items:center; gap:.5rem; color:var(--sp-suave); font-size:.875rem; }
+.pantalla .pantalla-filtros .historial-fecha input{ width:auto; }
+.historial-cambios{ display:grid; gap:.25rem; font-size:.8125rem; }
+.historial-cambios li{ overflow-wrap:anywhere; }
+.historial-cambios li > span:first-child{ color:var(--sp-suave); }
+.historial-cambios del{ color:var(--sp-suave); }
+.historial-cambios ins{ font-weight:700; text-decoration:none; }
+.historial-mas{ display:flex; justify-content:center; padding-top:1rem; }

@@ -15,6 +15,7 @@ import {
   useConfiguracionApp,
 } from '../../../utils/configuracionApp';
 import { finanzasApi } from '../../../services/api';
+import { usePermisos } from '../../../context/ModulosContext';
 import { resumirFinanzas, tipoDeMovimiento } from '../../../utils/finanzas';
 import DialogoConfirmar from '../../../components/DialogoConfirmar';
 import CuentasBancarias from '../../../components/CuentasBancarias';
@@ -44,6 +45,7 @@ const Finanzas = () => {
   const [avisoRepetido, setAvisoRepetido] = useState('');
   const [avisos, setAvisos] = useState(null);
   const [porAnular, setPorAnular] = useState(null);
+  const puedeAnular = usePermisos().puede('ANULAR');
   const refAviso = useALaVista(errorApi || avisoRepetido);
 
   const { ingresos, egresos, balance, ingresosCount, porCategoria } = useMemo(
@@ -168,7 +170,7 @@ const Finanzas = () => {
         </div>
       )}
 
-      <Dudas avisos={avisos} onAnular={setPorAnular} formatearMonto={formatearMonto} />
+      <Dudas avisos={avisos} onAnular={puedeAnular ? setPorAnular : null} formatearMonto={formatearMonto} />
 
       <section className="finance-categories" aria-labelledby="finance-category-title">
         <h2 id="finance-category-title">Balance por categoría</h2>
@@ -325,7 +327,7 @@ const Finanzas = () => {
                 <strong className={`finance-transaction-amount ${tipoDeMovimiento(transaccion) === 'ingreso' ? 'is-income' : 'is-expense'}`}>
                   {tipoDeMovimiento(transaccion) === 'ingreso' ? '+' : '−'} {formatearMonto(transaccion.monto)}
                 </strong>
-                {transaccion.origen === 'MANUAL' && (
+                {puedeAnular && transaccion.origen === 'MANUAL' && (
                   <button type="button" className="finance-void" aria-label={`Anular ${transaccion.concepto}`} onClick={() => setPorAnular(transaccion)}>Anular</button>
                 )}
               </li>
@@ -372,7 +374,7 @@ const Dudas = ({ avisos, onAnular, formatearMonto }) => {
             {aMano.map((movimiento) => (
               <li key={movimiento.id} className="finance-transaction-row">
                 <span className="min-w-0">{movimiento.concepto} · {formatearFecha(movimiento.fechaTransaccion)} · {formatearMonto(movimiento.monto)}</span>
-                <button type="button" className="finance-void" aria-label={`Anular la membresía anotada: ${movimiento.concepto}`} onClick={() => onAnular(movimiento)}>Anular</button>
+                {onAnular && <button type="button" className="finance-void" aria-label={`Anular la membresía anotada: ${movimiento.concepto}`} onClick={() => onAnular(movimiento)}>Anular</button>}
               </li>
             ))}
           </ul>

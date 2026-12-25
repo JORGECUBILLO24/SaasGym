@@ -33,3 +33,4 @@
 .renovar-monto{ font-variant-numeric:tabular-nums; white-space:nowrap; }
 .renovar-correo{ overflow-wrap:anywhere; }
 .renovar-motivo{ display:block; margin-top:.25rem; color:var(--sp-suave); font-size:.8125rem; overflow-wrap:anywhere; }
+.renovar-acciones{ display:flex; flex-wrap:wrap; gap:.5rem; }

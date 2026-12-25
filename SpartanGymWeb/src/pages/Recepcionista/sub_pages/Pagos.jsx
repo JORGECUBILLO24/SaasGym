@@ -12,6 +12,8 @@ import {
 } from '../../../components/FacturaMembresia';
 import { Lista } from '../../../components/pantalla/Estados';
 import { Aviso, Boton, Buscar, Campo, Encabezado, Estado, Filtros, Opciones, Pantalla } from '../../../components/pantalla/Pantalla';
+import BotonFacturaFiscal from '../../../components/FacturaFiscal';
+import { usePermisos } from '../../../context/ModulosContext';
 import { formatearMoneda, useConfiguracionApp } from '../../../utils/configuracionApp';
 import { etiquetaEstadoPago, resumirPagos } from '../../../utils/pagos';
 import { useEnvios } from '../../../utils/envios';
@@ -41,7 +43,10 @@ const precioConDescuento = (precio, porcentaje) => {
  * Renovar planes y ver los pagos de membresía. Administración la usa con buscador de socios y
  * factura (lo que antes hacía desde Finanzas).
  */
-const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura = false, puedeAnular = false }) => {
+const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura = false, puedeAnular: conAnular = false }) => {
+  const { puede, conFiscal } = usePermisos();
+  const puedeAnular = conAnular && puede('ANULAR');
+  const facturaFiscal = conFiscal && puede('FACTURAS');
   const [historialPagos, setHistorialPagos] = useState([]);
   const enviar = useEnvios('cobros');
   const [socios, setSocios] = useState([]);
@@ -172,7 +177,7 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
         <div ref={refAviso} className="scroll-mt-20"><Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso></div>
       ) : carga.estado === 'error' && <Aviso tipo="error">No se pudieron cargar los pagos.</Aviso>}
 
-      <form onSubmit={registrarPago} className="renovar" aria-labelledby="renovar-titulo">
+      {puede('COBRAR') && <form onSubmit={registrarPago} className="renovar" aria-labelledby="renovar-titulo">
         <section className="pantalla-panel">
           <h3 id="renovar-titulo">Registrar pago</h3>
           <ol className="renovar-pasos">
@@ -250,9 +255,9 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
             />
           )}
         </section>
-      </form>
+      </form>}
 
-      {mostrarTransferencias && <TransferenciasPendientes onAprobada={actualizar} />}
+      {mostrarTransferencias && puede('COBRAR') && <TransferenciasPendientes onAprobada={actualizar} />}
 
       <h3 className="renovar-subtitulo">Pagos de membresía</h3>
       <div className="renovar-cifras">
@@ -280,15 +285,19 @@ const Pagos = ({ mostrarTransferencias = true, conBuscador = false, conFactura =
         nombre="pagos"
         etiqueta="Pagos de membresía"
         columnas={[
-          { id: 'socio', titulo: 'Socio', principal: true, ancho: '30%', celda: (pago) => <strong>{pago.socio}</strong> },
+          { id: 'socio', titulo: 'Socio', principal: true, ancho: '20%', celda: (pago) => <strong>{pago.socio}</strong> },
           { id: 'monto', titulo: 'Monto', celda: (pago) => <strong className="renovar-monto">{formatearMonto(pago.monto)}</strong> },
           { id: 'fecha', titulo: 'Fecha y hora', celda: (pago) => (pago.fechaTransaccion ? new Date(pago.fechaTransaccion).toLocaleString('es-NI') : 'N/A') },
-          { id: 'metodo', titulo: 'Método', celda: (pago) => pago.metodoPago },
+          { id: 'metodo', titulo: 'Método', celda: (pago) => <span className="whitespace-nowrap">{pago.metodoPago}</span> },
           { id: 'estado', titulo: 'Estado', silueta: 'etiqueta', celda: (pago) => <EstadoPago pago={pago} /> },
           { id: 'cobro', titulo: 'Cobró', celda: (pago) => <span className="renovar-correo">{pago.cobradoPor || 'Sin registro'}</span> },
-          ...(puedeAnular ? [{
-            id: 'accion', titulo: 'Acción', silueta: 'boton', celda: (pago) => (etiquetaEstadoPago(pago) === 'Confirmado'
-              ? <Boton icono={Ban} aria-label={`Anular el cobro de ${pago.socio}`} onClick={() => setPorAnular(pago)}>Anular</Boton> : '—'),
+          ...(puedeAnular || facturaFiscal ? [{
+            id: 'accion', titulo: 'Acciones', silueta: 'boton', celda: (pago) => (etiquetaEstadoPago(pago) !== 'Confirmado' ? '—' : (
+              <span className="renovar-acciones">
+                <BotonFacturaFiscal cobro={{ pagoId: pago.id }} de={`el cobro de ${pago.socio}`} />
+                {puedeAnular && <Boton icono={Ban} aria-label={`Anular el cobro de ${pago.socio}`} onClick={() => setPorAnular(pago)}>Anular</Boton>}
+              </span>
+            )),
           }] : []),
         ]}
         filas={pagosFiltrados}

@@ -21,7 +21,13 @@ const Reembolsos = lazy(() => import('./pages/Producto/Reembolsos.jsx'));
 
 const AdminLayout = lazy(() => import('./pages/Admin/AdminLayout.jsx'));
 const InicioAdmin = lazy(() => import('./pages/Admin/sub_pages/Inicio.jsx'));
+const InicioSegunPuesto = lazy(() => import('./pages/Admin/sub_pages/InicioSegunPuesto.jsx'));
+const PersonalUnificado = lazy(() => import('./pages/Admin/sub_pages/PersonalUnificado.jsx'));
 const Usuarios = lazy(() => import('./pages/Admin/sub_pages/Usuarios.jsx'));
+const Puestos = lazy(() => import('./pages/Admin/sub_pages/Puestos.jsx'));
+const Historial = lazy(() => import('./pages/Admin/sub_pages/Historial.jsx'));
+const Facturacion = lazy(() => import('./pages/Admin/sub_pages/Facturacion.jsx'));
+const Conexiones = lazy(() => import('./pages/Admin/sub_pages/Conexiones.jsx'));
 const Rutinas = lazy(() => import('./pages/Admin/sub_pages/Rutinas.jsx'));
 const Finanzas = lazy(() => import('./pages/Admin/sub_pages/Finanzas.jsx'));
 const Inventario = lazy(() => import('./pages/Admin/sub_pages/Inventario.jsx'));
@@ -207,8 +213,12 @@ function App() {
                 </ProtectedRoute>
               )}
             >
-              <Route index element={<InicioAdmin />} />
-              <Route path="usuarios" element={<Usuarios />} />
+              <Route element={<InicioSegunPuesto />}><Route index element={<InicioAdmin />} /></Route>
+              <Route path="usuarios" element={<PersonalUnificado />}>
+                <Route index element={<Usuarios />} />
+                <Route path="puestos" element={<Puestos />} />
+                <Route path="historial" element={<Historial />} />
+              </Route>
               <Route element={<RequiereModulo modulo="RUTINAS" />}>
                 <Route path="rutinas" element={<Rutinas />} />
               </Route>
@@ -249,6 +259,8 @@ function App() {
                 <Route path="sucursales" element={<Sucursales />} />
                 <Route path="horario" element={<HorarioAdmin />} />
                 <Route path="rachas" element={<RachasAdmin />} />
+                <Route path="facturacion" element={<Facturacion />} />
+                <Route path="conexiones" element={<Conexiones />} />
               </Route>
               <Route path="registrar-socio" element={<Navigate to="/admin/socios/registrar" replace />} />
               <Route path="socios" element={<SociosAdmin />} />

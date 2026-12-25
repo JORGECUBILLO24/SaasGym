@@ -8,6 +8,7 @@ vi.mock('../../../services/api', () => ({
   imagenApi: (nombre) => nombre,
   notificacionesApi: { listarGlobales: vi.fn(() => Promise.resolve([{ id: 'm1', titulo: 'Aviso', mensaje: 'Texto', tipo: 'Promocion', fechaCreacion: '2026-12-01T10:00:00' }])) },
   sucursalesApi: { listar: vi.fn(() => Promise.resolve([{ id: 's1', nombre: 'Central', estado: 'Próximamente', capacidad: 80 }])) },
+  puestosApi: { listar: () => Promise.resolve({ puestos: [], permisos: [] }) },
   personalApi: { listar: vi.fn(() => Promise.resolve([])) },
   usuariosApi: {},
 }));

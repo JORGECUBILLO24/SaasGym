@@ -7,7 +7,10 @@ import MiPlan from './MiPlan';
 
 const mocks = vi.hoisted(() => ({ plan: vi.fn(), modulos: vi.fn() }));
 const producto = vi.hoisted(() => ({ publico: vi.fn() }));
-vi.mock('../../../services/api', () => ({ suscripcionApi: mocks, productoApi: producto }));
+vi.mock('../../../services/api', () => ({
+  suscripcionApi: mocks, productoApi: producto,
+  puestosApi: { mio: () => Promise.resolve({ todo: true, puesto: null, permisos: [] }) }, fiscalApi: { activa: () => Promise.resolve({ activa: false }) },
+}));
 
 const PLAN = {
   id: 'p1', nombre: 'Uno', sucursales: { usados: 1, maximo: 1, adicionales: 0 }, personal: { usados: 2, maximo: 6, adicionales: 1 },
