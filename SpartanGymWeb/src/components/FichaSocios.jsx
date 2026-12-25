@@ -175,8 +175,9 @@ const FichaSocios = () => {
               <CreditCard size={14} /> Membresía
             </h4>
             {ficha.membresia ? (
-              <dl className="space-y-2 text-sm">
-                <p className="text-lg font-black">{ficha.membresia.tipo}</p>
+              <>
+              <p className="text-lg font-black">{ficha.membresia.tipo}</p>
+              <dl className="mt-2 space-y-2 text-sm">
                 <Fila etiqueta="Desde" valor={fecha(ficha.membresia.fechaInicio)} />
                 <Fila etiqueta="Vence" valor={fecha(ficha.membresia.fechaVencimiento)} />
                 <Fila
@@ -184,6 +185,7 @@ const FichaSocios = () => {
                   valor={ficha.membresia.diasRestantes === 0 ? 'Vence hoy' : plural(ficha.membresia.diasRestantes, 'día', 'días')}
                 />
               </dl>
+              </>
             ) : (
               <p className="text-sm text-gray-500">Sin membresía activa.</p>
             )}

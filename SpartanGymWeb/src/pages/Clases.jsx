@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ListChecks, Pencil, Plus, Trash2, UserPlus, X } from 'lucide-react';
+import { CalendarDays, Check, ListChecks, Pencil, Plus, Trash2, UserPlus, X } from 'lucide-react';
 import BuscadorSocio from '../components/BuscadorSocio';
 import DialogoConfirmar from '../components/DialogoConfirmar';
 import { AvisoCarga, ErrorCarga, Vacio } from '../components/pantalla/Estados';
@@ -7,6 +7,7 @@ import { Aviso, Boton, Campo, Dialogo, Encabezado, enfocarPrimerError, Formulari
 import { clasesApi, sociosApi, sucursalesApi } from '../services/api';
 import { useEnvios } from '../utils/envios';
 import { fechaDia, hoyLocal } from '../utils/fechaLocal';
+import { plural } from '../utils/textos';
 import { useALaVista } from '../utils/useALaVista';
 import { useCarga } from '../utils/useCarga';
 
@@ -22,7 +23,7 @@ const nombreDia = (fecha) => {
 const lugares = ({ cupo, ocupados }) => {
   const quedan = cupo - ocupados;
   if (quedan <= 0) return 'Llena';
-  return quedan === 1 ? 'Queda 1 lugar' : `Quedan ${quedan} lugares`;
+  return `${quedan === 1 ? 'Queda' : 'Quedan'} ${plural(quedan, 'lugar', 'lugares')}`;
 };
 
 /** Las clases de los próximos siete días. Administración las crea; recepción aparta lugares y pasa lista. */
@@ -60,7 +61,7 @@ const Clases = ({ administra = false }) => {
       {carga.estado === 'error' && <div className="pantalla-panel"><ErrorCarga titulo="No se pudieron cargar las clases" detalle={carga.detalle} onReintentar={carga.reintentar} /></div>}
       {carga.estado === 'listo' && !dias.length && (
         <div className="pantalla-panel">
-          <Vacio titulo="Todavía no hay clases" detalle={administra ? 'Crea la primera con su día, hora y cupo. Se repite cada semana.' : 'Cuando administración cree una, sale aquí.'} />
+          <Vacio icono={CalendarDays} titulo="Todavía no hay clases" detalle={administra ? 'Crea la primera con su día, hora y cupo. Se repite cada semana.' : 'Cuando administración cree una, sale aquí.'} />
         </div>
       )}
       {carga.estado === 'listo' && dias.map(([fecha, clases]) => (
@@ -74,8 +75,8 @@ const Clases = ({ administra = false }) => {
                   <strong className="block break-words">{sesion.nombre}</strong>
                   <span className="pantalla-nota">{[sesion.instructor, sesion.sucursal, `${sesion.minutos} min`].filter(Boolean).join(', ')}</span>
                 </div>
-                <div className="basis-32">
-                  <span className="block font-semibold">{lugares(sesion)}</span>
+                <div className="basis-36">
+                  <span className="block whitespace-nowrap font-semibold">{lugares(sesion)}</span>
                   <span className="pantalla-nota">{sesion.ocupados} de {sesion.cupo}</span>
                 </div>
                 <div className="pantalla-acciones">
@@ -138,7 +139,7 @@ const ListaClase = ({ sesion, onCerrar, onCambio }) => {
             <ul className="max-h-[40dvh] divide-y divide-[var(--sp-linea)] overflow-y-auto">
               {reservas.map((reserva) => (
                 <li key={reserva.id} className="flex flex-wrap items-center gap-2 py-2">
-                  <span className="min-w-0 flex-1 basis-32 break-words font-semibold">{reserva.socio}</span>
+                  <span className="min-w-0 flex-1 basis-full break-words font-semibold sm:basis-24">{reserva.socio}</span>
                   <Boton icono={Check} disabled={enviando} aria-label={`${reserva.socio} vino`} aria-pressed={reserva.asistio === true} className={reserva.asistio === true ? 'pantalla-boton--principal' : ''} onClick={() => hacer(() => clasesApi.asistencia(reserva.id, true))}>Vino</Boton>
                   <Boton disabled={enviando} aria-label={`${reserva.socio} no vino`} aria-pressed={reserva.asistio === false} className={reserva.asistio === false ? 'pantalla-boton--principal' : ''} onClick={() => hacer(() => clasesApi.asistencia(reserva.id, false))}>No vino</Boton>
                   <Boton icono={X} disabled={enviando} className="pantalla-boton--icono" aria-label={`Quitar a ${reserva.socio} de la clase`} onClick={() => hacer(() => clasesApi.soltar(reserva.id))} />

@@ -31,6 +31,12 @@ describe('a quién escribirle', () => {
     expect(screen.getByRole('link', { name: 'Escribir a Sin Teléfono por correo' }).href).toContain('mailto:a@ejemplo.test');
   });
 
+  it('sin nadie a quien escribirle, lo dice', async () => {
+    api.seguimiento.mockResolvedValue({ porVencer: [], vencidos: [], sinVenir: [] });
+    render(<Seguimiento />);
+    expect(await screen.findByText('Ninguna membresía vence en los próximos 7 días.')).toBeInTheDocument();
+  });
+
   it('separa los vencidos y los que dejaron de venir', async () => {
     render(<Seguimiento />);
     fireEvent.click(await screen.findByRole('button', { name: 'Vencidos (1)' }));

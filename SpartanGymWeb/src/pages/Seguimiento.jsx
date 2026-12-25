@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
-import { Mail, MessageCircle } from 'lucide-react';
+import { Mail, MessageCircle, UserCheck } from 'lucide-react';
 import { Encabezado, Opciones, Pantalla } from '../components/pantalla/Pantalla';
 import { Lista } from '../components/pantalla/Estados';
 import { sociosApi } from '../services/api';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../utils/configuracionApp';
 import { fechaDia, hoyLocal } from '../utils/fechaLocal';
 import { enlaceWhatsapp } from '../utils/paginaGimnasio';
+import { plural } from '../utils/textos';
 import { useCarga } from '../utils/useCarga';
 
 /** Días desde esa fecha hasta hoy; negativo si aún no llega. */
@@ -16,7 +17,7 @@ const enPalabras = (dia) => {
   if (n === 0) return 'Hoy';
   if (n === -1) return 'Mañana';
   if (n === 1) return 'Ayer';
-  return n < 0 ? `En ${-n} días` : `Hace ${n} días`;
+  return n < 0 ? `En ${plural(-n, 'día', 'días')}` : `Hace ${plural(n, 'día', 'días')}`;
 };
 
 const GRUPOS = {
@@ -78,7 +79,7 @@ const Seguimiento = () => {
         etiqueta={GRUPOS[grupo].etiqueta}
         filas={socios[grupo]}
         total={socios[grupo].length}
-        vacio={{ titulo: 'Nadie por aquí', detalle: vacio }}
+        vacio={{ icono: UserCheck, titulo: 'Nadie por aquí', detalle: vacio }}
         columnas={[
           { id: 'nombre', titulo: 'Socio', principal: true, celda: (s) => <><strong>{s.nombre}</strong><small>{s.telefono || s.correo}</small></> },
           { id: 'plan', titulo: 'Plan', celda: (s) => s.plan },

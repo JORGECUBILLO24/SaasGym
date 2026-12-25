@@ -179,7 +179,7 @@ const Finanzas = () => {
               <dd className={item.balance > 0 ? 'text-ok' : item.balance < 0 ? 'text-error' : 'text-gray-200'}>
                 {formatearMonto(item.balance)}
               </dd>
-              <small>{item.movimientos} {item.movimientos === 1 ? 'movimiento' : 'movimientos'}</small>
+              <dd><small>{item.movimientos} {item.movimientos === 1 ? 'movimiento' : 'movimientos'}</small></dd>
             </div>
           ))}
         </dl>

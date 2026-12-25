@@ -30,6 +30,12 @@ describe('clases', () => {
     expect(screen.queryByRole('button', { name: 'Nueva clase' })).not.toBeInTheDocument();
   });
 
+  it('sin clases, invita a crear la primera', async () => {
+    mocks.semana.mockResolvedValue([]);
+    render(<Clases administra />);
+    expect(await screen.findByText('Todavía no hay clases')).toBeInTheDocument();
+  });
+
   it('recepción apunta a un socio y marca quién vino', async () => {
     mocks.reservar.mockResolvedValue({});
     mocks.asistencia.mockResolvedValue({});

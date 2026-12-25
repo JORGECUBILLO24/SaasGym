@@ -114,7 +114,7 @@ const ImportarSocios = () => {
           </Boton>
           <input ref={archivoRef} type="file" accept=".xlsx,.csv" aria-label="Archivo de socios" tabIndex={-1} className="sr-only" onChange={elegir} />
         </div>
-        <p role="status" className="pantalla-nota">{ocupado}</p>
+        <p role="status" className="pantalla-nota empty:sr-only">{ocupado}</p>
       </section>
 
       {lectura && <Revision {...lectura} ocupado={Boolean(ocupado)} onImportar={importar} />}
@@ -155,7 +155,7 @@ const Revision = ({ datos, lineas, revision, ocupado, onImportar }) => {
   return (
     <section className="pantalla-panel grid gap-4" aria-labelledby="importar-revision">
       <div>
-        <h3 id="importar-revision">{entran === 1 ? 'Entra 1 socio' : `Entran ${entran} socios`}</h3>
+        <h3 id="importar-revision">{entran === 0 ? 'Todavía no entra ningún socio' : `${entran === 1 ? 'Entra' : 'Entran'} ${socios(entran)}`}</h3>
         <p className="pantalla-nota">{datos.archivo}. Todavía no se ha guardado nada.</p>
       </div>
       {(vencidas > 0 || sinMembresia > 0) && (

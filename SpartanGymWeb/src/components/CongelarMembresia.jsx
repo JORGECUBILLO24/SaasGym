@@ -63,7 +63,7 @@ const CongelarMembresia = ({ ficha, onCambio }) => {
       <Boton icono={Snowflake} onClick={() => setAbierto('congelar')}>Congelar</Boton>
       {abierto === 'congelar' && (
         <Dialogo titulo="Congelar la membresía" detalle="Empieza hoy. Mientras dure no puede entrar, y esos días se le suman al vencimiento." onCerrar={() => setAbierto('')}>
-          <form noValidate onSubmit={congelar} className="grid gap-4" ref={fechaRef}>
+          <form noValidate onSubmit={congelar} className="grid gap-4 !border-0 !bg-transparent !shadow-none" ref={fechaRef}>
             <Campo etiqueta="Último día que no viene" type="date" min={hoy} max={sumarDias(hoy, MAXIMO_DIAS - 1)} value={hasta} error={errorFecha} onChange={(e) => { setHasta(e.target.value); setErrorFecha(''); }} />
             <Campo etiqueta="Motivo" opcional maxLength={200} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
             {error && <Aviso tipo="error">{error}</Aviso>}
