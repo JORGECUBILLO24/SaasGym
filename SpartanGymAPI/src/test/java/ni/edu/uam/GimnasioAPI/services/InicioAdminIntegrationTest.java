@@ -117,8 +117,8 @@ class InicioAdminIntegrationTest extends IntegracionPostgresBase {
         movimiento(gimnasioPruebasId, sucursal, "ingreso", "20.00", "2031-12-05 15:00:00");
         movimiento(gimnasioPruebasId, sucursal, "gasto", "25.00", "2031-12-06 15:00:00");
         // Un pago pendiente no es ingreso todavía.
-        jdbc.update("INSERT INTO pagos (gimnasio_id, socio_id, monto, metodo_pago, estado, fecha_transaccion) "
-                + "VALUES (?, ?, 999.00, 'Transferencia', 'Pendiente', '2031-12-04 15:00:00')", gimnasioPruebasId, socio);
+        jdbc.update("INSERT INTO pagos (sucursal_id, gimnasio_id, socio_id, monto, metodo_pago, estado, fecha_transaccion) "
+                + "SELECT sucursal_id, ?, usuario_id, 999.00, 'Transferencia', 'Pendiente', '2031-12-04 15:00:00' FROM socios WHERE usuario_id = ?", gimnasioPruebasId, socio);
         hoyEs(2031, 12, 21);
 
         InicioAdminResponse inicio = inicio(sucursal);
@@ -271,8 +271,8 @@ class InicioAdminIntegrationTest extends IntegracionPostgresBase {
         hoyEs(2031, 12, 21);
         BigDecimal antes = inicio(null).getIngresosMes();
         UUID socioB = crearSocio(gimnasioB, sucursalB, "ingresosb");
-        jdbc.update("INSERT INTO pagos (gimnasio_id, socio_id, monto, metodo_pago, estado, fecha_transaccion) "
-                + "VALUES (?, ?, 5000.00, 'Efectivo', 'Confirmado', '2031-12-10 15:00:00')", gimnasioB, socioB);
+        jdbc.update("INSERT INTO pagos (sucursal_id, gimnasio_id, socio_id, monto, metodo_pago, estado, fecha_transaccion) "
+                + "SELECT sucursal_id, ?, usuario_id, 5000.00, 'Efectivo', 'Confirmado', '2031-12-10 15:00:00' FROM socios WHERE usuario_id = ?", gimnasioB, socioB);
         movimiento(gimnasioB, sucursalB, "ingreso", "700.00", "2031-12-10 15:00:00");
         pago(socio, "30.00", "2031-12-10 15:00:00");
 
@@ -291,8 +291,8 @@ class InicioAdminIntegrationTest extends IntegracionPostgresBase {
     }
 
     private void pago(UUID socioId, String monto, String fechaUtc) {
-        jdbc.update("INSERT INTO pagos (gimnasio_id, socio_id, monto, metodo_pago, estado, fecha_transaccion) "
-                + "VALUES (?, ?, ?, 'Efectivo', 'Confirmado', ?::timestamp)", gimnasioPruebasId, socioId, new BigDecimal(monto), fechaUtc);
+        jdbc.update("INSERT INTO pagos (sucursal_id, gimnasio_id, socio_id, monto, metodo_pago, estado, fecha_transaccion) "
+                + "SELECT sucursal_id, ?, usuario_id, ?, 'Efectivo', 'Confirmado', ?::timestamp FROM socios WHERE usuario_id = ?", gimnasioPruebasId, new BigDecimal(monto), fechaUtc, socioId);
     }
 
     private void movimiento(UUID gimnasio, UUID sucursalId, String tipoMovimiento, String monto, String fechaUtc) {

@@ -70,6 +70,7 @@ class DatosLocales internal constructor(
         SessionStore.guardar(context, sesion)
         // En su propio alcance: si la pantalla de inicio se cierra, el borrado termina igual.
         alcance.launch { ponerAlDia(revivirDetenidos = true) }.join()
+        runCatching { AvisosCelular.programar(context) }
     }
 
     /**
@@ -96,6 +97,7 @@ class DatosLocales internal constructor(
         SessionStore.limpiar(context)
         RetrofitClient.setAuthToken(null)
         runCatching { SubidaPendientes.cancelar(context) }
+        runCatching { AvisosCelular.cancelar(context) }
         return alcance.launch { ponerAlDia() }
     }
 
@@ -106,7 +108,11 @@ class DatosLocales internal constructor(
     fun alAbrir(): Job = alcance.launch { ponerAlDia(enseguida = false) }
 
     /** El socio volvió a la app: lo pendiente se intenta subir ya. */
-    fun alMostrar(): Job = alcance.launch { ponerAlDia() }
+    fun alMostrar(): Job = alcance.launch {
+        // También para quien ya había entrado cuando actualizó la app.
+        if (SessionStore.cargar(context) != null) runCatching { AvisosCelular.programar(context) }
+        ponerAlDia()
+    }
 
     /**
      * Deja solo los datos de la cuenta activa, más lo pendiente de cualquiera, y programa la subida

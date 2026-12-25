@@ -1,5 +1,7 @@
 package com.saasgym.app.network
 
+import com.saasgym.app.BuildConfig
+
 data class LoginRequest(
     val email: String,
     val password: String,
@@ -86,10 +88,10 @@ data class AppConfigResponse(
     val sessionTimeout: String? = null
 ) {
     private fun logoValidoParaNombre(logo: String?, nombreAsociado: String?): String? {
-        val nombreActual = gymName?.trim()?.takeIf { it.isNotEmpty() } ?: "SaasGym"
+        val nombreActual = gymName?.trim()?.takeIf { it.isNotEmpty() } ?: BuildConfig.NOMBRE_APP
         val logoNombre = nombreAsociado?.trim().orEmpty()
         val coincide = if (logoNombre.isEmpty()) {
-            nombreActual.equals("SaasGym", ignoreCase = true)
+            nombreActual.equals(BuildConfig.NOMBRE_APP, ignoreCase = true)
         } else {
             logoNombre.equals(nombreActual, ignoreCase = true)
         }
@@ -102,13 +104,13 @@ data class AppConfigResponse(
 
     fun nombreVisibleApp(): String = appName?.trim()?.takeIf { it.isNotEmpty() }
         ?: gymName?.trim()?.takeIf { it.isNotEmpty() }
-        ?: "SaasGym"
+        ?: BuildConfig.NOMBRE_APP
 
     fun logoAppActual(): String? {
         val nombreActual = nombreVisibleApp()
         val nombreLogo = appLogoNombre?.trim().orEmpty()
         val coincide = if (nombreLogo.isEmpty()) {
-            nombreActual.equals("SaasGym", ignoreCase = true)
+            nombreActual.equals(BuildConfig.NOMBRE_APP, ignoreCase = true)
         } else {
             nombreLogo.equals(nombreActual, ignoreCase = true)
         }
@@ -219,7 +221,9 @@ data class CuentaBancariaApp(
     val tipoCuenta: String? = null,
     val numeroCuenta: String? = null,
     val titular: String? = null,
-    val moneda: String? = null
+    val moneda: String? = null,
+    /** Página del banco o la pasarela para pagar con tarjeta. */
+    val enlacePago: String? = null
 )
 
 data class FacturaMembresiaAppResponse(

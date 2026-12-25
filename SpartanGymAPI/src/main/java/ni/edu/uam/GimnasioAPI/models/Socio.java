@@ -52,6 +52,17 @@ public class Socio {
     @JoinColumn(name = "entrenador_asignado_id")
     private Personal entrenadorAsignado;
 
+    /** Mientras hoy esté entre las dos (incluidas), su membresía está congelada y no entra. */
+    @Column(name = "congelado_desde")
+    private java.time.LocalDate congeladoDesde;
+
+    @Column(name = "congelado_hasta")
+    private java.time.LocalDate congeladoHasta;
+
+    public boolean congeladoEl(java.time.LocalDate dia) {
+        return congeladoDesde != null && congeladoHasta != null && !dia.isBefore(congeladoDesde) && !dia.isAfter(congeladoHasta);
+    }
+
     /** El asignado, si sigue siendo entrenador: para el socio, cualquier otro es no tener. */
     public Personal entrenadorVigente() {
         return entrenadorAsignado != null && entrenadorAsignado.esEntrenador() ? entrenadorAsignado : null;

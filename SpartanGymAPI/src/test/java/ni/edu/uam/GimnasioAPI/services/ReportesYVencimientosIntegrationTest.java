@@ -251,8 +251,8 @@ class ReportesYVencimientosIntegrationTest extends IntegracionPostgresBase {
     }
 
     private void crearMembresia(UUID gimnasio, int tipo, UUID socio, LocalDate vence, BigDecimal monto) {
-        UUID pago = jdbc.queryForObject("INSERT INTO pagos (gimnasio_id, socio_id, monto, metodo_pago, estado) "
-                + "VALUES (?, ?, ?, 'Efectivo', 'Confirmado') RETURNING id", UUID.class, gimnasio, socio, monto);
+        UUID pago = jdbc.queryForObject("INSERT INTO pagos (sucursal_id, gimnasio_id, socio_id, monto, metodo_pago, estado) "
+                + "SELECT sucursal_id, ?, usuario_id, ?, 'Efectivo', 'Confirmado' FROM socios WHERE usuario_id = ? RETURNING id", UUID.class, gimnasio, monto, socio);
         jdbc.update("INSERT INTO membresias_socio (gimnasio_id, socio_id, tipo_membresia_id, pago_id, fecha_inicio, fecha_vencimiento, estado) "
                 + "VALUES (?, ?, ?, ?, ?, ?, 'Activa')", gimnasio, socio, tipo, pago, vence.minusDays(30), vence);
     }

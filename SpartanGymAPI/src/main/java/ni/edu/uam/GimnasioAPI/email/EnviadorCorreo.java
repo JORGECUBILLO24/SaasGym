@@ -24,4 +24,15 @@ public interface EnviadorCorreo {
 
     /** Envía el correo. Lanza una excepción con el motivo si el transporte lo rechaza. */
     void enviar(CorreoSaliente correo) throws Exception;
+
+    /**
+     * Para los correos que no llevan códigos, enlaces de acceso ni contraseñas: si no sale, se guarda y se
+     * reintenta más tarde.
+     *
+     * @return si salió ahora
+     */
+    default boolean enviarOGuardar(CorreoSaliente correo) throws Exception {
+        enviar(correo);
+        return true;
+    }
 }

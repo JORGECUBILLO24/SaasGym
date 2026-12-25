@@ -87,7 +87,7 @@ public class VentaProducto {
     @Column(name = "fecha_creacion", updatable = false)
     private LocalDateTime fechaCreacion = LocalDateTime.now();
 
-    /** Completada, Pendiente (pedido de la app sin pagar) o Cancelada. */
+    /** Completada, Pendiente (pedido de la app sin pagar), Cancelada o Anulada. */
     @Column(nullable = false, length = 20)
     private String estado = "Completada";
 
@@ -107,11 +107,24 @@ public class VentaProducto {
     @OneToMany(mappedBy = "venta", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<VentaProductoDetalle> detalles = new ArrayList<>();
 
+    @Column(name = "anulada_en")
+    private LocalDateTime anuladaEn;
+
+    @Column(name = "anulada_por", length = 150)
+    private String anuladaPor;
+
+    @Column(name = "anulada_motivo", length = 255)
+    private String anuladaMotivo;
+
+    /** Al anularla: false si es de antes de V39 y no consta qué salió del inventario. */
+    @Column(name = "stock_devuelto")
+    private Boolean stockDevuelto;
+
     /** Hasta cuándo un pedido pendiente aparta el stock; al vencer se cancela solo. */
     @Column(name = "fecha_expiracion")
     private LocalDateTime fechaExpiracion;
 
-    /** Stock apartado por un pedido pendiente (ver VentaProductoReserva). */
+    /** Lo que salió del inventario (ver VentaProductoReserva). */
     @OneToMany(mappedBy = "venta", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @lombok.ToString.Exclude
     @lombok.EqualsAndHashCode.Exclude

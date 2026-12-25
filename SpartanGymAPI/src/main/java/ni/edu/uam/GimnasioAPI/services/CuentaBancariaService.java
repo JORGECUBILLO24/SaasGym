@@ -25,6 +25,8 @@ public class CuentaBancariaService {
     private static final Set<String> MONEDAS = Set.of("NIO", "USD");
     private static final Pattern NUMERO = Pattern.compile("^[0-9][0-9 -]{3,38}[0-9]$");
 
+    private static final Pattern ENLACE = Pattern.compile("^https://[A-Za-z0-9.-]+\\.[A-Za-z]{2,}(/[^\\s<>\"']*)?$");
+
     private final CuentaBancariaRepository repository;
 
     @Transactional(readOnly = true)
@@ -80,9 +82,21 @@ public class CuentaBancariaService {
             throw new ReglaNegocioException("El número de cuenta solo puede tener dígitos, espacios o guiones (5 a 40)");
         }
         cuenta.setNumeroCuenta(numero);
+        cuenta.setEnlacePago(enlace(request.getEnlacePago()));
         if (request.getActiva() != null) {
             cuenta.setActiva(request.getActiva());
         }
+    }
+
+    private static String enlace(String valor) {
+        String limpio = valor == null ? "" : valor.trim();
+        if (limpio.isEmpty()) {
+            return null;
+        }
+        if (limpio.length() > 300 || !ENLACE.matcher(limpio).matches()) {
+            throw new ReglaNegocioException("El enlace de pago debe empezar con https:// y ser el que te dio tu banco o pasarela");
+        }
+        return limpio;
     }
 
     private static String elegir(String valor, Set<String> permitidos, String mensaje) {

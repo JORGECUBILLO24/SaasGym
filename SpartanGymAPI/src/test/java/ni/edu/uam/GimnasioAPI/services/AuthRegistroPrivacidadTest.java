@@ -22,7 +22,7 @@ class AuthRegistroPrivacidadTest {
                 mock(RolRepository.class), mock(PasswordEncoder.class), mock(JwtService.class),
                 mock(AuthenticationManager.class), mock(NotificacionService.class), tenantLookup,
                 mock(PersonalRepository.class), mock(VerificacionCorreoService.class),
-                mock(LimitesPlanService.class));
+                mock(LimitesPlanService.class), mock(SegundoFactorService.class));
         RegisterRequest request = new RegisterRequest();
         request.setEmail("socio@ejemplo.com");
         request.setPassword("ClaveSegura123!");

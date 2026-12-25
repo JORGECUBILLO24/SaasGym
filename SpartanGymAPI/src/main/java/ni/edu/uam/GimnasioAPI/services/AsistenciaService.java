@@ -178,6 +178,43 @@ public class AsistenciaService {
         }
     }
 
+    /**
+     * Lo que decide una puerta con el código que el socio muestra en su app. Un código que no vale no es un
+     * error de la puerta: se responde que no se abre y por qué.
+     *
+     * @param sucursalId la de la puerta; null si deja pasar a socios de cualquiera
+     */
+    @Transactional
+    public EntradaPorPuerta entrarPorPuerta(String token, UUID sucursalId) {
+        QrSocioPayload payload;
+        try {
+            payload = validarTokenQrSocio(token == null ? null : token.strip());
+        } catch (ReglaNegocioException e) {
+            return new EntradaPorPuerta(false, "Codigo", e.getMessage(), null);
+        }
+        Socio socio = socioRepository.findById(payload.socioId()).orElse(null);
+        if (socio == null) {
+            return new EntradaPorPuerta(false, "Codigo", "Ese código no es de este gimnasio.", null);
+        }
+        // Antes de mirar si ya se usó: dos lectores con el mismo código a la vez abren una sola vez.
+        asistenciaRepository.bloquearSocio(socio.getUsuarioId());
+        if (qrGastado(payload.tokenHash())) {
+            return new EntradaPorPuerta(false, "Codigo", "Ese código ya se usó. Genera otro en la app.", null);
+        }
+        if (sucursalId != null && socio.getSucursal() != null && !sucursalId.equals(socio.getSucursal().getId())) {
+            return new EntradaPorPuerta(false, "Otra sucursal", "Tu membresía es de la sucursal " + socio.getSucursal().getNombre() + ".", null);
+        }
+        Entrada entrada = registrarAsistencia(socio, payload.tokenHash());
+        DecisionAcceso decision = decidirAcceso(socio);
+        return new EntradaPorPuerta(decision.permitido(), decision.estado(),
+                decision.permitido() ? "Bienvenido, " + socio.getNombres() + "." : "Pasa por recepción para revisar tu membresía.",
+                entrada.asistencia().getId());
+    }
+
+    /** @param entrada null si no quedó anotado ningún intento */
+    public record EntradaPorPuerta(boolean abrir, String estado, String mensaje, UUID entrada) {
+    }
+
     @Transactional
     public AsistenciaQrValidationResponse registrarEntradaQrWeb(AsistenciaQrRequest request, String emailUsuario) {
         Usuario usuario = buscarUsuarioAutenticado(emailUsuario);
@@ -403,6 +440,11 @@ public class AsistenciaService {
         if (!vigente) {
             return new DecisionAcceso("Sin membresia",
                     "Entrada registrada sin membresía activa. El socio debe renovarla en recepción.");
+        }
+        if (socio.congeladoEl(FechaNegocio.hoy())) {
+            return new DecisionAcceso("Denegado", "Su membresía está congelada hasta el "
+                    + socio.getCongeladoHasta().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    + ". Si ya volvió, reanúdala en su ficha.");
         }
         return new DecisionAcceso("Permitido", "Asistencia validada.");
     }

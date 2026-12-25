@@ -27,7 +27,7 @@ class AuthLoginCorreoVerificadoTest {
             mock(RolRepository.class), mock(PasswordEncoder.class), jwt,
             autenticador, mock(NotificacionService.class), mock(TenantLookupService.class),
             mock(PersonalRepository.class), mock(VerificacionCorreoService.class),
-            mock(LimitesPlanService.class));
+            mock(LimitesPlanService.class), mock(SegundoFactorService.class));
 
     private static LoginRequest login(String email) {
         LoginRequest request = new LoginRequest();

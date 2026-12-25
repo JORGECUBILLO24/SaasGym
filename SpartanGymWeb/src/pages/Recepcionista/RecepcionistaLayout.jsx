@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, CreditCard, Bell,
-  UserPlus, Menu, X, QrCode, ClipboardList, User, LogOut, ShoppingCart, IdCard
+  UserPlus, Menu, X, QrCode, ClipboardList, User, LogOut, ShoppingCart, IdCard, Wallet, CalendarDays, MessageCircle
 } from 'lucide-react';
 
 import ControlSesion from '../../components/ControlSesion';
 import { cerrarSesionActual } from '../../utils/cuentaActual';
-import { ModulosProvider, useIncluye } from '../../context/ModulosContext';
+import { ModulosProvider, useIncluye, usePermisos } from '../../context/ModulosContext';
 import { cerrarSesionServidor, operacionApi } from '../../services/api';
 import { useLogosApp } from '../../utils/logosApp';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../../utils/configuracionApp';
@@ -55,6 +55,7 @@ const RecepcionistaLayout = () => {
   const obtenerTituloPagina = () => {
     switch (ubicacionActual.pathname) {
       case '/recepcion': return 'Panel de inicio';
+      case '/recepcion/caja': return 'Cierre de caja';
       case '/recepcion/check-in': return 'Check-in de Socios';
       case '/recepcion/registrar-socio': return 'Registrar Nuevo Socio';
       case '/recepcion/socios': return 'Ficha del socio';
@@ -107,11 +108,14 @@ const RecepcionistaLayout = () => {
           }}
         >
           <ElementoNavegacion to="/recepcion" icono={<LayoutDashboard size={18} />} etiqueta="Inicio" exact />
-          <ElementoNavegacion to="/recepcion/check-in" icono={<QrCode size={18} />} etiqueta="Check-in" />
+          <SiPuede permiso="ENTRADAS"><ElementoNavegacion to="/recepcion/check-in" icono={<QrCode size={18} />} etiqueta="Check-in" /></SiPuede>
           <ElementoNavegacion to="/recepcion/registrar-socio" icono={<UserPlus size={18} />} etiqueta="Registrar socio" />
           <ElementoNavegacion to="/recepcion/socios" icono={<IdCard size={18} />} etiqueta="Fichas de socios" />
+          <ElementoNavegacion to="/recepcion/seguimiento" icono={<MessageCircle size={18} />} etiqueta="Seguimiento" />
+          <ElementoNavegacion to="/recepcion/clases" icono={<CalendarDays size={18} />} etiqueta="Clases" />
           <ElementoNavegacion to="/recepcion/membresias" icono={<CreditCard size={18} />} etiqueta="Membresías" />
-          <EnlaceTienda />
+          <SiPuede permiso="TIENDA"><EnlaceTienda /></SiPuede>
+          <SiPuede permiso="CAJA"><ElementoNavegacion to="/recepcion/caja" icono={<Wallet size={18} />} etiqueta="Cierre de caja" /></SiPuede>
           <ElementoNavegacion to="/recepcion/asistencias" icono={<ClipboardList size={18} />} etiqueta="Asistencias" />
           <ElementoNavegacion
             to="/recepcion/notificaciones"
@@ -143,9 +147,9 @@ const RecepcionistaLayout = () => {
           </div>
 
           <div className="flex shrink-0 items-center gap-3 sm:gap-5">
-            <NavLink to="/recepcion/check-in" className="hidden items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-gray-200 transition-colors hover:bg-white/5 md:inline-flex">
+            <SiPuede permiso="ENTRADAS"><NavLink to="/recepcion/check-in" className="hidden items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-gray-200 transition-colors hover:bg-white/5 md:inline-flex">
               <QrCode size={16} /> Registrar asistencia
-            </NavLink>
+            </NavLink></SiPuede>
             <NavLink to="/recepcion/notificaciones" aria-label="Ver notificaciones" className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-white/5 hover:text-white">
               <Bell size={20} />
             </NavLink>
@@ -172,6 +176,9 @@ const RecepcionistaLayout = () => {
     </ModulosProvider>
   );
 };
+
+/** Lo que el puesto de la persona no incluye no se enseña. */
+const SiPuede = ({ permiso, children }) => (usePermisos().puede(permiso) ? children : null);
 
 const EnlaceTienda = () => (
   useIncluye()('TIENDA') && <ElementoNavegacion to="/recepcion/tienda" icono={<ShoppingCart size={18} />} etiqueta="Tienda" />

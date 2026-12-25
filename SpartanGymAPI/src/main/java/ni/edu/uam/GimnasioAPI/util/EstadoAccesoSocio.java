@@ -18,7 +18,7 @@ public final class EstadoAccesoSocio {
 
     /**
      * Si la entrada con QR dejaría pasar hoy a este socio: membresía "Activa" que no venció, cuenta
-     * no desactivada y acceso no suspendido. Es la misma regla que AsistenciaService.decidirAcceso;
+     * no desactivada, sin congelar y acceso no suspendido. Es la misma regla que AsistenciaService.decidirAcceso;
      * "Socios activos" cuenta con ella para no prometer un acceso que el QR luego niega.
      */
     public static boolean puedeEntrar(MembresiaSocio membresia) {
@@ -29,7 +29,7 @@ public final class EstadoAccesoSocio {
         if (socio.getUsuario() != null && !Boolean.TRUE.equals(socio.getUsuario().getActivo())) {
             return false;
         }
-        if ("Suspendido".equalsIgnoreCase(socio.getEstadoAcceso())) {
+        if ("Suspendido".equalsIgnoreCase(socio.getEstadoAcceso()) || socio.congeladoEl(FechaNegocio.hoy())) {
             return false;
         }
         return membresia.getFechaVencimiento() == null || !membresia.getFechaVencimiento().isBefore(FechaNegocio.hoy());
@@ -46,7 +46,7 @@ public final class EstadoAccesoSocio {
                 && (membresiaActiva.getFechaVencimiento() == null
                 || !membresiaActiva.getFechaVencimiento().isBefore(FechaNegocio.hoy()));
         if (vigente) {
-            return "Activo";
+            return membresiaActiva.getSocio() != null && membresiaActiva.getSocio().congeladoEl(FechaNegocio.hoy()) ? "Congelado" : "Activo";
         }
         return tuvoMembresia || membresiaActiva != null ? "Inactivo" : PENDIENTE_PRIMER_PAGO;
     }

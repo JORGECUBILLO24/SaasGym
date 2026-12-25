@@ -72,6 +72,7 @@ public class PasswordResetService {
 
     private final PlataformaRepository plataformaRepository;
     private final TenantLookupService tenantLookupService;
+    private final PuestoService puestoService;
     private final Environment environment;
 
     @Transactional
@@ -310,7 +311,10 @@ public class PasswordResetService {
         // El rol real: a un superadmin no le cambia la contraseña ningún administrador de su gimnasio.
         String rolObjetivo = objetivo.getRol().getNombre();
 
-        if ("ROLE_ADMIN".equals(rolActor) && !"ROLE_SUPERADMIN".equals(rolObjetivo)) {
+        // Con un puesto solo se atiende a socios: ponerle la contraseña a otro del personal sería usar su puesto.
+        if ("ROLE_ADMIN".equals(rolActor) && !"ROLE_SUPERADMIN".equals(rolObjetivo)
+                && ("ROLE_SOCIO".equals(rolObjetivo) || actor.getId().equals(objetivo.getId())
+                || puestoService.permisosDe(actor.getId()).isEmpty())) {
             return;
         }
         if ("ROLE_RECEPCIONISTA".equals(rolActor) && "ROLE_SOCIO".equals(rolObjetivo)) {

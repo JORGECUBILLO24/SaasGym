@@ -36,8 +36,9 @@ class NotificacionServiceMarcaCorreoTest {
     private NotificacionService servicio;
 
     @BeforeEach
-    void preparar() {
+    void preparar() throws Exception {
         when(enviador.estaConfigurado()).thenReturn(true);
+        when(enviador.enviarOGuardar(any())).thenCallRealMethod();
         when(enviador.remitente()).thenReturn(REMITENTE);
         when(enviador.nombre()).thenReturn("Prueba");
         when(enviador.soportaLogoInline()).thenReturn(true);
@@ -156,5 +157,6 @@ class NotificacionServiceMarcaCorreoTest {
         servicio.enviarCorreoBienvenida(GIMNASIO, "socio@ejemplo.com", "Ana");
 
         verify(enviador, never()).enviar(any());
+        verify(enviador, never()).enviarOGuardar(any());
     }
 }

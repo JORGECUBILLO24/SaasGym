@@ -8,6 +8,7 @@ import ni.edu.uam.GimnasioAPI.dto.*;
 import ni.edu.uam.GimnasioAPI.exceptions.DemasiadosIntentosException;
 import ni.edu.uam.GimnasioAPI.exceptions.NoAutenticadoException;
 import ni.edu.uam.GimnasioAPI.exceptions.ReglaNegocioException;
+import ni.edu.uam.GimnasioAPI.exceptions.SegundoFactorException;
 import ni.edu.uam.GimnasioAPI.security.CookieSesion;
 import ni.edu.uam.GimnasioAPI.security.LimitadorIntentos;
 import ni.edu.uam.GimnasioAPI.security.LimitadorIntentos.Regla;
@@ -61,6 +62,11 @@ public class AuthController {
             sesion = authService.login(request);
         } catch (AuthenticationException e) {
             contarFallo(claveCuenta, LOGIN_CUENTA);
+            throw e;
+        } catch (SegundoFactorException e) {
+            if (e.esIncorrecto()) {
+                contarFallo(claveCuenta, LOGIN_CUENTA);
+            }
             throw e;
         }
         limitador.reiniciar(claveCuenta);

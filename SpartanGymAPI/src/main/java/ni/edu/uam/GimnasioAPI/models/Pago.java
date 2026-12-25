@@ -46,4 +46,31 @@ public class Pago {
 
     @Column(name = "descuento_motivo", length = 120)
     private String descuentoMotivo;
+
+    /** Donde se cobró: si el socio cambia de sucursal, el dinero no se mueve con él. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sucursal_id", updatable = false)
+    @lombok.ToString.Exclude
+    @lombok.EqualsAndHashCode.Exclude
+    private Sucursal sucursal;
+
+    /** Correo de quien lo cobró; null en los pagos de antes de V39. */
+    @Column(name = "cobrado_por", updatable = false, length = 150)
+    private String cobradoPor;
+
+    @Column(name = "anulado_en")
+    private LocalDateTime anuladoEn;
+
+    @Column(name = "anulado_por", length = 150)
+    private String anuladoPor;
+
+    @Column(name = "anulado_motivo", length = 255)
+    private String anuladoMotivo;
+
+    @PrePersist
+    void ponerSucursal() {
+        if (sucursal == null && socio != null) {
+            sucursal = socio.getSucursal();
+        }
+    }
 }

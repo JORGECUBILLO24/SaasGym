@@ -14,9 +14,19 @@ public record PagoOperacionResponse(
         BigDecimal monto,
         String metodoPago,
         String estado,
-        OffsetDateTime fechaTransaccion
+        OffsetDateTime fechaTransaccion,
+        String numeroFactura,
+        String cobradoPor,
+        OffsetDateTime anuladoEn,
+        String anuladoPor,
+        String anuladoMotivo
 ) {
     public static PagoOperacionResponse desde(Pago pago) {
+        return desde(pago, true);
+    }
+
+    /** Al socio no se le da el correo del personal. */
+    public static PagoOperacionResponse desde(Pago pago, boolean paraPersonal) {
         return new PagoOperacionResponse(
                 pago.getId(),
                 pago.getSocio().getUsuarioId(),
@@ -24,7 +34,12 @@ public record PagoOperacionResponse(
                 pago.getMonto(),
                 pago.getMetodoPago(),
                 pago.getEstado(),
-                FechaNegocio.enElGimnasio(pago.getFechaTransaccion())
+                FechaNegocio.enElGimnasio(pago.getFechaTransaccion()),
+                pago.getNumeroFactura(),
+                paraPersonal ? pago.getCobradoPor() : null,
+                FechaNegocio.enElGimnasio(pago.getAnuladoEn()),
+                paraPersonal ? pago.getAnuladoPor() : null,
+                pago.getAnuladoMotivo()
         );
     }
 }

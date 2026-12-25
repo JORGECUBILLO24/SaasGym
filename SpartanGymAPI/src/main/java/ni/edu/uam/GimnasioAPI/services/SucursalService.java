@@ -56,6 +56,7 @@ public class SucursalService {
     public Sucursal marcarPrincipal(UUID id) {
         Sucursal sucursal = repository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Sucursal no encontrada"));
+        ni.edu.uam.GimnasioAPI.security.CambiosDePeticion.anotarSobre(sucursal.getNombre());
         desmarcarPrincipalAnterior(sucursal);
         sucursal.setPrincipal(true);
         return repository.save(sucursal);

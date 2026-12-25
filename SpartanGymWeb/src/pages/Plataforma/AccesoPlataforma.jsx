@@ -14,6 +14,8 @@ const AccesoPlataforma = () => {
   const { activando, reintentar } = useDespertarApi();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [codigo, setCodigo] = useState('');
+  const [pideCodigo, setPideCodigo] = useState(false);
   const [error, setError] = useState('');
   const [entrando, setEntrando] = useState(false);
 
@@ -22,7 +24,7 @@ const AccesoPlataforma = () => {
     setError('');
     setEntrando(true);
     try {
-      const sesion = await authApi.loginPlataforma(email.trim(), password);
+      const sesion = await authApi.loginPlataforma(email.trim(), password, ...(pideCodigo ? [codigo] : []));
       const destino = rutaInicio(sesion.rol);
       authStorage.setSession(sesion);
       guardarCuentaActual({ username: sesion.email, role: 'Plataforma', loggedAt: new Date().toISOString() });
@@ -32,6 +34,10 @@ const AccesoPlataforma = () => {
         navigate(destino, { replace: true });
       }
     } catch (errorApi) {
+      if (errorApi.codigo === 'FALTA_CODIGO') {
+        setPideCodigo(true);
+        return;
+      }
       if (esErrorDeArranque(errorApi)) reintentar();
       setError(errorApi.status
         ? errorApi.message
@@ -58,6 +64,14 @@ const AccesoPlataforma = () => {
             <input id="plataforma-password" type="password" autoComplete="current-password" required value={password}
               onChange={(evento) => setPassword(evento.target.value)} className="pf-entrada" />
           </div>
+
+          {pideCodigo && (
+            <div>
+              <label htmlFor="plataforma-codigo" className="mb-1 block text-sm font-semibold">Código de tu aplicación o de respaldo</label>
+              <input id="plataforma-codigo" autoComplete="one-time-code" autoFocus required maxLength={12} value={codigo}
+                onChange={(evento) => setCodigo(evento.target.value)} className="pf-entrada" />
+            </div>
+          )}
 
           {error && (
             <p role="alert" className="pf-error flex items-start gap-2">

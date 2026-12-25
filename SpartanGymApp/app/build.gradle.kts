@@ -1,7 +1,23 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+}
+
+// La app con la marca de un gimnasio: ./gradlew assembleRelease -PSAASGYM_MARCA=/ruta/de/la/carpeta
+// La carpeta trae marca.properties y, en res/, el ícono. Sin esto sale la app general. Ver docs/APP_CON_MARCA.md.
+val carpetaMarca = (project.findProperty("SAASGYM_MARCA") as String?)?.let { rootProject.file(it) }
+val marca = Properties().apply {
+    carpetaMarca?.resolve("marca.properties")?.reader()?.use { load(it) }
+}
+
+fun deLaMarca(clave: String, patron: Regex): String? {
+    if (carpetaMarca == null) return null
+    val valor = marca.getProperty(clave)?.trim().orEmpty()
+    require(patron.matches(valor)) { "marca.properties: «$clave» falta o no vale («$valor»)." }
+    return valor
 }
 
 android {
@@ -13,11 +29,19 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.saasgym.app"
+        // Cada marca es otra app en el teléfono y en la tienda: no puede repetir el id de otra.
+        applicationId = deLaMarca("id", Regex("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+")) ?: "com.saasgym.app"
         minSdk = 24
         targetSdk = 36
         versionCode = 4
         versionName = "1.3"
+
+        val nombreApp = deLaMarca("nombre", Regex("[^\"\\\\$@?<>&]{2,30}"))
+        manifestPlaceholders["nombreApp"] = nombreApp ?: "@string/app_name"
+        buildConfigField("String", "NOMBRE_APP", "\"${nombreApp ?: "SaasGym"}\"")
+        // Con código, la app es de ese gimnasio y no lo pregunta. Vacío: lo escribe cada quien.
+        buildConfigField("String", "CODIGO_GIMNASIO", "\"${deLaMarca("codigo", Regex("[a-z0-9]+(-[a-z0-9]+)*")).orEmpty()}\"")
+        buildConfigField("String", "COLOR_APP", "\"${deLaMarca("color", Regex("#[0-9a-fA-F]{6}")) ?: "#1F5CB8"}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -26,6 +50,12 @@ android {
         // -PSAASGYM_GOOGLE_WEB_CLIENT_ID=… o en gradle.properties.
         val googleWebClientId = project.findProperty("SAASGYM_GOOGLE_WEB_CLIENT_ID") as String? ?: ""
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${googleWebClientId}\"")
+    }
+
+    // Los recursos del tipo de compilación ganan a los de main: así el ícono de la marca tapa al general.
+    carpetaMarca?.resolve("res")?.takeIf { it.isDirectory }?.let { propios ->
+        sourceSets.getByName("debug").res.srcDir(propios)
+        sourceSets.getByName("release").res.srcDir(propios)
     }
 
     buildTypes {

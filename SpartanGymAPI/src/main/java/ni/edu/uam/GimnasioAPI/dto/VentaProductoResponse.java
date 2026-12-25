@@ -40,5 +40,10 @@ public class VentaProductoResponse {
     private String referenciaPago;
     private OffsetDateTime fechaValidacion;
     private String validadoPor;
+    private OffsetDateTime anuladaEn;
+    private String anuladaPor;
+    private String anuladaMotivo;
+    /** Solo en las anuladas: false si no constaba qué salió del inventario y hay que ajustarlo a mano. */
+    private Boolean stockDevuelto;
     private List<FacturaDetalleResponse> detalles;
 }

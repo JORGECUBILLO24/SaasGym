@@ -180,7 +180,7 @@ public class ReporteService {
     private ReporteContenido reporteFinanzas(UUID sucursalId) {
         long cantidadPagos = porSucursal(sucursalId,
                 () -> pagoRepository.countByEstado(CONFIRMADO),
-                id -> pagoRepository.countByEstadoAndSocio_Sucursal_Id(CONFIRMADO, id));
+                id -> pagoRepository.countByEstadoAndSucursal_Id(CONFIRMADO, id));
         BigDecimal pagosMembresia = sumarPagosConfirmados(sucursalId);
 
         BigDecimal ingresosMovimientos = sumarMovimientos("ingreso", sucursalId);
@@ -188,8 +188,8 @@ public class ReporteService {
         BigDecimal neto = pagosMembresia.add(ingresosMovimientos).subtract(gastos);
 
         List<MovimientoFinanciero> movimientos = porSucursal(sucursalId,
-                movimientoRepository::findTop12ByOrderByFechaTransaccionDesc,
-                movimientoRepository::findTop12BySucursal_IdOrderByFechaTransaccionDesc);
+                movimientoRepository::findTop12ByAnuladoEnIsNullOrderByFechaTransaccionDesc,
+                movimientoRepository::findTop12BySucursal_IdAndAnuladoEnIsNullOrderByFechaTransaccionDesc);
 
         return new ReporteContenido(
                 List.of("Categoría", "Cantidad", "Total", "Detalle"),
@@ -406,8 +406,8 @@ public class ReporteService {
 
     private long contarMovimientos(String tipo, UUID sucursalId) {
         return porSucursal(sucursalId,
-                () -> movimientoRepository.countByTipoIgnoreCase(tipo),
-                id -> movimientoRepository.countByTipoIgnoreCaseAndSucursal_Id(tipo, id));
+                () -> movimientoRepository.countByTipoIgnoreCaseAndAnuladoEnIsNull(tipo),
+                id -> movimientoRepository.countByTipoIgnoreCaseAndSucursal_IdAndAnuladoEnIsNull(tipo, id));
     }
 
     private double redondear(double valor) {

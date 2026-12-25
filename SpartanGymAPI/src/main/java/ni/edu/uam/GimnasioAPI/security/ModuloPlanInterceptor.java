@@ -18,8 +18,7 @@ public class ModuloPlanInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        ModuloPlan modulo = ModuloPlan.delCambio(request.getMethod(),
-                request.getRequestURI().substring(request.getContextPath().length()));
+        ModuloPlan modulo = ModuloPlan.delCambio(request.getMethod(), RutaPedida.de(request));
         if (modulo != null && !limitesPlan.incluye(modulo)) {
             throw new FueraDelPlanException(modulo);
         }

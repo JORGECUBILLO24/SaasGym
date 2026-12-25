@@ -50,6 +50,11 @@ public class JwtService {
                         + "Es obligatoria fuera del perfil 'local'.");
     }
 
+    /** Para proteger otras cosas que tampoco pueden leerse desde la base (ver SegundoFactorService). */
+    public String secreto() {
+        return secretKey;
+    }
+
     /** Claim con la versión de credenciales del usuario (ver Usuario.authVersion). */
     static final String CLAIM_VERSION = "av";
     static final String CLAIM_GYM_ID = "gimnasioId";

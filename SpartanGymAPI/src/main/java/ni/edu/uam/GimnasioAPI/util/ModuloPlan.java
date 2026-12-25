@@ -37,8 +37,8 @@ public enum ModuloPlan {
             return null;
         }
         if (bajo(ruta, "/api/inventario") || bajo(ruta, "/api/ventas/productos")) {
-            // Un pedido pendiente se puede cancelar siempre: tiene productos apartados.
-            return ruta.endsWith("/cancelar") ? null : TIENDA;
+            // Cancelar un pedido o anular una venta se puede siempre: devuelve productos.
+            return ruta.endsWith("/cancelar") || ruta.endsWith("/anular") ? null : TIENDA;
         }
         if (bajo(ruta, "/api/finanzas")) {
             return FINANZAS;

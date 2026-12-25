@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CalendarCheck, CreditCard, Flame, Gift, IdCard, Mail, MapPin, Pencil, Phone, Search, UserRound } from 'lucide-react';
 import Avatar from './Avatar';
+import CongelarMembresia from './CongelarMembresia';
 import EditarSocioModal from './EditarSocioModal';
 import { filtrarSocios } from './BuscadorSocio';
 import { sociosApi } from '../services/api';
@@ -174,8 +175,9 @@ const FichaSocios = () => {
               <CreditCard size={14} /> Membresía
             </h4>
             {ficha.membresia ? (
-              <dl className="space-y-2 text-sm">
-                <p className="text-lg font-black">{ficha.membresia.tipo}</p>
+              <>
+              <p className="text-lg font-black">{ficha.membresia.tipo}</p>
+              <dl className="mt-2 space-y-2 text-sm">
                 <Fila etiqueta="Desde" valor={fecha(ficha.membresia.fechaInicio)} />
                 <Fila etiqueta="Vence" valor={fecha(ficha.membresia.fechaVencimiento)} />
                 <Fila
@@ -183,9 +185,11 @@ const FichaSocios = () => {
                   valor={ficha.membresia.diasRestantes === 0 ? 'Vence hoy' : plural(ficha.membresia.diasRestantes, 'día', 'días')}
                 />
               </dl>
+              </>
             ) : (
               <p className="text-sm text-gray-500">Sin membresía activa.</p>
             )}
+            <CongelarMembresia key={ficha.socio.id} ficha={ficha} onCambio={setFicha} />
           </article>
 
           {ficha.racha && <RachaFicha racha={ficha.racha} />}

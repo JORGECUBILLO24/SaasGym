@@ -32,6 +32,13 @@ public class PersonalController {
         return ResponseEntity.ok(personalService.actualizarRol(usuarioId, request.getRol()));
     }
 
+    @PatchMapping("/{usuarioId}/puesto")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<PersonalResponse> asignarPuesto(@PathVariable UUID usuarioId,
+                                                          @RequestBody ni.edu.uam.GimnasioAPI.dto.PuestoDtos.AsignarPuestoRequest request) {
+        return ResponseEntity.ok(personalService.asignarPuesto(usuarioId, request.puestoId()));
+    }
+
     @PatchMapping("/{usuarioId}/sucursal")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<PersonalResponse> actualizarSucursal(@PathVariable UUID usuarioId,

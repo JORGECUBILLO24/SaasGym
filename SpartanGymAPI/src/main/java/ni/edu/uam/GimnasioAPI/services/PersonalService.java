@@ -10,6 +10,7 @@ import ni.edu.uam.GimnasioAPI.models.Personal;
 import ni.edu.uam.GimnasioAPI.models.Rol;
 import ni.edu.uam.GimnasioAPI.models.Sucursal;
 import ni.edu.uam.GimnasioAPI.models.Usuario;
+import ni.edu.uam.GimnasioAPI.security.CambiosDePeticion;
 import ni.edu.uam.GimnasioAPI.repositories.GimnasioRepository;
 import ni.edu.uam.GimnasioAPI.repositories.PersonalRepository;
 import ni.edu.uam.GimnasioAPI.repositories.RolRepository;
@@ -48,36 +49,57 @@ public class PersonalService {
     private final PasswordEncoder passwordEncoder;
     private final TenantLookupService tenantLookupService;
     private final AvisoCredenciales avisoCredenciales;
+    private final PuestoService puestoService;
 
     @Transactional(readOnly = true)
     public List<PersonalResponse> listarPersonal() {
+        var puestos = puestoService.nombres();
         return personalRepository.findAll().stream()
-                .map(this::toResponse)
+                .map(personal -> toResponse(personal, puestos))
                 .toList();
     }
 
+    /** Da el rol completo: si tenía un puesto que lo limitaba, lo pierde. */
     @Transactional
     public PersonalResponse actualizarRol(UUID usuarioId, String rol) {
-        String rolSolicitado = normalizarRol(rol);
+        return darRol(usuarioId, normalizarRol(rol), null);
+    }
+
+    /** Da un puesto y el rol del que parte. */
+    @Transactional
+    public PersonalResponse asignarPuesto(UUID usuarioId, UUID puestoId) {
+        if (puestoId == null) {
+            throw new ReglaNegocioException("Elige el puesto.");
+        }
+        return darRol(usuarioId, puestoService.exigir(puestoId).rol(), puestoId);
+    }
+
+    private PersonalResponse darRol(UUID usuarioId, String rolSolicitado, UUID puestoId) {
         Rol nuevoRol = rolRepository.findByNombre(rolSolicitado)
                 .orElseThrow(() -> new IllegalStateException("Rol " + rolSolicitado + " no configurado"));
 
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
         protegerSuperadmin(usuario);
-        if (!ROL_ADMIN.equals(rolSolicitado)) {
+        if (!ROL_ADMIN.equals(rolSolicitado) || puestoId != null) {
             protegerUltimoAdministrador(usuario);
         }
 
-        usuario.setRol(nuevoRol);
-        // El JWT lleva el rol: se cierran sus sesiones para que el próximo token sea el correcto.
-        usuario.cerrarSesionesAbiertas();
-        usuarioRepository.save(usuario);
+        // El JWT lleva el rol: al cambiarlo se cierran sus sesiones para que el próximo token sea el correcto.
+        // El puesto no va en el token, así que cambiar solo eso no saca a nadie.
+        if (!rolSolicitado.equals(usuario.getRol().getNombre())) {
+            usuario.setRol(nuevoRol);
+            usuario.cerrarSesionesAbiertas();
+            usuarioRepository.save(usuario);
+        }
 
         Personal personal = personalRepository.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Personal no encontrado"));
+        var puestos = puestoService.nombres();
+        CambiosDePeticion.anotar("Puesto", puestos.get(personal.getPuestoId()), puestos.get(puestoId));
+        personal.setPuestoId(puestoId);
 
-        return toResponse(personal);
+        return toResponse(personalRepository.save(personal));
     }
 
     @Transactional
@@ -221,9 +243,9 @@ public class PersonalService {
             return;
         }
         gimnasioRepository.bloquearPorId(usuario.getGimnasioId());
-        long otros = usuarioRepository.countByGimnasioIdAndRol_NombreAndActivoTrueAndIdNot(
-                usuario.getGimnasioId(), ROL_ADMIN, usuario.getId());
-        if (otros == 0) {
+        // Uno con puesto no cuenta: no puede nombrar a otro ni cambiar permisos.
+        if (usuarioRepository.contarOtrosAdministradoresSinPuesto(usuario.getGimnasioId(), usuario.getId()) == 0
+                && puestoService.permisosDe(usuario.getId()).isEmpty()) {
             throw new ConflictoException("Es el único administrador activo del gimnasio. Nombra a otro antes de quitarlo.");
         }
     }
@@ -260,6 +282,10 @@ public class PersonalService {
     }
 
     private PersonalResponse toResponse(Personal personal) {
+        return toResponse(personal, personal.getPuestoId() == null ? java.util.Map.of() : puestoService.nombres());
+    }
+
+    private PersonalResponse toResponse(Personal personal, java.util.Map<UUID, String> puestos) {
         Usuario usuario = personal.getUsuario();
 
         return PersonalResponse.builder()
@@ -273,6 +299,8 @@ public class PersonalService {
                 .sucursalId(personal.getSucursal() != null ? personal.getSucursal().getId() : null)
                 .sucursal(personal.getSucursal() != null ? personal.getSucursal().getNombre() : null)
                 .activo(usuario.getActivo())
+                .puestoId(personal.getPuestoId())
+                .puesto(personal.getPuestoId() == null ? null : puestos.get(personal.getPuestoId()))
                 .build();
     }
 }

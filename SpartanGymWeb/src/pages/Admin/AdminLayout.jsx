@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, CreditCard,
   BarChart3, Settings, Bell, ShoppingCart,
   Menu, X, UserCircle, LogOut, Dumbbell,
-  PanelLeftClose, PanelLeftOpen, IdCard, QrCode,
+  PanelLeftClose, PanelLeftOpen, History, IdCard, QrCode, Wallet, CalendarDays, MessageCircle,
 } from 'lucide-react';
 
 import AvisoSuscripcion from '../../components/AvisoSuscripcion';
@@ -19,7 +19,7 @@ import {
 } from '../../utils/cuentaActual';
 import { useLogosApp } from '../../utils/logosApp';
 import { SucursalProvider, useSucursalGlobal } from '../../context/SucursalContext';
-import { ModulosProvider, useIncluye } from '../../context/ModulosContext';
+import { ModulosProvider, SIN_PUESTO, useIncluye, usePermisos } from '../../context/ModulosContext';
 import { cerrarSesionServidor, operacionApi } from '../../services/api';
 import { obtenerNombreGimnasio, useConfiguracionApp } from '../../utils/configuracionApp';
 
@@ -28,21 +28,28 @@ import { obtenerNombreGimnasio, useConfiguracionApp } from '../../utils/configur
 const OPCIONES_MENU = [
   { to: '/admin', etiqueta: 'Inicio', icono: LayoutDashboard, exact: true },
   { to: '/admin/socios', etiqueta: 'Socios', icono: IdCard },
+  { to: '/admin/seguimiento', etiqueta: 'Seguimiento', icono: MessageCircle },
   { to: '/admin/membresias', etiqueta: 'Membresías', icono: CreditCard },
-  { to: '/admin/check-in', etiqueta: 'Entrada QR', icono: QrCode },
-  { to: '/admin/rutinas', etiqueta: 'Rutinas', icono: Dumbbell, modulo: 'RUTINAS' },
-  { to: '/admin/usuarios', etiqueta: 'Personal', icono: Users },
-  { to: '/admin/tienda', etiqueta: 'Tienda', icono: ShoppingCart, modulo: 'TIENDA' },
+  { to: '/admin/check-in', etiqueta: 'Entrada QR', icono: QrCode, permiso: 'ENTRADAS' },
+  { to: '/admin/clases', etiqueta: 'Clases', icono: CalendarDays },
+  { to: '/admin/rutinas', etiqueta: 'Rutinas', icono: Dumbbell, modulo: 'RUTINAS', permiso: 'RUTINAS' },
+  { to: '/admin/usuarios', etiqueta: 'Personal', icono: Users, permiso: SIN_PUESTO },
+  { to: '/admin/tienda', etiqueta: 'Tienda', icono: ShoppingCart, modulo: 'TIENDA', permiso: ['TIENDA', 'INVENTARIO'] },
+  { to: '/admin/caja', etiqueta: 'Cierre de caja', icono: Wallet, permiso: 'CAJA' },
   { to: '/admin/finanzas', tambien: '/admin/reportes', etiqueta: 'Finanzas y reportes', icono: BarChart3 },
-  { to: '/admin/mensajes', etiqueta: 'Mensajes', icono: Bell },
-  { to: '/admin/configuracion', etiqueta: 'Configuración', icono: Settings },
+  { to: '/admin/mensajes', etiqueta: 'Mensajes', icono: Bell, permiso: 'MENSAJES' },
+  { to: '/admin/configuracion', etiqueta: 'Configuración', icono: Settings, permiso: 'CONFIGURACION' },
 ];
 
-/** Finanzas y Reportes comparten opción: si el plan trae una sola, la opción es esa. */
-const opcionesDelPlan = (incluye) => OPCIONES_MENU.flatMap((opcion) => {
-  if (opcion.to !== '/admin/finanzas') return incluye(opcion.modulo) ? [opcion] : [];
-  const finanzas = incluye('FINANZAS');
-  const reportes = incluye('REPORTES');
+/** Lo que traen el plan y el puesto. Finanzas y Reportes comparten opción: si hay una sola, la opción es esa. */
+const opcionesVisibles = (incluye, puede) => OPCIONES_MENU.flatMap((opcion) => {
+  // El historial vive en Personal: quien solo ve el historial entra directo a él.
+  if (opcion.to === '/admin/usuarios' && !puede(SIN_PUESTO) && puede('HISTORIAL')) {
+    return [{ ...opcion, to: '/admin/usuarios/historial', etiqueta: 'Historial', icono: History, permiso: undefined }];
+  }
+  if (opcion.to !== '/admin/finanzas') return incluye(opcion.modulo) && puede(opcion.permiso) ? [opcion] : [];
+  const finanzas = incluye('FINANZAS') && puede('FINANZAS');
+  const reportes = incluye('REPORTES') && puede('REPORTES');
   if (finanzas && reportes) return [opcion];
   if (finanzas) return [{ ...opcion, tambien: undefined, etiqueta: 'Finanzas' }];
   return reportes ? [{ ...opcion, to: '/admin/reportes', tambien: undefined, etiqueta: 'Reportes' }] : [];
@@ -64,7 +71,8 @@ const PaginaAbierta = ({ ruta }) => {
 
 const OpcionesMenu = ({ compacto }) => {
   const incluye = useIncluye();
-  return opcionesDelPlan(incluye).map((opcion) => <ElementoNavegacion key={opcion.to} compacto={compacto} {...opcion} />);
+  const { puede } = usePermisos();
+  return opcionesVisibles(incluye, puede).map((opcion) => <ElementoNavegacion key={opcion.to} compacto={compacto} {...opcion} />);
 };
 
 const AdminLayout = () => {
@@ -113,13 +121,18 @@ const AdminLayout = () => {
     switch (ubicacionActual.pathname) {
       case '/admin': return 'Inicio';
       case '/admin/usuarios': return 'Personal';
+      case '/admin/usuarios/puestos': return 'Personal · Puestos';
+      case '/admin/usuarios/historial': return 'Personal · Historial';
       case '/admin/check-in': return 'Entrada QR';
+      case '/admin/caja': return 'Cierre de caja';
       case '/admin/finanzas': return 'Finanzas';
       case '/admin/tienda/inventario': return 'Tienda · Inventario';
       case '/admin/tienda/ventas': return 'Tienda · Ventas';
       case '/admin/tienda/pedidos': return 'Tienda · Pedidos';
       case '/admin/reportes': return 'Reportes';
       case '/admin/configuracion': return 'Configuración';
+      case '/admin/configuracion/facturacion': return 'Configuración · Facturación';
+      case '/admin/configuracion/conexiones': return 'Configuración · Conexiones';
       case '/admin/configuracion/plan': return 'Configuración · Mi plan';
       case '/admin/configuracion/mi-pagina': return 'Configuración · Mi página';
       case '/admin/configuracion/sucursales': return 'Configuración · Sucursales';

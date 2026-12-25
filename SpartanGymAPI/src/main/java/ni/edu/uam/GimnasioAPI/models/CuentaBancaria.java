@@ -35,6 +35,10 @@ public class CuentaBancaria {
     @Column(nullable = false, length = 10)
     private String moneda;
 
+    /** Para cobrar con tarjeta: el enlace del banco o de la pasarela del gimnasio. */
+    @Column(name = "enlace_pago", length = 300)
+    private String enlacePago;
+
     @Column(nullable = false)
     private Boolean activa = true;
 

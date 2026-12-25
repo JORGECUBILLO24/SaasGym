@@ -2094,6 +2094,14 @@ input,select,textarea{
 .sales-invoice-meta { display: flex; min-width: 0; flex-wrap: wrap; gap: .2rem .6rem; grid-column: 1; }
 .sales-invoice-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sales-invoice-total { grid-column: 2; grid-row: 1 / span 2; color: var(--sp-texto); font-size: .75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sales-invoice-note { grid-column: 1 / -1; color: var(--sp-suave); font-size: .75rem; overflow-wrap: anywhere; }
+.sales-invoice-void, .finance-void { min-height: 2.75rem; border: 1px solid var(--sp-borde-campo); border-radius: .55rem; padding-inline: .75rem; color: var(--sp-texto-2); font-size: .75rem; font-weight: 700; }
+.sales-invoice-void:hover, .finance-void:hover { background: var(--sp-tinte); color: var(--sp-texto); }
+.sales-invoice-void { grid-column: 2; justify-self: end; }
+.sales-invoice-fiscal { grid-column: 1; justify-self: start; }
+.sales-invoice-fiscal:empty { display: none; }
+.finance-warning { display: grid; gap: .5rem; border: 1px solid var(--sp-ambar); border-radius: .65rem; padding: .75rem .9rem; color: var(--sp-texto-2); font-size: .8125rem; line-height: 1.5; }
+.finance-warning strong { color: var(--sp-ambar); }
 .sales-invoice-list > .sales-empty-state { min-height: 4rem; border: 0; border-top: 1px solid var(--sp-linea); }
 @container sales-checkout (min-width: 17rem) {
   .sales-field-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }

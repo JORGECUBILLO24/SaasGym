@@ -39,6 +39,12 @@ public class TenantContextFilter extends OncePerRequestFilter {
     private final ObjectMapper objectMapper;
     private final RespuestaError respuestaError;
 
+    /** Puertas y otros sistemas traen su gimnasio en la clave: los atiende ClaveAccesoFilter. */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return ClaveAccesoFilter.esSuya(request);
+    }
+
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,

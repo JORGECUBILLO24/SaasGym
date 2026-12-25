@@ -65,6 +65,15 @@ public final class FechaNegocio {
                 : delServidor.atZone(ZoneId.systemDefault()).withZoneSameInstant(zona()).toOffsetDateTime();
     }
 
+    /**
+     * Medianoche del gimnasio convertida a la zona del servidor. En Render (UTC) el 1 de
+     * diciembre a las 00:00 de Managua es el 1 de diciembre a las 06:00: un pago del 30 de
+     * noviembre a las 19:00 de Managua, guardado como 1 de diciembre 01:00, queda en noviembre.
+     */
+    public static LocalDateTime inicioEnServidor(LocalDate dia) {
+        return dia.atStartOfDay(zona()).withZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
+    }
+
     /** Solo para pruebas: fija el reloj. */
     public static void usarReloj(Clock nuevo) {
         reloj = nuevo;

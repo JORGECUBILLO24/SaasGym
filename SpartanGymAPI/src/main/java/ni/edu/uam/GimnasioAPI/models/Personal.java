@@ -37,6 +37,10 @@ public class Personal {
     @JoinColumn(name = "sucursal_id")
     private Sucursal sucursal;
 
+    /** El puesto que limita lo que puede hacer dentro de su rol; null si puede todo lo del rol. */
+    @Column(name = "puesto_id")
+    private UUID puestoId;
+
     /** El personal cambia de rol: solo quien hoy es entrenador puede atender socios. */
     public boolean esEntrenador() {
         return usuario != null && "ROLE_ENTRENADOR".equals(usuario.nombreRol());

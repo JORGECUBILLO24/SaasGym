@@ -21,7 +21,13 @@ const Reembolsos = lazy(() => import('./pages/Producto/Reembolsos.jsx'));
 
 const AdminLayout = lazy(() => import('./pages/Admin/AdminLayout.jsx'));
 const InicioAdmin = lazy(() => import('./pages/Admin/sub_pages/Inicio.jsx'));
+const InicioSegunPuesto = lazy(() => import('./pages/Admin/sub_pages/InicioSegunPuesto.jsx'));
+const PersonalUnificado = lazy(() => import('./pages/Admin/sub_pages/PersonalUnificado.jsx'));
 const Usuarios = lazy(() => import('./pages/Admin/sub_pages/Usuarios.jsx'));
+const Puestos = lazy(() => import('./pages/Admin/sub_pages/Puestos.jsx'));
+const Historial = lazy(() => import('./pages/Admin/sub_pages/Historial.jsx'));
+const Facturacion = lazy(() => import('./pages/Admin/sub_pages/Facturacion.jsx'));
+const Conexiones = lazy(() => import('./pages/Admin/sub_pages/Conexiones.jsx'));
 const Rutinas = lazy(() => import('./pages/Admin/sub_pages/Rutinas.jsx'));
 const Finanzas = lazy(() => import('./pages/Admin/sub_pages/Finanzas.jsx'));
 const Inventario = lazy(() => import('./pages/Admin/sub_pages/Inventario.jsx'));
@@ -37,6 +43,9 @@ const Configuracion = lazy(() => import('./pages/Admin/sub_pages/Configuracion.j
 const SocioAdm = lazy(() => import('./pages/Admin/sub_pages/Socioadm.jsx'));
 const MensajesGlobales = lazy(() => import('./pages/Admin/sub_pages/MensajesGlobales.jsx'));
 const SociosAdmin = lazy(() => import('./pages/Admin/sub_pages/Socios.jsx'));
+const ImportarSocios = lazy(() => import('./pages/Admin/sub_pages/ImportarSocios.jsx'));
+const Seguimiento = lazy(() => import('./pages/Seguimiento.jsx'));
+const Clases = lazy(() => import('./pages/Clases.jsx'));
 const ConfiguracionUnificadaAdmin = lazy(() => import('./pages/Admin/sub_pages/ConfiguracionUnificada.jsx'));
 const PerfilAdmin = lazy(() => import('./pages/Admin/sub_pages/PerfilAdmin.jsx'));
 
@@ -47,6 +56,8 @@ const DetalleGimnasio = lazy(() => import('./pages/Plataforma/DetalleGimnasio.js
 const PlanesPlataforma = lazy(() => import('./pages/Plataforma/PlanesPlataforma.jsx'));
 const PromocionesPlataforma = lazy(() => import('./pages/Plataforma/PromocionesPlataforma.jsx'));
 const PaginaPrincipal = lazy(() => import('./pages/Plataforma/PaginaPrincipal.jsx'));
+const Sistema = lazy(() => import('./pages/Plataforma/Sistema.jsx'));
+const CuentaPlataforma = lazy(() => import('./pages/Plataforma/CuentaPlataforma.jsx'));
 const RegistrarGimnasio = lazy(() => import('./pages/Plataforma/RegistrarGimnasio.jsx'));
 
 const RecepcionistaLayout = lazy(() => import('./pages/Recepcionista/RecepcionistaLayout.jsx'));
@@ -60,6 +71,7 @@ const Asistencias = lazy(() => import('./pages/Recepcionista/sub_pages/Asistenci
 const Notificaciones = lazy(() => import('./pages/Recepcionista/sub_pages/Notificaciones.jsx'));
 const Perfil = lazy(() => import('./pages/Recepcionista/sub_pages/Perfil.jsx'));
 const FichaSocios = lazy(() => import('./components/FichaSocios.jsx'));
+const CierreCaja = lazy(() => import('./pages/CierreCaja.jsx'));
 const PantallaAsistencia = lazy(() => import('./pages/PantallaAsistencia/PantallaAsistencia.jsx'));
 const FinanzasUnificadaAdmin = lazy(() => import('./pages/Admin/sub_pages/FinanzasUnificada.jsx'));
 const MembresiasUnificadasAdmin = lazy(() => import('./pages/Admin/sub_pages/MembresiasUnificadas.jsx'));
@@ -201,8 +213,12 @@ function App() {
                 </ProtectedRoute>
               )}
             >
-              <Route index element={<InicioAdmin />} />
-              <Route path="usuarios" element={<Usuarios />} />
+              <Route element={<InicioSegunPuesto />}><Route index element={<InicioAdmin />} /></Route>
+              <Route path="usuarios" element={<PersonalUnificado />}>
+                <Route index element={<Usuarios />} />
+                <Route path="puestos" element={<Puestos />} />
+                <Route path="historial" element={<Historial />} />
+              </Route>
               <Route element={<RequiereModulo modulo="RUTINAS" />}>
                 <Route path="rutinas" element={<Rutinas />} />
               </Route>
@@ -216,11 +232,12 @@ function App() {
                   <Route path="reportes" element={<Reportes />} />
                 </Route>
               </Route>
+              <Route path="caja" element={<CierreCaja conSucursal />} />
               <Route path="sucursales" element={<Navigate to="/admin/configuracion/sucursales" replace />} />
               <Route path="membresias" element={<MembresiasUnificadasAdmin />}>
                 <Route index element={<Navigate to="planes" replace />} />
                 <Route path="planes" element={<MembresiasAdmin />} />
-                <Route path="renovaciones" element={<Pagos mostrarTransferencias={false} conBuscador conFactura />} />
+                <Route path="renovaciones" element={<Pagos mostrarTransferencias={false} conBuscador conFactura puedeAnular />} />
                 <Route path="transferencias" element={<TransferenciasPendientes />} />
               </Route>
               <Route element={<RequiereModulo modulo="TIENDA" />}>
@@ -242,10 +259,15 @@ function App() {
                 <Route path="sucursales" element={<Sucursales />} />
                 <Route path="horario" element={<HorarioAdmin />} />
                 <Route path="rachas" element={<RachasAdmin />} />
+                <Route path="facturacion" element={<Facturacion />} />
+                <Route path="conexiones" element={<Conexiones />} />
               </Route>
               <Route path="registrar-socio" element={<Navigate to="/admin/socios/registrar" replace />} />
               <Route path="socios" element={<SociosAdmin />} />
               <Route path="socios/registrar" element={<SocioAdm />} />
+              <Route path="socios/importar" element={<ImportarSocios />} />
+              <Route path="seguimiento" element={<Seguimiento />} />
+              <Route path="clases" element={<Clases administra />} />
               <Route path="check-in" element={<CheckIn />} />
               <Route path="mensajes" element={<MensajesGlobales />} />
               <Route path="perfil" element={<PerfilAdmin />} />
@@ -263,6 +285,8 @@ function App() {
               <Route path="check-in" element={<CheckIn />} />
               <Route path="registrar-socio" element={<RegistrarSocio />} />
               <Route path="socios" element={<FichaSocios />} />
+              <Route path="seguimiento" element={<Seguimiento />} />
+              <Route path="clases" element={<Clases />} />
               <Route path="pagos" element={<Navigate to="/recepcion/membresias/renovaciones" replace />} />
               <Route path="ventas" element={<Navigate to="/recepcion/tienda/ventas" replace />} />
               <Route path="membresias" element={<MembresiasUnificadasRecepcion />}>
@@ -278,6 +302,7 @@ function App() {
                   <Route path="pedidos" element={<PedidosApp />} />
                 </Route>
               </Route>
+              <Route path="caja" element={<CierreCaja />} />
               <Route path="asistencias" element={<Asistencias />} />
               <Route path="notificaciones" element={<Notificaciones />} />
               <Route path="perfil" element={<Perfil />} />
@@ -297,6 +322,8 @@ function App() {
               <Route path="planes" element={<PlanesPlataforma />} />
               <Route path="promociones" element={<PromocionesPlataforma />} />
               <Route path="pagina-principal" element={<PaginaPrincipal />} />
+              <Route path="sistema" element={<Sistema />} />
+              <Route path="cuenta" element={<CuentaPlataforma />} />
               <Route path="registrar" element={<RegistrarGimnasio />} />
             </Route>
 

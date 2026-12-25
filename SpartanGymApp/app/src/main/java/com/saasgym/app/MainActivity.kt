@@ -9,7 +9,9 @@ import android.os.Bundle
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.fragment.app.FragmentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,6 +31,7 @@ import com.saasgym.app.ui.screen.contadorDeMensajes
 import com.saasgym.app.ui.screen.quedoSinSesion
 import com.saasgym.app.ui.theme.AzulSaasGym
 import com.saasgym.app.ui.theme.SaasGymAppTheme
+import com.saasgym.app.datos.AvisosCelular
 import com.saasgym.app.datos.DatosLocales
 import com.saasgym.app.network.RetrofitClient
 import com.saasgym.app.network.RutinaResumenResponse
@@ -103,8 +106,8 @@ private fun colorOpcional(hex: String?): Color? {
     return Color(("ff$limpio").toLong(16))
 }
 
-/** El acento de la web; si no es un hexadecimal válido de 6 dígitos, el rojo por defecto. */
-private fun colorFromHex(hex: String?): Color = colorOpcional(hex) ?: AzulSaasGym
+/** El acento de la web; si no es un hexadecimal válido de 6 dígitos, el de la app. */
+private fun colorFromHex(hex: String?): Color = colorOpcional(hex) ?: colorOpcional(BuildConfig.COLOR_APP) ?: AzulSaasGym
 
 @Composable
 fun SaasGymNavigation(
@@ -149,6 +152,13 @@ fun SaasGymNavigation(
     }
 
     fun avisarSesionExpirada() = Toast.makeText(context, RetrofitClient.avisoDeCierre, Toast.LENGTH_LONG).show()
+
+    // Una sola vez, ya dentro: Android 13 no deja mostrar avisos sin permiso.
+    val pedirAvisos = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val adentro = pantallaActual == "usuario" || pantallaActual == "entrenador"
+    LaunchedEffect(adentro) {
+        if (adentro && AvisosCelular.tocaPedirPermiso(context)) pedirAvisos.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
 
     LaunchedEffect(sinSesion) { if (sinSesion) avisarSesionExpirada() }
 

@@ -70,7 +70,9 @@ class SuperadminFueraDelGimnasioTest {
         List<String> abiertos = new ArrayList<>();
         for (Endpoint endpoint : deGimnasio) {
             int estado = pedir(endpoint, "SUPERADMIN");
-            if (estado != 403) {
+            // Las puertas y los otros sistemas entran con una clave: una cuenta, sea cual sea, ni se mira.
+            boolean conClave = endpoint.ruta().startsWith("/api/puerta/") || endpoint.ruta().startsWith("/api/v1/");
+            if (estado != (conClave ? 401 : 403)) {
                 abiertos.add(endpoint.nombre() + " -> " + estado);
             }
         }

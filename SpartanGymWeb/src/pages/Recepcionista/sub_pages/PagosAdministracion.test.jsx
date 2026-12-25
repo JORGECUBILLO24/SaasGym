@@ -6,7 +6,7 @@ import Pagos from './Pagos';
 // Membresías > Renovaciones en administración: la misma pantalla de recepción, con el buscador
 // de socios y la factura que antes estaban dentro de Finanzas.
 const mocks = vi.hoisted(() => ({
-  renovar: vi.fn(), pagos: vi.fn(), listarSocios: vi.fn(), tipos: vi.fn(), ficha: vi.fn(),
+  renovar: vi.fn(), pagos: vi.fn(), listarSocios: vi.fn(), tipos: vi.fn(), ficha: vi.fn(), anular: vi.fn(),
 }));
 
 vi.mock('../../../utils/configuracionApp', () => ({
@@ -33,7 +33,7 @@ vi.mock('../../../components/FacturaMembresia', () => ({
 vi.mock('../../../services/api', () => ({
   membresiasApi: { tipos: mocks.tipos },
   operacionApi: { pagos: mocks.pagos },
-  pagosApi: { renovar: mocks.renovar },
+  pagosApi: { renovar: mocks.renovar, anular: mocks.anular },
   sociosApi: { listar: mocks.listarSocios, ficha: mocks.ficha },
 }));
 
@@ -46,6 +46,37 @@ beforeEach(() => {
   mocks.tipos.mockResolvedValue([{ id: 1, nombre: 'Plan Base', precio: 10 }, { id: 2, nombre: 'Plan Plus', precio: 20 }]);
   mocks.renovar.mockResolvedValue({ numeroFactura: 'MEM-1', total: 20 });
   mocks.ficha.mockResolvedValue({ racha: { alcanzadas: [] } });
+});
+
+describe('anular un cobro', () => {
+  const pago = { id: 'p1', socio: 'Ana Demo', monto: 20, metodoPago: 'Efectivo', estado: 'Confirmado', cobradoPor: 'recepcion@ejemplo.test' };
+
+  it('enseña quién cobró y anula con el motivo escrito', async () => {
+    mocks.pagos.mockResolvedValue([pago]);
+    mocks.anular.mockResolvedValue({});
+    render(<Pagos mostrarTransferencias={false} conBuscador conFactura puedeAnular />);
+
+    expect(await screen.findByText('recepcion@ejemplo.test')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Anular el cobro de Ana Demo' }));
+    await userEvent.type(screen.getByLabelText(/Motivo/), 'Plan equivocado');
+    await userEvent.click(screen.getByRole('button', { name: 'Anular cobro' }));
+
+    await waitFor(() => expect(mocks.anular).toHaveBeenCalledWith('p1', 'Plan equivocado', expect.any(String)));
+    expect(await screen.findByText(/Cobro de Ana Demo anulado/)).toBeInTheDocument();
+  });
+
+  it('uno ya anulado enseña el motivo y no se vuelve a anular; recepción no tiene el botón', async () => {
+    mocks.pagos.mockResolvedValue([{ ...pago, estado: 'Anulado', anuladoMotivo: 'Plan equivocado', anuladoPor: 'admin@ejemplo.test' }]);
+    const { unmount } = render(<Pagos puedeAnular />);
+    expect(await screen.findByText(/Plan equivocado · admin@ejemplo.test/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Anular/ })).not.toBeInTheDocument();
+    unmount();
+
+    mocks.pagos.mockResolvedValue([pago]);
+    render(<Pagos />);
+    await screen.findByText('recepcion@ejemplo.test');
+    expect(screen.queryByRole('button', { name: /^Anular/ })).not.toBeInTheDocument();
+  });
 });
 
 describe('renovaciones de administración', () => {
