@@ -245,6 +245,7 @@
 .pf-lista > li:last-child{ padding-bottom:0; }
 .pf-reembolsos{ margin-top:.75rem; padding-left:1rem; border-left:2px solid var(--pf-linea); }
 .pf-reembolsos > li + li{ margin-top:.75rem; }
+.pf-codigos{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem 1.5rem; font-family:ui-monospace,monospace; font-size:1rem; font-weight:600; }
 .pf-anulado{ color:var(--pf-tinta-2); text-decoration:line-through; }
 
 /* La línea de fechas: dónde está hoy entre el último día pagado y el cierre. Lo que ya pasó va lleno. */

@@ -8,12 +8,14 @@ import { COLORES_PLATAFORMA } from './coloresPlataforma';
 import './plataforma.css';
 
 const RUTA_ACCESO = rutaAcceso(ROL_PLATAFORMA);
+const RUTA_CUENTA = '/plataforma/cuenta';
 const SECCIONES = [
   { ruta: '/plataforma', nombre: 'Gimnasios' },
   { ruta: '/plataforma/planes', nombre: 'Planes' },
   { ruta: '/plataforma/promociones', nombre: 'Promociones' },
   { ruta: '/plataforma/pagina-principal', nombre: 'Página principal' },
   { ruta: '/plataforma/registrar', nombre: 'Registrar gimnasio' },
+  { ruta: '/plataforma/sistema', nombre: 'Sistema' },
 ];
 
 /** El panel de quien administra la plataforma. No carga la marca ni las sucursales de ningún gimnasio. */
@@ -21,7 +23,7 @@ const PlataformaLayout = () => {
   const navigate = useNavigate();
   // El detalle de un gimnasio es parte de «Gimnasios».
   const { pathname } = useLocation();
-  const seccion = SECCIONES.find(({ ruta }) => ruta !== '/plataforma' && pathname.startsWith(ruta)) || SECCIONES[0];
+  const seccion = SECCIONES.find(({ ruta }) => ruta !== '/plataforma' && pathname.startsWith(ruta)) || (pathname.startsWith(RUTA_CUENTA) ? { ruta: RUTA_CUENTA } : SECCIONES[0]);
   const correo = authStorage.getUser()?.email;
 
   const cerrarSesion = () => {
@@ -41,7 +43,7 @@ const PlataformaLayout = () => {
           ))}
         </nav>
         <div className="pf-cuenta">
-          {correo && <span>{correo}</span>}
+          <Link to={RUTA_CUENTA} aria-current={seccion.ruta === RUTA_CUENTA ? 'page' : undefined} className="pf-enlace" title={correo}>Mi cuenta</Link>
           <button type="button" onClick={cerrarSesion} className="pf-boton pf-boton-chico"><LogOut size={16} aria-hidden="true" /> Cerrar sesión</button>
         </div>
       </header>

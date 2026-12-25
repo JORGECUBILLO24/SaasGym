@@ -47,6 +47,8 @@ const DetalleGimnasio = lazy(() => import('./pages/Plataforma/DetalleGimnasio.js
 const PlanesPlataforma = lazy(() => import('./pages/Plataforma/PlanesPlataforma.jsx'));
 const PromocionesPlataforma = lazy(() => import('./pages/Plataforma/PromocionesPlataforma.jsx'));
 const PaginaPrincipal = lazy(() => import('./pages/Plataforma/PaginaPrincipal.jsx'));
+const Sistema = lazy(() => import('./pages/Plataforma/Sistema.jsx'));
+const CuentaPlataforma = lazy(() => import('./pages/Plataforma/CuentaPlataforma.jsx'));
 const RegistrarGimnasio = lazy(() => import('./pages/Plataforma/RegistrarGimnasio.jsx'));
 
 const RecepcionistaLayout = lazy(() => import('./pages/Recepcionista/RecepcionistaLayout.jsx'));
@@ -300,6 +302,8 @@ function App() {
               <Route path="planes" element={<PlanesPlataforma />} />
               <Route path="promociones" element={<PromocionesPlataforma />} />
               <Route path="pagina-principal" element={<PaginaPrincipal />} />
+              <Route path="sistema" element={<Sistema />} />
+              <Route path="cuenta" element={<CuentaPlataforma />} />
               <Route path="registrar" element={<RegistrarGimnasio />} />
             </Route>
 

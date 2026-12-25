@@ -352,10 +352,10 @@ export const authApi = {
     });
   },
   /** La cuenta que administra la plataforma: no pertenece a ningún gimnasio, así que no lleva slug. */
-  loginPlataforma: (email: string, password: string) => apiRequest<SesionUsuario>('/auth/plataforma/login', {
+  loginPlataforma: (email: string, password: string, codigo?: string) => apiRequest<SesionUsuario>('/auth/plataforma/login', {
     method: 'POST',
     skipAuth: true,
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, codigo }),
   }),
   solicitarRestablecimiento: (email: string, gimnasioSlug = authStorage.getGymSlug()) => {
     authStorage.setGymSlug(gimnasioSlug);
@@ -1033,6 +1033,17 @@ const cambiarSuscripcion = <T>(id: string, method: 'POST' | 'PUT', ruta: string,
   apiRequest<T>(`${GIMNASIOS_PLATAFORMA}/${id}/suscripcion/${ruta}`, { method, ignoreSucursal: true, body: JSON.stringify(datos) });
 
 /** Solo para la cuenta de plataforma. */
+const SISTEMA = '/plataforma/sistema';
+const SEGUNDO_FACTOR = '/plataforma/segundo-factor';
+const cambiarSegundoFactor = <T>(accion: string, datos: { password?: string; codigo?: string }) =>
+  apiRequest<T>(`${SEGUNDO_FACTOR}/${accion}`, { method: 'POST', ignoreSucursal: true, body: JSON.stringify(datos) });
+
+interface EstadoSistema {
+  correo: { configurado: boolean; proveedor: string; pendientes: number; fallidos: number; ultimoError: string | null };
+  ultimoRespaldo: string | null;
+  incidentes: { id: string; origen: string; mensaje: string; excepcion: string | null; veces: number; primeraVez: string; ultimaVez: string }[];
+}
+
 export const plataformaApi = {
   listar: () => apiRequest<GimnasioPlataforma[]>(GIMNASIOS_PLATAFORMA, { ignoreSucursal: true }),
   /** HU-01: da de alta un gimnasio con su administrador y su sucursal principal. */
@@ -1100,6 +1111,14 @@ export const plataformaApi = {
   guardarProducto: (datos: AjustesProductoRequest) => apiRequest<AjustesProducto>(PRODUCTO_PLATAFORMA, {
     method: 'PUT', ignoreSucursal: true, body: JSON.stringify(datos),
   }),
+  sistema: () => apiRequest<EstadoSistema>(SISTEMA, { ignoreSucursal: true }),
+  resolverIncidente: (id: string) => apiRequest<EstadoSistema>(`${SISTEMA}/incidentes/${id}/resolver`, { method: 'POST', ignoreSucursal: true }),
+  quitarCorreosFallidos: () => apiRequest<EstadoSistema>(`${SISTEMA}/correos-fallidos`, { method: 'DELETE', ignoreSucursal: true }),
+  segundoFactor: () => apiRequest<{ activo: boolean; codigosRestantes: number }>(SEGUNDO_FACTOR, { ignoreSucursal: true }),
+  iniciarSegundoFactor: (password: string) => cambiarSegundoFactor<{ secreto: string; uri: string }>('iniciar', { password }),
+  activarSegundoFactor: (codigo: string) => cambiarSegundoFactor<{ codigos: string[] }>('activar', { codigo }),
+  desactivarSegundoFactor: (password: string, codigo: string) =>
+    cambiarSegundoFactor<{ activo: boolean; codigosRestantes: number }>('desactivar', { password, codigo }),
 };
 
 /** Lo que ve cualquiera, sin sesión: planes, contacto y política de reembolso. */
