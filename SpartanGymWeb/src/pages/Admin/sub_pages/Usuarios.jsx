@@ -5,6 +5,7 @@ import {
   Aviso, Boton, Buscar, Campo, Dialogo, Encabezado, enfocarPrimerError, Estado, Filtros, Formulario, Pantalla, Seccion,
 } from '../../../components/pantalla/Pantalla';
 import { Lista } from '../../../components/pantalla/Estados';
+import { useSucursalElegida } from '../../../context/SucursalContext';
 import { personalApi, sucursalesApi, usuariosApi } from '../../../services/api';
 import { normalizar } from '../../../utils/busquedaEjercicios';
 import { crearClaveTemporal } from '../../../utils/claveTemporal';
@@ -51,6 +52,7 @@ const revisar = (datos) => {
 };
 
 const Usuarios = () => {
+  const sucursalElegida = useSucursalElegida();
   const [personal, setPersonal] = useState([]);
   const [sucursales, setSucursales] = useState([]);
   const [mensaje, setMensaje] = useState(null);
@@ -128,6 +130,7 @@ const Usuarios = () => {
   const abrirRegistro = () => { setMensaje(null); setRegistrando(true); };
   const palabras = normalizar(consulta).split(' ').filter(Boolean);
   const filtrados = personal.filter((p) => (!rol || p.rol === rol)
+    && (!sucursalElegida || String(p.sucursalId) === sucursalElegida)
     && palabras.every((palabra) => normalizar(`${p.nombre} ${p.correo} ${p.telefono}`).includes(palabra)));
 
   const columnas = [

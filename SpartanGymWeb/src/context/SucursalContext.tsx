@@ -16,6 +16,9 @@ export const useSucursalGlobal = (): SucursalContextValue => {
   return context;
 };
 
+/** La sucursal elegida, o '' si se ven todas o la página no tiene selector (recepción). */
+export const useSucursalElegida = (): string => useContext(SucursalContext)?.sucursalActivaId ?? '';
+
 export const SucursalProvider = ({ children }: { children: ReactNode }) => {
   const [sucursalActivaId, setSucursal] = useState<string>(() => {
     return localStorage.getItem('global_sucursal_id') || '';

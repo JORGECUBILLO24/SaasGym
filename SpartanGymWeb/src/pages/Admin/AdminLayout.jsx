@@ -37,8 +37,12 @@ const OPCIONES_MENU = [
   { to: '/admin/configuracion', etiqueta: 'Configuración', icono: Settings },
 ];
 
-/** Donde la sucursal elegida cambia las cifras. En las demás pantallas no hace nada, así que no se ofrece. */
+/** Donde la sucursal elegida cambia las cifras: al elegir otra se vuelven a pedir. */
 const PAGINAS_POR_SUCURSAL = ['/admin', '/admin/finanzas', '/admin/reportes'];
+/** Listas que solo se filtran, sin volver a montarse: no se pierde lo que se esté escribiendo. */
+const LISTAS_POR_SUCURSAL = ['/admin/tienda/inventario', '/admin/usuarios'];
+/** En las demás pantallas la sucursal no cambia nada, así que no se ofrece. */
+const CON_SELECTOR = [...PAGINAS_POR_SUCURSAL, ...LISTAS_POR_SUCURSAL];
 
 /** La página abierta. Al cambiar de sucursal se vuelve a montar, para pedir las cifras de la nueva. */
 const PaginaAbierta = ({ ruta }) => {
@@ -190,7 +194,7 @@ const AdminLayout = () => {
             <h1 className="min-w-0 truncate text-[15px] font-bold tracking-tight sm:text-lg">{obtenerTituloPagina()}</h1>
           </div>
 
-          {PAGINAS_POR_SUCURSAL.includes(ubicacionActual.pathname) && (
+          {CON_SELECTOR.includes(ubicacionActual.pathname) && (
             <SelectorSucursal className="order-last flex w-full md:order-none md:ml-auto md:w-auto" />
           )}
           <div className="flex shrink-0 items-center gap-3 sm:gap-4">
