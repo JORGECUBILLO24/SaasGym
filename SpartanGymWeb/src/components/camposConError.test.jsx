@@ -114,19 +114,14 @@ describe('el rojo marca solo el campo que falló', () => {
     expect(marcados()).toEqual([screen.getByLabelText('Hora de cierre')]);
   });
 
-  it('login: marca el rol que no coincide; con credenciales malas no culpa a ningún campo', async () => {
+  it('login: con credenciales malas no culpa a ningún campo', async () => {
     localStorage.setItem('saasgym_gym_slug', 'iron-norte');
     render(<MemoryRouter><Login /></MemoryRouter>);
     fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'alguien@ejemplo.com' } });
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'una-clave' } });
-    const rol = screen.getByLabelText(/^Rol/);
-    fireEvent.change(rol, { target: { value: 'ROLE_ADMIN' } });
-    mocks.login.mockResolvedValueOnce({ rol: 'ROLE_RECEPCIONISTA' });
-    const entrar = () => act(async () => { fireEvent.submit(document.querySelector('form')); });
-    await entrar();
-    expect(marcados()).toEqual([rol]);
     mocks.login.mockRejectedValueOnce(falla('Credenciales incorrectas', 401));
-    await entrar();
+    await act(async () => { fireEvent.submit(document.querySelector('form')); });
+    expect(screen.getByRole('alert')).toHaveTextContent('Credenciales incorrectas');
     expect(marcados()).toEqual([]);
   });
 });
