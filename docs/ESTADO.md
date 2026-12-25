@@ -12,14 +12,14 @@ SaasGym administra gimnasios. Varios gimnasios usan la misma instalación y cada
 | Web | `SpartanGymWeb` | React 19, Vite, Tailwind, Vitest | sin numerar |
 | App Android | `SpartanGymApp` | Kotlin, Compose, Room, Android 7 o superior | 1.3 (`versionCode` 4) |
 
-**Base de datos:** `main` llega a la migración V35. La siguiente libre es la V36, pero el PR abierto [#106](https://github.com/JORGECUBILLO24/SaasGym/pull/106) ya la usa: mira los PR abiertos antes de numerar.
+**Base de datos:** `main` llega a la migración V35. La siguiente libre es la V36, pero es del PR abierto [#106](https://github.com/JORGECUBILLO24/SaasGym/pull/106): mira los PR abiertos antes de numerar.
 
 ## Qué está en producción
 
 - Repo del equipo: [JORGECUBILLO24/SaasGym](https://github.com/JORGECUBILLO24/SaasGym). Ahí se hacen las ramas y los PR.
 - Producción sale del fork [THEGABOALE/SaasGym](https://github.com/THEGABOALE/SaasGym): Render (API) y Vercel (web) despliegan su `main`. La base está en Neon.
 - El fork va por el #104. **Faltan por publicar el #103 y el #105**, que ya están en el `main` del equipo.
-- Última migración confirmada en el log de Render: V34 (23-dic). El #102 trae la V35; falta confirmarla en el log.
+- La base de producción está en la V35, confirmado en el log de Render del 24-dic a las 2:29 a. m. (de la V34 a la V35, sin errores).
 
 ### Publicar
 
@@ -32,10 +32,11 @@ La API se publica antes de repartir una app que dependa de ella.
 
 ## Qué falta para la v1.0
 
-- Publicar en producción lo que está en `main` y confirmar la V35 en el log.
+- Publicar en producción lo que está en `main` (#103 y #105).
 - Probar la app 1.3 en un teléfono físico. El APK está en el borrador `apk-prueba` del fork; no se publica.
-- Decidir si los PR abiertos (#106, #107 y #108) entran antes o después.
 - Crear la etiqueta `v1.0`.
+
+Los PR abiertos #106, #107 y #108 quedan para la v1.1.
 
 ## Pendiente
 
@@ -44,6 +45,11 @@ Está en los issues; no se repite aquí.
 - [Todos los abiertos](https://github.com/JORGECUBILLO24/SaasGym/issues)
 - [v1.1 · pulido](https://github.com/JORGECUBILLO24/SaasGym/issues?q=is%3Aopen+milestone%3A%22v1.1+%C2%B7+pulido%22)
 - [Para vender](https://github.com/JORGECUBILLO24/SaasGym/issues?q=is%3Aopen+milestone%3A%22Para+vender%22)
+
+Lo de prioridad alta:
+
+- v1.1: [#110](https://github.com/JORGECUBILLO24/SaasGym/issues/110), [#111](https://github.com/JORGECUBILLO24/SaasGym/issues/111), [#126](https://github.com/JORGECUBILLO24/SaasGym/issues/126).
+- Para vender: [#113](https://github.com/JORGECUBILLO24/SaasGym/issues/113), [#114](https://github.com/JORGECUBILLO24/SaasGym/issues/114), [#115](https://github.com/JORGECUBILLO24/SaasGym/issues/115), [#135](https://github.com/JORGECUBILLO24/SaasGym/issues/135).
 
 ## Decisiones
 
