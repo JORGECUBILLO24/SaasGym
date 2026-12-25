@@ -5,6 +5,7 @@ import { CONTACTO_PRODUCTO, LEMA_PRODUCTO, NOMBRE_PRODUCTO, mediosDeContacto } f
 import { CAPTURA_INICIO, FUNCIONES, PASOS, PREGUNTAS, PROBLEMAS } from './contenido';
 import Marco, { BotonDemo } from './Marco';
 import useAparicion from './useAparicion';
+import usePuntero from './usePuntero';
 import BarraPasos from './BarraPasos';
 import EscenaPeso, { Pesa } from './Pesas';
 import FondoVideo from './FondoVideo';
@@ -53,10 +54,11 @@ const Punto = () => <span className="pg-punto">.</span>;
 const Portada = ({ contacto = CONTACTO_PRODUCTO }) => {
   const medios = mediosDeContacto(contacto);
   useAparicion();
+  usePuntero();
 
   return (
     <Marco contacto={contacto}>
-      <section className="pg-inicio" aria-labelledby="pg-titulo">
+      <section className="pg-inicio" data-puntero="" aria-labelledby="pg-titulo">
         <FondoVideo src={videoInicio} foto={fotoInicio} fotoCelular={fotoInicioCelular} />
         <div className="pg-ancho">
           <div className="pg-inicio-texto">
@@ -74,6 +76,9 @@ const Portada = ({ contacto = CONTACTO_PRODUCTO }) => {
           <figure>
             <Pesa tipo="disco" lugar="inicio" />
             <Captura captura={CAPTURA_INICIO} prioridad />
+            <Pesa tipo="credencial" lugar="inicio-socio" />
+            <Pesa tipo="monedas" lugar="inicio-cobro" />
+            <Pesa tipo="qr" lugar="inicio-qr" />
             <figcaption>Inicio del administrador, con datos de ejemplo.</figcaption>
           </figure>
         </div>
@@ -108,7 +113,7 @@ const Portada = ({ contacto = CONTACTO_PRODUCTO }) => {
       <section id="funciones" className="pg-ancho pg-funciones pg-con-pesa" aria-labelledby="pg-funciones">
         <Pesa tipo="mancuerna" lugar="funciones" />
         <h2 id="pg-funciones" data-aparece="">Lo que ya hace<Punto /></h2>
-        {FUNCIONES.map(({ id, titulo, texto, puntos, captura, foto, pantallas }) => (
+        {FUNCIONES.map(({ id, titulo, texto, puntos, captura, foto, pantallas, objetos }) => (
           <article key={id} id={id} className={pantallas ? 'pg-funcion pg-app' : 'pg-funcion'}>
             <div className="pg-funcion-texto" data-aparece="">
               <h3>{titulo}</h3>
@@ -119,6 +124,7 @@ const Portada = ({ contacto = CONTACTO_PRODUCTO }) => {
               <figure className="pg-escena" data-aparece="">
                 <img className="pg-escena-foto" src={foto} alt="" loading="lazy" decoding="async" />
                 {pantallas ? <Telefono captura={captura} pantallas={pantallas} /> : <Captura captura={captura} />}
+                {objetos.map((objeto, i) => <Pesa key={objeto} tipo={objeto} lugar={`funcion-${i + 1}`} />)}
               </figure>
             </div>
           </article>
@@ -154,8 +160,11 @@ const Portada = ({ contacto = CONTACTO_PRODUCTO }) => {
         </div>
       </section>
 
-      <section id={medios.length ? 'contacto' : undefined} className="pg-cierre" aria-labelledby="pg-cierre">
+      <section id={medios.length ? 'contacto' : undefined} className="pg-cierre" data-puntero="" aria-labelledby="pg-cierre">
         <img src={FOTOS.sentadilla.src} alt="" loading="lazy" decoding="async" />
+        <span className="pg-reunion">
+          {['mancuerna', 'credencial', 'tarro', 'qr', 'monedas', 'rusa'].map((tipo, i) => <Pesa key={tipo} tipo={tipo} lugar={`cierre-${i + 1}`} />)}
+        </span>
         <div className="pg-ancho" data-aparece="">
           {medios.length > 0 ? (
             <>

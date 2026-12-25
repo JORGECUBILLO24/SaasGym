@@ -112,6 +112,7 @@ describe('portada del producto', () => {
       expect(pesa).toHaveAttribute('alt', '');
       expect(pesa).toHaveAttribute('loading', 'lazy');
     });
+    expect(container.querySelectorAll('.pg-orbita .pg-pesa')).toHaveLength(CARGAS.length);
     const escena = within(screen.getByRole('region', { name: 'El peso lo carga el sistema.' }));
     expect(escena.getAllByRole('listitem').map((tarea) => tarea.textContent)).toEqual(CARGAS.map(({ titulo, texto }) => `${titulo} ${texto}`));
   });

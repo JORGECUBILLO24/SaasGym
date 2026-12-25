@@ -42,11 +42,11 @@ export const PROBLEMAS = [
 
 /** Las tareas que se encienden junto a la mancuerna. */
 export const CARGAS = [
-  { titulo: 'Socios', texto: 'cada uno con su ficha' },
-  { titulo: 'Cobros', texto: 'con su factura' },
-  { titulo: 'Entrada', texto: 'con código QR' },
-  { titulo: 'Inventario', texto: 'baja con cada venta' },
-  { titulo: 'Rutinas', texto: 'en el teléfono del socio' },
+  { titulo: 'Socios', texto: 'cada uno con su ficha', objeto: 'credencial' },
+  { titulo: 'Cobros', texto: 'con su factura', objeto: 'monedas' },
+  { titulo: 'Entrada', texto: 'con código QR', objeto: 'qr' },
+  { titulo: 'Inventario', texto: 'baja con cada venta', objeto: 'tarro' },
+  { titulo: 'Rutinas', texto: 'en el teléfono del socio', objeto: 'cronometro' },
 ];
 
 export const FUNCIONES = [
@@ -61,6 +61,7 @@ export const FUNCIONES = [
     ],
     captura: { claro: sociosClaro, oscuro: sociosOscuro, ancho: 1200, alto: 979, alt: 'Ficha de un socio con su membresía, su racha de asistencia y sus últimas entradas' },
     foto: FOTOS.mancuernas.src,
+    objetos: ['credencial', 'monedas'],
   },
   {
     id: 'entrada',
@@ -73,6 +74,7 @@ export const FUNCIONES = [
     ],
     captura: { claro: qrClaro, oscuro: qrOscuro, ancho: 1200, alto: 849, alt: 'Pantalla de recepción con el código QR y el tiempo que le queda' },
     foto: FOTOS.salon.src,
+    objetos: ['qr'],
   },
   {
     id: 'ventas',
@@ -85,6 +87,7 @@ export const FUNCIONES = [
     ],
     captura: { claro: inventarioClaro, oscuro: inventarioOscuro, ancho: 1200, alto: 874, alt: 'Catálogo de productos con categoría, sucursal, existencias y precio' },
     foto: FOTOS.manos.src,
+    objetos: ['termo', 'tarro'],
   },
   {
     id: 'app',
@@ -99,6 +102,7 @@ export const FUNCIONES = [
     pantallas: [appAbre, appRutina],
     captura: { claro: appClaro, oscuro: appOscuro, ancho: 810, alto: 1755, alt: 'La app en un teléfono, con la rutina de hoy, sus ejercicios y la mitad de la semana hecha' },
     foto: FOTOS.piso.src,
+    objetos: ['cronometro'],
   },
 ];
 

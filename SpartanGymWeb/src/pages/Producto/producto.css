@@ -191,11 +191,40 @@
 .pg-peso li strong{ font-size:clamp(1.375rem,2.1vw,1.875rem); font-stretch:112%; font-weight:750; line-height:1.2; }
 .pg-peso li span{ margin-left:.5rem; color:#b9c6d6; }
 /* Una ventana del tamaño de una posición; detrás corre la imagen con las 30. */
-.pg-peso-giro{ --sube:12%; position:absolute; z-index:-1; top:50%; left:73%; width:clamp(20rem,56vw,56rem); aspect-ratio:760/585; overflow:hidden; transform:translate(-50%,-50%); }
+.pg-peso-giro{ --sube:12%; position:absolute; z-index:-1; top:50%; left:73%; width:clamp(20rem,46vw,48rem); aspect-ratio:760/585; overflow:hidden; transform:translate(-50%,-50%); }
 .pg-peso-giro > picture{ display:block; height:600%; }
 .pg-peso-giro img{ width:500%; max-width:none; height:100%; }
 .pg-pesa--cerca{ z-index:1; bottom:-14%; right:-6%; width:clamp(9rem,20vw,19rem); filter:blur(7px); }
-.pg-pesa--lejos{ top:12%; right:5%; width:clamp(3.5rem,6vw,6rem); opacity:.75; filter:blur(2px); }
+/* Los cinco objetos rodean la mancuerna: --i es la tarea que los hace aparecer. */
+.pg-orbita{ position:absolute; inset:0; z-index:-1; }
+.pg-orbita .pg-pesa{ z-index:auto; }
+.pg-pesa--orbita-1{ top:13%; left:46%; width:15vw; }
+.pg-pesa--orbita-2{ top:11%; left:86%; width:8.5vw; }
+.pg-pesa--orbita-3{ top:66%; left:47%; width:11.5vw; }
+.pg-pesa--orbita-4{ top:71%; left:69%; width:9vw; }
+.pg-pesa--orbita-5{ top:9%; left:67%; width:7.5vw; }
+
+/* Objetos sobre las capturas: van en las esquinas de afuera, donde no tapan datos. */
+.pg-inicio figure .pg-pesa:not(.pg-pesa--inicio),.pg-escena > .pg-pesa{ z-index:1; }
+.pg-pesa--inicio-socio{ top:38%; left:-10.5rem; width:13rem; }
+.pg-pesa--inicio-cobro{ top:52%; right:-7.5rem; width:9.5rem; }
+.pg-pesa--inicio-qr{ bottom:5rem; left:-8.75rem; width:10rem; }
+.pg-pesa--funcion-1{ right:-1.5rem; bottom:-1.5rem; width:min(11rem,15vw); }
+.pg-pesa--funcion-2{ right:-3.5rem; top:0; width:min(7.5rem,10vw); }
+#socios .pg-pesa--funcion-1{ right:-3.5rem; bottom:-3.5rem; width:min(16rem,21vw); }
+#ventas .pg-pesa--funcion-1{ right:-3rem; bottom:-3.5rem; }
+.pg-funcion:nth-of-type(even) .pg-pesa--funcion-1{ right:auto; left:-2.5rem; }
+#app .pg-pesa--funcion-1{ left:auto; right:0; bottom:12%; }
+
+/* Cierre: todo se junta alrededor de la invitación. */
+.pg-reunion{ position:absolute; inset:0; z-index:-1; }
+.pg-reunion .pg-pesa{ z-index:auto; }
+.pg-pesa--cierre-1{ top:52%; left:2%; width:clamp(9rem,23vw,21rem); }
+.pg-pesa--cierre-2{ top:9%; left:7%; width:clamp(7rem,16vw,15rem); }
+.pg-pesa--cierre-3{ top:47%; right:4%; width:clamp(5.5rem,12vw,11rem); }
+.pg-pesa--cierre-4{ top:8%; right:9%; width:clamp(5rem,10.5vw,9.5rem); }
+.pg-pesa--cierre-5{ top:68%; right:20%; width:clamp(4rem,7vw,6.5rem); }
+.pg-pesa--cierre-6{ top:5%; left:33%; width:clamp(4rem,6.5vw,6rem); }
 
 .pg-barra{ display:block; width:100%; height:auto; margin-top:2rem; overflow:visible; }
 /* Los colores van en BarraPasos.jsx: el metal y la goma se ven igual en los dos temas. */
@@ -216,10 +245,11 @@
 .pg-preguntas details[open] summary svg{ transform:rotate(45deg); }
 .pg-preguntas details p{ max-width:42rem; padding-bottom:1.25rem; color:var(--pg-suave); }
 
-.pg-cierre{ position:relative; isolation:isolate; overflow:hidden; background:#12305c; color:#fff; padding-block:clamp(3rem,6vw,5rem); }
+.pg-cierre{ position:relative; isolation:isolate; overflow:hidden; background:#12305c; color:#fff; display:grid; align-items:center; min-height:min(44rem,90vh); padding-block:clamp(4rem,8vw,7rem); }
 .pg-cierre > img{ position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover; object-position:50% 32%; }
-.pg-cierre::before{ content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,rgb(18 48 92 / .96) 34%,rgb(18 48 92 / .5) 80%); }
-.pg-cierre > div{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:2rem; }
+.pg-cierre::before{ content:""; position:absolute; inset:0; z-index:-1; background:radial-gradient(closest-side at 50% 50%,rgb(18 48 92 / .97) 45%,rgb(11 28 56 / .82)); }
+.pg-cierre > div{ display:grid; justify-items:center; gap:2.25rem; text-align:center; }
+.pg-cierre h2{ max-width:15ch; margin-inline:auto; font-size:clamp(2.25rem,5vw,4.25rem); font-stretch:118%; line-height:1.02; letter-spacing:-.03em; text-wrap:balance; }
 .pg-cierre p{ margin-top:.75rem; color:#d5e2f6; }
 .pg-cierre ul{ margin-top:.75rem; }
 .pg-cierre li a{ display:inline-flex; align-items:center; min-height:2.75rem; text-decoration:underline; text-underline-offset:.25em; overflow-wrap:anywhere; }
@@ -257,10 +287,29 @@
 	.pg-franja .pg-fondo::after{ display:block; background:linear-gradient(rgb(11 20 32 / 0) 45%,rgb(11 20 32 / .9) 88%); }
 	.pg-franja p{ width:auto; margin-left:0; }
 	.pg-peso-fijo{ align-items:flex-end; min-height:42rem; padding-block:21rem 3.5rem; background:radial-gradient(28rem 22rem at 60% 24%,#1b3f78,rgb(27 63 120 / 0)); }
-	.pg-peso-giro{ --sube:3%; top:13rem; left:52%; width:min(27rem,94vw); }
+	.pg-peso-giro{ --sube:3%; top:13rem; left:51%; width:min(27rem,80vw); }
 	.pg-peso h2{ font-size:clamp(2.125rem,9.4vw,3.5rem); }
 	.pg-pesa--cerca{ top:15rem; bottom:auto; right:-4.5rem; }
-	.pg-pesa--lejos{ display:none; }
+	.pg-pesa--orbita-1{ top:5.25rem; left:3%; width:min(8rem,30vw); }
+	.pg-pesa--orbita-2{ top:5.5rem; left:80%; width:min(4.5rem,15vw); }
+	.pg-pesa--orbita-3{ top:17.5rem; left:72%; width:min(6rem,22vw); }
+	.pg-pesa--orbita-4{ top:15.5rem; left:4%; width:min(4.75rem,17vw); }
+	.pg-pesa--orbita-5{ top:4.75rem; left:48%; width:min(4rem,14vw); }
+	.pg-pesa--inicio-socio{ top:auto; bottom:3.25rem; left:-1.25rem; width:min(7rem,25vw); }
+	.pg-pesa--inicio-cobro{ top:auto; bottom:2.75rem; right:-.75rem; width:min(5rem,19vw); }
+	.pg-pesa--inicio-qr{ display:none; }
+	.pg-pesa--funcion-1,.pg-funcion:nth-of-type(even) .pg-pesa--funcion-1{ left:auto; right:-.5rem; bottom:-2.25rem; width:min(7rem,24vw); }
+	#socios .pg-pesa--funcion-1{ right:-.75rem; bottom:-3rem; width:min(10rem,36vw); }
+	#ventas .pg-pesa--funcion-1{ right:-.5rem; width:min(6rem,20vw); }
+	.pg-pesa--funcion-2{ top:1.5rem; right:.5rem; width:min(6rem,20vw); }
+	#app .pg-pesa--funcion-1{ right:-.5rem; bottom:8%; }
+	.pg-cierre{ min-height:44rem; padding-block:14rem 15rem; }
+	.pg-pesa--cierre-1{ top:auto; bottom:2.5rem; left:-5%; width:min(15rem,52vw); }
+	.pg-pesa--cierre-2{ top:4.5rem; left:4%; width:min(10rem,40vw); }
+	.pg-pesa--cierre-3{ top:auto; bottom:2rem; right:3%; width:min(8rem,29vw); }
+	.pg-pesa--cierre-4{ top:2.5rem; right:5%; width:min(8rem,30vw); }
+	.pg-pesa--cierre-5{ display:none; }
+	.pg-pesa--cierre-6{ display:none; }
 	.pg-pesa--inicio{ top:-7rem; right:-3rem; }
 	.pg-pesa--cambios{ top:-1.5rem; right:1.25rem; width:6.5rem; }
 	.pg-pesa--funciones{ top:-3.5rem; right:-3rem; }
@@ -297,6 +346,11 @@
 	.pg-disco{ transition:transform .55s cubic-bezier(.2,.9,.3,1),opacity .25s; transition-delay:calc(.35s + var(--paso) * .4s); }
 	.pg-barra[data-cargada="false"] .pg-disco{ transform:translateX(-220px); opacity:0; transition:none; }
 	.pg-barra[data-cargada="false"] .pg-disco--derecho{ transform:translateX(220px); }
+	/* Los objetos siguen un poco al ratón (usePuntero); --z es qué tan cerca están. */
+	[data-puntero] .pg-pesa,.pg-peso-giro{ --z:1; translate:calc(var(--px,0) * var(--z) * 1rem) calc(var(--py,0) * var(--z) * .75rem); transition:translate .35s ease-out; }
+	.pg-pesa--orbita-1,.pg-pesa--orbita-3,.pg-pesa--inicio-socio,.pg-pesa--cierre-1,.pg-pesa--cierre-3{ --z:2 !important; }
+	.pg-peso-giro{ --z:-.75; }
+	.pg-inicio .pg-captura{ rotate:y calc(var(--px,0) * 2.5deg); transition:rotate .35s ease-out; }
 	/* Parallax: cada capa baja a su ritmo. Va atado al desplazamiento, sin JavaScript; donde no hay soporte,
 	   todo queda quieto y en su lugar. */
 	@supports (animation-timeline:view()){
@@ -320,12 +374,21 @@
 			.pg-peso-giro img{ animation:pg-columnas steps(5,jump-none) 12 both; animation-timeline:--peso; animation-range:contain; }
 			.pg-peso li{ animation:pg-enciende linear both; animation-timeline:--peso; animation-range:contain calc(var(--i) * 18%) contain calc(var(--i) * 18% + 26%); color:var(--pg-suave); }
 			.pg-peso .pg-pesa--cerca{ --baja:70vh; --rueda:50deg; animation-timeline:--peso; }
-			.pg-peso .pg-pesa--lejos{ --baja:14vh; animation-timeline:--peso; }
+			.pg-orbita .pg-pesa{ --baja:7vh; --rueda:9deg; animation:pg-flota linear both,pg-brota linear both; animation-timeline:--peso; animation-range:cover,contain calc(var(--i) * 18% - 2%) contain calc(var(--i) * 18% + 9%); }
+			.pg-orbita .pg-pesa:nth-child(even){ --baja:12vh; --rueda:-12deg; }
 		}
 		@media (min-height:40rem) and (max-width:859px){
 			.pg-peso-fijo{ padding-block:5rem clamp(1.5rem,6svh,5rem); background:radial-gradient(34rem 28rem at 55% 28svh,#1b3f78,rgb(27 63 120 / 0)); }
-			.pg-peso-giro{ top:28svh; width:min(42rem,94vw,54svh); }
+			.pg-peso-giro{ top:28svh; width:min(42rem,80vw,48svh); }
+			.pg-orbita .pg-pesa{ --baja:1.5vh; }
+			.pg-orbita .pg-pesa:nth-child(even){ --baja:2.5vh; }
+			.pg-pesa--orbita-1{ top:max(5.25rem,11svh); }
+			.pg-pesa--orbita-2{ top:max(5.5rem,12svh); }
+			.pg-pesa--orbita-3{ top:36svh; }
+			.pg-pesa--orbita-4{ top:35svh; }
+			.pg-pesa--orbita-5{ top:max(5rem,10svh); }
 		}
+		@media (max-width:859px) and (max-height:47.5rem){ .pg-pesa--orbita-4{ display:none; } }
 		/* La app en uso: el teléfono se queda fijo y pasa de pantalla con cada toque. */
 		@media (min-height:40rem){
 			.pg-app{ view-timeline:--app; height:300vh; height:300svh; align-items:start; padding-block:0; }
@@ -358,13 +421,34 @@
 		.pg-pesa--cambios{ --baja:clamp(1.5rem,5vw,5rem); --rueda:-14deg; }
 		.pg-pesa--funciones{ --baja:8rem; --rueda:16deg; }
 		.pg-pesa--preguntas{ --baja:9rem; --rueda:70deg; }
+		.pg-pesa--inicio-socio{ --baja:6rem; --rueda:-12deg; }
+		.pg-pesa--inicio-cobro{ --baja:11rem; --rueda:14deg; }
+		.pg-pesa--inicio-qr{ --baja:8rem; --rueda:-10deg; }
+		.pg-pesa--funcion-1{ --baja:3.5rem; --rueda:-12deg; }
+		.pg-pesa--funcion-2{ --baja:6rem; --rueda:14deg; }
+		/* Cierre: llegan desde afuera y se quedan alrededor del texto. */
+		.pg-reunion .pg-pesa{ animation:pg-llegan linear both; animation-timeline:--cierre; animation-range:entry 15% cover 52%; }
+		.pg-pesa--cierre-1{ --dx:-22vw; --dy:12vh; --rueda:-50deg; }
+		.pg-pesa--cierre-2{ --dx:-20vw; --dy:-14vh; --rueda:-38deg; }
+		.pg-pesa--cierre-3{ --dx:20vw; --dy:16vh; --rueda:46deg; }
+		.pg-pesa--cierre-4{ --dx:18vw; --dy:-16vh; --rueda:40deg; }
+		.pg-pesa--cierre-5{ --dx:8vw; --dy:34vh; --rueda:70deg; }
+		.pg-pesa--cierre-6{ --dx:-6vw; --dy:-26vh; --rueda:-60deg; }
 		.pg-cambios [role="row"]:not(.pg-cambios-titulos) p:last-child{ animation:pg-llega linear both; animation-timeline:view(); animation-range:entry 20% cover 28%; }
 		/* Los discos ruedan mientras la barra cruza la pantalla. */
 		.pg-barra{ view-timeline:--barra; }
 		.pg-disco-gira{ animation:pg-gira linear both; animation-timeline:--barra; }
 		.pg-escena{ view-timeline:--escena; }
 		.pg-escena-foto{ animation:pg-foto linear both; animation-timeline:--escena; }
-		.pg-escena > .pg-captura,.pg-telefono{ animation:pg-delante linear both; animation-timeline:--escena; }
+		.pg-escena{ perspective:1500px; }
+		.pg-escena > .pg-captura,.pg-telefono{ --lado:-1; animation:pg-delante linear both; animation-timeline:--escena; }
+		.pg-funcion:nth-of-type(even) .pg-captura{ --lado:1; }
+		/* El teléfono entra de lado, con su grosor, y se pone de frente. */
+		@media (min-height:40rem){
+			.pg-app .pg-telefono{ transform-style:preserve-3d; animation:pg-voltea linear both; animation-timeline:--app; animation-range:entry 30% exit 60%; }
+			.pg-app .pg-telefono::before{ content:""; position:absolute; inset:0; border-radius:inherit; background:linear-gradient(90deg,#7e8a98,#2c343e 30%,#59646f); transform:translateZ(-1.1rem); }
+			.pg-app .pg-telefono::after{ content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit; background:#1a1f26; transform:translateZ(-.55rem); }
+		}
 	}
 }
 @keyframes pg-flota{ from{ transform:translateY(var(--baja)) rotate(calc(-1 * var(--rueda))); } to{ transform:translateY(calc(-1 * var(--baja))) rotate(var(--rueda)); } }
@@ -379,7 +463,10 @@
 @keyframes pg-toca{ from{ transform:scale(1.8); opacity:0; } 45%{ transform:scale(1); opacity:1; } 65%{ transform:scale(.7); opacity:1; } to{ transform:scale(1.5); opacity:0; } }
 @keyframes pg-paso{ 15%,85%{ color:var(--pg-tinta); transform:translateX(.75rem); } }
 @keyframes pg-foto{ from{ object-position:50% 20%; } to{ object-position:50% 80%; } }
-@keyframes pg-delante{ from{ transform:translateY(3rem); } to{ transform:translateY(-3rem); } }
+@keyframes pg-delante{ from{ transform:translateY(3rem) rotateX(7deg) rotateY(calc(var(--lado) * 20deg)); } 45%,60%{ transform:rotateY(0deg); } to{ transform:translateY(-3rem) rotateX(-4deg) rotateY(calc(var(--lado) * -7deg)); } }
+@keyframes pg-voltea{ from{ transform:rotateX(12deg) rotateY(-58deg) scale(.86); } 22%{ transform:rotateY(-10deg); } 50%{ transform:rotateY(9deg); } 74%{ transform:rotateY(-3deg); } to{ transform:rotateX(-6deg) rotateY(24deg) scale(.94); } }
+@keyframes pg-brota{ from{ scale:.2; opacity:0; } 70%{ scale:1.12; opacity:1; } to{ scale:1; opacity:1; } }
+@keyframes pg-llegan{ from{ transform:translate(var(--dx),var(--dy)) rotate(var(--rueda)) scale(.6); } to{ transform:none; } }
 @keyframes pg-atras{ to{ transform:translateY(16vh) scale(1.06); } }
 @keyframes pg-aleja{ to{ transform:translateY(-3.5rem); } }
 @keyframes pg-endereza{ from{ transform:rotateX(14deg) scale(.95); } to{ transform:none; } }
