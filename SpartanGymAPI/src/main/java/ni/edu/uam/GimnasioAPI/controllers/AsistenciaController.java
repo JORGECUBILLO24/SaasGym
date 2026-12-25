@@ -23,7 +23,9 @@ public class AsistenciaController {
     private final AsistenciaService asistenciaService;
 
     @PostMapping("/check-in")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_RECEPCIONISTA')")
+    // Sin socio en el cuerpo no hay sucursal que comprobar: el servicio responde qué falta.
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or (hasAuthority('ROLE_RECEPCIONISTA') "
+            + "and (#request.idSocio == null or @alcanceSucursal.puedeAtenderSocio(authentication, #request.idSocio)))")
     public ResponseEntity<AsistenciaResponse> registrarCheckIn(@RequestBody AsistenciaRequest request) {
         return ResponseEntity.ok(asistenciaService.registrarEntradaConDecision(request));
     }

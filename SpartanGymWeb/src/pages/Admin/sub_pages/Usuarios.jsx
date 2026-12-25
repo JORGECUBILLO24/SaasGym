@@ -5,7 +5,7 @@ import {
   Aviso, Boton, Buscar, Campo, Dialogo, Encabezado, enfocarPrimerError, Estado, Filtros, Formulario, Pantalla, Seccion,
 } from '../../../components/pantalla/Pantalla';
 import { Lista } from '../../../components/pantalla/Estados';
-import { personalApi, sucursalesApi, usuariosApi } from '../../../services/api';
+import { authStorage, personalApi, sucursalesApi, usuariosApi } from '../../../services/api';
 import { normalizar } from '../../../utils/busquedaEjercicios';
 import { crearClaveTemporal } from '../../../utils/claveTemporal';
 import { prepararImagen } from '../../../utils/imagen';
@@ -49,6 +49,9 @@ const revisar = (datos) => {
   if (datos.password.length < 8) errores.password = 'Usa al menos 8 caracteres o genera una.';
   return errores;
 };
+
+// La API lo rechaza igual: esto solo evita ofrecer un botón que no va a funcionar.
+const esOtroAdministrador = (persona) => persona.rol === 'Administrador' && persona.id !== authStorage.getUser()?.id;
 
 const Usuarios = () => {
   const [personal, setPersonal] = useState([]);
@@ -203,7 +206,11 @@ const Usuarios = () => {
               () => usuariosApi.enviarEnlacePassword(gestionando.id),
               `Enlace de restablecimiento enviado a ${gestionando.correo}.`, 'No se pudo enviar el enlace de restablecimiento.',
             )}>Enviar enlace para restablecer la contraseña</Boton>
-            <Boton icono={KeyRound} onClick={() => { setMensaje(null); setCambiandoClave(gestionando); setGestionando(null); }}>Cambiar contraseña</Boton>
+            {esOtroAdministrador(gestionando) ? (
+              <p className="pantalla-ayuda">Cada administrador cambia su propia contraseña. Si la olvidó, envíale el enlace.</p>
+            ) : (
+              <Boton icono={KeyRound} onClick={() => { setMensaje(null); setCambiandoClave(gestionando); setGestionando(null); }}>Cambiar contraseña</Boton>
+            )}
             <div>
               <Boton icono={Unlock} onClick={() => ejecutar(
                 () => usuariosApi.desbloquear(gestionando.id),

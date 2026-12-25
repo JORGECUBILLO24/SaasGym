@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
+import ni.edu.uam.GimnasioAPI.security.AlcanceSucursal;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 @Service
@@ -59,6 +60,7 @@ public class AsistenciaService {
     private final MembresiaSocioRepository membresiaSocioRepository;
     private final QrWebSessionStore sesionesQrWeb;
     private final Environment environment;
+    private final AlcanceSucursal alcanceSucursal;
 
     @Value("${app.qr.secret:}")
     private String qrSecret;
@@ -155,7 +157,7 @@ public class AsistenciaService {
 
     @Transactional
     public AsistenciaQrValidationResponse registrarEntradaQr(AsistenciaQrRequest request, String emailUsuario) {
-        buscarUsuarioAutenticado(emailUsuario);
+        Usuario actor = buscarUsuarioAutenticado(emailUsuario);
 
         QrSocioPayload payload = validarTokenQrSocio(request != null ? request.getToken() : null);
 
@@ -165,6 +167,9 @@ public class AsistenciaService {
 
         Socio socio = socioRepository.findById(payload.socioId())
                 .orElseThrow(() -> new ReglaNegocioException("QR inválido: socio no encontrado."));
+        if (!alcanceSucursal.alcanzaSocio(actor, socio)) {
+            throw new AccesoDenegadoException("Ese socio pertenece a otra sucursal");
+        }
 
         try {
             return construirRespuestaValidacion(registrarAsistencia(socio, payload.tokenHash()), null);
