@@ -200,7 +200,9 @@ internal fun ObjetivoFisicoUsuario(
     onVolver: () -> Unit,
     onRegistrado: () -> Unit,
     conEntrenador: Boolean = false,
-    api: SaasGymApi = RetrofitClient.apiService
+    api: SaasGymApi = RetrofitClient.apiService,
+    planesConFoto: List<String> = emptyList(),
+    onVerPlanes: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -415,8 +417,11 @@ internal fun ObjetivoFisicoUsuario(
                 // Sin IA no hay foto que tomar: el objetivo es el último paso.
                 when {
                     enviando -> Cargando("Guardando…")
-                    sinIa -> BotonPrincipal("Guardar mi objetivo", null) {
+                    sinIa -> { BotonPrincipal("Guardar mi objetivo", null) {
                         if (objetivo == null) mensaje = "Elige tu objetivo." else enviar(null)
+                    }
+                        if (estado?.fotoIncluidaEnPlan == false && planesConFoto.isNotEmpty())
+                            FuncionBloqueada("Análisis con foto", planesConFoto, onVerPlanes, "Con tus medidas igual calculamos tu meta.")
                     }
                     else -> BotonPrincipal("Siguiente", null) {
                         if (objetivo == null) mensaje = "Elige tu objetivo." else { mensaje = null; paso = 2 }

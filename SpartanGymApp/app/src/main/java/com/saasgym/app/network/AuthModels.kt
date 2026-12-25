@@ -150,7 +150,10 @@ data class TipoMembresiaResponse(
     val duracionDias: Int? = null,
     val precio: Double? = null,
     val imagenUrl: String? = null,
-    val beneficios: String? = null
+    val beneficios: String? = null,
+    /** Funciones de la app que abre el plan. Null: la API todavía no las manda. */
+    val incluyeComidas: Boolean? = null,
+    val incluyeFotoFisico: Boolean? = null
 )
 
 data class PlanSiguienteRequest(

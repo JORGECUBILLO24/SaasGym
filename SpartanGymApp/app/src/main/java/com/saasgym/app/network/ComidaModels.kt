@@ -103,5 +103,7 @@ data class ResumenDiaComidasResponse(
     val iaDisponible: Boolean? = null,
     val analisisRestantesHoy: Int? = null,
     val comidas: List<ComidaRegistradaResponse>? = null,
-    val descargo: String? = null
+    val descargo: String? = null,
+    /** False: el plan del socio no abre Comidas. Null: la API todavía no lo manda. */
+    val incluidaEnPlan: Boolean? = null
 )

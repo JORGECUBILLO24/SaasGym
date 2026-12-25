@@ -63,7 +63,9 @@ data class EstadoObjetivoResponse(
     val ultimo: ObjetivoFisicoResponse? = null,
     val rutinaAsignada: Boolean? = null,
     /** En lugar de `ultimo`, cuando con ese peso no corresponde ninguna meta. */
-    val recomendacion: String? = null
+    val recomendacion: String? = null,
+    /** False: el plan del socio no abre el análisis con foto. Null: la API todavía no lo manda. */
+    val fotoIncluidaEnPlan: Boolean? = null
 )
 
 data class ObjetivoSocioEntrenadorResponse(

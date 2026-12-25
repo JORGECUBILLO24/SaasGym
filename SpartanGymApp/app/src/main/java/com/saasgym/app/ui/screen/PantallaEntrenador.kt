@@ -440,7 +440,7 @@ private fun TabInicio(
             "Pendientes" to (dash?.evaluacionesPendientes?.toString() ?: "—")
         ))
         // Socios, rutinas y perfil están en la barra de abajo; aquí solo lo que no está ahí.
-        AccionRapida("Vender", Icons.Rounded.ShoppingCart, Modifier.fillMaxWidth()) { onIrA(2) }
+        AccionRapida("Vender", Icons.Rounded.ShoppingCart, Modifier.fillMaxWidth(), onClick = { onIrA(2) })
         TarjetaHorarioHoy(onHorario, recarga, esperando)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Rutinas recientes", color = PaletaMovil.Texto, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))

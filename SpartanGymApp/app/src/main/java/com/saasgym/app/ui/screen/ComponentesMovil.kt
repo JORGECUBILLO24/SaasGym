@@ -55,6 +55,7 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -346,7 +347,7 @@ internal fun ResumenMetricas(metricas: List<Pair<String, String>>) {
 
 /** Acceso directo en tarjeta: ícono, título y chevron. */
 @Composable
-internal fun AccionRapida(titulo: String, icono: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun AccionRapida(titulo: String, icono: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit, bloqueada: Boolean = false) {
     val interaccion = remember { MutableInteractionSource() }
     Row(
         modifier.heightIn(min = 58.dp).escalaAlPresionar(interaccion).clip(RoundedCornerShape(16.dp))
@@ -358,7 +359,8 @@ internal fun AccionRapida(titulo: String, icono: ImageVector, modifier: Modifier
         Icon(icono, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
         Text(titulo, color = PaletaMovil.Texto, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 10.dp))
-        Icon(Icons.Rounded.ChevronRight, null, tint = PaletaMovil.TextoSecundario, modifier = Modifier.size(16.dp))
+        if (bloqueada) Icon(Icons.Rounded.Lock, "No incluida en tu plan", tint = PaletaMovil.TextoSecundario, modifier = Modifier.size(16.dp))
+        else Icon(Icons.Rounded.ChevronRight, null, tint = PaletaMovil.TextoSecundario, modifier = Modifier.size(16.dp))
     }
 }
 

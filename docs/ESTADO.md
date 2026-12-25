@@ -18,7 +18,7 @@ Falta:
 - Probar el APK 1.3 en un teléfono físico. Está en el borrador `apk-prueba` del fork; no se publica.
 - Crear la etiqueta v1.0.
 
-La próxima migración libre es la V36.
+La próxima migración libre es la V37.
 
 ## Orden que hay que respetar
 
@@ -30,6 +30,7 @@ La próxima migración libre es la V36.
 - #104, app 1.3: con la API dormida espera y carga sola; no presenta como dato lo que no cargó; un ejercicio en dos días se marca y avanza por separado; se desliza para recargar.
 - #102: el mismo ejercicio puede ir en dos días de una rutina, cada día cuenta aparte y «Copiar este día a» avisa lo que omite (V35).
 - #101: la factura de membresía ya no repite «Membresía» en el concepto.
+- Funciones de la app por membresía (V36): cada plan abre o no Comidas y la foto del estado físico, y lo decide el administrador en Membresías → Planes. La API lo exige y la app lo muestra con candado. Los planes que ya existían las conservan; los nuevos nacen sin ellas.
 - #100, app 1.2 tras probarla en un teléfono: texto legible en oscuro, espera del servidor dormido, «Entrenar» con movimiento y calorías como estimación.
 - #99, tras probar la web en un teléfono: reintentar un envío no lo duplica, «Quitar rutina», ejercicios y facturas corregidos y regla de bajo peso (V32 a V34).
 - #98, detalles para la 1.0: fecha del peso y de las rutinas con la hora del gimnasio; letra oscura sobre colores claros; aviso propio de gimnasio no disponible; mensajes de recepción, de entrada sin socio y al borrar algo que no existe; gimnasio en prueba sin «C$ 0.00», plurales y tildes; `docs/ARCHITECTURE.md` al día.
