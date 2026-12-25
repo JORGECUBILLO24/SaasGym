@@ -5,10 +5,13 @@ import FichaSocios from './FichaSocios';
 const mocks = vi.hoisted(() => ({
   listar: vi.fn(),
   ficha: vi.fn(),
+  congelar: vi.fn(),
+  reanudar: vi.fn(),
 }));
 
+vi.mock('../utils/fechaLocal', async (original) => ({ ...(await original()), hoyLocal: () => '2026-12-25' }));
 vi.mock('../services/api', () => ({
-  sociosApi: { listar: mocks.listar, ficha: mocks.ficha },
+  sociosApi: mocks,
 }));
 
 const SOCIOS = [
@@ -47,6 +50,32 @@ describe('HU-07: ficha del socio', () => {
     expect(within(ficha).getByText('Mensual')).toBeInTheDocument();
     expect(within(ficha).getByText('17 días')).toBeInTheDocument();
     expect(within(ficha).getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('congela la membresía hasta el día elegido y la reanuda', async () => {
+    const congelada = {
+      socio: { ...SOCIOS[0], estadoAcceso: 'Congelado', congeladoHasta: '2027-01-10' },
+      membresia: { tipo: 'Mensual', fechaInicio: '2026-11-20', fechaVencimiento: '2027-02-20', diasRestantes: 17 }, ultimasAsistencias: [],
+    };
+    mocks.congelar.mockResolvedValue(congelada);
+    mocks.reanudar.mockResolvedValue({ ...congelada, socio: SOCIOS[0] });
+    render(<FichaSocios />);
+    buscar('ana');
+    fireEvent.click(await screen.findByRole('button', { name: /Ana López/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Congelar' }));
+    const dialogo = screen.getByRole('dialog');
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Congelar membresía' }));
+    expect(mocks.congelar).not.toHaveBeenCalled();
+    fireEvent.change(within(dialogo).getByLabelText('Último día que no viene'), { target: { value: '2027-01-10' } });
+    fireEvent.change(within(dialogo).getByLabelText(/Motivo/), { target: { value: 'Viaje' } });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Congelar membresía' }));
+    expect(await screen.findByText(/Congelada hasta el 10 ene 2027/)).toBeInTheDocument();
+    expect(mocks.congelar).toHaveBeenCalledWith('s1', { hasta: '2027-01-10', motivo: 'Viaje' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reanudar' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reanudar hoy' }));
+    await vi.waitFor(() => expect(mocks.reanudar).toHaveBeenCalledWith('s1'));
+    expect(await screen.findByRole('button', { name: 'Congelar' })).toBeInTheDocument();
   });
 
   it('muestra la racha, las recompensas alcanzadas y marca las entradas rechazadas', async () => {

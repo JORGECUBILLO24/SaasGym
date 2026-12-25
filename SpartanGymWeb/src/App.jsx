@@ -37,6 +37,9 @@ const Configuracion = lazy(() => import('./pages/Admin/sub_pages/Configuracion.j
 const SocioAdm = lazy(() => import('./pages/Admin/sub_pages/Socioadm.jsx'));
 const MensajesGlobales = lazy(() => import('./pages/Admin/sub_pages/MensajesGlobales.jsx'));
 const SociosAdmin = lazy(() => import('./pages/Admin/sub_pages/Socios.jsx'));
+const ImportarSocios = lazy(() => import('./pages/Admin/sub_pages/ImportarSocios.jsx'));
+const Seguimiento = lazy(() => import('./pages/Seguimiento.jsx'));
+const Clases = lazy(() => import('./pages/Clases.jsx'));
 const ConfiguracionUnificadaAdmin = lazy(() => import('./pages/Admin/sub_pages/ConfiguracionUnificada.jsx'));
 const PerfilAdmin = lazy(() => import('./pages/Admin/sub_pages/PerfilAdmin.jsx'));
 
@@ -250,6 +253,9 @@ function App() {
               <Route path="registrar-socio" element={<Navigate to="/admin/socios/registrar" replace />} />
               <Route path="socios" element={<SociosAdmin />} />
               <Route path="socios/registrar" element={<SocioAdm />} />
+              <Route path="socios/importar" element={<ImportarSocios />} />
+              <Route path="seguimiento" element={<Seguimiento />} />
+              <Route path="clases" element={<Clases administra />} />
               <Route path="check-in" element={<CheckIn />} />
               <Route path="mensajes" element={<MensajesGlobales />} />
               <Route path="perfil" element={<PerfilAdmin />} />
@@ -267,6 +273,8 @@ function App() {
               <Route path="check-in" element={<CheckIn />} />
               <Route path="registrar-socio" element={<RegistrarSocio />} />
               <Route path="socios" element={<FichaSocios />} />
+              <Route path="seguimiento" element={<Seguimiento />} />
+              <Route path="clases" element={<Clases />} />
               <Route path="pagos" element={<Navigate to="/recepcion/membresias/renovaciones" replace />} />
               <Route path="ventas" element={<Navigate to="/recepcion/tienda/ventas" replace />} />
               <Route path="membresias" element={<MembresiasUnificadasRecepcion />}>

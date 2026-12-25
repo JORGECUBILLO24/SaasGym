@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CalendarCheck, CreditCard, Flame, Gift, IdCard, Mail, MapPin, Pencil, Phone, Search, UserRound } from 'lucide-react';
 import Avatar from './Avatar';
+import CongelarMembresia from './CongelarMembresia';
 import EditarSocioModal from './EditarSocioModal';
 import { filtrarSocios } from './BuscadorSocio';
 import { sociosApi } from '../services/api';
@@ -186,6 +187,7 @@ const FichaSocios = () => {
             ) : (
               <p className="text-sm text-gray-500">Sin membresía activa.</p>
             )}
+            <CongelarMembresia key={ficha.socio.id} ficha={ficha} onCambio={setFicha} />
           </article>
 
           {ficha.racha && <RachaFicha racha={ficha.racha} />}

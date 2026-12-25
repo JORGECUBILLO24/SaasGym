@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, CreditCard, Bell,
-  UserPlus, Menu, X, QrCode, ClipboardList, User, LogOut, ShoppingCart, IdCard, Wallet
+  UserPlus, Menu, X, QrCode, ClipboardList, User, LogOut, ShoppingCart, IdCard, Wallet, CalendarDays, MessageCircle
 } from 'lucide-react';
 
 import ControlSesion from '../../components/ControlSesion';
@@ -111,6 +111,8 @@ const RecepcionistaLayout = () => {
           <ElementoNavegacion to="/recepcion/check-in" icono={<QrCode size={18} />} etiqueta="Check-in" />
           <ElementoNavegacion to="/recepcion/registrar-socio" icono={<UserPlus size={18} />} etiqueta="Registrar socio" />
           <ElementoNavegacion to="/recepcion/socios" icono={<IdCard size={18} />} etiqueta="Fichas de socios" />
+          <ElementoNavegacion to="/recepcion/seguimiento" icono={<MessageCircle size={18} />} etiqueta="Seguimiento" />
+          <ElementoNavegacion to="/recepcion/clases" icono={<CalendarDays size={18} />} etiqueta="Clases" />
           <ElementoNavegacion to="/recepcion/membresias" icono={<CreditCard size={18} />} etiqueta="Membresías" />
           <EnlaceTienda />
           <ElementoNavegacion to="/recepcion/caja" icono={<Wallet size={18} />} etiqueta="Cierre de caja" />

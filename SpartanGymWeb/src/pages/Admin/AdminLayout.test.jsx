@@ -60,21 +60,21 @@ describe('navegación del panel de administración', () => {
     mocks.modulos = modulos;
     renderizar();
     const menu = within(screen.getByRole('navigation', { name: 'Principal' }));
-    const basicas = ['Inicio', 'Socios', 'Membresías', 'Entrada QR', 'Personal', 'Cierre de caja', 'Mensajes', 'Configuración'];
+    const basicas = ['Inicio', 'Socios', 'Membresías', 'Entrada QR', 'Personal', 'Cierre de caja', 'Mensajes', 'Seguimiento', 'Clases', 'Configuración'];
     await waitFor(() => expect(menu.getAllByRole('link')).toHaveLength(basicas.length + visibles.length));
     const nombres = menu.getAllByRole('link').map((enlace) => enlace.textContent.trim());
     expect(nombres.filter((nombre) => !basicas.includes(nombre))).toEqual(visibles);
   });
 
-  it('tiene once opciones y ninguna repetida', () => {
+  it('tiene trece opciones y ninguna repetida', () => {
     renderizar();
     const enlaces = within(screen.getByRole('navigation', { name: 'Principal' })).getAllByRole('link');
 
     expect(enlaces.map((enlace) => enlace.textContent.trim())).toEqual([
-      'Inicio', 'Socios', 'Membresías', 'Entrada QR', 'Rutinas',
+      'Inicio', 'Socios', 'Seguimiento', 'Membresías', 'Entrada QR', 'Clases', 'Rutinas',
       'Personal', 'Tienda', 'Cierre de caja', 'Finanzas y reportes', 'Mensajes', 'Configuración',
     ]);
-    expect(new Set(enlaces.map((enlace) => enlace.getAttribute('href'))).size).toBe(11);
+    expect(new Set(enlaces.map((enlace) => enlace.getAttribute('href'))).size).toBe(13);
   });
 
   it('avisa al dueño que su suscripción está por vencer', async () => {

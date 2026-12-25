@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, CreditCard,
   BarChart3, Settings, Bell, ShoppingCart,
   Menu, X, UserCircle, LogOut, Dumbbell,
-  PanelLeftClose, PanelLeftOpen, IdCard, QrCode, Wallet,
+  PanelLeftClose, PanelLeftOpen, IdCard, QrCode, Wallet, CalendarDays, MessageCircle,
 } from 'lucide-react';
 
 import AvisoSuscripcion from '../../components/AvisoSuscripcion';
@@ -28,8 +28,10 @@ import { obtenerNombreGimnasio, useConfiguracionApp } from '../../utils/configur
 const OPCIONES_MENU = [
   { to: '/admin', etiqueta: 'Inicio', icono: LayoutDashboard, exact: true },
   { to: '/admin/socios', etiqueta: 'Socios', icono: IdCard },
+  { to: '/admin/seguimiento', etiqueta: 'Seguimiento', icono: MessageCircle },
   { to: '/admin/membresias', etiqueta: 'Membresías', icono: CreditCard },
   { to: '/admin/check-in', etiqueta: 'Entrada QR', icono: QrCode },
+  { to: '/admin/clases', etiqueta: 'Clases', icono: CalendarDays },
   { to: '/admin/rutinas', etiqueta: 'Rutinas', icono: Dumbbell, modulo: 'RUTINAS' },
   { to: '/admin/usuarios', etiqueta: 'Personal', icono: Users },
   { to: '/admin/tienda', etiqueta: 'Tienda', icono: ShoppingCart, modulo: 'TIENDA' },

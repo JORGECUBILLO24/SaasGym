@@ -449,6 +449,10 @@ export const sociosApi = {
   cambios: (socioId: string) => apiRequest<CambioSocio[]>(`/socios/${socioId}/cambios`),
   /** HU-07: datos, membresía vigente y últimas asistencias (recepción: solo su sucursal). */
   ficha: (socioId: string) => apiRequest<FichaSocio>(`/socios/${socioId}/ficha`),
+  /** Por vencer, vencidos y los que dejaron de venir. */
+  seguimiento: () => apiRequest('/socios/seguimiento'),
+  congelar: (socioId: string, pausa: { hasta: string; motivo: string | null }) => apiRequest<FichaSocio>(`/socios/${socioId}/congelar`, { method: 'POST', body: JSON.stringify(pausa) }),
+  reanudar: (socioId: string) => apiRequest<FichaSocio>(`/socios/${socioId}/reanudar`, { method: 'POST' }),
   asignarEntrenador: (socioId: string, entrenadorId: string | null) =>
     apiRequest(`/socios/${socioId}/entrenador`, {
       method: 'PUT',
@@ -1147,6 +1151,48 @@ export const finanzasApi = {
 
 const deSucursal = (sucursalId?: string) => (sucursalId ? `?sucursalId=${encodeURIComponent(sucursalId)}` : '');
 
+export interface FilaSocio {
+  nombres?: string; apellidos?: string; cedula?: string; correo?: string; telefono?: string; sucursal?: string; plan?: string; vence?: string;
+}
+
+/** Pasar los socios desde un Excel. */
+export const importacionesApi = {
+  listar: () => apiRequest('/socios/importaciones'),
+  /** Qué pasaría con el archivo, sin guardar nada. */
+  revisar: (datos: { archivo: string; filas: FilaSocio[] }) => apiRequest('/socios/importaciones/revisar', { method: 'POST', body: JSON.stringify(datos) }),
+  importar: (datos: { archivo: string; filas: FilaSocio[] }, clave?: string) => apiRequest('/socios/importaciones', {
+    method: 'POST',
+    headers: conClave(clave),
+    body: JSON.stringify(datos),
+  }),
+  deshacer: (id: string) => apiRequest(`/socios/importaciones/${encodeURIComponent(id)}/deshacer`, { method: 'POST' }),
+  invitar: (id: string) => apiRequest(`/socios/importaciones/${encodeURIComponent(id)}/invitar`, { method: 'POST' }),
+};
+
+export interface ClaseRequest {
+  nombre: string; descripcion: string | null; instructor: string | null; sucursalId: string;
+  diaSemana: number; hora: string; minutos: number; cupo: number;
+}
+
+/** Clases que se repiten cada semana, y quién apartó lugar en cada día. */
+export const clasesApi = {
+  semana: () => apiRequest('/clases'),
+  crear: (clase: ClaseRequest, clave?: string) => apiRequest('/clases', { method: 'POST', headers: conClave(clave), body: JSON.stringify(clase) }),
+  cambiar: (id: string, clase: ClaseRequest) => apiRequest(`/clases/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(clase) }),
+  quitar: (id: string) => apiRequest(`/clases/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  reservas: (id: string, fecha: string) => apiRequest(`/clases/${encodeURIComponent(id)}/reservas?fecha=${encodeURIComponent(fecha)}`),
+  reservar: (id: string, reserva: { fecha: string; socioId: string }, clave?: string) => apiRequest(`/clases/${encodeURIComponent(id)}/reservas`, {
+    method: 'POST',
+    headers: conClave(clave),
+    body: JSON.stringify(reserva),
+  }),
+  soltar: (reservaId: string) => apiRequest(`/clases/reservas/${encodeURIComponent(reservaId)}`, { method: 'DELETE' }),
+  asistencia: (reservaId: string, asistio: boolean) => apiRequest(`/clases/reservas/${encodeURIComponent(reservaId)}/asistencia`, {
+    method: 'PUT',
+    body: JSON.stringify({ asistio }),
+  }),
+};
+
 /** La caja de una sucursal. Sin decir cuál, la de quien pregunta. */
 export const cajaApi = {
   abierta: (sucursalId?: string) => apiRequest(`/caja${deSucursal(sucursalId)}`),
@@ -1211,6 +1257,8 @@ export interface CuentaBancaria {
   titular: string;
   moneda: 'NIO' | 'USD';
   activa: boolean;
+  /** Página del banco o la pasarela donde el socio paga con tarjeta. */
+  enlacePago?: string | null;
 }
 
 export type CuentaBancariaRequest = Omit<CuentaBancaria, 'id'>;
