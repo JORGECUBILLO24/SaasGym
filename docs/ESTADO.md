@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado: 24-dic-2026. Empieza por aquí si retomas el trabajo sin contexto.
+Actualizado: 25-dic-2026. Empieza por aquí si retomas el trabajo sin contexto.
 
 ## Qué es
 
@@ -37,6 +37,18 @@ La API se publica antes de repartir una app que dependa de ella.
 - Crear la etiqueta `v1.0`.
 
 Los PR abiertos #106, #107 y #108 quedan para la v1.1.
+
+## PR aprobados, sin mergear
+
+En este orden, sin migración nueva:
+
+1. [#109](https://github.com/JORGECUBILLO24/SaasGym/pull/109): documentación de entrega.
+2. [#137](https://github.com/JORGECUBILLO24/SaasGym/pull/137): las cuentas de socio que crea el personal piden cambiar la contraseña al entrar, el socio recibe un aviso si el personal se la cambia, cada administrador cambia la suya, y check-in e inicio del socio siguen la sucursal de quien atiende.
+3. [#138](https://github.com/JORGECUBILLO24/SaasGym/pull/138) (v1.1): administración asigna la sucursal de cada socio, Socios y Personal muestran quién no la tiene, y recepción y entrenadores la necesitan al crearse o editarse.
+
+Después de publicar el #138: asignar sucursal a quien salga en el filtro «Sin sucursal» de Socios y de Personal.
+
+El #107 choca en `Usuarios.jsx` con el #137, en una línea de `import`: se conservan las dos.
 
 ## Pendiente
 
