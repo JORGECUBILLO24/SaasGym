@@ -32,6 +32,7 @@ Cada puerta lleva su propia clave y su propio programa.
 | Caso | Qué hace |
 | --- | --- |
 | Sin internet o sin respuesta | No abre y quita el código: la pantalla manda a recepción, que abre a mano. Al volver la conexión pone otro. |
+| Se corta justo cuando alguien escanea | La app puede decirle que entró, pero la puerta no se abre sola más tarde. Escanea el código nuevo y abre: sigue siendo una sola asistencia. |
 | Sin membresía, vencida o congelada | No abre y queda anotado el intento. La pantalla pide pasar por recepción, sin decir por qué. |
 | Dos socios escanean el mismo código | Entra el primero. Al otro, la app le pide escanear el nuevo. |
 | Socio de otra sucursal | No abre, salvo que la clave se haya creado para todas. |

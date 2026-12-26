@@ -18,7 +18,7 @@ SaasGym administra gimnasios. Varios gimnasios usan la misma instalación y cada
 
 - Repo del equipo: [JORGECUBILLO24/SaasGym](https://github.com/JORGECUBILLO24/SaasGym). Ahí se hacen las ramas y los PR.
 - Producción sale del fork [THEGABOALE/SaasGym](https://github.com/THEGABOALE/SaasGym): Render (API) y Vercel (web) despliegan su `main`. La base está en Neon.
-- El fork va por el #104. **Faltan por publicar el #103, #105, #106, #109, #136, #137, #139 y #140**, que ya están en el `main` del equipo.
+- El fork va por el #104. **Faltan por publicar el #103, #105, #106, #109, #136, #137, #139, #140, #141 y #143**, que ya están en el `main` del equipo.
 - La base de producción está en la V35, confirmado en el log de Render del 24-dic a las 2:29 a. m. (de la V34 a la V35, sin errores).
 
 ### Publicar
@@ -36,7 +36,7 @@ La API se publica antes de repartir una app que dependa de ella.
 - Probar la app 1.3 en un teléfono físico. El APK está en el borrador `apk-prueba` del fork; no se publica.
 - Crear la etiqueta `v1.0`.
 
-Los PR abiertos #107 y #108 quedan para la v1.1.
+El PR abierto #107 queda para la v1.1.
 
 ## Qué hay que encender o decidir para vender
 
