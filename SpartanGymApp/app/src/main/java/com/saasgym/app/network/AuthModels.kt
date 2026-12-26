@@ -118,16 +118,6 @@ data class AppConfigResponse(
     }
 }
 
-data class AsistenciaQrTokenResponse(
-    val token: String? = null,
-    val sessionId: String? = null,
-    val socioId: String? = null,
-    val socio: String? = null,
-    val generadoEn: String? = null,
-    val expiraEn: String? = null,
-    val ttlSegundos: Long? = null
-)
-
 data class AsistenciaQrRequest(
     val token: String
 )

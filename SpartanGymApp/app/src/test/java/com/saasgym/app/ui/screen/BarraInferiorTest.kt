@@ -98,8 +98,8 @@ class BarraInferiorTest {
         pantalla.esperarTexto("Inicio").assertIsSelected()
         comprobar("QR")
         assertTrue(pantalla.hay("Mensajes, 3 sin leer"))
-        pantalla.esperarDescripcion("Mi QR de entrada").performClick()
-        pantalla.esperarDescripcion("Mi QR de entrada").assertIsSelected()
+        pantalla.esperarDescripcion("Escanear el QR para entrar").performClick()
+        pantalla.esperarDescripcion("Escanear el QR para entrar").assertIsSelected()
     }
 
     @Test

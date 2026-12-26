@@ -180,9 +180,6 @@ interface SaasGymApi {
     @GET("api/configuracion")
     suspend fun obtenerConfiguracion(): Response<AppConfigResponse>
 
-    @GET("api/asistencias/qr-activo")
-    suspend fun obtenerQrAsistencia(): Response<AsistenciaQrTokenResponse>
-
     @POST("api/asistencia/check-in-qr-web")
     suspend fun validarQrWeb(
         @Body request: AsistenciaQrRequest
