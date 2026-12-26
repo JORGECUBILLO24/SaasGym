@@ -12,10 +12,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
 import com.saasgym.app.ui.theme.FuenteTitulo
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.hardware.camera2.CameraManager
+import android.util.Log
 import android.util.Size as CameraSize
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -25,6 +30,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -2077,7 +2083,7 @@ internal fun TabQrAsistencia(appConfig: AppConfigResponse) {
                     buscando = tokenEscaneado.isBlank(),
                     activo = !validando && validacion == null,
                     intento = intentoEscaneo,
-                    onPermiso = { conCamara = it },
+                    onCamara = { conCamara = it },
                     onTokenDetectado = { token ->
                         val tokenLimpio = token.trim()
                         tokenEscaneado = tokenLimpio
@@ -2194,7 +2200,7 @@ private fun QrScannerCamera(
     buscando: Boolean,
     activo: Boolean,
     intento: Int,
-    onPermiso: (Boolean) -> Unit,
+    onCamara: (Boolean) -> Unit,
     onTokenDetectado: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -2210,7 +2216,10 @@ private fun QrScannerCamera(
     val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
         tienePermiso = concedido
     }
-    LaunchedEffect(tienePermiso) { onPermiso(tienePermiso) }
+    // No hay cámara, o no abrió. «Reintentar» vuelve a empezar.
+    var noAbrio by remember { mutableStateOf(false) }
+    var aperturas by remember { mutableStateOf(0) }
+    LaunchedEffect(tienePermiso, noAbrio) { onCamara(tienePermiso && !noAbrio) }
     val previewView = remember(context) {
         PreviewView(context).apply {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
@@ -2224,8 +2233,12 @@ private fun QrScannerCamera(
         }
     }
 
-    DisposableEffect(tienePermiso, lifecycleOwner) {
+    DisposableEffect(tienePermiso, lifecycleOwner, aperturas) {
         if (!tienePermiso) {
+            onDispose { }
+        } else if (!hayCamara(context)) {
+            // Sin cámara no se arranca CameraX: se quedaría con esa lista vacía hasta cerrar la app.
+            noAbrio = true
             onDispose { }
         } else {
             val cameraExecutor = Executors.newSingleThreadExecutor()
@@ -2233,8 +2246,14 @@ private fun QrScannerCamera(
             // Si el socio cambia de pestaña antes de que la cámara termine de abrir, no se
             // debe enlazar después: quedaba encendida (y escaneando) fuera de la pantalla.
             val descartado = AtomicBoolean(false)
-            val listener = Runnable {
-                if (descartado.get()) return@Runnable
+            // Un teléfono puede bloquear la cámara, y desbloquearla al volver a la app: CameraX la abre sola.
+            var estadoCamara: LiveData<CameraState>? = null
+            val alCambiar = Observer<CameraState> {
+                if (it.error?.type == CameraState.ErrorType.CRITICAL) noAbrio = true
+                else if (it.type == CameraState.Type.OPEN) noAbrio = false
+            }
+
+            fun abrir() {
                 val cameraProvider = cameraProviderFuture.get()
                 val preview = Preview.Builder().build().also {
                     it.setSurfaceProvider(previewView.surfaceProvider)
@@ -2264,20 +2283,35 @@ private fun QrScannerCamera(
                     }
 
                 cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(
+                // Hay tabletas que solo tienen la de adelante.
+                val trasera = cameraProvider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)
+                val camara = cameraProvider.bindToLifecycle(
                     lifecycleOwner,
-                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    if (trasera) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA,
                     preview,
                     analyzer
                 )
+                estadoCamara = camara.cameraInfo.cameraState.also { it.observe(lifecycleOwner, alCambiar) }
+            }
+
+            val listener = Runnable {
+                if (descartado.get()) return@Runnable
+                try {
+                    abrir()
+                } catch (e: Exception) {
+                    Log.w("QrScannerCamera", "No se pudo abrir la cámara", e)
+                    noAbrio = true
+                }
             }
 
             cameraProviderFuture.addListener(listener, mainExecutor)
 
             onDispose {
                 descartado.set(true)
+                estadoCamara?.removeObserver(alCambiar)
+                // Si CameraX no arrancó, get() lanza el mismo fallo y no hay nada que soltar.
                 if (cameraProviderFuture.isDone) {
-                    cameraProviderFuture.get().unbindAll()
+                    runCatching { cameraProviderFuture.get().unbindAll() }
                 }
                 cameraExecutor.shutdown()
             }
@@ -2285,16 +2319,13 @@ private fun QrScannerCamera(
     }
 
     if (!tienePermiso) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            EstadoVacio("Permiso de cámara", "Autoriza la cámara para escanear el QR del gimnasio.")
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = { pedirPermiso.launch(Manifest.permission.CAMERA) },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text("Permitir cámara", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
-            }
+        AvisoDeCamara("Permiso de cámara", "Autoriza la cámara para escanear el QR del gimnasio.", "Permitir cámara") {
+            pedirPermiso.launch(Manifest.permission.CAMERA)
+        }
+    } else if (noAbrio) {
+        AvisoDeCamara("No se pudo abrir la cámara", "Pide en recepción que registren tu entrada.", "Reintentar") {
+            noAbrio = false
+            aperturas++
         }
     } else {
         AndroidView(
@@ -2311,6 +2342,25 @@ private fun QrScannerCamera(
         }
     }
 }
+
+@Composable
+private fun AvisoDeCamara(titulo: String, detalle: String, boton: String, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        EstadoVacio(titulo, detalle)
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = onClick,
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text(boton, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** Las que el teléfono tiene en este momento: falla si su servicio de cámara no responde. */
+private fun hayCamara(context: Context): Boolean =
+    runCatching { context.getSystemService(CameraManager::class.java).cameraIdList.isNotEmpty() }.getOrDefault(false)
 
 private fun decodificarQr(imageProxy: ImageProxy): String? {
     val ancho = imageProxy.width
