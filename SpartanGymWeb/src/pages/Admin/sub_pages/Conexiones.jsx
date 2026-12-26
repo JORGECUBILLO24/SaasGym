@@ -37,7 +37,7 @@ const Conexiones = () => {
       <div className="conexiones">
         <section className="pantalla-panel" aria-labelledby="conexiones-puerta">
           <h3 id="conexiones-puerta"><DoorOpen size={20} aria-hidden="true" /> Torniquete o puerta</h3>
-          <p>Abre con el código QR que el socio muestra en su app, y su entrada queda registrada. Hace falta un lector de QR, un relé que abra la puerta y una computadora pequeña junto a ellos con internet.</p>
+          <p>Abre cuando el socio escanea con su app el QR de la pantalla de la entrada, y su asistencia queda registrada. Hace falta una computadora con internet, su pantalla junto a la puerta y un relé que la abra.</p>
           <Boton principal disabled={carga.estado !== 'listo'} onClick={() => abrir('PUERTA')}>Agregar puerta</Boton>
         </section>
         <section className="pantalla-panel" aria-labelledby="conexiones-sistema">
@@ -74,7 +74,7 @@ const Conexiones = () => {
       {porQuitar && (
         <DialogoConfirmar
           titulo={`¿Quitar la clave ${porQuitar.nombre}?`}
-          mensaje={porQuitar.tipo === 'PUERTA' ? 'Esa puerta deja de abrir con el código en ese momento.' : 'Ese sistema deja de leer datos en ese momento.'}
+          mensaje={porQuitar.tipo === 'PUERTA' ? 'Esa puerta deja de abrir en ese momento.' : 'Ese sistema deja de leer datos en ese momento.'}
           textoConfirmar="Sí, quitar"
           onConfirmar={async () => {
             await clavesApi.quitar(porQuitar.id);
