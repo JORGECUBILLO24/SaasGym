@@ -18,7 +18,7 @@ SaasGym administra gimnasios. Varios gimnasios usan la misma instalación y cada
 
 - Repo del equipo: [JORGECUBILLO24/SaasGym](https://github.com/JORGECUBILLO24/SaasGym). Ahí se hacen las ramas y los PR.
 - Producción sale del fork [THEGABOALE/SaasGym](https://github.com/THEGABOALE/SaasGym): Render (API) y Vercel (web) despliegan su `main`. La base está en Neon.
-- El fork va por el #104. **Faltan por publicar el #103, #105, #106, #109, #136, #137, #139, #140, #141 y #143**, que ya están en el `main` del equipo.
+- El fork va por el #104. **Faltan por publicar el #103, #105, #106, #109, #136, #137, #139, #140, #141, #143 y #144**, que ya están en el `main` del equipo.
 - La base de producción está en la V35, confirmado en el log de Render del 24-dic a las 2:29 a. m. (de la V34 a la V35, sin errores).
 
 ### Publicar
