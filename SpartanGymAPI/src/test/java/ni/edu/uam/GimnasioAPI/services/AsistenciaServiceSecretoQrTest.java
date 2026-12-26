@@ -49,7 +49,7 @@ class AsistenciaServiceSecretoQrTest {
         entorno.setActiveProfiles(perfiles);
         AsistenciaService servicio = new AsistenciaService(
                 asistenciaRepository, socioRepository, usuarioRepository, membresiaRepository, sesiones, entorno,
-                org.mockito.Mockito.mock(ni.edu.uam.GimnasioAPI.security.AlcanceSucursal.class, llamada -> true));
+                org.mockito.Mockito.mock(ni.edu.uam.GimnasioAPI.security.AlcanceSucursal.class, llamada -> true), mock(ClaveAccesoService.class));
         ReflectionTestUtils.setField(servicio, "qrSecret", secreto);
         return servicio;
     }

@@ -1,5 +1,6 @@
 package ni.edu.uam.GimnasioAPI.integracion;
 
+import ni.edu.uam.GimnasioAPI.util.DibujoQrTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -8,9 +9,12 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,7 +23,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** La puerta que abre con el código del socio y los otros sistemas del gimnasio: entran con una clave, no con una cuenta. */
+/**
+ * La puerta enseña el QR del gimnasio y abre cuando un socio lo escanea con su app. Ella y los otros sistemas
+ * entran con una clave, no con una cuenta.
+ */
 @EnabledIfEnvironmentVariable(named = "SAASGYM_IT_DB_URL", matches = ".+")
 class PuertasYSistemasIntegracionTest extends GimnasioDePruebaBase {
 
@@ -31,65 +38,182 @@ class PuertasYSistemasIntegracionTest extends GimnasioDePruebaBase {
     }
 
     @Test
-    void abreAQuienTieneMembresiaYQuedaSuEntrada() throws Exception {
+    void abreCuandoElSocioEscaneaSuQrConLaApp() throws Exception {
         cobrar(socio, mensual, "Efectivo", recepcion);
-        JsonNode r = pasar(codigo(cuentaSocio), puerta);
+        Qr qr = mostrar(puerta);
+        assertThat(mirar(puerta, qr).get("estado").asString()).isEqualTo("ESPERANDO");
+
+        assertThat(json(escanear(qr, cuentaSocio).andExpect(status().isOk())).get("estado").asString()).isEqualTo("Permitido");
+
+        JsonNode r = mirar(puerta, qr);
+        assertThat(r.get("estado").asString()).isEqualTo("USADO");
+        assertThat(r.get("qr").asString()).isEqualTo(qr.sesion());
         assertThat(r.get("abrir").asBoolean()).isTrue();
-        assertThat(r.get("mensaje").asString()).isEqualTo("Bienvenido, Ana.");
+        assertThat(r.get("socio").asString()).isEqualTo("Ana");
         assertThat(entradas("Permitido")).isEqualTo(1);
     }
 
     @Test
-    void noAbreSinMembresiaNiConCodigosMalosOUsados() throws Exception {
-        String vencido = codigo(cuentaSocio);
-        assertThat(pasar(vencido, puerta).get("abrir").asBoolean()).isFalse();
+    void sinMembresiaNoAbreYQuedaElIntento() throws Exception {
+        Qr qr = mostrar(puerta);
+        escanear(qr, cuentaSocio).andExpect(status().isOk());
+        JsonNode r = mirar(puerta, qr);
+        assertThat(r.get("estado").asString()).isEqualTo("USADO");
+        assertThat(r.get("abrir").asBoolean()).isFalse();
         assertThat(entradas("Sin membresia")).isEqualTo(1);
-
-        cobrar(socio, mensual, "Efectivo", recepcion);
-        String bueno = codigo(cuentaSocio);
-        assertThat(pasar(bueno, puerta).get("abrir").asBoolean()).isTrue();
-        assertThat(pasar(bueno, puerta).get("abrir").asBoolean()).isFalse();
-        for (String malo : List.of("", "cualquier cosa", bueno + "x")) {
-            assertThat(pasar(malo, puerta).get("abrir").asBoolean()).isFalse();
-        }
     }
 
     @Test
-    void elMismoCodigoEnDosLectoresALaVezAbreUnaSola() throws Exception {
+    void laPuertaSeEnteraEnCuantoLoEscanean() throws Exception {
         cobrar(socio, mensual, "Efectivo", recepcion);
-        String codigo = codigo(cuentaSocio);
-        List<CompletableFuture<Boolean>> intentos = IntStream.range(0, 6).mapToObj(i -> CompletableFuture.supplyAsync(() -> {
-            try {
-                return pasar(codigo, puerta).get("abrir").asBoolean();
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
-            }
-        })).toList();
-        assertThat(intentos.stream().map(CompletableFuture::join).filter(abrio -> abrio).count()).isEqualTo(1);
+        Qr qr = mostrar(puerta);
+        long inicio = System.nanoTime();
+        CompletableFuture<JsonNode> esperando = CompletableFuture.supplyAsync(() -> sinFallar(() -> mirar(puerta, 20, qr)));
+        Thread.sleep(700);
+        assertThat(esperando).isNotDone();
+        escanear(qr, cuentaSocio).andExpect(status().isOk());
+        assertThat(esperando.get(10, TimeUnit.SECONDS).get("abrir").asBoolean()).isTrue();
+        assertThat(Duration.ofNanos(System.nanoTime() - inicio)).isLessThan(Duration.ofSeconds(10));
+    }
+
+    @Test
+    void siNadieLoEscaneaDejaDeEsperar() throws Exception {
+        assertThat(mirar(puerta, 1, mostrar(puerta)).get("estado").asString()).isEqualTo("ESPERANDO");
+    }
+
+    @Test
+    void unQrDejaPasarAUnaSolaPersona() throws Exception {
+        List<Cuenta> varios = IntStream.range(0, 5).mapToObj(i -> socio(gimnasio, centro, "Socio" + i)).toList();
+        for (Cuenta uno : varios) {
+            cobrar(uno.id(), mensual, "Efectivo", recepcion);
+        }
+        Qr qr = mostrar(puerta);
+        List<CompletableFuture<Integer>> intentos = varios.stream().map(quien -> CompletableFuture.supplyAsync(
+                () -> sinFallar(() -> escanear(qr, quien).andReturn().getResponse().getStatus()))).toList();
+        assertThat(intentos.stream().map(CompletableFuture::join)).containsOnly(200, 409).containsOnlyOnce(200);
+        assertThat(mirar(puerta, qr).get("abrir").asBoolean()).isTrue();
+
+        String error = escanear(qr, cuentaSocio).andExpect(status().isConflict()).andReturn().getResponse().getContentAsString();
+        assertThat(error).contains("Escanea el que aparece ahora en la pantalla");
+    }
+
+    /** Dos personas pueden escanear el mismo QR en el mismo instante, una de ellas sin membresía. */
+    @Test
+    void siLoEscaneanDosALaVezAbrePorQuienPuedePasar() throws Exception {
+        UUID intento = jdbc.queryForObject("INSERT INTO asistencias (gimnasio_id, socio_id, fecha_hora, estado_acceso) "
+                + "VALUES (?, ?, now(), 'Sin membresia') RETURNING id", UUID.class, gimnasio, socio(gimnasio, centro, "Beto").id());
+        cobrar(socio, mensual, "Efectivo", recepcion);
+        Qr qr = mostrar(puerta);
+        escanear(qr, cuentaSocio).andExpect(status().isOk());
+        jdbc.update("INSERT INTO asistencia_reingresos (qr_token_hash, gimnasio_id, asistencia_id, ocurrido_en) "
+                + "SELECT qr_token_hash, gimnasio_id, ?, now() FROM asistencias WHERE socio_id = ?", intento, socio);
+        JsonNode r = mirar(puerta, qr);
+        assertThat(r.get("abrir").asBoolean()).isTrue();
+        assertThat(r.get("socio").asString()).isEqualTo("Ana");
+    }
+
+    @Test
+    void volverElMismoDiaAbreSinContarOtraAsistencia() throws Exception {
+        cobrar(socio, mensual, "Efectivo", recepcion);
+        for (int vez = 0; vez < 3; vez++) {
+            Qr qr = mostrar(puerta);
+            escanear(qr, cuentaSocio).andExpect(status().isOk());
+            assertThat(mirar(puerta, qr).get("abrir").asBoolean()).isTrue();
+        }
+        assertThat(entradas("Permitido")).isEqualTo(1);
+    }
+
+    /** El teléfono puede tardar: se mira también el QR que la pantalla acaba de cambiar. */
+    @Test
+    void seMiranVariosQrALaVez() throws Exception {
+        cobrar(socio, mensual, "Efectivo", recepcion);
+        Qr anterior = mostrar(puerta);
+        Qr nuevo = mostrar(puerta);
+        escanear(anterior, cuentaSocio).andExpect(status().isOk());
+        JsonNode r = mirar(puerta, anterior, nuevo);
+        assertThat(r.get("qr").asString()).isEqualTo(anterior.sesion());
+        assertThat(r.get("abrir").asBoolean()).isTrue();
+        assertThat(mirar(puerta, nuevo).get("estado").asString()).isEqualTo("ESPERANDO");
     }
 
     @Test
     void cadaPuertaAbreASuSucursalSalvoQueSeaDeTodas() throws Exception {
         cobrar(socio, mensual, "Efectivo", recepcion);
-        assertThat(pasar(codigo(cuentaSocio), clave("PUERTA", norte, false, admin)).get("estado").asString()).isEqualTo("Otra sucursal");
-        assertThat(pasar(codigo(cuentaSocio), clave("PUERTA", norte, true, admin)).get("abrir").asBoolean()).isTrue();
+        String delNorte = clave("PUERTA", norte, false, admin);
+        Qr qr = mostrar(delNorte);
+        String error = escanear(qr, cuentaSocio).andExpect(status().isBadRequest()).andReturn().getResponse().getContentAsString();
+        assertThat(error).contains("Tu membresía es de Centro");
+        assertThat(entradas("Permitido")).isZero();
+        assertThat(mirar(delNorte, qr).get("estado").asString()).isEqualTo("ESPERANDO");
+
+        // Ese intento no gasta el QR: el siguiente sí pasa.
+        escanear(qr, socio(gimnasio, norte, "Beto")).andExpect(status().isOk());
+        assertThat(mirar(delNorte, qr).get("socio").asString()).isEqualTo("Beto");
+
+        String deTodas = clave("PUERTA", norte, true, admin);
+        Qr otro = mostrar(deTodas);
+        escanear(otro, cuentaSocio).andExpect(status().isOk());
+        assertThat(mirar(deTodas, otro).get("abrir").asBoolean()).isTrue();
     }
 
     @Test
-    void laPuertaDeUnGimnasioNoAbreConCodigosDeOtro() throws Exception {
+    void elQrDeUnGimnasioNoSirveEnOtro() throws Exception {
         UUID otro = crearGimnasio();
         Cuenta ajeno = crearCuenta(otro, "ROLE_ADMIN");
         String suya = clave("PUERTA", sucursal(otro, "Única"), true, ajeno);
         cobrar(socio, mensual, "Efectivo", recepcion);
-        JsonNode r = pasar(codigo(cuentaSocio), suya);
-        assertThat(r.get("abrir").asBoolean()).isFalse();
-        assertThat(r.toString()).doesNotContain("Ana");
+
+        Qr qrAjeno = mostrar(suya);
+        String error = escanear(qrAjeno, cuentaSocio).andExpect(status().isBadRequest()).andReturn().getResponse().getContentAsString();
+        assertThat(error).contains("QR inválido para este gimnasio.");
+        assertThat(mirar(suya, qrAjeno).get("estado").asString()).isEqualTo("ESPERANDO");
         assertThat(entradas("Permitido")).isZero();
+
+        Qr mio = mostrar(puerta);
+        escanear(mio, cuentaSocio).andExpect(status().isOk());
+        assertThat(mirar(suya, mio).toString()).contains("VENCIDO").doesNotContain("Ana");
 
         assertThat(leer("/api/claves", ajeno)).hasSize(1);
         String id = leer("/api/claves", admin).get(0).get("id").asString();
         pedir(delete("/api/claves/" + id), ajeno.token()).andExpect(status().isNotFound());
         mandar("/api/claves", "{\"tipo\":\"PUERTA\",\"nombre\":\"Robada\",\"sucursalId\":\"" + centro + "\"}", ajeno).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void loDeUnaPuertaSoloLoVeElla() throws Exception {
+        cobrar(socio, mensual, "Efectivo", recepcion);
+        Qr qr = mostrar(puerta);
+        escanear(qr, cuentaSocio).andExpect(status().isOk());
+        assertThat(mirar(clave("PUERTA", centro, false, admin), qr).get("estado").asString()).isEqualTo("VENCIDO");
+        pedir(get("/api/asistencias/estado/" + qr.sesion()), recepcion.token()).andExpect(status().isForbidden());
+
+        // Y ella no se entera de lo que se escanea en recepción.
+        JsonNode deRecepcion = leer("/api/asistencias/qr-validacion", recepcion);
+        escanear(new Qr("", deRecepcion.get("token").asString()), cuentaSocio).andExpect(status().isOk());
+        assertThat(mirar(puerta, new Qr(deRecepcion.get("sessionId").asString(), "")).get("estado").asString()).isEqualTo("VENCIDO");
+    }
+
+    /** Pasa si la API se reinicia: la puerta pide otro en vez de dejar en pantalla uno que ya no sirve. */
+    @Test
+    void siElQrYaNoExisteLoDice() throws Exception {
+        assertThat(mirar(puerta, new Qr(UUID.randomUUID().toString(), "")).get("estado").asString()).isEqualTo("VENCIDO");
+        conClave(get("/api/puerta/entrada"), puerta).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void alQuitarLaClaveSuQrDejaDeServir() throws Exception {
+        cobrar(socio, mensual, "Efectivo", recepcion);
+        Qr qr = mostrar(puerta);
+        pedir(delete("/api/claves/" + leer("/api/claves", admin).get(0).get("id").asString()), admin.token()).andExpect(status().isNoContent());
+        escanear(qr, cuentaSocio).andExpect(status().isBadRequest());
+        assertThat(entradas("Permitido")).isZero();
+    }
+
+    @Test
+    void laPantallaSabeDeQuienEs() throws Exception {
+        JsonNode r = json(conClave(get("/api/puerta/estado"), puerta).andExpect(status().isOk()));
+        assertThat(r.get("puerta").asString()).isEqualTo("Entrada");
+        assertThat(r.get("gimnasio").asString()).isEqualTo(jdbc.queryForObject("SELECT nombre_comercial FROM gimnasios WHERE id = ?", String.class, gimnasio));
     }
 
     @Test
@@ -128,7 +252,7 @@ class PuertasYSistemasIntegracionTest extends GimnasioDePruebaBase {
         vender(agua, 2, "Tarjeta", recepcion);
         anular("/api/pagos/" + pago, "Error de caja", admin).andExpect(status().isOk());
         cobrar(socio, mensual, "Tarjeta", recepcion);
-        pasar(codigo(cuentaSocio), puerta);
+        escanear(mostrar(puerta), cuentaSocio).andExpect(status().isOk());
         UUID otro = crearGimnasio();
         String ajena = clave("SISTEMA", null, false, crearCuenta(otro, "ROLE_ADMIN"));
         String mia = clave("SISTEMA", null, false, admin);
@@ -162,12 +286,39 @@ class PuertasYSistemasIntegracionTest extends GimnasioDePruebaBase {
         return mvc.perform(pedido.header("X-Clave", clave).contentType(MediaType.APPLICATION_JSON));
     }
 
-    private JsonNode pasar(String codigo, String clave) throws Exception {
-        return json(conClave(post("/api/puerta/entrada").content("{\"token\":\"" + codigo + "\"}"), clave).andExpect(status().isOk()));
+    private record Qr(String sesion, String token) {
     }
 
-    private String codigo(Cuenta quien) throws Exception {
-        return leer("/api/asistencias/qr-activo", quien).get("token").asString();
+    /** Lo que la puerta pone en su pantalla. El código sale del dibujo, como lo leería la cámara del socio. */
+    private Qr mostrar(String clave) throws Exception {
+        JsonNode r = json(conClave(post("/api/puerta/qr"), clave).andExpect(status().isOk()));
+        assertThat(r.get("segundos").asInt()).isBetween(30, 90);
+        return new Qr(r.get("sesion").asString(), DibujoQrTest.leer(r.get("imagen").asString()));
+    }
+
+    /** Lo que hace la app del socio al apuntar la cámara. */
+    private ResultActions escanear(Qr qr, Cuenta quien) throws Exception {
+        return pedir(post("/api/asistencias/check-in-qr-web").content("{\"token\":\"" + qr.token() + "\"}"), quien.token());
+    }
+
+    private JsonNode mirar(String clave, Qr... qrs) throws Exception {
+        return mirar(clave, 0, qrs);
+    }
+
+    private JsonNode mirar(String clave, int segundos, Qr... qrs) throws Exception {
+        MockHttpServletRequestBuilder pedido = get("/api/puerta/entrada").param("espera", String.valueOf(segundos));
+        for (Qr qr : qrs) {
+            pedido.param("qr", qr.sesion());
+        }
+        return json(conClave(pedido, clave).andExpect(status().isOk()));
+    }
+
+    private static <T> T sinFallar(Callable<T> tarea) {
+        try {
+            return tarea.call();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private int entradas(String estado) {

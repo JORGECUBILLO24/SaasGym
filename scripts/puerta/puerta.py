@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Abre un torniquete o una puerta con el código QR que el socio muestra en su app.
+"""Muestra el QR del gimnasio junto a una puerta y la abre cuando un socio lo escanea con su app.
 
-Va en una computadora pequeña junto a la puerta. Lee el código, le pregunta a SaasGym y, solo si dice
-que sí, manda abrir. Si no hay respuesta, no abre. Solo usa Python 3.9 o superior. Ver docs/PUERTAS.md.
+Va en la computadora de la puerta: pone el QR en una página para el navegador de la pantalla, le pregunta a
+SaasGym si alguien lo escaneó y, solo si dice que puede pasar, manda abrir. Si no hay respuesta, no abre.
+Solo usa Python 3.9 o superior. Ver docs/PUERTAS.md.
 
     python3 puerta.py            trabaja con puerta.ini
     python3 puerta.py --probar   comprueba la conexión y la clave, y no abre nada
@@ -17,15 +18,24 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from http.client import HTTPException
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from typing import NamedTuple
+from urllib.parse import urlencode, urlsplit
 
+AQUI = Path(__file__).resolve().parent
+WINDOWS = sys.platform == "win32"
+# Segundos.
 ESPERA_API = 8
 ESPERA_RELE = 5
-# Quien deja el teléfono frente al lector manda el mismo código varias veces.
-REPETIDO = 4
-# Cada cuánto se llama a la API para notar si se cayó la conexión.
-LATIDO = 300
+ESPERA_ESCANEO = 20
+ENTRE_INTENTOS = 3
+ENTRE_PREGUNTAS = 1
+SALUDO = 6
+# El QR se cambia antes de que venza: a quien ya lo estaba escaneando le da tiempo de entrar.
+MARGEN = 15
+FALLOS = (OSError, HTTPException, ValueError, KeyError, TypeError)
 
 
 class ConfiguracionMala(Exception):
@@ -39,8 +49,16 @@ class SinRedireccion(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class Qr(NamedTuple):
+    sesion: str
+    imagen: str
+    dura: float
+    cambia: float
+    vence: float
+
+
 class Puerta:
-    def __init__(self, api, clave, abrir_url="", abrir_comando="", reloj=time.monotonic):
+    def __init__(self, api, clave, abrir_url="", abrir_comando="", reloj=time.monotonic, dormir=time.sleep, anotar=print):
         partes = urlsplit(api)
         if partes.scheme != "https" and partes.hostname not in ("localhost", "127.0.0.1"):
             raise ConfiguracionMala("La dirección de la API tiene que empezar con https://")
@@ -51,39 +69,84 @@ class Puerta:
         self.api = api.rstrip("/")
         self.clave = clave
         self.abrir_url = abrir_url
-        self.comando = shlex.split(abrir_comando)
-        self.reloj = reloj
-        self.ultimo = ("", float("-inf"))
+        try:
+            # Windows separa él mismo los argumentos, y shlex se comería las \\ de las rutas.
+            self.comando = abrir_comando if WINDOWS else shlex.split(abrir_comando)
+        except ValueError:
+            raise ConfiguracionMala("Falta cerrar una comilla en abrir_comando.") from None
+        self.reloj, self.dormir, self.anotar = reloj, dormir, anotar
         self.red = urllib.request.build_opener(SinRedireccion)
         # El relé está en la red del gimnasio: no pasa por ningún proxy.
         self.red_local = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        self.datos = {}
+        # El último es el que está en la pantalla. El anterior se sigue mirando hasta que vence.
+        self.qrs = []
+        self.saludo = None
+        self.saludo_hasta = 0
+        self.cortada = False
 
-    def pedir(self, ruta, cuerpo=None):
-        datos = None if cuerpo is None else json.dumps(cuerpo).encode()
-        pedido = urllib.request.Request(self.api + ruta, data=datos, headers={"X-Clave": self.clave, "Content-Type": "application/json"})
-        with self.red.open(pedido, timeout=ESPERA_API) as respuesta:
+    def pedir(self, ruta, metodo="GET", espera=0):
+        pedido = urllib.request.Request(self.api + ruta, data=b"" if metodo == "POST" else None, method=metodo,
+                                        headers={"X-Clave": self.clave, "User-Agent": "SaasGym-Puerta"})
+        with self.red.open(pedido, timeout=espera + ESPERA_API) as respuesta:
             return json.load(respuesta)
 
-    def leer(self, codigo):
-        """Devuelve (abrió, mensaje)."""
-        codigo = codigo.strip()
-        ahora = self.reloj()
-        if not codigo or (codigo == self.ultimo[0] and ahora - self.ultimo[1] < REPETIDO):
-            return None
-        self.ultimo = (codigo, ahora)
+    def conectar(self):
+        self.datos = self.pedir("/puerta/estado")
+        return self.datos
+
+    def vuelta(self):
+        """Cambia el QR si toca y espera a que alguien lo escanee."""
+        inicio = self.reloj()
         try:
-            decision = self.pedir("/puerta/entrada", {"token": codigo})
-        except (OSError, ValueError) as fallo:
-            self.ultimo = ("", float("-inf"))  # con otro intento puede funcionar
-            return False, explicar(fallo)
-        if not isinstance(decision, dict) or decision.get("abrir") is not True:
-            mensaje = decision.get("mensaje") if isinstance(decision, dict) else None
-            return False, mensaje or "No se puede pasar."
+            if not self.datos:
+                self.conectar()
+            if not self.qrs or inicio >= self.qrs[-1].cambia:
+                nuevo = self.pedir("/puerta/qr", "POST")
+                dura = nuevo["segundos"] - MARGEN
+                self.qrs = [*self.qrs, Qr(nuevo["sesion"], nuevo["imagen"], dura, inicio + dura, inicio + nuevo["segundos"])]
+            self.qrs = [qr for qr in self.qrs if qr.vence > inicio]
+            if self.cortada:
+                self.cortada = False
+                self.anotar("Volvió la conexión.")
+            espera = max(1, min(ESPERA_ESCANEO, int(self.qrs[-1].cambia - inicio)))
+            consulta = urlencode([("qr", qr.sesion) for qr in self.qrs] + [("espera", espera)])
+            entrada = self.pedir("/puerta/entrada?" + consulta, espera=espera)
+            estado = entrada["estado"]
+        except FALLOS as fallo:
+            # Los QR de antes ya no se miran: si alguien los escaneó, la puerta no se abre sola más tarde.
+            self.qrs = []
+            if not self.cortada:
+                self.cortada = True
+                self.anotar(explicar(fallo))
+            self.dormir(ENTRE_INTENTOS)
+            return
+        if estado == "USADO":
+            self.qrs = [qr for qr in self.qrs if qr.sesion != entrada.get("qr")]
+            self.recibir(entrada.get("socio") or "", entrada.get("abrir") is True)
+            return
+        if estado != "ESPERANDO":
+            self.qrs = []
+        self.dormir(max(0, ENTRE_PREGUNTAS - (self.reloj() - inicio)))
+
+    def recibir(self, nombre, puede_pasar):
+        hola = f"¡Hola, {nombre}!" if nombre else "¡Hola!"
+        if not puede_pasar:
+            self.saludar(f"{nombre}, pasa por recepción" if nombre else "Pasa por recepción", "Ahí te ayudan con tu entrada.", False)
+            self.anotar("No abre: tiene que pasar por recepción.")
+            return
         try:
             self.abrir()
-        except (OSError, subprocess.SubprocessError) as fallo:
-            return False, f"Tiene permiso, pero la puerta no respondió ({type(fallo).__name__}). Ábrela a mano."
-        return True, decision.get("mensaje") or "Adelante."
+        except (OSError, HTTPException, subprocess.SubprocessError) as fallo:
+            self.saludar(hola, "Tu entrada quedó registrada. La puerta no respondió: avisa en recepción.", False)
+            self.anotar(f"La puerta no respondió ({type(fallo).__name__}). Ábrela a mano.")
+        else:
+            self.saludar(hola, "Pasa. Buen entrenamiento.", True)
+            self.anotar("Abre.")
+
+    def saludar(self, titulo, texto, bien):
+        self.saludo_hasta = self.reloj() + SALUDO
+        self.saludo = {"titulo": titulo, "texto": texto, "bien": bien}
 
     def abrir(self):
         if self.abrir_url:
@@ -91,6 +154,58 @@ class Puerta:
                 pass
         else:
             subprocess.run(self.comando, timeout=ESPERA_RELE, check=True)
+
+    def a_la_vista(self):
+        """Lo que enseña la pantalla. La ve cualquiera: ni la clave ni por qué alguien no puede pasar."""
+        ahora = self.reloj()
+        qr = next(iter(self.qrs[-1:]), None)
+        return {
+            "gimnasio": self.datos.get("gimnasio"),
+            "color": self.datos.get("color"),
+            "imagen": qr and qr.imagen,
+            "dura": qr and qr.dura,
+            "queda": qr and max(0, round(qr.cambia - ahora, 1)),
+            "saludo": self.saludo if ahora < self.saludo_hasta else None,
+            "aviso": "Esta puerta no está funcionando." if self.cortada else None,
+        }
+
+
+class Pantalla(BaseHTTPRequestHandler):
+    timeout = 10
+
+    def do_GET(self):
+        if self.path == "/":
+            self.responder("text/html; charset=utf-8", self.server.pagina)
+        elif self.path == "/estado":
+            self.responder("application/json", json.dumps(self.server.puerta.a_la_vista()).encode())
+        else:
+            self.send_error(404)
+
+    def responder(self, tipo, cuerpo):
+        self.send_response(200)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(cuerpo)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", "default-src 'none'; connect-src 'self'; img-src data:; "
+                                                    "script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(cuerpo)
+
+    def log_message(self, *_):
+        pass
+
+
+class ServidorPantalla(ThreadingHTTPServer):
+    # En Windows, reutilizar la dirección deja abrir el programa dos veces y la pantalla alterna entre dos QR.
+    allow_reuse_address = not WINDOWS
+
+
+def servir(puerta, donde):
+    pagina = (AQUI / "pantalla.html").read_bytes()
+    servidor = ServidorPantalla(donde, Pantalla)
+    servidor.puerta, servidor.pagina = puerta, pagina
+    threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    return servidor
 
 
 def explicar(fallo):
@@ -103,71 +218,57 @@ def explicar(fallo):
     return "Sin conexión con SaasGym. No se abre."
 
 
-def lineas(lector):
-    if lector == "teclado":
-        yield from sys.stdin
-        return
-    with open(lector, encoding="ascii", errors="replace") as puerto:
-        yield from puerto
-
-
 def cargar(ruta):
     ini = configparser.ConfigParser(interpolation=None)
-    if not ini.read(ruta, encoding="utf-8") or "puerta" not in ini:
-        raise ConfiguracionMala(f"Falta {ruta}. Copia puerta.ejemplo.ini y complétalo.")
-    datos = ini["puerta"]
-    puerta = Puerta(datos.get("api", ""), datos.get("clave", ""), datos.get("abrir_url", ""), datos.get("abrir_comando", ""))
-    return puerta, datos.get("lector", "teclado")
+    try:
+        ini.read(ruta, encoding="utf-8-sig")
+        datos = ini["puerta"]
+        equipo, puerto = datos.get("pantalla", "127.0.0.1:8123").split(":")
+        donde = equipo, int(puerto)
+        if not 0 < donde[1] < 65536:
+            raise ValueError(puerto)
+    except KeyError:
+        raise ConfiguracionMala(f"Falta {ruta}. Copia puerta.ejemplo.ini y complétalo.") from None
+    except (configparser.Error, UnicodeError) as fallo:
+        raise ConfiguracionMala(f"No se entiende {ruta}: {fallo}") from None
+    except ValueError:
+        raise ConfiguracionMala("«pantalla» tiene que ser como 127.0.0.1:8123") from None
+    return Puerta(datos.get("api", ""), datos.get("clave", ""), datos.get("abrir_url", ""), datos.get("abrir_comando", ""), anotar=anotar), donde
 
 
 def anotar(texto):
     print(time.strftime("%Y-%m-%d %H:%M:%S"), texto, flush=True)
 
 
-def latir(puerta):
-    bien = True
-    while True:
-        time.sleep(LATIDO)
-        try:
-            puerta.pedir("/puerta/estado")
-            if not bien:
-                anotar("Volvió la conexión.")
-            bien = True
-        except (OSError, ValueError) as fallo:
-            if bien:
-                anotar(explicar(fallo))
-            bien = False
-
-
-def principal(argumentos):
+def principal(argumentos, ruta=AQUI / "puerta.ini"):
     try:
-        puerta, lector = cargar(Path(__file__).with_name("puerta.ini"))
+        puerta, donde = cargar(ruta)
         if "--abrir" in argumentos:
             puerta.abrir()
             anotar("Se mandó abrir.")
             return 0
-        anotar(f"Conectada como «{puerta.pedir('/puerta/estado')['puerta']}».")
+        datos = puerta.conectar()
+        anotar(f"Conectada: «{datos['puerta']}», de {datos['gimnasio']}.")
     except ConfiguracionMala as fallo:
         anotar(str(fallo))
         return 2
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as fallo:
+    except (*FALLOS, subprocess.SubprocessError) as fallo:
         anotar(f"No se pudo mandar abrir ({type(fallo).__name__})." if "--abrir" in argumentos else explicar(fallo))
         if argumentos:
             return 1
     if "--probar" in argumentos:
         return 0
-    threading.Thread(target=latir, args=(puerta,), daemon=True).start()
+    try:
+        servir(puerta, donde)
+    except FileNotFoundError:
+        anotar("Falta pantalla.html. Va en la misma carpeta que puerta.py.")
+        return 2
+    except OSError as fallo:
+        anotar(f"No se pudo usar {donde[0]}:{donde[1]} ({fallo.strerror}). ¿Ya está abierto este programa?")
+        return 2
+    anotar(f"Abre http://localhost:{donde[1]} en el navegador de la pantalla.")
     while True:
-        try:
-            for linea in lineas(lector):
-                resultado = puerta.leer(linea)
-                if resultado:
-                    anotar(("ABRE  " if resultado[0] else "CERRADA  ") + resultado[1])
-        except OSError:
-            anotar("No se encuentra el lector. Se vuelve a intentar.")
-        if lector == "teclado":
-            return 0
-        time.sleep(5)
+        puerta.vuelta()
 
 
 if __name__ == "__main__":

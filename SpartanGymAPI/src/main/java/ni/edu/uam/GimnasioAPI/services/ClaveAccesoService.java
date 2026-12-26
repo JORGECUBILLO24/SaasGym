@@ -10,6 +10,7 @@ import ni.edu.uam.GimnasioAPI.security.Actor;
 import ni.edu.uam.GimnasioAPI.security.CambiosDePeticion;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +37,8 @@ public class ClaveAccesoService {
     public static final String SISTEMA = "SISTEMA";
     private static final int MAXIMO = 50;
     private static final SecureRandom AZAR = new SecureRandom();
+    private static final RowMapper<Clave> CLAVE = (rs, i) -> new Clave(rs.getObject("id", UUID.class), rs.getObject("gimnasio_id", UUID.class),
+            rs.getString("tipo"), rs.getString("nombre"), rs.getObject("sucursal_id", UUID.class), rs.getBoolean("todas_las_sucursales"));
 
     private final JdbcTemplate jdbc;
 
@@ -48,13 +51,17 @@ public class ClaveAccesoService {
             return Optional.empty();
         }
         Optional<Clave> hallada = jdbc.query("SELECT * FROM claves_acceso WHERE huella = ? AND tipo = ? AND quitada_en IS NULL",
-                (rs, i) -> new Clave(rs.getObject("id", UUID.class), rs.getObject("gimnasio_id", UUID.class), rs.getString("tipo"),
-                        rs.getString("nombre"), rs.getObject("sucursal_id", UUID.class), rs.getBoolean("todas_las_sucursales")),
-                huella(clave.trim()), tipo).stream().findFirst();
+                CLAVE, huella(clave.trim()), tipo).stream().findFirst();
         // Una vez por minuto basta para saber si sigue conectada.
         hallada.ifPresent(c -> jdbc.update("UPDATE claves_acceso SET usada_en = now() WHERE id = ? "
                 + "AND (usada_en IS NULL OR usada_en < now() - interval '1 minute')", c.id()));
         return hallada;
+    }
+
+    /** Esa puerta, si es del gimnasio de la sesión y no la quitaron. */
+    public Optional<Clave> puerta(UUID id) {
+        return jdbc.query("SELECT * FROM claves_acceso WHERE id = ? AND gimnasio_id = ? AND tipo = ? AND quitada_en IS NULL",
+                CLAVE, id, TenantContext.requireTenantId(), PUERTA).stream().findFirst();
     }
 
     @Transactional(readOnly = true)

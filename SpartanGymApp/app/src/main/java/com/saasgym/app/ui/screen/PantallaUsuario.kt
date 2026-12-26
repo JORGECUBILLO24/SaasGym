@@ -1988,20 +1988,19 @@ internal fun TabQrAsistencia(appConfig: AppConfigResponse) {
     var ultimoTokenEnviado by rememberSaveable { mutableStateOf("") }
     var intentoEscaneo by remember { mutableStateOf(0) }
     var conCamara by remember { mutableStateOf(false) }
-    var paraPuerta by rememberSaveable { mutableStateOf(false) }
 
     fun validarTokenQrWeb(token: String) {
         val tokenLimpio = token.trim()
 
         if (tokenLimpio.isBlank()) {
-            errorQr = "Primero escanea el QR que aparece en recepción."
+            errorQr = "Primero escanea el QR del gimnasio."
             return
         }
 
         if (!tokenLimpio.startsWith("GIMNASIO_VALIDACION_WEB|")) {
             validacion = null
             mensajeQr = null
-            errorQr = "Este código no es el QR de asistencia. Escanea el que muestra la pantalla de recepción."
+            errorQr = "Ese código no es el del gimnasio. Escanea el que aparece en la pantalla de recepción o de la puerta."
             ultimoTokenEnviado = ""
             return
         }
@@ -2045,15 +2044,9 @@ internal fun TabQrAsistencia(appConfig: AppConfigResponse) {
 
     Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
         SeccionHeader("Registrar entrada", appConfig.nombreVisibleApp())
-        TextButton(onClick = { paraPuerta = !paraPuerta }) {
-            Text(
-                if (paraPuerta) "Escanear el QR de recepción" else "Mostrar mi código para la puerta",
-                color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold
-            )
-        }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
 
-        if (paraPuerta) CodigoPuerta() else Surface(
+        Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             color = Superficie,
@@ -2064,7 +2057,7 @@ internal fun TabQrAsistencia(appConfig: AppConfigResponse) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    "Escanea el QR de recepción",
+                    "Escanea el QR del gimnasio",
                     color = PaletaMovil.Texto,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Black,
@@ -2072,7 +2065,7 @@ internal fun TabQrAsistencia(appConfig: AppConfigResponse) {
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Apunta la cámara al código de la pantalla de recepción y tu entrada queda registrada.",
+                    "Apunta la cámara al código de la pantalla de recepción o de la puerta. Tu entrada queda registrada y, si es una puerta, se abre.",
                     color = GrisTexto,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center
@@ -2097,7 +2090,7 @@ internal fun TabQrAsistencia(appConfig: AppConfigResponse) {
 
                 Spacer(Modifier.height(16.dp))
 
-                if (tokenEscaneado.isNotBlank()) FilaDato("Código leído", "QR de recepción")
+                if (tokenEscaneado.isNotBlank()) FilaDato("Código leído", "QR del gimnasio")
 
                 validacion?.let { respuesta ->
                     Spacer(Modifier.height(10.dp))
@@ -2293,7 +2286,7 @@ private fun QrScannerCamera(
 
     if (!tienePermiso) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            EstadoVacio("Permiso de cámara", "Autoriza la cámara para escanear el QR de recepción.")
+            EstadoVacio("Permiso de cámara", "Autoriza la cámara para escanear el QR del gimnasio.")
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = { pedirPermiso.launch(Manifest.permission.CAMERA) },
@@ -2314,7 +2307,7 @@ private fun QrScannerCamera(
         )
         if (buscando) {
             Spacer(Modifier.height(16.dp))
-            EstadoVacio("Buscando el código…", "Coloca el QR de recepción dentro del recuadro.")
+            EstadoVacio("Buscando el código…", "Coloca el QR del gimnasio dentro del recuadro.")
         }
     }
 }

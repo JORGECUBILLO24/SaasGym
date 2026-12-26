@@ -254,7 +254,7 @@ private fun IconoPestana(item: ItemNavegacion, relleno: Boolean, color: Color, t
 internal fun itemsSocio(noLeidos: Int) = listOf(
     ItemNavegacion("Inicio", Icons.Outlined.Home, Icons.Rounded.Home, 0),
     ItemNavegacion("Rutina", Icons.AutoMirrored.Outlined.Assignment, Icons.AutoMirrored.Rounded.Assignment, 1),
-    ItemNavegacion("QR", Icons.Rounded.QrCodeScanner, Icons.Rounded.QrCodeScanner, 3, descripcion = "Mi QR de entrada"),
+    ItemNavegacion("QR", Icons.Rounded.QrCodeScanner, Icons.Rounded.QrCodeScanner, 3, descripcion = "Escanear el QR para entrar"),
     itemMensajes(noLeidos),
     ItemNavegacion("Perfil", Icons.Outlined.Person, Icons.Rounded.Person, 5)
 )

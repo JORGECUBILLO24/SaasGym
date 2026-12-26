@@ -26,6 +26,11 @@ describe('puertas y sistemas', () => {
     expect(screen.getByText('Puerta de Centro')).toBeInTheDocument();
   });
 
+  it('explica que el socio escanea con su app el QR de la entrada', async () => {
+    render(<Conexiones />);
+    expect(await screen.findByText(/^Abre cuando el socio escanea con su app el QR/)).toBeInTheDocument();
+  });
+
   it('crea la clave de una puerta para su sucursal y la enseña una sola vez', async () => {
     render(<Conexiones />);
     await listo('Agregar puerta');
@@ -51,7 +56,7 @@ describe('puertas y sistemas', () => {
   it('pregunta antes de quitar una clave', async () => {
     render(<Conexiones />);
     await listo('Quitar la clave Torniquete');
-    expect(screen.getByText('Esa puerta deja de abrir con el código en ese momento.')).toBeInTheDocument();
+    expect(screen.getByText('Esa puerta deja de abrir en ese momento.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Sí, quitar' }));
     await waitFor(() => expect(mocks.quitar).toHaveBeenCalledWith('k1'));
   });

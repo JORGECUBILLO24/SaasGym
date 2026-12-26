@@ -61,7 +61,7 @@ class AsistenciaQrConRedisIntegrationTest {
         redis = RedisPruebas.conectar(RedisPruebas.url());
         servicio = new AsistenciaService(asistencias, socios, usuarios, membresias,
                 new RedisQrWebSessionStore(redis.plantilla()), new MockEnvironment(),
-                org.mockito.Mockito.mock(ni.edu.uam.GimnasioAPI.security.AlcanceSucursal.class, llamada -> true));
+                org.mockito.Mockito.mock(ni.edu.uam.GimnasioAPI.security.AlcanceSucursal.class, llamada -> true), mock(ClaveAccesoService.class));
         ReflectionTestUtils.setField(servicio, "qrSecret", SECRETO);
 
         Usuario recepcion = new Usuario();
@@ -124,7 +124,7 @@ class AsistenciaQrConRedisIntegrationTest {
         when(asistencias.existsByQrTokenHash(anyString())).thenReturn(true);
 
         assertThatThrownBy(() -> servicio.registrarEntradaQrWeb(request(qr.getToken()), "socio@ejemplo.com"))
-                .isInstanceOf(ConflictoException.class).hasMessageContaining("ya utilizado");
+                .isInstanceOf(ConflictoException.class).hasMessage("QR ya utilizado. Escanea el que aparece ahora en la pantalla.");
     }
 
     @Test
@@ -146,7 +146,7 @@ class AsistenciaQrConRedisIntegrationTest {
         String token = firmarTokenWeb(sessionId, Instant.now().getEpochSecond() + 120);
 
         assertThatThrownBy(() -> servicio.registrarEntradaQrWeb(request(token), "socio@ejemplo.com"))
-                .isInstanceOf(ReglaNegocioException.class).hasMessageContaining("sesión no encontrada");
+                .isInstanceOf(ReglaNegocioException.class).hasMessage("QR expirado. Escanea el que aparece ahora en la pantalla.");
         assertThat(servicio.consultarEstadoQrValidacion(sessionId, "recepcion@ejemplo.com").getEstado()).isEqualTo("Expirado");
     }
 
@@ -157,7 +157,7 @@ class AsistenciaQrConRedisIntegrationTest {
 
         assertThatThrownBy(() -> servicio.registrarEntradaQrWeb(request(qr.getToken()), "socio@ejemplo.com"))
                 .isInstanceOf(ReglaNegocioException.class)
-                .hasMessageContaining("Genera uno nuevo");
+                .hasMessage("QR expirado. Escanea el que aparece ahora en la pantalla.");
         assertThat(servicio.consultarEstadoQrValidacion(qr.getSessionId(), "recepcion@ejemplo.com").getEstado()).isEqualTo("Expirado");
     }
 
@@ -168,7 +168,7 @@ class AsistenciaQrConRedisIntegrationTest {
         new RedisQrWebSessionStore(redis.plantilla()).guardar(sessionId, sha256(token), Instant.now().minusSeconds(30));
 
         assertThatThrownBy(() -> servicio.registrarEntradaQrWeb(request(token), "socio@ejemplo.com"))
-                .isInstanceOf(ReglaNegocioException.class).hasMessageContaining("expirado");
+                .isInstanceOf(ReglaNegocioException.class).hasMessage("QR expirado. Escanea el que aparece ahora en la pantalla.");
         assertThat(servicio.consultarEstadoQrValidacion(sessionId, "recepcion@ejemplo.com").getEstado()).isEqualTo("Expirado");
     }
 

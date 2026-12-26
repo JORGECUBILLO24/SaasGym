@@ -270,7 +270,7 @@ describe('pagos de recepción', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar pago' }));
     await screen.findByText('No hubo respuesta del servidor.');
 
-    expect(acercar).toHaveBeenCalledWith({ block: 'nearest' });
+    await waitFor(() => expect(acercar).toHaveBeenCalledWith({ block: 'nearest' }));
     delete Element.prototype.scrollIntoView;
   });
 });

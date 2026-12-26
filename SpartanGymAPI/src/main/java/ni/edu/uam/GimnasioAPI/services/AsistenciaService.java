@@ -10,6 +10,7 @@ import ni.edu.uam.GimnasioAPI.dto.AsistenciaRequest;
 import ni.edu.uam.GimnasioAPI.models.Asistencia;
 import ni.edu.uam.GimnasioAPI.models.MembresiaSocio;
 import ni.edu.uam.GimnasioAPI.models.Socio;
+import ni.edu.uam.GimnasioAPI.models.Sucursal;
 import ni.edu.uam.GimnasioAPI.models.Usuario;
 import ni.edu.uam.GimnasioAPI.repositories.AsistenciaRepository;
 import ni.edu.uam.GimnasioAPI.repositories.MembresiaSocioRepository;
@@ -47,10 +48,13 @@ public class AsistenciaService {
     private static final String QR_SOCIO_PREFIX = "GIMNASIO_ASISTENCIA";
     private static final String QR_WEB_PREFIX = "GIMNASIO_VALIDACION_WEB";
     private static final long QR_TTL_SECONDS = 180;
+    // El de una puerta dura menos: ahí nadie mira quién lo escanea ni desde dónde.
+    private static final long QR_PUERTA_TTL_SECONDS = 60;
     private static final long MARGEN_CONSULTA_QR_SEGUNDOS = 60;
     private static final String HMAC_ALGORITHM = "HmacSHA256";
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
     private static final int LARGO_MINIMO_SECRETO = 32;
+    private static final String ESCANEA_OTRO = "Escanea el que aparece ahora en la pantalla.";
     // Solo se usa en el perfil "local". Fuera de ese perfil, app.qr.secret es obligatorio.
     private static final String SECRETO_DESARROLLO = "secreto-qr-solo-para-desarrollo-local-no-usar-en-produccion";
 
@@ -61,6 +65,7 @@ public class AsistenciaService {
     private final QrWebSessionStore sesionesQrWeb;
     private final Environment environment;
     private final AlcanceSucursal alcanceSucursal;
+    private final ClaveAccesoService claves;
 
     @Value("${app.qr.secret:}")
     private String qrSecret;
@@ -135,23 +140,31 @@ public class AsistenciaService {
 
     public AsistenciaQrTokenResponse generarQrValidacionWeb(String emailUsuario) {
         Usuario creador = buscarUsuarioAutenticado(emailUsuario);
+        return generarQrWeb(creador.getId() != null ? creador.getId().toString() : null, QR_TTL_SECONDS);
+    }
 
+    /** El mismo QR, mostrado por una puerta: quien lo escanea con la app la abre. */
+    public AsistenciaQrTokenResponse generarQrPuerta(UUID puerta) {
+        return generarQrWeb(QrWebSessionStore.Session.creadorPuerta(puerta), QR_PUERTA_TTL_SECONDS);
+    }
+
+    private AsistenciaQrTokenResponse generarQrWeb(String creador, long segundos) {
         Instant generado = Instant.now();
-        Instant expira = generado.plusSeconds(QR_TTL_SECONDS);
+        Instant expira = generado.plusSeconds(segundos);
         UUID sessionId = UUID.randomUUID();
         String nonce = UUID.randomUUID().toString();
         String datos = sessionId + "|" + nonce + "|" + expira.getEpochSecond();
         String firma = firmar(datos);
         String token = QR_WEB_PREFIX + "|" + datos + "|" + firma;
         String tokenHash = hashToken(token);
-        sesionesQrWeb.guardar(sessionId, tokenHash, expira, creador.getId() != null ? creador.getId().toString() : null);
+        sesionesQrWeb.guardar(sessionId, tokenHash, expira, creador);
 
         return AsistenciaQrTokenResponse.builder()
                 .token(token)
                 .sessionId(sessionId)
                 .generadoEn(LocalDateTime.ofInstant(generado, ZoneId.systemDefault()))
                 .expiraEn(LocalDateTime.ofInstant(expira, ZoneId.systemDefault()))
-                .ttlSegundos(QR_TTL_SECONDS)
+                .ttlSegundos(segundos)
                 .build();
     }
 
@@ -178,43 +191,6 @@ public class AsistenciaService {
         }
     }
 
-    /**
-     * Lo que decide una puerta con el código que el socio muestra en su app. Un código que no vale no es un
-     * error de la puerta: se responde que no se abre y por qué.
-     *
-     * @param sucursalId la de la puerta; null si deja pasar a socios de cualquiera
-     */
-    @Transactional
-    public EntradaPorPuerta entrarPorPuerta(String token, UUID sucursalId) {
-        QrSocioPayload payload;
-        try {
-            payload = validarTokenQrSocio(token == null ? null : token.strip());
-        } catch (ReglaNegocioException e) {
-            return new EntradaPorPuerta(false, "Codigo", e.getMessage(), null);
-        }
-        Socio socio = socioRepository.findById(payload.socioId()).orElse(null);
-        if (socio == null) {
-            return new EntradaPorPuerta(false, "Codigo", "Ese código no es de este gimnasio.", null);
-        }
-        // Antes de mirar si ya se usó: dos lectores con el mismo código a la vez abren una sola vez.
-        asistenciaRepository.bloquearSocio(socio.getUsuarioId());
-        if (qrGastado(payload.tokenHash())) {
-            return new EntradaPorPuerta(false, "Codigo", "Ese código ya se usó. Genera otro en la app.", null);
-        }
-        if (sucursalId != null && socio.getSucursal() != null && !sucursalId.equals(socio.getSucursal().getId())) {
-            return new EntradaPorPuerta(false, "Otra sucursal", "Tu membresía es de la sucursal " + socio.getSucursal().getNombre() + ".", null);
-        }
-        Entrada entrada = registrarAsistencia(socio, payload.tokenHash());
-        DecisionAcceso decision = decidirAcceso(socio);
-        return new EntradaPorPuerta(decision.permitido(), decision.estado(),
-                decision.permitido() ? "Bienvenido, " + socio.getNombres() + "." : "Pasa por recepción para revisar tu membresía.",
-                entrada.asistencia().getId());
-    }
-
-    /** @param entrada null si no quedó anotado ningún intento */
-    public record EntradaPorPuerta(boolean abrir, String estado, String mensaje, UUID entrada) {
-    }
-
     @Transactional
     public AsistenciaQrValidationResponse registrarEntradaQrWeb(AsistenciaQrRequest request, String emailUsuario) {
         Usuario usuario = buscarUsuarioAutenticado(emailUsuario);
@@ -227,16 +203,16 @@ public class AsistenciaService {
             throw new ReglaNegocioException("QR inválido: sesión no coincide con el token.");
         }
 
-        exigirMismoGimnasio(sesion);
+        exigirQueLeSirva(sesion, socio);
 
         if (qrGastado(payload.tokenHash())) {
-            throw new ConflictoException("QR ya utilizado. Solicita a recepción que genere uno nuevo.");
+            throw new ConflictoException("QR ya utilizado. " + ESCANEA_OTRO);
         }
 
         try {
             return construirRespuestaValidacion(registrarAsistencia(socio, payload.tokenHash()), payload.sessionId());
         } catch (DataIntegrityViolationException e) {
-            throw new ConflictoException("QR ya utilizado. Solicita a recepción que genere uno nuevo.");
+            throw new ConflictoException("QR ya utilizado. " + ESCANEA_OTRO);
         }
     }
 
@@ -283,9 +259,16 @@ public class AsistenciaService {
                 .build();
     }
 
-    /** Los usuarios se buscan dentro del gimnasio de la sesión: si quien generó el QR no aparece, es de otro. */
-    private void exigirMismoGimnasio(QrWebSessionStore.Session sesion) {
-        if (sesion.creador() != null && !usuarioRepository.existsById(UUID.fromString(sesion.creador()))) {
+    /** Quien generó el QR se busca dentro del gimnasio de la sesión: si no aparece, el QR es de otro. */
+    private void exigirQueLeSirva(QrWebSessionStore.Session sesion, Socio socio) {
+        if (sesion.puerta().isPresent()) {
+            ClaveAccesoService.Clave puerta = claves.puerta(sesion.puerta().get())
+                    .orElseThrow(() -> new ReglaNegocioException("QR inválido para este gimnasio."));
+            Sucursal suya = socio.getSucursal();
+            if (!puerta.todasLasSucursales() && suya != null && !suya.getId().equals(puerta.sucursalId())) {
+                throw new ReglaNegocioException("Esta puerta es de otra sucursal. Tu membresía es de " + suya.getNombre() + ".");
+            }
+        } else if (sesion.creador() != null && !usuarioRepository.existsById(UUID.fromString(sesion.creador()))) {
             throw new ReglaNegocioException("QR inválido para este gimnasio.");
         }
     }
@@ -479,12 +462,10 @@ public class AsistenciaService {
             throw new ReglaNegocioException("QR inválido: sesión incorrecta.");
         }
 
-        boolean expirado = validarFirmaYExpiracion(
-                partes[1] + "|" + partes[2] + "|" + partes[3],
-                partes[3],
-                partes[4],
-                rechazarExpirado
-        );
+        boolean expirado = validarFirmaYExpiracion(partes[1] + "|" + partes[2] + "|" + partes[3], partes[3], partes[4], false);
+        if (expirado && rechazarExpirado) {
+            throw new ReglaNegocioException("QR expirado. " + ESCANEA_OTRO);
+        }
         return new QrWebPayload(sessionId, hashToken(String.join("|", partes)), expirado, Long.parseLong(partes[3]));
     }
 
@@ -529,17 +510,8 @@ public class AsistenciaService {
     }
 
     private QrWebSessionStore.Session buscarSesionQrWeb(UUID sessionId) {
-        QrWebSessionStore.Session sesion = sesionesQrWeb.buscar(sessionId).orElse(null);
-
-        if (sesion == null) {
-            throw new ReglaNegocioException("QR expirado o sesión no encontrada. Genera uno nuevo.");
-        }
-
-        if (sesion.expirado()) {
-            throw new ReglaNegocioException("QR expirado. Solicita generar uno nuevo.");
-        }
-
-        return sesion;
+        return sesionesQrWeb.buscar(sessionId).filter(sesion -> !sesion.expirado())
+                .orElseThrow(() -> new ReglaNegocioException("QR expirado. " + ESCANEA_OTRO));
     }
 
 

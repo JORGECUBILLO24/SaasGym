@@ -35,6 +35,14 @@ class PantallasPulidoTest {
         assertFalse(pantalla.hay("Escanear otro QR"))
     }
 
+    /** El socio escanea el QR del gimnasio con la app. La app nunca enseña un código suyo. */
+    @Test
+    fun seEntraEscaneandoElQrDelGimnasio() {
+        pantalla.setContent { SaasGymAppTheme { Surface { TabQrAsistencia(appConfig = AppConfigResponse()) } } }
+        pantalla.esperarTexto("Escanea el QR del gimnasio")
+        assertFalse(pantalla.hay("mi código"))
+    }
+
     @Test
     fun losDiasDelHorarioVanDeLunesADomingoSinMx() {
         assertEquals(listOf("L", "M", "M", "J", "V", "S", "D"), SEMANA.map { it.first })

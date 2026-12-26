@@ -91,7 +91,7 @@ const EsperaQr = ({ estado }) => {
         <h1 className="pa-titulo">Escanea y entra</h1>
         <ol className="pa-pasos">
           <li className="pa-paso"><span className="pa-paso-num">1</span>Abre la app del gimnasio</li>
-          <li className="pa-paso"><span className="pa-paso-num">2</span>Toca «Escanear QR»</li>
+          <li className="pa-paso"><span className="pa-paso-num">2</span>Toca «QR»</li>
           <li className="pa-paso"><span className="pa-paso-num">3</span>Apunta la cámara a este código</li>
         </ol>
         <p className="pa-nota">¿Sin la app o sin batería? Recepción te registra con tu nombre.</p>

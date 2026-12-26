@@ -44,7 +44,7 @@ Las capturas usan gimnasios, personas y montos inventados.
 
 - **Socios.** Cada uno con su plan, sus pagos y sus entradas. Se pueden pasar todos desde un Excel: antes de guardar se ve qué filas tienen problemas, y se puede deshacer durante 24 horas. Si alguien se lesiona o viaja, su membresía se congela y esos días se le suman al vencimiento.
 - **Cobros.** Efectivo, tarjeta o transferencia, con factura y el nombre de quien cobró. Un cobro se anula con su motivo, no se borra. El cierre de caja dice cuánto efectivo debería haber y lo compara con el contado.
-- **Entrada.** Recepción muestra un código QR que vence y sirve una sola vez; el socio lo escanea con la app. Salir y volver el mismo día cuenta como una sola asistencia. Con el código del teléfono del socio se abren torniquetes y puertas.
+- **Entrada.** Recepción muestra un código QR que vence y sirve una sola vez; el socio lo escanea con la app. Salir y volver el mismo día cuenta como una sola asistencia. Con una pantalla en la entrada y un relé, ese mismo escaneo abre un torniquete o una puerta.
 - **Seguimiento.** A quién escribirle hoy: quién está por vencer, quién venció y quién dejó de venir, con el mensaje de WhatsApp ya escrito.
 - **Clases.** Horario semanal con cupo. El socio aparta su lugar desde la app.
 - **Tienda.** Existencias por sucursal, ventas en mostrador y pedidos que se hacen en la app y se retiran en recepción. Un batido descuenta sus ingredientes.
@@ -62,8 +62,9 @@ Las capturas usan gimnasios, personas y montos inventados.
 
 ### Para socios y entrenadores: la app Android
 
-![Cuatro pantallas de la app: el inicio con el plan de hoy, el registro de series con descanso, las clases con su cupo y el código para la puerta](docs/capturas/readme/app.webp)
+![Cuatro pantallas de la app: el inicio con el plan de hoy, el registro de series con descanso, las clases con su cupo y la cámara leyendo el QR del gimnasio para entrar](docs/capturas/readme/app.webp)
 
+- **Entrar.** El socio toca QR y escanea con la cámara el código que muestra el gimnasio. Queda registrada su asistencia y, si hay puerta, se abre.
 - **Entrenar sin señal.** La rutina por días, con la animación de cada ejercicio. Cada serie se guarda en el teléfono y sube sola cuando vuelve la conexión.
 - **Su cuenta.** Plan y vencimiento, pagos, clases, pedidos de la tienda y avisos en la barra del celular.
 - **Progreso.** Peso, avance por semana y rachas de asistencia con premios que pone el gimnasio.
@@ -86,7 +87,7 @@ El código ya está, pero cada una de estas funciones depende de una cuenta, un 
 | --- | --- | --- |
 | Correos: códigos, avisos y contraseña olvidada | Una cuenta en Brevo o Resend | [Operación](docs/OPERACION.md#correo) |
 | Respaldo diario, cifrado y comprobado | Un almacén privado y sus claves | [Operación](docs/OPERACION.md#respaldos-automáticos) |
-| Torniquetes y puertas | Lector de QR, relé y una computadora pequeña | [Puertas](docs/PUERTAS.md) |
+| Torniquetes y puertas | Una computadora con su pantalla y un relé | [Puertas](docs/PUERTAS.md) |
 | Factura fiscal | Que un contador revise los datos y la numeración | [Facturación](docs/FACTURACION.md) |
 | App con la marca de un gimnasio | Su ícono, su llave de firma y su cuenta en la tienda | [App con marca](docs/APP_CON_MARCA.md) |
 | Entrar con Google y fotos con IA | Una cuenta en cada servicio | [Configuración](#configuración) |
@@ -109,7 +110,7 @@ flowchart LR
   web["Web (React)<br>dueño, recepción y plataforma"] --> api["API<br>(Spring Boot)"]
   app["App Android (Compose)<br>socios y entrenadores"] --> api
   app <--> local[("Room<br>datos en el teléfono")]
-  puerta["Programa de la puerta<br>lector y relé"] --> api
+  puerta["Programa de la puerta<br>pantalla y relé"] --> api
   otros["Otros sistemas<br>solo leen"] --> api
   api --> pg[("PostgreSQL<br>datos por gimnasio")]
   api -.-> correo["Correo<br>Brevo, Resend o SMTP"]
