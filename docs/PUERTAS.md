@@ -37,7 +37,7 @@ Cada puerta lleva su propia clave y su propio programa.
 | Dos socios escanean el mismo código | Entra el primero. Al otro, la app le pide escanear el nuevo. |
 | Socio de otra sucursal | No abre, salvo que la clave se haya creado para todas. |
 | Vuelve a entrar el mismo día | Abre. Cuenta como una sola asistencia. |
-| Llega sin teléfono | Recepción lo registra con su nombre y abre a mano. |
+| Llega sin teléfono, o la app no puede abrir su cámara | Recepción lo registra con su nombre y abre a mano. |
 | El relé no responde | Lo dice en la pantalla. La entrada ya quedó registrada: hay que abrir a mano. |
 | Se pierde la computadora | Quita la clave en el panel y deja de servir en ese momento, también el código que esté en la pantalla. |
 

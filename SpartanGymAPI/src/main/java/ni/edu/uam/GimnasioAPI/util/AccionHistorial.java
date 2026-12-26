@@ -91,7 +91,6 @@ public final class AccionHistorial {
     /** Lo que ya tiene su propia lista (entradas, reservas), no cambia nada o es del socio. */
     public static final Set<String> NO_SE_ANOTA = Set.of(
             "POST /api/asistencias/check-in", "POST /api/asistencia/check-in",
-            "POST /api/asistencias/check-in-qr", "POST /api/asistencia/check-in-qr",
             "POST /api/asistencias/check-in-qr-web", "POST /api/asistencia/check-in-qr-web",
             "POST /api/asistencias/qr-validacion/estado", "POST /api/asistencia/qr-validacion/estado",
             "POST /api/puerta/qr",

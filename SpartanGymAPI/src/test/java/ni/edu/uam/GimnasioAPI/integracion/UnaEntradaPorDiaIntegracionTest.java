@@ -1,5 +1,6 @@
 package ni.edu.uam.GimnasioAPI.integracion;
 
+import ni.edu.uam.GimnasioAPI.util.DibujoQrTest;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -82,8 +83,8 @@ class UnaEntradaPorDiaIntegracionTest extends SuscripcionesPostgresBase {
     }
 
     @Test
-    void daIgualSiEntraConSuCodigoConElDeRecepcionOLoBuscanPorNombre() throws Exception {
-        mostrarSuCodigo();
+    void daIgualSiEntraPorLaPuertaPorRecepcionOLoBuscanPorNombre() throws Exception {
+        entrarPorLaPuerta();
         escanearEnRecepcion();
         JsonNode porNombre = json(pedir(post("/api/asistencias/check-in").content("{\"idSocio\":\"" + socio.id() + "\"}"), recepcion.token())
                 .andExpect(status().isOk()));
@@ -177,9 +178,13 @@ class UnaEntradaPorDiaIntegracionTest extends SuscripcionesPostgresBase {
                 .andReturn().getResponse().getStatus();
     }
 
-    private void mostrarSuCodigo() throws Exception {
-        String codigo = json(pedir(get("/api/asistencias/qr-activo"), socio.token())).get("token").asString();
-        pedir(post("/api/asistencias/check-in-qr").content("{\"token\":\"" + codigo + "\"}"), recepcion.token()).andExpect(status().isOk());
+    private void entrarPorLaPuerta() throws Exception {
+        UUID sucursal = jdbc.queryForObject("INSERT INTO sucursales (gimnasio_id, nombre, ubicacion, capacidad, horario_apertura, horario_cierre) "
+                + "VALUES (?, 'Centro', 'Managua', 50, '06:00', '21:00') RETURNING id", UUID.class, gimnasio);
+        String clave = json(pedir(post("/api/claves").content("{\"tipo\":\"PUERTA\",\"nombre\":\"Entrada\",\"sucursalId\":\"" + sucursal + "\"}"),
+                admin.token()).andExpect(status().isCreated())).get("clave").asString();
+        String dibujo = json(mvc.perform(post("/api/puerta/qr").header("X-Clave", clave)).andExpect(status().isOk())).get("imagen").asString();
+        assertThat(usar(DibujoQrTest.leer(dibujo), socio)).isEqualTo(200);
     }
 
     private int entradas() {

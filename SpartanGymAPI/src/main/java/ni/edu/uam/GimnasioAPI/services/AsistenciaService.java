@@ -38,14 +38,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import ni.edu.uam.GimnasioAPI.security.TenantContext;
-import ni.edu.uam.GimnasioAPI.security.AlcanceSucursal;
 import ni.edu.uam.GimnasioAPI.util.FechaNegocio;
 
 @Service
 @RequiredArgsConstructor
 public class AsistenciaService {
 
-    private static final String QR_SOCIO_PREFIX = "GIMNASIO_ASISTENCIA";
     private static final String QR_WEB_PREFIX = "GIMNASIO_VALIDACION_WEB";
     private static final long QR_TTL_SECONDS = 180;
     // El de una puerta dura menos: ahí nadie mira quién lo escanea ni desde dónde.
@@ -64,7 +62,6 @@ public class AsistenciaService {
     private final MembresiaSocioRepository membresiaSocioRepository;
     private final QrWebSessionStore sesionesQrWeb;
     private final Environment environment;
-    private final AlcanceSucursal alcanceSucursal;
     private final ClaveAccesoService claves;
 
     @Value("${app.qr.secret:}")
@@ -117,27 +114,6 @@ public class AsistenciaService {
         return respuesta;
     }
 
-    public AsistenciaQrTokenResponse generarQrAsistencia(String emailUsuario) {
-        Usuario usuario = buscarUsuarioAutenticado(emailUsuario);
-        Socio socio = socioRepository.findById(usuario.getId())
-                .orElseThrow(() -> new AccesoDenegadoException("El usuario autenticado no tiene perfil de socio."));
-        Instant generado = Instant.now();
-        Instant expira = generado.plusSeconds(QR_TTL_SECONDS);
-        String nonce = UUID.randomUUID().toString();
-        String datos = socio.getUsuarioId() + "|" + nonce + "|" + expira.getEpochSecond();
-        String firma = firmar(datos);
-        String token = QR_SOCIO_PREFIX + "|" + datos + "|" + firma;
-
-        return AsistenciaQrTokenResponse.builder()
-                .token(token)
-                .socioId(socio.getUsuarioId())
-                .socio(socio.getNombres() + " " + socio.getApellidos())
-                .generadoEn(LocalDateTime.ofInstant(generado, ZoneId.systemDefault()))
-                .expiraEn(LocalDateTime.ofInstant(expira, ZoneId.systemDefault()))
-                .ttlSegundos(QR_TTL_SECONDS)
-                .build();
-    }
-
     public AsistenciaQrTokenResponse generarQrValidacionWeb(String emailUsuario) {
         Usuario creador = buscarUsuarioAutenticado(emailUsuario);
         return generarQrWeb(creador.getId() != null ? creador.getId().toString() : null, QR_TTL_SECONDS);
@@ -166,29 +142,6 @@ public class AsistenciaService {
                 .expiraEn(LocalDateTime.ofInstant(expira, ZoneId.systemDefault()))
                 .ttlSegundos(segundos)
                 .build();
-    }
-
-    @Transactional
-    public AsistenciaQrValidationResponse registrarEntradaQr(AsistenciaQrRequest request, String emailUsuario) {
-        Usuario actor = buscarUsuarioAutenticado(emailUsuario);
-
-        QrSocioPayload payload = validarTokenQrSocio(request != null ? request.getToken() : null);
-
-        if (qrGastado(payload.tokenHash())) {
-            throw new ConflictoException("QR ya utilizado. Solicita al socio generar uno nuevo.");
-        }
-
-        Socio socio = socioRepository.findById(payload.socioId())
-                .orElseThrow(() -> new ReglaNegocioException("QR inválido: socio no encontrado."));
-        if (!alcanceSucursal.alcanzaSocio(actor, socio)) {
-            throw new AccesoDenegadoException("Ese socio pertenece a otra sucursal");
-        }
-
-        try {
-            return construirRespuestaValidacion(registrarAsistencia(socio, payload.tokenHash()), null);
-        } catch (DataIntegrityViolationException e) {
-            throw new ConflictoException("QR ya utilizado. Solicita al socio generar uno nuevo.");
-        }
     }
 
     @Transactional
@@ -438,22 +391,8 @@ public class AsistenciaService {
         }
     }
 
-    private QrSocioPayload validarTokenQrSocio(String token) {
-        String[] partes = validarEstructuraToken(token, QR_SOCIO_PREFIX);
-
-        UUID socioId;
-        try {
-            socioId = UUID.fromString(partes[1]);
-        } catch (IllegalArgumentException e) {
-            throw new ReglaNegocioException("QR inválido: socio incorrecto.");
-        }
-
-        validarFirmaYExpiracion(partes[1] + "|" + partes[2] + "|" + partes[3], partes[3], partes[4], true);
-        return new QrSocioPayload(socioId, hashToken(String.join("|", partes)));
-    }
-
     private QrWebPayload validarTokenQrWeb(String token, boolean rechazarExpirado) {
-        String[] partes = validarEstructuraToken(token, QR_WEB_PREFIX);
+        String[] partes = validarEstructuraToken(token);
 
         UUID sessionId;
         try {
@@ -462,14 +401,14 @@ public class AsistenciaService {
             throw new ReglaNegocioException("QR inválido: sesión incorrecta.");
         }
 
-        boolean expirado = validarFirmaYExpiracion(partes[1] + "|" + partes[2] + "|" + partes[3], partes[3], partes[4], false);
+        boolean expirado = validarFirmaYExpiracion(partes[1] + "|" + partes[2] + "|" + partes[3], partes[3], partes[4]);
         if (expirado && rechazarExpirado) {
             throw new ReglaNegocioException("QR expirado. " + ESCANEA_OTRO);
         }
         return new QrWebPayload(sessionId, hashToken(String.join("|", partes)), expirado, Long.parseLong(partes[3]));
     }
 
-    private String[] validarEstructuraToken(String token, String prefijoEsperado) {
+    private static String[] validarEstructuraToken(String token) {
         if (token == null || token.isBlank()) {
             throw new ReglaNegocioException("QR inválido: no se recibió el código.");
         }
@@ -478,7 +417,7 @@ public class AsistenciaService {
         // "T||" daban las mismas 5 partes con firma valida pero OTRO hash, y el mismo QR se
         // podia volver a usar agregandole separadores al final.
         String[] partes = token.split("\\|", -1);
-        if (partes.length != 5 || !prefijoEsperado.equals(partes[0])) {
+        if (partes.length != 5 || !QR_WEB_PREFIX.equals(partes[0])) {
             throw new ReglaNegocioException("QR inválido para este gimnasio.");
         }
         for (String parte : partes) {
@@ -489,24 +428,18 @@ public class AsistenciaService {
         return partes;
     }
 
-    private boolean validarFirmaYExpiracion(String datos, String expiraTexto, String firmaRecibida, boolean rechazarExpirado) {
+    /** @return si ya venció */
+    private boolean validarFirmaYExpiracion(String datos, String expiraTexto, String firmaRecibida) {
         String firmaEsperada = firmar(datos);
         if (!MessageDigest.isEqual(firmaEsperada.getBytes(StandardCharsets.UTF_8), firmaRecibida.getBytes(StandardCharsets.UTF_8))) {
             throw new ReglaNegocioException("QR inválido o alterado.");
         }
 
-        long expiraEpoch;
         try {
-            expiraEpoch = Long.parseLong(expiraTexto);
+            return Instant.now().getEpochSecond() > Long.parseLong(expiraTexto);
         } catch (NumberFormatException e) {
             throw new ReglaNegocioException("QR inválido: expiración incorrecta.");
         }
-
-        boolean expirado = Instant.now().getEpochSecond() > expiraEpoch;
-        if (expirado && rechazarExpirado) {
-            throw new ReglaNegocioException("QR expirado. Solicita generar uno nuevo.");
-        }
-        return expirado;
     }
 
     private QrWebSessionStore.Session buscarSesionQrWeb(UUID sessionId) {
@@ -534,9 +467,6 @@ public class AsistenciaService {
         } catch (Exception e) {
             throw new RuntimeException("No se pudo validar el QR de asistencia.", e);
         }
-    }
-
-    private record QrSocioPayload(UUID socioId, String tokenHash) {
     }
 
     private record QrWebPayload(UUID sessionId, String tokenHash, boolean expirado, long expiraEpoch) {

@@ -37,6 +37,7 @@ class AsistenciaServiceSecretoQrTest {
     private static final String SECRETO_FUERTE = "n7Qx2vLp9sTm4Ke8Rw1Yc6Hb3Zd5Fa0JuGiOeXtVnMy";
 
     private static final UUID ID_SOCIO = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final UUID ID_RECEPCION = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
     private final AsistenciaRepository asistenciaRepository = mock(AsistenciaRepository.class);
     private final SocioRepository socioRepository = mock(SocioRepository.class);
@@ -49,7 +50,7 @@ class AsistenciaServiceSecretoQrTest {
         entorno.setActiveProfiles(perfiles);
         AsistenciaService servicio = new AsistenciaService(
                 asistenciaRepository, socioRepository, usuarioRepository, membresiaRepository, sesiones, entorno,
-                org.mockito.Mockito.mock(ni.edu.uam.GimnasioAPI.security.AlcanceSucursal.class, llamada -> true), mock(ClaveAccesoService.class));
+                mock(ClaveAccesoService.class));
         ReflectionTestUtils.setField(servicio, "qrSecret", secreto);
         return servicio;
     }
@@ -101,59 +102,33 @@ class AsistenciaServiceSecretoQrTest {
 
     @Test
     void unQrFirmadoConElSecretoPublicoAntiguoSeRechazaEnProduccion() {
-        AsistenciaService produccion = servicio(SECRETO_FUERTE, "default");
-        produccion.validarSecreto();
-        when(socioRepository.findById(ID_SOCIO)).thenReturn(Optional.of(socioConId()));
-        when(usuarioRepository.findByEmailIgnoreCase("recepcion@ejemplo.com")).thenReturn(Optional.of(new Usuario()));
+        AsistenciaService produccion = enProduccion();
 
-        // Lo que haría un atacante: leer el secreto del repo y fabricar un QR válido de un socio.
-        String qrFalsificado = fabricarQrSocio(ID_SOCIO, SECRETO_PUBLICO_ANTIGUO);
+        // Lo que haría un atacante: leer el secreto del repo y fabricar un QR válido del gimnasio.
+        String qrFalsificado = fabricarQr(SECRETO_PUBLICO_ANTIGUO);
 
-        AsistenciaQrRequest request = new AsistenciaQrRequest();
-        request.setToken(qrFalsificado);
-
-        assertThatThrownBy(() -> produccion.registrarEntradaQr(request, "recepcion@ejemplo.com"))
+        assertThatThrownBy(() -> produccion.registrarEntradaQrWeb(pedido(qrFalsificado), "socio@ejemplo.com"))
                 .isInstanceOf(ReglaNegocioException.class)
                 .hasMessageContaining("alterado");
     }
 
     @Test
     void unQrGeneradoPorElPropioServicioSiSeAcepta() {
-        AsistenciaService produccion = servicio(SECRETO_FUERTE, "default");
-        produccion.validarSecreto();
-        Usuario usuarioSocio = new Usuario();
-        usuarioSocio.setId(ID_SOCIO);
-        when(usuarioRepository.findByEmailIgnoreCase("socio@ejemplo.com")).thenReturn(Optional.of(usuarioSocio));
-        when(usuarioRepository.findByEmailIgnoreCase("recepcion@ejemplo.com")).thenReturn(Optional.of(new Usuario()));
-        when(socioRepository.findById(ID_SOCIO)).thenReturn(Optional.of(socioConId()));
-        when(asistenciaRepository.save(org.mockito.ArgumentMatchers.any()))
-                .thenAnswer(invocacion -> invocacion.getArgument(0));
-
-        String token = produccion.generarQrAsistencia("socio@ejemplo.com").getToken();
-        AsistenciaQrRequest request = new AsistenciaQrRequest();
-        request.setToken(token);
-
+        AsistenciaService produccion = enProduccion();
         when(membresiaRepository.findBySocioUsuarioIdAndEstado(ID_SOCIO, "Activa")).thenReturn(Optional.of(membresiaVigente()));
 
-        assertThat(produccion.registrarEntradaQr(request, "recepcion@ejemplo.com").getEstado()).isEqualTo("Permitido");
+        String token = produccion.generarQrValidacionWeb("recepcion@ejemplo.com").getToken();
+
+        assertThat(produccion.registrarEntradaQrWeb(pedido(token), "socio@ejemplo.com").getEstado()).isEqualTo("Permitido");
     }
 
     @Test
     void sinMembresiaActiva_laEntradaSeRegistraPeroNoDicePermitido() {
-        AsistenciaService produccion = servicio(SECRETO_FUERTE, "default");
-        produccion.validarSecreto();
-        Usuario usuarioSocio = new Usuario();
-        usuarioSocio.setId(ID_SOCIO);
-        when(usuarioRepository.findByEmailIgnoreCase("socio@ejemplo.com")).thenReturn(Optional.of(usuarioSocio));
-        when(usuarioRepository.findByEmailIgnoreCase("recepcion@ejemplo.com")).thenReturn(Optional.of(new Usuario()));
-        when(socioRepository.findById(ID_SOCIO)).thenReturn(Optional.of(socioConId()));
-        when(asistenciaRepository.save(org.mockito.ArgumentMatchers.any()))
-                .thenAnswer(invocacion -> invocacion.getArgument(0));
+        AsistenciaService produccion = enProduccion();
         when(membresiaRepository.findBySocioUsuarioIdAndEstado(ID_SOCIO, "Activa")).thenReturn(Optional.empty());
 
-        AsistenciaQrRequest request = new AsistenciaQrRequest();
-        request.setToken(produccion.generarQrAsistencia("socio@ejemplo.com").getToken());
-        var resultado = produccion.registrarEntradaQr(request, "recepcion@ejemplo.com");
+        String token = produccion.generarQrValidacionWeb("recepcion@ejemplo.com").getToken();
+        var resultado = produccion.registrarEntradaQrWeb(pedido(token), "socio@ejemplo.com");
 
         assertThat(resultado.getEstado()).isEqualTo("Sin membresia");
         assertThat(resultado.getMensaje()).contains("sin membresía activa");
@@ -161,19 +136,11 @@ class AsistenciaServiceSecretoQrTest {
 
     @Test
     void unQrConSeparadoresExtraAlFinalSeRechaza_noSePuedeReutilizar() {
-        AsistenciaService produccion = servicio(SECRETO_FUERTE, "default");
-        produccion.validarSecreto();
-        Usuario usuarioSocio = new Usuario();
-        usuarioSocio.setId(ID_SOCIO);
-        when(usuarioRepository.findByEmailIgnoreCase("socio@ejemplo.com")).thenReturn(Optional.of(usuarioSocio));
-        when(usuarioRepository.findByEmailIgnoreCase("recepcion@ejemplo.com")).thenReturn(Optional.of(new Usuario()));
-        when(socioRepository.findById(ID_SOCIO)).thenReturn(Optional.of(socioConId()));
+        AsistenciaService produccion = enProduccion();
 
-        String token = produccion.generarQrAsistencia("socio@ejemplo.com").getToken();
+        String token = produccion.generarQrValidacionWeb("recepcion@ejemplo.com").getToken();
         for (String variante : new String[]{token + "|", token + "||", token + " "}) {
-            AsistenciaQrRequest request = new AsistenciaQrRequest();
-            request.setToken(variante);
-            assertThatThrownBy(() -> produccion.registrarEntradaQr(request, "recepcion@ejemplo.com"))
+            assertThatThrownBy(() -> produccion.registrarEntradaQrWeb(pedido(variante), "socio@ejemplo.com"))
                     .as("variante %s", variante.substring(token.length()))
                     .isInstanceOf(ReglaNegocioException.class);
         }
@@ -205,6 +172,31 @@ class AsistenciaServiceSecretoQrTest {
         assertThat(produccion.decidirAcceso(socio).estado()).isEqualTo("Denegado");
     }
 
+    /** Recepción muestra el QR y el socio lo escanea con la app. */
+    private AsistenciaService enProduccion() {
+        AsistenciaService produccion = servicio(SECRETO_FUERTE, "default");
+        produccion.validarSecreto();
+        when(usuarioRepository.findByEmailIgnoreCase("socio@ejemplo.com")).thenReturn(Optional.of(usuario(ID_SOCIO)));
+        when(usuarioRepository.findByEmailIgnoreCase("recepcion@ejemplo.com")).thenReturn(Optional.of(usuario(ID_RECEPCION)));
+        when(usuarioRepository.existsById(ID_RECEPCION)).thenReturn(true);
+        when(socioRepository.findById(ID_SOCIO)).thenReturn(Optional.of(socioConId()));
+        when(asistenciaRepository.save(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(invocacion -> invocacion.getArgument(0));
+        return produccion;
+    }
+
+    private static Usuario usuario(UUID id) {
+        Usuario usuario = new Usuario();
+        usuario.setId(id);
+        return usuario;
+    }
+
+    private static AsistenciaQrRequest pedido(String token) {
+        AsistenciaQrRequest pedido = new AsistenciaQrRequest();
+        pedido.setToken(token);
+        return pedido;
+    }
+
     private static ni.edu.uam.GimnasioAPI.models.MembresiaSocio membresiaVigente() {
         ni.edu.uam.GimnasioAPI.models.TipoMembresia tipo = new ni.edu.uam.GimnasioAPI.models.TipoMembresia();
         tipo.setNombre("Mensual");
@@ -224,15 +216,15 @@ class AsistenciaServiceSecretoQrTest {
         return socio;
     }
 
-    /** Replica el formato del QR de socio: PREFIJO|socioId|nonce|expira|firma. */
-    private static String fabricarQrSocio(UUID socioId, String secreto) {
+    /** Replica el formato del QR del gimnasio: PREFIJO|sesión|nonce|expira|firma. */
+    private static String fabricarQr(String secreto) {
         try {
-            String datos = socioId + "|" + UUID.randomUUID() + "|" + (Instant.now().getEpochSecond() + 120);
+            String datos = UUID.randomUUID() + "|" + UUID.randomUUID() + "|" + (Instant.now().getEpochSecond() + 120);
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(secreto.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
             String firma = Base64.getUrlEncoder().withoutPadding()
                     .encodeToString(mac.doFinal(datos.getBytes(StandardCharsets.UTF_8)));
-            return "GIMNASIO_ASISTENCIA|" + datos + "|" + firma;
+            return "GIMNASIO_VALIDACION_WEB|" + datos + "|" + firma;
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
