@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escanea y entra</title>
+<style>
+  /* Pantalla fija en la entrada: siempre oscura y grande, para leerla de lejos. */
+  :root { --acento: #1f5cb8; --texto: #f5f5f7; --suave: #a1a1aa; --linea: #27272a; --ok: #34d399; --no: #fbbf24; --u: min(1vh, 0.72vw); }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body {
+    height: 100vh; overflow: hidden; display: grid; grid-template-rows: auto 1fr;
+    background: #07070a; color: var(--texto); font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+    border-top: calc(var(--u) * 0.9) solid var(--acento); user-select: none;
+  }
+  header { display: flex; justify-content: space-between; align-items: baseline; padding: calc(var(--u) * 3) 5vw 0; font-size: calc(var(--u) * 3.2); font-weight: 700; }
+  #hora { color: var(--suave); font-variant-numeric: tabular-nums; }
+  main { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 5vw; padding: 0 5vw calc(var(--u) * 4); min-height: 0; }
+
+  h1 { font-size: calc(var(--u) * 9); line-height: 1.02; letter-spacing: -0.02em; font-weight: 800; text-wrap: balance; }
+  ol { list-style: none; padding: 0; margin-top: calc(var(--u) * 5); display: grid; gap: calc(var(--u) * 2.4); counter-reset: paso; }
+  li { display: flex; align-items: center; gap: calc(var(--u) * 2); font-size: calc(var(--u) * 3.4); font-weight: 600; counter-increment: paso; }
+  li::before {
+    content: counter(paso); flex: none; display: grid; place-items: center; width: calc(var(--u) * 5.6); height: calc(var(--u) * 5.6);
+    border-radius: 50%; border: 2px solid var(--suave); font-size: calc(var(--u) * 2.6); font-weight: 800;
+  }
+  .nota { margin-top: calc(var(--u) * 5); font-size: max(13px, calc(var(--u) * 2.3)); color: var(--suave); }
+
+  #saludo { border-left: calc(var(--u) * 1.2) solid var(--no); padding: calc(var(--u) * 2) 0 calc(var(--u) * 2) calc(var(--u) * 4); animation: entrar 0.3s ease-out; }
+  #saludo.bien { border-color: var(--ok); }
+  #saludo svg { width: calc(var(--u) * 13); height: calc(var(--u) * 13); margin-bottom: calc(var(--u) * 3); color: var(--no); }
+  #saludo.bien svg { color: var(--ok); }
+  #saludo h1 { overflow-wrap: anywhere; }
+  #saludo p { margin-top: calc(var(--u) * 2.4); font-size: calc(var(--u) * 4); }
+  #saludo:not(.bien) .si, #saludo.bien .no { display: none; }
+
+  #codigo { width: min(100%, calc(var(--u) * 62)); justify-self: center; }
+  .marco { position: relative; padding-top: 100%; border-radius: calc(var(--u) * 2.4); background: #fff; overflow: hidden; }
+  .marco img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  .marco p { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: grid; place-items: center; color: #18181b; font-size: calc(var(--u) * 2.8); font-weight: 700; }
+  .barra { height: calc(var(--u) * 0.9); margin-top: calc(var(--u) * 2.4); border-radius: 99px; background: var(--linea); overflow: hidden; }
+  .barra i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--texto); transition: width 0.5s linear; }
+  .tiempo { display: flex; justify-content: space-between; margin-top: calc(var(--u) * 1.4); font-size: max(13px, calc(var(--u) * 2.2)); color: var(--suave); font-variant-numeric: tabular-nums; }
+
+  #aviso { grid-column: 1 / -1; text-align: center; }
+  #aviso p { margin-top: calc(var(--u) * 3); font-size: calc(var(--u) * 4); color: var(--suave); }
+
+  @keyframes entrar { from { opacity: 0; transform: translateX(calc(var(--u) * -3)); } }
+  @media (max-aspect-ratio: 1/1) {
+    :root { --u: min(0.72vh, 1.3vw); }
+    main { grid-template-columns: 1fr; align-content: center; gap: calc(var(--u) * 6); padding-top: calc(var(--u) * 3); }
+    #codigo { order: -1; }
+    /* Al cambiar los pasos por el saludo, el código no se mueve: la cámara lo está mirando. */
+    #lado { height: calc(var(--u) * 50); }
+    ol, .nota { margin-top: calc(var(--u) * 3.4); }
+    #saludo svg { width: calc(var(--u) * 9); height: calc(var(--u) * 9); margin-bottom: calc(var(--u) * 2); }
+  }
+  @media (prefers-reduced-motion: reduce) { #saludo { animation: none; } .barra i { transition: none; } }
+</style>
+</head>
+<body>
+<header><span id="gimnasio"></span><span id="hora"></span></header>
+<main>
+  <section id="lado" aria-live="assertive">
+    <div id="pasos">
+      <h1>Escanea y entra</h1>
+      <ol>
+        <li>Abre la app del gimnasio</li>
+        <li>Toca «QR»</li>
+        <li>Apunta la cámara a este código</li>
+      </ol>
+      <p class="nota">¿Sin la app o sin batería? Pasa por recepción.</p>
+    </div>
+    <div id="saludo" hidden>
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="24" cy="24" r="21"/><path class="si" d="m14 25 7 7 14-15"/><path class="no" d="M24 13v14M24 34v.1"/>
+      </svg>
+      <h1></h1>
+      <p></p>
+    </div>
+  </section>
+  <section id="codigo">
+    <div class="marco"><img alt="Código QR para entrar" hidden><p>Preparando el código…</p></div>
+    <div class="barra" aria-hidden="true"><i></i></div>
+    <div class="tiempo"><span>El código cambia solo</span><span id="queda"></span></div>
+  </section>
+  <section id="aviso" role="status" hidden><h1>Pasa por recepción</h1><p></p></section>
+</main>
+<script>
+const $ = (selector) => document.querySelector(selector);
+const poner = (selector, texto) => { const e = $(selector); if (e.textContent !== texto) e.textContent = texto; };
+let fallos = 0;
+
+function pintar(e) {
+  poner('#gimnasio', e.gimnasio || '');
+  if (/^#[0-9a-f]{6}$/i.test(e.color || '')) document.documentElement.style.setProperty('--acento', e.color);
+
+  $('#aviso').hidden = !e.aviso;
+  $('#lado').hidden = $('#codigo').hidden = Boolean(e.aviso);
+  poner('#aviso p', e.aviso || '');
+
+  $('#pasos').hidden = Boolean(e.saludo);
+  $('#saludo').hidden = !e.saludo;
+  if (e.saludo) {
+    $('#saludo').className = e.saludo.bien ? 'bien' : '';
+    poner('#saludo h1', e.saludo.titulo);
+    poner('#saludo p', e.saludo.texto);
+  }
+
+  const img = $('.marco img');
+  img.hidden = !e.imagen;
+  $('.marco p').hidden = Boolean(e.imagen);
+  if (e.imagen && img.src !== e.imagen) img.src = e.imagen;
+  $('.barra i').style.width = e.imagen ? `${100 * e.queda / e.dura}%` : '0';
+  poner('#queda', e.imagen ? `${Math.ceil(e.queda)} s` : '');
+}
+
+async function mirar() {
+  const corte = new AbortController();
+  const limite = setTimeout(() => corte.abort(), 3000);
+  try {
+    const respuesta = await fetch('estado', { cache: 'no-store', signal: corte.signal });
+    pintar(await respuesta.json());
+    fallos = 0;
+  } catch (e) {
+    fallos += 1;
+    if (fallos > 3) pintar({ gimnasio: $('#gimnasio').textContent, aviso: 'Esta puerta no está funcionando.' });
+  }
+  clearTimeout(limite);
+  poner('#hora', new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }));
+  setTimeout(mirar, 500);
+}
+mirar();
+
+// Que la pantalla no se apague sola. Solo funciona en la misma computadora (localhost).
+const despierta = () => { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) despierta(); });
+despierta();
+</script>
+</body>
+</html>
