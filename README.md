@@ -251,7 +251,7 @@ Todo se configura con variables de entorno, en el servidor y nunca en Git. [`ren
 | `APP_WEB_RESET_PASSWORD_URL` | Página para restablecer la contraseña, con `https` |
 | `PLATAFORMA_ADMIN_EMAIL` | Correo de la cuenta de la plataforma. Uno que no use ninguna otra cuenta |
 
-Crea un valor distinto para `JWT_SECRET` y para `ATTENDANCE_QR_SECRET` con `openssl rand -base64 48` (en Windows, desde Git Bash) y úsalo completo. Si falta uno, la API no arranca y el log dice cuál.
+Crea un valor distinto para `JWT_SECRET` y para `ATTENDANCE_QR_SECRET` con `openssl rand -base64 48` (en Windows, desde Git Bash) y úsalo completo. Si falta uno o no sirve, la API no arranca y el log dice cuál.
 
 </details>
 
