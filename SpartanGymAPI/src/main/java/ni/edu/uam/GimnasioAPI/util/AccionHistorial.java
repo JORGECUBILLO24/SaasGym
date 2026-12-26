@@ -94,7 +94,7 @@ public final class AccionHistorial {
             "POST /api/asistencias/check-in-qr", "POST /api/asistencia/check-in-qr",
             "POST /api/asistencias/check-in-qr-web", "POST /api/asistencia/check-in-qr-web",
             "POST /api/asistencias/qr-validacion/estado", "POST /api/asistencia/qr-validacion/estado",
-            "POST /api/puerta/entrada",
+            "POST /api/puerta/qr",
             "POST /api/clases/{id}/reservas", "DELETE /api/clases/reservas/{id}", "PUT /api/clases/reservas/{id}/asistencia",
             "POST /api/progreso", "POST /api/reportes/generar", "POST /api/socios/importaciones/revisar",
             "POST /api/conversaciones", "POST /api/conversaciones/{id}/mensajes", "POST /api/conversaciones/{id}/leido",

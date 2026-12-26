@@ -1,14 +1,16 @@
 package ni.edu.uam.GimnasioAPI.controllers;
 
 import lombok.RequiredArgsConstructor;
-import ni.edu.uam.GimnasioAPI.dto.AsistenciaQrRequest;
-import ni.edu.uam.GimnasioAPI.services.AsistenciaService;
-import ni.edu.uam.GimnasioAPI.services.AsistenciaService.EntradaPorPuerta;
 import ni.edu.uam.GimnasioAPI.services.ClaveAccesoService.Clave;
+import ni.edu.uam.GimnasioAPI.services.PuertaService;
+import ni.edu.uam.GimnasioAPI.services.PuertaService.DatosPuerta;
+import ni.edu.uam.GimnasioAPI.services.PuertaService.EntradaPorPuerta;
+import ni.edu.uam.GimnasioAPI.services.PuertaService.QrPuerta;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
+import java.util.List;
+import java.util.UUID;
 
 /** Lo que usa un torniquete o una puerta. Entra con su clave (ClaveAccesoFilter). Ver docs/PUERTAS.md. */
 @RestController
@@ -16,16 +18,23 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PuertaController {
 
-    private final AsistenciaService asistencias;
+    private final PuertaService puertas;
 
-    /** Para comprobar la clave al instalarla y para que el panel muestre que sigue conectada. */
+    /** Para comprobar la clave al instalarla y para que la pantalla diga de qué gimnasio es. */
     @GetMapping("/estado")
-    public Map<String, String> estado(@AuthenticationPrincipal Clave puerta) {
-        return Map.of("puerta", puerta.nombre());
+    public DatosPuerta estado(@AuthenticationPrincipal Clave puerta) {
+        return puertas.datos(puerta);
     }
 
-    @PostMapping("/entrada")
-    public EntradaPorPuerta entrada(@AuthenticationPrincipal Clave puerta, @RequestBody AsistenciaQrRequest request) {
-        return asistencias.entrarPorPuerta(request.getToken(), puerta.todasLasSucursales() ? null : puerta.sucursalId());
+    /** El QR que el socio escanea con su app. Dura poco y sirve una sola vez. */
+    @PostMapping("/qr")
+    public QrPuerta qr(@AuthenticationPrincipal Clave puerta) {
+        return puertas.nuevoQr(puerta);
+    }
+
+    @GetMapping("/entrada")
+    public EntradaPorPuerta entrada(@AuthenticationPrincipal Clave puerta, @RequestParam List<UUID> qr,
+                                    @RequestParam(defaultValue = "0") int espera) {
+        return puertas.esperarEntrada(puerta, qr, espera);
     }
 }
