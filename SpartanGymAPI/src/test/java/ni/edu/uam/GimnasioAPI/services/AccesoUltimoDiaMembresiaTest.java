@@ -65,7 +65,7 @@ class AccesoUltimoDiaMembresiaTest {
         when(membresias.findBySocioUsuarioIdAndEstado(socio.getUsuarioId(), "Activa")).thenReturn(Optional.of(membresia));
 
         AsistenciaService servicio = new AsistenciaService(mock(AsistenciaRepository.class), mock(SocioRepository.class),
-                mock(UsuarioRepository.class), membresias, new MemoryQrWebSessionStore(), new MockEnvironment(), mock(ni.edu.uam.GimnasioAPI.security.AlcanceSucursal.class, llamada -> true), mock(ClaveAccesoService.class));
+                mock(UsuarioRepository.class), membresias, new MemoryQrWebSessionStore(), new MockEnvironment(), mock(ClaveAccesoService.class));
         return servicio.decidirAcceso(socio);
     }
 }

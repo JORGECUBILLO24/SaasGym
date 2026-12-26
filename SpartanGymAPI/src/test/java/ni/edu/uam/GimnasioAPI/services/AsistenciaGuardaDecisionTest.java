@@ -54,7 +54,7 @@ class AsistenciaGuardaDecisionTest {
         when(socios.findById(socio.getUsuarioId())).thenReturn(Optional.of(socio));
         when(asistencias.save(any())).thenAnswer(i -> i.getArgument(0));
         servicio = new AsistenciaService(asistencias, socios, mock(UsuarioRepository.class), membresias,
-                new MemoryQrWebSessionStore(), new MockEnvironment(), mock(ni.edu.uam.GimnasioAPI.security.AlcanceSucursal.class, llamada -> true), mock(ClaveAccesoService.class));
+                new MemoryQrWebSessionStore(), new MockEnvironment(), mock(ClaveAccesoService.class));
     }
 
     @AfterEach

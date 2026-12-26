@@ -137,16 +137,27 @@ class CuentasYSucursalesIntegracionTest extends IntegracionPostgresBase {
     }
 
     @Test
-    void elCheckInPorElQrDelSocioRespetaLaSucursal() throws Exception {
+    void elCheckInPorElQrDeUnaPuertaRespetaLaSucursal() throws Exception {
         Cuenta ajeno = socio(norte);
-        String qr = asistenciaService.generarQrAsistencia(ajeno.correo()).getToken();
+        String qr = qrDePuerta(central, false);
 
-        assertThat(escanear(recepcion, qr).codigo()).isEqualTo(403);
+        Respuesta rechazo = escanear(ajeno, qr);
+        assertThat(rechazo.codigo()).isEqualTo(400);
+        assertThat(rechazo.cuerpo()).contains("Esta puerta es de otra sucursal");
         assertThat(asistencias(ajeno)).isZero();
-        assertThat(escanear(admin, qr).codigo()).isEqualTo(200);
+        assertThat(escanear(ajeno, qrDePuerta(central, true)).codigo()).isEqualTo(200);
 
-        String propio = asistenciaService.generarQrAsistencia(socio(central).correo()).getToken();
-        assertThat(escanear(recepcion, propio).codigo()).isEqualTo(200);
+        assertThat(escanear(socio(central), qr).codigo()).isEqualTo(200);
+    }
+
+    /** En recepción hay quien lo atienda: ahí sí entra el que está de visita. */
+    @Test
+    void elQrDeRecepcionLeSirveAlSocioDeOtraSucursal() throws Exception {
+        Cuenta ajeno = socio(norte);
+        String qr = asistenciaService.generarQrValidacionWeb(recepcion.correo()).getToken();
+
+        assertThat(escanear(ajeno, qr).codigo()).isEqualTo(200);
+        assertThat(asistencias(ajeno)).isEqualTo(1);
     }
 
     @Test
@@ -206,9 +217,15 @@ class CuentasYSucursalesIntegracionTest extends IntegracionPostgresBase {
                 .content("{\"idSocio\":\"%s\"}".formatted(socio.id())), actor.token());
     }
 
-    private Respuesta escanear(Cuenta actor, String qr) throws Exception {
-        return enviar(post("/api/asistencias/check-in-qr").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"%s\"}".formatted(qr)), actor.token());
+    private Respuesta escanear(Cuenta socio, String qr) throws Exception {
+        return enviar(post("/api/asistencias/check-in-qr-web").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"%s\"}".formatted(qr)), socio.token());
+    }
+
+    private String qrDePuerta(UUID sucursal, boolean paraTodas) {
+        UUID puerta = jdbc.queryForObject("INSERT INTO claves_acceso (gimnasio_id, tipo, nombre, sucursal_id, todas_las_sucursales, huella, termina_en) "
+                + "VALUES (?, 'PUERTA', 'Entrada', ?, ?, ?, '0000') RETURNING id", UUID.class, gimnasioPruebasId, sucursal, paraTodas, UUID.randomUUID().toString());
+        return asistenciaService.generarQrPuerta(puerta).getToken();
     }
 
     private Respuesta inicio(Cuenta actor, Cuenta socio) throws Exception {

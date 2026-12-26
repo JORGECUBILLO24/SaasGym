@@ -30,25 +30,10 @@ public class AsistenciaController {
         return ResponseEntity.ok(asistenciaService.registrarEntradaConDecision(request));
     }
 
-    @GetMapping("/qr-activo")
-    @PreAuthorize("hasAuthority('ROLE_SOCIO')")
-    public ResponseEntity<AsistenciaQrTokenResponse> obtenerQrActivo(Principal principal) {
-        return ResponseEntity.ok(asistenciaService.generarQrAsistencia(principal.getName()));
-    }
-
     @GetMapping("/qr-validacion")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_RECEPCIONISTA')")
     public ResponseEntity<AsistenciaQrTokenResponse> obtenerQrValidacion(Principal principal) {
         return ResponseEntity.ok(asistenciaService.generarQrValidacionWeb(principal.getName()));
-    }
-
-    @PostMapping("/check-in-qr")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_RECEPCIONISTA')")
-    public ResponseEntity<AsistenciaQrValidationResponse> registrarCheckInQr(
-            @RequestBody AsistenciaQrRequest request,
-            Principal principal
-    ) {
-        return ResponseEntity.ok(asistenciaService.registrarEntradaQr(request, principal.getName()));
     }
 
     @PostMapping("/check-in-qr-web")

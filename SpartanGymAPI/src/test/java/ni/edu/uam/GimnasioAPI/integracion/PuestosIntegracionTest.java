@@ -124,9 +124,11 @@ class PuestosIntegracionTest extends GimnasioDePruebaBase {
     void todoLoQueCambiaAlgoEstaClasificado() {
         Set<String> sinHistorial = new TreeSet<>();
         Set<String> soloSinPuesto = new TreeSet<>();
+        Set<String> yaNoExisten = new TreeSet<>(AccionHistorial.NO_SE_ANOTA);
         endpoints.getHandlerMethods().keySet().forEach(info -> info.getPatternValues().forEach(ruta -> {
             for (RequestMethod metodo : info.getMethodsCondition().getMethods()) {
                 String cual = metodo + " " + ruta;
+                yaNoExisten.remove(cual);
                 if (metodo == RequestMethod.GET || !ruta.startsWith("/api/") || ruta.startsWith("/api/plataforma")) {
                     continue;
                 }
@@ -139,6 +141,7 @@ class PuestosIntegracionTest extends GimnasioDePruebaBase {
             }
         }));
         assertThat(sinHistorial).isEmpty();
+        assertThat(yaNoExisten).isEmpty();
         assertThat(soloSinPuesto).allMatch(cual -> cual.contains("/api/personal/") || cual.contains("/api/puestos") || cual.contains("/api/claves")
                 || cual.contains("/api/fiscal/datos") || cual.contains("/api/fiscal/series") || cual.contains("/api/puerta/")
                 || cual.contains("/api/suscripcion"));

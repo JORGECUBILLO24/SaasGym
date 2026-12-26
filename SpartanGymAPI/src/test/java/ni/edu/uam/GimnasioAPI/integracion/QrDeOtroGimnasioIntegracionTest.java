@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -11,7 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** El QR de recepción solo vale para los socios de su gimnasio. */
+/** Se entra escaneando el QR del gimnasio, y solo vale para sus socios. */
 @EnabledIfEnvironmentVariable(named = "SAASGYM_IT_DB_URL", matches = ".+")
 class QrDeOtroGimnasioIntegracionTest extends SuscripcionesPostgresBase {
 
@@ -31,6 +32,18 @@ class QrDeOtroGimnasioIntegracionTest extends SuscripcionesPostgresBase {
 
         escanear(qr, propio).andExpect(status().isOk());
         assertThat(entradas(propio)).isEqualTo(1);
+    }
+
+    /** La API no da ni lee un código del socio: el que se escanea siempre es el del gimnasio. */
+    @Test
+    void elSocioNoTieneUnCodigoPropio() throws Exception {
+        UUID gimnasio = crearGimnasio();
+        String recepcion = crearCuenta(gimnasio, "ROLE_RECEPCIONISTA").token();
+        String socio = socio(gimnasio).token();
+        for (String ruta : List.of("/api/asistencias", "/api/asistencia")) {
+            pedir(get(ruta + "/qr-activo"), socio).andExpect(status().isNotFound());
+            pedir(post(ruta + "/check-in-qr").content("{\"token\":\"cualquiera\"}"), recepcion).andExpect(status().isNotFound());
+        }
     }
 
     private Cuenta socio(UUID gimnasio) {

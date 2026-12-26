@@ -11,8 +11,6 @@ import java.util.UUID;
 public class AsistenciaQrTokenResponse {
     private String token;
     private UUID sessionId;
-    private UUID socioId;
-    private String socio;
     private LocalDateTime generadoEn;
     private LocalDateTime expiraEn;
     private long ttlSegundos;
